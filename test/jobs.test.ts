@@ -13,18 +13,14 @@ const ctx = (level: number, seed = 1): JobContext => ({
 
 describe('job generation', () => {
   it.each(Object.keys(JOBS) as JobKind[])('%s jobs are reachable and fairly priced', (kind) => {
-    const pays: number[] = [], dists: number[] = [];
     for (let i = 0; i < 40; i++) {
       const j = makeJob(ctx(JOBS[kind].level, i), kind);
       expect(Number.isFinite(j.distance) && j.distance > 60, `${kind} distance ${j.distance}`).toBe(true);
       expect(j.distance / j.time).toBeLessThan(11);
       expect(j.load.length).toBe(j.plan.reduce((s, p) => s + p.items, 0));
       for (const p of [j.pickup, ...j.plan]) expect(layout.nearestEdge(p.x, p.z).d, `${kind} stop at ${p.label}`).toBeLessThan(kind === 'boi' ? 90 : 8);
-      pays.push(j.pay);
-      dists.push(j.distance);
+      expect(j.pay).toBeGreaterThan(18);
     }
-    const avg = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
-    console.log(`${kind.padEnd(8)} L${JOBS[kind].level} pay ${avg(pays).toFixed(0)} dist ${avg(dists).toFixed(0)}`);
   });
 
   it('every story mission can be generated', () => {

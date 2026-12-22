@@ -87,6 +87,8 @@ export class MotocarSim {
   drifting = false;
   driftTime = 0;
   airTime = 0;
+  /** Upward kick from the rear wheels this step, m/s: speed bumps, curbs, potholes. */
+  jolt = 0;
   /** Seconds balanced on two wheels. */
   tiltTime = 0;
   gear = 1;
@@ -213,6 +215,7 @@ export class MotocarSim {
     // ---- wheels: suspension rays
     const omega = this.tune.springHz * Math.PI * 2;
     let contacts = 0;
+    this.jolt = 0;
     const L = MOTOCAR.wheelbase;
     const frontShare = clamp((this.comZ - MOTOCAR.rearZ) / L, 0.12, 0.6);
     const n = v3.set(0, 0, 0);
@@ -245,6 +248,7 @@ export class MotocarSim {
         if (comp > MAX_COMPRESS) f += k * 5 * (comp - MAX_COMPRESS);
         f = clamp(f, 0, m * 9.81 * 5);
         st.load = f;
+        if (i > 0 && st.compress > -DROOP * 0.9) this.jolt = Math.max(this.jolt, (comp - st.compress) / dt - 0.55);
         st.compress = comp;
         b.addForceAtPoint({ x: st.normal.x * f, y: st.normal.y * f, z: st.normal.z * f }, st.point, true);
       } else {

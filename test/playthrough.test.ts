@@ -79,7 +79,6 @@ describe('full campaign', () => {
     await flush();
     const bot = new Player(g);
     let t = 0;
-    const marks: string[] = [];
     let level = 1;
     while (!g.progress.s.finished && t < 1800 * (level + 1)) {
       const i = bot.input();
@@ -94,17 +93,14 @@ describe('full campaign', () => {
       }
       if (Math.round(t / STEP) % 6 === 0) await flush();
       if (Math.round(t / STEP) % 60 === 0) g.frame(1 / 30, 1);
-      if (g.progress.s.level !== level) {
-        level = g.progress.s.level;
-        marks.push(`L${level} at ${(t / 60).toFixed(1)}min day ${g.progress.s.day} money ${g.progress.s.money.toFixed(0)} jobs ${g.progress.s.stats.jobs}`);
-      }
+      level = Math.max(level, g.progress.s.level);
     }
     const s = g.progress.s;
     const res = log.filter((l) => /^(OK|FAIL)/.test(l));
-    console.log(marks.join('\n'));
-    console.log(res.join('\n'));
-    console.log(`finished=${s.finished} after ${(t / 60).toFixed(1)} min, day ${s.day}, jobs ${s.stats.jobs}, fails ${res.filter((l) => l.startsWith('FAIL')).length}, money ${s.money.toFixed(0)}, story ${s.storyDone}/${STORY.length}`);
-    expect(s.finished).toBe(true);
+    expect(s.finished, `stopped at level ${s.level}, story ${s.storyDone}/${STORY.length}`).toBe(true);
+    // Roughly an hour for a bot: long enough to matter, short enough to finish.
+    expect(t / 60).toBeGreaterThan(30);
+    expect(t / 60).toBeLessThan(120);
     expect(res.filter((l) => l.startsWith('FAIL')).length).toBeLessThan(res.length * 0.25);
   }, 240000);
 });

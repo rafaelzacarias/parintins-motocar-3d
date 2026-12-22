@@ -47,6 +47,8 @@ const FRAGILITY: Partial<Record<CargoKind, number>> = {
 const tmp = new THREE.Vector3();
 const tmpQ = new THREE.Quaternion();
 const RECOVER_R = 3;
+/** Sideways acceleration (m/s^2) an old rope can hold indefinitely. */
+const HOLD_G = 8.6;
 export const LOOSE_SECONDS = 32;
 
 export class CargoBay {
@@ -150,7 +152,7 @@ export class CargoBay {
   }
 
   private hurt(i: BayItem, amount: number) {
-    if (amount < 0.002 || i.integrity <= 0) return;
+    if (amount < 1e-5 || i.integrity <= 0) return;
     i.integrity = Math.max(0, i.integrity - amount);
     this.events.emit('hurt', { item: i, amount });
     if (i.integrity === 0) this.events.emit('broken', { item: i, pos: i.obj.getWorldPosition(new THREE.Vector3()) });
@@ -182,20 +184,24 @@ export class CargoBay {
       if (i.state === 'aboard') {
         const ax = -clamp(g.x, -32, 32), az = -clamp(g.z, -32, 32);
         const ay = -clamp(g.y, -40, 60) - 9.81;
+        // Speed bumps throw things up long before the suspension has moved the chassis.
+        if (sim.jolt > 0 && i.off.y < 0.02) i.vel.y = Math.max(i.vel.y, Math.min(2.6, sim.jolt * 1.45 * i.luck * (0.45 + 0.55 * sim.tune.shock)) / hold ** 0.45);
         i.vel.x += (ax - k * i.off.x - 6.5 * i.vel.x) * dt;
         i.vel.z += (az - k * i.off.z - 6.5 * i.vel.z) * dt;
         i.vel.y += (ay - (i.off.y > 0 ? 26 * hold * i.off.y : 0) - 0.8 * i.vel.y) * dt;
         i.off.addScaledVector(i.vel, dt);
         if (i.off.y < 0) {
           i.off.y = 0;
-          if (i.vel.y < -1.2) this.hurt(i, (-i.vel.y - 1.2) * 0.02 * sim.tune.shock * (FRAGILITY[i.kind] ?? 0.6));
+          if (i.vel.y < -0.8) this.hurt(i, (-i.vel.y - 0.8) * 0.045 * sim.tune.shock * (FRAGILITY[i.kind] ?? 0.6));
           i.vel.y *= -0.22;
         }
         i.off.x = clamp(i.off.x, -0.2, 0.2);
         i.off.z = clamp(i.off.z, -0.2, 0.2);
-        const limit = 13.2 * hold;
-        const lift = i.off.y > 0.12 ? (i.off.y - 0.12) * 9 : 0;
-        i.strain = Math.max(0, i.strain + (Math.max(0, (lat * i.luck) / limit - 1) * 3.4 + (lift * i.luck) / hold - 0.55) * dt);
+        const load = (lat * i.luck) / (HOLD_G * hold);
+        const lift = Math.max(0, i.off.y - 0.045) * 24;
+        i.strain = Math.max(0, i.strain + (Math.max(0, load - 1) * 2.3 + (lift * i.luck) / hold - 0.35) * dt);
+        // Open baskets slosh over well before they fall.
+        if (i.kind === 'acai' && load > 0.95) this.hurt(i, (load - 0.95) * 0.3 * dt);
         if (i.strain > 1) {
           i.strain = 0.35;
           if (i.fixed) this.hurt(i, 0.09 * (FRAGILITY[i.kind] ?? 1) / hold);

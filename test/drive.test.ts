@@ -48,12 +48,10 @@ describe('motocar dynamics', () => {
     const s = spawn(tier);
     let t50 = 0;
     run(s, 11, { ...idle, throttle: 1 }, (t) => { if (!t50 && s.speed > 13.9) t50 = t; });
-    console.log(`tier ${tier}: 0-50 ${t50.toFixed(1)}s, v=${(s.speed * 3.6).toFixed(0)} km/h, top=${(s.tune.topSpeed * 3.6).toFixed(0)}`);
     expect(s.speed).toBeGreaterThan(s.tune.topSpeed * 0.86);
     const x0 = s.pos.x;
     let tb = 0;
     run(s, 6, { ...idle, brake: 1 }, (t) => { if (!tb && s.speed < 0.5) tb = t; });
-    console.log(`  brake ${tb.toFixed(1)}s ${(s.pos.x - x0).toFixed(0)}m`);
     expect(tb).toBeGreaterThan(0);
     expect(tb).toBeLessThan(4);
     kill(s);
@@ -67,7 +65,6 @@ describe('motocar dynamics', () => {
     run(s, 4, (t) => ({ ...idle, throttle: 1, steer: t < 2 ? 1 : -1 }), () => {
       maxRoll = Math.max(maxRoll, roll(s));
     });
-    console.log(`tier ${tier}: roll ${(maxRoll * 57).toFixed(0)}deg, v=${(s.speed * 3.6).toFixed(0)}`);
     expect(flips).toBe(0);
     kill(s);
   });
@@ -76,14 +73,11 @@ describe('motocar dynamics', () => {
     const s = spawn(1);
     let drift = 0;
     run(s, 5, { ...idle, throttle: 1 });
-    const h0 = s.heading;
     run(s, 1.6, { ...idle, throttle: 1, steer: 1, handbrake: true }, () => { drift = Math.max(drift, Math.abs(s.slipAngle)); });
-    const vEnd = s.speed;
     expect(s.vel.length()).toBeGreaterThan(9);
     expect(drift).toBeLessThan(1);
     run(s, 1.2, { ...idle, throttle: 1 });
     expect(Math.abs(s.slipAngle)).toBeLessThan(0.15);
-    console.log(`after drift v=${(vEnd * 3.6).toFixed(0)}; drift slip ${(drift * 57).toFixed(0)}deg, turned ${((s.heading - h0) * 57).toFixed(0)}deg, v=${(s.speed * 3.6).toFixed(0)}`);
     expect(drift).toBeGreaterThan(0.3);
     kill(s);
   });
@@ -96,7 +90,6 @@ describe('motocar dynamics', () => {
     run(s, 6, { ...idle, throttle: 1 });
     run(s, 2.4, { ...idle, throttle: 1, steer: 1 }, () => { r = Math.max(r, roll(s)); tilt = Math.max(tilt, s.tiltTime); });
     run(s, 2, idle);
-    console.log(`tall cargo roll ${(r * 57).toFixed(0)}deg two-wheel ${tilt.toFixed(1)}s flips ${flips}`);
     expect(roll(s)).toBeLessThan(0.15);
     kill(s);
   });
@@ -111,7 +104,6 @@ describe('motocar dynamics', () => {
       let t = 0, flips = 0;
       s.events.on('flipped', () => flips++);
       while (!bot.done && t < 150) { s.step(bot.drive(s, STEP)); phys.step(); s.after(); t += STEP; }
-      console.log(`${a} -> ${b}: ${bot.route.length.toFixed(0)}m in ${t.toFixed(0)}s (${((bot.route.length / t) * 3.6).toFixed(0)} km/h avg) flips ${flips}`);
       expect(bot.done).toBe(true);
       expect(flips).toBe(0);
       kill(s);
