@@ -236,8 +236,8 @@ function view(p: number[], l: number[], o: View[2] = {}) {
   camera.getWorldDirection(forward);
   ctx.player.copy(camera.position).addScaledVector(forward, 9);
   ctx.player.y = terrainHeight(ctx.player.x, ctx.player.z);
-  // Two seconds pass, so the environment map catches up with the new hour.
-  tick(2.1);
+  // Time passes, so the environment map catches up with the new hour.
+  tick(3.1);
   if (strike) atmo.strike(camera);
   tick(1 / 60);
   renderer.toneMappingExposure = atmo.exposure;

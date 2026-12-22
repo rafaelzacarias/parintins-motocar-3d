@@ -91,6 +91,7 @@ function terminal(s: Site) {
       const x = -w / 2 + (i + 0.5) * bw;
       if (i === 6 || i === 7) {
         doorway(s, x, F, 0, bw - 0.5, 2.7, { double: true, glass: true, color: NAVY });
+        a.quad('plaster', [x - bw / 2, F + 2.6, 0], [x + bw / 2, F + 2.6, 0], [x + bw / 2, F + 3.3, 0], [x - bw / 2, F + 3.3, 0], { color: NAVY });
         continue;
       }
       windowUnit(s, x, F + 0.6, 0, bw - 0.24, 2.7, { frame: 0xffffff, bars: 2 });
@@ -108,12 +109,12 @@ function terminal(s: Site) {
     d.box('lampGlow', x + 3.7, roofY(11) - 0.62, 11, 1.8, 0.04, 0.2, { color: 0xf6f3e4, bottom: true });
     s.halo(x + 3.7, roofY(11) - 0.7, 11, 1.7, 0x7d776a);
   }
-  s.pool(cx, 0.12, 10.6, 23, 6.5, 0x5a5444);
+  s.groundPool(cx, 10.6, 23, 6.5, 0x5a5444);
   // Free-standing name on the leading edge, readable from the road.
   s.sign('aero.main', cx, roofY(zf) + 0.98, zf - 0.35, 18.4, 2.0, { glow: 0.9 });
   s.sign('aero.main', cx, roofY(zf) + 0.98, zf - 0.37, 18.4, 2.0, { rotY: Math.PI, glow: 0.9 });
   for (let i = 0; i < 9; i++) d.box('metalPaint', cx - 8.8 + i * 2.2, roofY(zf) - 0.1, zf - 0.42, 0.05, 1.2, 0.05, { color: 0x6b747b });
-  s.sign('aero.welcome', X0 + 7.3, F + 4.25, Z1 + 0.2, 6.4, 1.12, { glow: 0.6 });
+  s.sign('aero.welcome', cx, F + 4.7, Z1 + 0.2, 5.7, 1.0, { glow: 0.6 });
   s.sign('aero.board', X1 - 6.8, F + 1.95, Z1 + 0.16, 2.5, 1.38, { glow: 1 });
   // Benches, trolleys and pots along the kerb.
   for (const x of [-22.5, -17.5, 6.2, 11]) bench(s, x, 8.5, 0, NAVY, 0.06);

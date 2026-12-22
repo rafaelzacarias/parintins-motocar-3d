@@ -91,14 +91,37 @@ uniform float uClock, uNight;
   #endif
 #endif
 
+// Energy of self-lit things. Straight to the canvas hues must stay below the tone curve's shoulder;
+// an HDR target wants enough light above 1 to feed the bloom.
+#ifdef TONE_MAPPING
+  const float FX_POWER = 1.0;
+#else
+  const float FX_POWER = 1.9;
+#endif
+
 float fxSat(float v) { return clamp(v, 0.0, 1.0); }
+
+/** The game's AgX curve bleaches bright hues, so on the HDR path lights go in purer than they should come out. */
+vec3 fxVivid(vec3 c, float power) {
+  #ifdef TONE_MAPPING
+    return c;
+  #else
+    float peak = max(max(c.r, c.g), max(c.b, 0.0001));
+    vec3 hue = c / peak;
+    return hue * sqrt(hue) * (peak * power);
+  #endif
+}
+
+/** 1 below the limit, 0 above, blended over +-soft. */
+float fxBelow(float v, float limit, float soft) { return 1.0 - smoothstep(limit - soft, limit + soft, v); }
 
 /** Final colour: \`cover\` is opacity, \`add\` moves it from alpha blending (0) to pure light (1). */
 vec4 fxOut(vec3 color, float cover, float add, float dist) {
   float fog = 0.0;
   #ifdef USE_FOG
     #ifdef FOG_EXP2
-      fog = 1.0 - exp(-fogDensity * fogDensity * dist * dist);
+      // Same distance law as src/gfx/fog.ts, without its directional part.
+      fog = 1.0 - exp(-fogDensity * dist * dist / (dist + 60.0));
     #else
       fog = smoothstep(fogNear, fogFar, dist);
     #endif
@@ -235,6 +258,18 @@ export function quadGeometry(): THREE.InstancedBufferGeometry {
   const g = new THREE.InstancedBufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
   g.setIndex([0, 1, 2, 0, 2, 3]);
+  return g;
+}
+
+/** Octagon around the unit circle: a sprite card without the empty corners, which cost fill rate for nothing. */
+export function spriteGeometry(): THREE.InstancedBufferGeometry {
+  const g = new THREE.InstancedBufferGeometry();
+  const k = Math.SQRT2 - 1;
+  const ring = [-k, -1, k, -1, 1, -k, 1, k, k, 1, -k, 1, -1, k, -1, -k];
+  const pos: number[] = [];
+  for (let i = 0; i < ring.length; i += 2) pos.push(ring[i], ring[i + 1], 0);
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5, 0, 5, 6, 0, 6, 7]);
   return g;
 }
 

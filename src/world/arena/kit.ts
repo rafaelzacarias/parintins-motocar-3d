@@ -231,7 +231,7 @@ export class Sculpt {
 
   /** Thin glowing tube through a list of points. */
   line(pts: V3[], r: number, paint: Paint): this {
-    return this.tube(pts.map((p) => new THREE.Vector3(...p)), () => r, 4, () => paint);
+    return this.tube(pts.map((p) => new THREE.Vector3(...p)), () => r, 3, () => paint);
   }
 
   ball(x: number, y: number, z: number, r: number, paint: Painter, seg = 10, sy = 1, sz = 1): this {
@@ -242,10 +242,45 @@ export class Sculpt {
     return this.add(new THREE.BoxGeometry(w, h, d), paint, new THREE.Matrix4().makeTranslation(x, y + h / 2, z));
   }
 
-  /** Extruded outline in the XY plane; the front face looks towards +Z. */
-  emblem(shape: THREE.Shape, depth: number, bevel: number, face: Paint, rim: Paint, curveSegments = 8): this {
-    const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 1, curveSegments });
-    return this.add(g, (_x, _y, _z, _nx, _ny, nz) => (nz > 0.9 ? face : rim));
+  /** Raised outline in the XY plane facing +Z: front face, bevel and side wall (the hidden back is left out). */
+  emblem(shape: THREE.Shape, depth: number, bevel: number, face: Paint, rim: Paint, curveSegments = 5): this {
+    const pts = shape.extractPoints(curveSegments);
+    const open = (l: THREE.Vector2[], clockwise: boolean) => {
+      const r = l[0].distanceTo(l[l.length - 1]) < 1e-6 ? l.slice(0, -1) : l.slice();
+      return THREE.ShapeUtils.isClockWise(r) === clockwise ? r : r.reverse();
+    };
+    const rings = [open(pts.shape, false), ...pts.holes.map((h) => open(h, true))];
+    const top = depth + bevel;
+    const b = this.begin();
+    for (const q of rings.flat()) this.vert(q.x, q.y, top, 0, 0, 1, q.x, q.y, face);
+    for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(rings[0], rings.slice(1))) this.tri(b + i, b + j, b + k);
+    for (const ring of rings) {
+      const n = ring.length;
+      const nor = ring.map((q, i) => {
+        const w = ring[(i + 1) % n], l = Math.hypot(w.x - q.x, w.y - q.y) || 1;
+        return [(w.y - q.y) / l, (q.x - w.x) / l];
+      });
+      const out = ring.map((q, i) => {
+        const [ax, ay] = nor[(i + n - 1) % n], [cx, cy] = nor[i];
+        const k = bevel / Math.max(0.5, 1 + ax * cx + ay * cy);
+        return [q.x + (ax + cx) * k, q.y + (ay + cy) * k];
+      });
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        const [x, y] = nor[i];
+        const v0 = this.vert(out[i][0], out[i][1], 0, x, y, 0, 0, 0, rim);
+        this.vert(out[j][0], out[j][1], 0, x, y, 0, 1, 0, rim);
+        this.vert(out[j][0], out[j][1], depth, x, y, 0.45, 1, 1, rim);
+        this.vert(out[i][0], out[i][1], depth, x, y, 0.45, 0, 1, rim);
+        this.vert(ring[j].x, ring[j].y, top, x, y, 1.1, 1, 1, rim);
+        this.vert(ring[i].x, ring[i].y, top, x, y, 1.1, 0, 1, rim);
+        this.tri(v0, v0 + 1, v0 + 2);
+        this.tri(v0, v0 + 2, v0 + 3);
+        this.tri(v0 + 3, v0 + 2, v0 + 4);
+        this.tri(v0 + 3, v0 + 4, v0 + 5);
+      }
+    }
+    return this;
   }
 
   geometry(): THREE.BufferGeometry {

@@ -74,7 +74,7 @@ export function fan(s: Sculpt, row: FanRow) {
 export function flower(s: Sculpt, r: number, petal: number, core: number, n = 6, deep = 0.55) {
   for (let i = 0; i < n; i++) {
     s.push(0, 0, 0, 0, 0, (i / n) * TAU).push(0, 0, (i % 2) * r * 0.05, 0.28);
-    s.blade(r, r * (6.4 / n) * 0.9, { color: petal, tint: petal, rough: 0.6, sheen: 0.4, det: D.none, paint: (p) => p.mul(lerp(deep, 1.05, smoothstep(0.05, 0.7, p.v))) }, { bend: 0.7, cup: 0.35, nu: 2, nv: 5, shape: (t) => (0.3 + 0.7 * smoothstep(0, 0.6, t)) * Math.sqrt(Math.max(0, 1 - Math.max(0, (t - 0.6) / 0.4) ** 2)) });
+    s.blade(r, r * (6.4 / n) * 0.9, { color: petal, tint: petal, rough: 0.6, sheen: 0.4, det: D.none, paint: (p) => p.mul(lerp(deep, 1.05, smoothstep(0.05, 0.7, p.v))) }, { bend: 0.7, cup: 0.35, nu: 2, nv: 4, shape: (t) => (0.3 + 0.7 * smoothstep(0, 0.6, t)) * Math.sqrt(Math.max(0, 1 - Math.max(0, (t - 0.6) / 0.4) ** 2)) });
     s.pop().pop();
   }
   s.bead([0, 0, r * 0.08], [0, 0, 1], r * 0.27, { color: core, tint: 0x7a4a08, rough: 0.7, det: D.grain, amt: 0.5 }, { seg: 8 });
@@ -144,24 +144,24 @@ export function floatBase(s: Sculpt, w: number, d: number, h: number, plaque: La
   }
   s.rbox(0, 0.075, 0, w - 0.06, h - 0.1, d - 0.06, 0.01, wood(0x6b4426), { round: 1 });
 
-  const N = 288, ring = track(w + 0.012, d + 0.012, 0.09, N);
+  const N = 216, ring = track(w + 0.012, d + 0.012, 0.09, N);
   const swags = 18;
   const loop = (y: (u: number) => number, off: (u: number) => number) => (u: number, v: number, p: THREE.Vector3, i: number, y0: number, out: number) => {
     const q = ring[i % N], o = off(u) * v + out;
     p.set(q.x + q.nx * o, lerp(y0, y(u), v), q.z + q.nz * o);
   };
   const sag = (u: number) => Math.abs(Math.sin(u * Math.PI * swags));
-  const skirt = loop((u) => 0.052 - 0.022 * sag(u), (u) => 0.012 + 0.009 * Math.cos(u * TAU * swags * 4));
-  s.grid(steps(N), [1, 0.75, 0.5, 0.25, 0], (u, v, p, i) => skirt(u, v, p, i, h - 0.012, 0.004), {
-    ...satin(main), paint: (p) => p.mul(0.62 + 0.42 * (0.5 + 0.5 * Math.cos(p.u * TAU * swags * 4))).mix(accent, Math.floor(p.u * swags) % 2 ? 1 : 0),
+  const skirt = loop((u) => 0.052 - 0.022 * sag(u), (u) => 0.012 + 0.009 * Math.cos(u * TAU * swags * 3));
+  s.grid(steps(N), [1, 0.5, 0], (u, v, p, i) => skirt(u, v, p, i, h - 0.012, 0.004), {
+    ...satin(main), paint: (p) => p.mul(0.62 + 0.42 * (0.5 + 0.5 * Math.cos(p.u * TAU * swags * 3))).mix(accent, Math.floor(p.u * swags) % 2 ? 1 : 0),
   }, 'keep');
   const hem = loop((u) => 0.026 - 0.022 * sag(u), () => 0.022);
   s.grid(steps(N), [1, 0.35, 0], (u, v, p, i) => hem(u, v, p, i, 0.056 - 0.022 * sag(u), 0.012), { ...GOLD, metal: 0.4, tint: 0x8a5208, det: D.straw, amt: 0.9, turn: true, rep: [(w + d) * 2, 0.05] }, 'keep');
   // Gilded rail with running lights.
-  const rail = (y: number, out: number, r: number, skin: Skin) => s.tube(ring.filter((_, i) => i % 6 === 0).map((q): V3 => [q.x + q.nx * out, y, q.z + q.nz * out]), r, skin, { closed: true, seg: 7, n: 120 });
+  const rail = (y: number, out: number, r: number, skin: Skin) => s.tube(ring.filter((_, i) => i % 6 === 0).map((q): V3 => [q.x + q.nx * out, y, q.z + q.nz * out]), r, skin, { closed: true, seg: 6, n: 72 });
   rail(h - 0.008, 0.012, 0.013, GOLD);
   rail(h - 0.05, 0.016, 0.006, GOLD);
-  const bulbs = 44;
+  const bulbs = 40;
   for (let i = 0; i < bulbs; i++) {
     const q = ring[Math.floor(((i + 0.5) / bulbs) * N)];
     s.bead([q.x + q.nx * 0.024, h - 0.028, q.z + q.nz * 0.024], [q.nx, 0.15, q.nz], 0.0125, { color: i % 2 ? 0xffe2a0 : 0xffb347, rough: 0.2, glow: 1, pulse: 0.75, phase: (i / bulbs) * 4 % 1 }, { seg: 8 });
@@ -180,11 +180,11 @@ export function leaf(s: Sculpt, len: number, wid: number, color: number, bend = 
   s.blade(len, wid, { color, tint: 0xc4df7a, rough: 0.42, amt: 0.7, paint: (p) => p.mul(0.75 + 0.35 * p.v).mix(0x9ccf4a, 0.25 * Math.abs(p.u) ** 3) }, { bend, cup: 0.22, nu: 4, nv: 7, shape: (t) => Math.sin(Math.PI * t ** 0.75) ** 0.75 });
 }
 
-/** Eyelid blink curve: 0 open .. 1 shut; one quick blink every few seconds, sometimes two. */
+/** Eyelid blink curve: 0 open .. 1 shut. One quick blink per cycle, now and then two. */
 export function blink(time: number, every = 4.1): number {
-  const t = time % every, second = Math.floor(time / every) % 3 === 0 ? 0.34 : -9;
-  const b = (c: number) => clamp(1 - Math.abs(t - c) / 0.11);
-  return smoothstep(0, 1, Math.max(b(0.2), b(0.2 + second)));
+  const t = (time % every) - every * 0.55, twice = Math.floor(time / every) % 3 === 2;
+  const lid = (c: number) => clamp(1 - Math.abs(t - c) / 0.11);
+  return smoothstep(0, 1, Math.max(lid(0), twice ? lid(0.34) : 0));
 }
 
 export const goldSequins = sequins(0xffc030, 0.8);

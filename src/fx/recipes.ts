@@ -31,8 +31,11 @@ function cone(spread: number): THREE.Vector3 {
   return ray.normalize();
 }
 
-/** Emits one burst. `density` scales counts for quality and distance. */
-export function emitKind(p: Particles, kind: FxKind, pos: THREE.Vector3, o: FxOpts | undefined, density: number): void {
+/**
+ * Emits one burst. `density` scales counts for quality and distance; `carrier` is the velocity of the vehicle the
+ * emitter is bolted to, when known.
+ */
+export function emitKind(p: Particles, kind: FxKind, pos: THREE.Vector3, o: FxOpts | undefined, density: number, carrier: THREE.Vector3 | null): void {
   const { x, y, z } = pos;
   const V = o?.vel ?? ZERO;
   const k = o?.size ?? 1;
@@ -46,13 +49,24 @@ export function emitKind(p: Particles, kind: FxKind, pos: THREE.Vector3, o: FxOp
   p.delay = 0;
 
   switch (kind) {
-    case 'dust':
-      for (let i = n(2); i > 0; i--) {
+    case 'dust': {
+      const total = n(2);
+      if (total > 5 && !o?.vel && !o?.dir) {
+        // A landing: the cloud is squeezed out sideways.
+        for (let i = 0; i < total; i++) {
+          const a = ((i + Math.random()) / total) * 6.2832, s = between(1.8, 4.6) * force;
+          p.ink(tone(0xc6ab92), 0.5, 0.1);
+          p.add('dust', x + Math.cos(a) * 0.5 * k, y + 0.1 * k, z + Math.sin(a) * 0.5 * k, Math.cos(a) * s, between(0.2, 0.9), Math.sin(a) * s, 1.15);
+        }
+        break;
+      }
+      for (let i = total; i > 0; i--) {
         const s = between(0.4, 1.7) * force;
         p.ink(tone(0xc6ab92), 0.5, 0.1);
         p.add('dust', x + rnd(0.14) * k, y + 0.1 * k, z + rnd(0.14) * k, V.x * 0.3 + axis.x * s + rnd(0.6), V.y * 0.2 + axis.y * s * 0.6 + between(0.1, 0.6), V.z * 0.3 + axis.z * s + rnd(0.6));
       }
       break;
+    }
 
     case 'smoke':
       for (let i = n(1); i > 0; i--) {
@@ -63,6 +77,7 @@ export function emitKind(p: Particles, kind: FxKind, pos: THREE.Vector3, o: FxOp
       break;
 
     case 'exhaust':
+      if (!o?.dir) axis.set(0, 0.2, 0);
       for (let i = n(1); i > 0; i--) {
         const s = between(1.2, 2.4);
         p.ink(tone(0xa4a8b4), 0.4, 0.1);
@@ -111,7 +126,7 @@ export function emitKind(p: Particles, kind: FxKind, pos: THREE.Vector3, o: FxOp
     case 'spray': {
       const total = n(3);
       for (let i = total; i > 0; i--) {
-        const s = between(1.4, 4.2) * force;
+        const s = between(1, 3.4) * force;
         const d = cone(0.45);
         p.ink(tone(0xe2e6e8), 0.75, 0.1);
         p.add('droplet', x + rnd(0.06), y + 0.05, z + rnd(0.06), V.x * 0.45 + d.x * s, V.y * 0.3 + d.y * s + 0.8, V.z * 0.45 + d.z * s, between(0.5, 1));
@@ -164,33 +179,40 @@ export function emitKind(p: Particles, kind: FxKind, pos: THREE.Vector3, o: FxOp
 
     case 'boost': {
       const total = n(3);
+      // `dir` may be the nozzle direction or the heading: flames always leave backwards.
+      const ride = carrier ?? V, hold = carrier ? 0.72 : 0.55;
+      if (axis.dot(ride) > 1) axis.negate();
       for (let i = total; i > 0; i--) {
         const s = between(4, 9);
-        p.ink(i % 2 ? 0xffd834 : 0xe6ff5a, 0.9);
-        p.add('flame', x + rnd(0.035) * k, y + rnd(0.035) * k, z + rnd(0.035) * k, V.x * 0.55 + axis.x * s + rnd(0.5), V.y * 0.5 + axis.y * s + rnd(0.5), V.z * 0.55 + axis.z * s + rnd(0.5), between(0.7, 1.3));
+        p.ink(i % 2 ? 0xffc414 : 0xc8f032, 0.8);
+        p.add('flame', x + rnd(0.035) * k, y + rnd(0.035) * k, z + rnd(0.035) * k, ride.x * hold + axis.x * s + rnd(0.5), ride.y * hold + axis.y * s + rnd(0.5), ride.z * hold + axis.z * s + rnd(0.5), between(0.75, 1.3));
       }
       if (Math.random() < total * 0.28) {
-        p.ink(0xdcff9a, 0.9);
-        p.add('fizz', x, y, z, V.x * 0.5 + axis.x * 3 + rnd(1), V.y * 0.5 + rnd(0.7), V.z * 0.5 + axis.z * 3 + rnd(1));
+        p.ink(0xc8ff70, 0.9);
+        p.add('fizz', x, y, z, ride.x * 0.6 + axis.x * 3 + rnd(1), ride.y * 0.6 + rnd(0.7), ride.z * 0.6 + axis.z * 3 + rnd(1));
       }
       if (Math.random() < total * 0.16) {
-        p.ink(0xfff0a0, 0.8);
-        p.add('glint', x, y, z, V.x * 0.5 + axis.x * 4 + rnd(1.4), V.y * 0.5 + rnd(1.2), V.z * 0.5 + axis.z * 4 + rnd(1.4), 0.55);
+        p.ink(0xffe070, 0.8);
+        p.add('glint', x, y, z, ride.x * 0.6 + axis.x * 4 + rnd(1.4), ride.y * 0.6 + rnd(1.2), ride.z * 0.6 + axis.z * 4 + rnd(1.4), 0.55);
       }
       p.lifeScale = 0.2;
-      p.ink(0x7dff3a, 0.3);
-      p.add('halo', x, y, z, V.x, V.y, V.z, 0.34);
+      p.ink(0x5cff28, 0.22);
+      p.add('halo', x, y, z, ride.x, ride.y, ride.z, 0.36);
       break;
     }
 
-    case 'gasleak':
-      for (let i = n(4); i > 0; i--) {
+    case 'gasleak': {
+      const total = n(4);
+      for (let i = total; i > 0; i--) {
         const s = between(6, 11) * force;
         const d = cone(0.13);
+        // A one-off burst hisses for a moment instead of puffing once.
+        p.delay = total > 6 ? i * 0.03 : 0;
         p.ink(tone(0xf2f8ff), between(0.3, 0.6));
         p.add('steam', x, y, z, V.x + d.x * s, V.y + d.y * s, V.z + d.z * s, between(0.8, 1.3));
       }
       break;
+    }
 
     case 'explosion':
       explode(p, x, y, z, k, density);
@@ -323,7 +345,7 @@ function explode(p: Particles, x: number, y: number, z: number, k: number, densi
     p.add('roller', x + Math.cos(a) * 0.6 * k, y + 0.35 * k, z + Math.sin(a) * 0.6 * k, Math.cos(a) * s, between(0.1, 0.8), Math.sin(a) * s);
   }
   for (let i = count(7 * density); i > 0; i--) {
-    p.delay = between(0.12, 0.5);
+    p.delay = between(0.3, 0.7);
     p.ink(0x6a625f, 0.6, 0.15);
     p.add('smoke', x + rnd(0.5) * k, cy + between(0, 0.8) * k, z + rnd(0.5) * k, rnd(0.6), between(2, 4) * force, rnd(0.6), 2.3);
   }

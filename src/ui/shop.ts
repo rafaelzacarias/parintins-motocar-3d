@@ -25,7 +25,8 @@ export class Shop {
 
   show(s: ShopState) {
     const old = this.s;
-    this.s = s;
+    // The game mutates its loadout in place; keep a copy to know what just changed.
+    this.s = { ...s, loadout: { ...s.loadout } };
     if (!this.node) {
       this.tab = 'up';
       this.render();
@@ -64,9 +65,9 @@ export class Shop {
     return a.dataset.a ? `[data-a="${a.dataset.a}"]` : undefined;
   }
 
+  /** Only asks: the game fades out and calls hideShop() itself, or ignores us while it is busy. */
   private leave = () => {
     this.stage.sfx('uiBack');
-    this.hide();
     this.stage.cb.onCloseShop();
   };
 
@@ -117,7 +118,7 @@ export class Shop {
       this.stage.deny(b);
       return;
     }
-    this.stage.sfx(b.dataset.free === '1' ? 'uiSelect' : 'buy');
+    // The game answers with its own purchase sound.
     go();
   }
 
@@ -140,9 +141,10 @@ export class Shop {
       $(b, '.ups').scrollTop = y;
     } else b.replaceChildren(this.tab === 'paint' ? this.paints() : this.horns());
 
-    const broke = s.repairCost > s.money, fine = s.repairCost <= 0;
+    // Short of cash? The game still does a partial repair for whatever is left.
+    const fine = s.repairCost <= 0, short = s.repairCost > s.money, broke = s.money <= 0;
     $(n, '.sp-foot').replaceChildren(el(html`<div class="fx"><div class="cond ${s.health < 0.35 ? 'low' : ''}"><span>${icon('garage')}${t('condition')} <b>${Math.round(s.health * 100)}%</b></span><span class="bar"><i style="transform:scaleX(${s.health})"></i></span></div>
-      <button class="btn sm ${fine ? 'wood' : 'green'}" data-a="repair" ${fine || broke ? html`aria-disabled="true"` : ''}>${icon('garage')}${fine ? t('repairOk') : html`${t('repair')} · ${money(s.repairCost)}`}</button></div>`), el(html`<div class="fx"><button class="btn blue sm" data-a="end" ${s.canEndDay ? '' : html`aria-disabled="true" title="${t('endDayNo')}"`}>${icon('moon')}${t('endDay')}</button><button class="btn" data-a="leave">${icon('arrow')}${t('leave')}</button></div>`));
+      <button class="btn sm ${fine ? 'wood' : 'green'}" data-a="repair" ${fine || broke ? html`aria-disabled="true"` : ''}>${icon('garage')}${fine ? t('repairOk') : html`${t(short ? 'patch' : 'repair')} · ${money(Math.min(s.repairCost, Math.max(0, s.money)))}`}</button></div>`), el(html`<div class="fx"><button class="btn blue sm" data-a="end" ${s.canEndDay ? '' : html`aria-disabled="true" title="${t('endDayNo')}"`}>${icon('moon')}${t('endDay')}</button><button class="btn" data-a="leave">${icon('arrow')}${t('leave')}</button></div>`));
   }
 
   private list(): HTMLElement {
@@ -178,7 +180,7 @@ export class Shop {
     const s = this.s!;
     return el(html`<div class="paints scroll"><p class="sp-note">${t('paintTry')}</p><div class="pgrid">${PAINTS.map((p, i) => {
       const own = s.ownedPaints.includes(p.id) || p.cost === 0, use = s.loadout.paint === p.id;
-      return html`<button data-a="paint" data-id="${p.id}" data-free="${own ? 1 : 0}" ${!own && p.cost > s.money ? html`aria-disabled="true"` : ''} aria-pressed="${String(use)}" style="--a:${p.swatch[0]};--b:${p.swatch[1]};--i:${i}"><span class="sw"></span><b>${tr(p.name)}</b>${this.tag(own, use, p.cost, 'buyPaint')}</button>`;
+      return html`<button data-a="paint" data-id="${p.id}" ${!own && p.cost > s.money ? html`aria-disabled="true"` : ''} aria-pressed="${String(use)}" style="--a:${p.swatch[0]};--b:${p.swatch[1]};--i:${i}"><span class="sw"></span><b>${tr(p.name)}</b>${this.tag(own, use, p.cost, 'buyPaint')}</button>`;
     })}</div></div>`);
   }
 
@@ -187,7 +189,7 @@ export class Shop {
     const ic: Record<HornType, string> = { bibi: 'horn', boi: 'boi', barco: 'boat', toada: 'sound' };
     return el(html`<div class="horns scroll"><p class="sp-note">${t('hornTry')}</p>${HORNS.map((h, i) => {
       const own = s.ownedHorns.includes(h.id) || h.cost === 0, use = s.loadout.horn === h.id;
-      return html`<button data-a="horn" data-id="${h.id}" data-free="${own ? 1 : 0}" ${!own && h.cost > s.money ? html`aria-disabled="true"` : ''} aria-pressed="${String(use)}" style="--i:${i}"><span class="up-ic">${icon(ic[h.id])}</span><b>${tr(h.name)}</b>${this.tag(own, use, h.cost, 'buyHorn')}</button>`;
+      return html`<button data-a="horn" data-id="${h.id}" ${!own && h.cost > s.money ? html`aria-disabled="true"` : ''} aria-pressed="${String(use)}" style="--i:${i}"><span class="up-ic">${icon(ic[h.id])}</span><b>${tr(h.name)}</b>${this.tag(own, use, h.cost, 'buyHorn')}</button>`;
     })}</div>`);
   }
 }

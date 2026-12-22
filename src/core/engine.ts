@@ -41,6 +41,16 @@ class GradeEffect extends Effect {
   }
 }
 
+/** One NaN or infinite pixel would be smeared over the whole screen by the bloom pyramid: stop it here. */
+class SafeEffect extends Effect {
+  constructor() {
+    super('Safe', /* glsl */ `
+      void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor){
+        outputColor = vec4(mix(vec3(0.0), min(inputColor.rgb, vec3(48.0)), greaterThanEqual(inputColor.rgb, vec3(0.0))), 1.0);
+      }`, { blendFunction: BlendFunction.SRC });
+  }
+}
+
 /** Radial speed blur plus a touch of chromatic fringing. Its pass is disabled below cruising speed. */
 class SpeedEffect extends Effect {
   constructor() {
@@ -131,6 +141,7 @@ export class Engine {
       ao.setQualityMode(t.ao);
       this.composer.addPass(ao);
     }
+    this.composer.addPass(new EffectPass(this.camera, new SafeEffect()));
     this.bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: 1.05, luminanceSmoothing: 0.25, intensity: 0.9, radius: 0.72, levels: this.quality === 'low' ? 5 : 7 });
     this.tone = new ToneMappingEffect({ mode: ToneMappingMode.AGX });
     this.composer.addPass(new EffectPass(this.camera, this.bloom, this.tone, this.grade));

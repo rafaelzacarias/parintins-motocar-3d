@@ -173,7 +173,6 @@ export const ICONS: Record<string, Prim[]> = {
     ['c', 'M5.500 21.500c3-1 3.500-5 7-5s4 3.500 7.500 1.500 2.500-6.500 6-8', 2],
   ],
   help: [['a', C(16, 16, 13.500)], ['b', 'M11.900 12.600c.1-2.700 1.900-4.300 4.500-4.300 2.500 0 4.200 1.500 4.200 3.700 0 3.100-4.300 3.300-4.300 6.700', 3], ['b', C(16.300, 23.300, 1.900)]],
-  list: [['a', 'M12.500 6.500h15v4h-15zM12.500 14h15v4h-15zM12.500 21.500h15v4h-15z'], ['c', 'M4.500 6h5v5h-5zM4.500 13.500h5v5h-5zM4.500 21h5v5h-5z']],
   pause: [['a', 'M7.500 5h6v22h-6zM18.500 5h6v22h-6z']],
   play: [['a', 'M8 4.200c0-1.200 1.300-1.900 2.300-1.300l17 11.800c.9.600.9 1.900 0 2.500l-17 11.900c-1 .6-2.300-.1-2.300-1.300z']],
   gear: [['a', gearPath(16, 16, 14.200, 10.800, 8)], ['b', C(16, 16, 5)]],
@@ -196,7 +195,6 @@ export const ICONS: Record<string, Prim[]> = {
   trip: [['a', C(7.500, 24.500, 4)], ['a', 'M24 3c3.300 0 6 2.600 6 5.800 0 4-4.200 7-6 9.700-1.800-2.700-6-5.700-6-9.700C18 5.600 20.700 3 24 3z'], ['b', C(24, 8.900, 2.200)], ['a', 'M12.500 24.500h7M21.500 24.500h.5', 2.600]],
   money: [['c', 'M2.500 7.500h27v17h-27z'], ['#7a4300', C(16, 16, 5), 2], ['#7a4300', 'M6 11.500v1M26 19.500v1', 2]],
   home: [['a', 'M16 3 30 15h-4v13.500H19V20h-6v8.500H6V15H2z']],
-  medal: [['m', 'M9 2.500h5l3.500 8h-5zM23 2.500h-5l-3.500 8h5z'], ['a', C(16, 20, 9.300)], ['b', starPath(16, 20.300, 5.300, 2.400)]],
   combo: [['a', 'M16.500 2c1 5 7.500 7.500 7.500 15.500A8.500 8.500 0 0 1 15.700 30C10.500 30 7 26 7 21c0-4 2-6.500 4-9 .5 2 1.500 3.300 3 4 .5-5-.5-9 2.500-14z'], ['c', 'M16.300 17c2.500 2.500 3.700 4.300 3.700 6.700a4 4 0 0 1-8 0c0-1.700.8-3 2-4 .3.900.8 1.400 1.400 1.600-.1-1.500 0-3 .9-4.300z']],
   air: [['a', 'M2 20.500c9-1.500 14-5 17.500-12.500L16 6.500 27 2l2.500 11.500-3.500-1.700C22 20.500 14 25 3 25z'], ['m', 'M4 29.500h24', 2.200]],
   tow: [['a', 'M2 20.500V16l8-1 9-9 2 2-7 7h3V9h7l5 6v7.500h-2.500'], ['a', `${C(8, 24, 4)}${C(24, 24, 4)}M11 19.500h10v4H11z`], ['b', `${C(8, 24, 1.500)}${C(24, 24, 1.500)}M20.500 11.500h2.700l2.300 3.500h-5z`]],
@@ -275,11 +273,14 @@ export const ICONS: Record<string, Prim[]> = {
 const TONE: Record<string, string> = { a: 'var(--ia,currentColor)', m: 'var(--ia,currentColor)', b: 'var(--ib,#10201a)', c: 'var(--ic,#ffc21c)' };
 const cache = new Map<string, Raw>();
 
+/** Names used by game code for icons drawn under another one. */
+const ALIAS: Record<string, string> = { wrench: 'garage', camera: 'tourist' };
+
 /** Inline SVG. Size comes from CSS (`.ic` is 1em square). */
 export function icon(name: string): Raw {
   let r = cache.get(name);
   if (!r) {
-    const body = (ICONS[name] ?? ICONS.star)
+    const body = (ICONS[ALIAS[name] ?? name] ?? ICONS.star)
       .map(([t, d, w]) => {
         const c = TONE[t] ?? t;
         const o = t === 'm' ? ' opacity=".62"' : '';

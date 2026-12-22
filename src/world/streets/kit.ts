@@ -3,7 +3,7 @@ import type { ColliderSpec, DynPropSpec } from '../../core/contracts';
 import type { Batcher } from '../../gfx/batcher';
 import type { Vector3 } from 'three';
 import { CURB_H, type Layout } from '../layout';
-import { bankZ, orlaZ } from '../terrain';
+import { bankZ, orlaZ, terrainHeight } from '../terrain';
 import { groundY } from './ground';
 import { type ChunkSet, type Rgb, rgb } from './meshbuf';
 import type { LightField } from './lights';
@@ -32,9 +32,13 @@ export const QUAY = 1.2;
 
 export const onPromenade = (x: number, z: number) => Math.abs(x) < 460 && z < orlaZ(x) - 5.4 && z > bankZ(x) - QUAY;
 
+/** Pavement height of the promenade. It runs level to the edge of the quay while the bank below falls away. */
+export const quayY = (x: number, z: number) => terrainHeight(x, Math.max(z, bankZ(x) + 0.05)) + CURB_H;
+
 /** Height of the walking surface: sidewalk, promenade or road. */
 export function standY(layout: Layout, x: number, z: number): number {
-  return groundY(x, z) + (layout.blockAt(x, z) || (onPromenade(x, z) && !(Math.abs(x + 170) < 6.2 && z > -9)) ? CURB_H : 0);
+  if (onPromenade(x, z) && !(Math.abs(x + 170) < 6.2 && z > -8)) return quayY(x, z);
+  return groundY(x, z) + (layout.blockAt(x, z) ? CURB_H : 0);
 }
 
 /**

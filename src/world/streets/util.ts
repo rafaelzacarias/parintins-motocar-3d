@@ -80,12 +80,12 @@ export function hull(points: P2[]): P2[] {
 /** Largest half width among the streets that meet `edge` at a node: where its own ribbon stops being its own. */
 export function junctionInset(layout: Layout, edge: RoadEdge, node: RoadNode, filter: (e: RoadEdge) => boolean = () => true): number {
   let w = 0;
-  for (const id of node.edges) if (id !== edge.id && filter(layout.edges[id]) && !sameLine(layout, edge, layout.edges[id], node)) w = Math.max(w, layout.edges[id].width / 2);
+  for (const id of node.edges) if (id !== edge.id && filter(layout.edges[id]) && !sameLine(edge, layout.edges[id], node)) w = Math.max(w, layout.edges[id].width / 2);
   return w;
 }
 
 /** True when two edges continue each other through a node instead of crossing. */
-export function sameLine(layout: Layout, a: RoadEdge, b: RoadEdge, n: RoadNode): boolean {
+export function sameLine(a: RoadEdge, b: RoadEdge, n: RoadNode): boolean {
   const dir = (e: RoadEdge) => {
     const p = e.a === n.id ? e.pts : [...e.pts].reverse();
     const l = Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1]) || 1;
@@ -95,10 +95,44 @@ export function sameLine(layout: Layout, a: RoadEdge, b: RoadEdge, n: RoadNode):
   return p[0] * q[0] + p[1] * q[1] < -0.85;
 }
 
-/** Another carriageway covers this point. */
+const neighbours = new WeakMap<RoadEdge, RoadEdge[]>();
+
+/** Streets that can overlap `e`: everything meeting it at a node, looking through very short links. */
+function around(layout: Layout, e: RoadEdge): RoadEdge[] {
+  let list = neighbours.get(e);
+  if (!list) {
+    const set = new Set<RoadEdge>();
+    const visit = (n: number, depth: number) => {
+      for (const id of layout.nodes[n].edges) {
+        const o = layout.edges[id];
+        if (o === e || o.surface === 'wood' || set.has(o)) continue;
+        set.add(o);
+        if (o.length < 24 && depth < 2) visit(o.a === n ? o.b : o.a, depth + 1);
+      }
+    };
+    visit(e.a, 0);
+    visit(e.b, 0);
+    neighbours.set(e, (list = [...set]));
+  }
+  return list;
+}
+
+function polyDistance(pts: readonly P2[], x: number, z: number): number {
+  let best = Infinity;
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, az] = pts[i - 1];
+    const dx = pts[i][0] - ax, dz = pts[i][1] - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+    best = Math.min(best, (x - ax - dx * t) ** 2 + (z - az - dz * t) ** 2);
+  }
+  return Math.sqrt(best);
+}
+
+/** A carriageway covers this point; pass the id of the street it belongs to (or -1) to ignore that one. */
 export function roadUnder(layout: Layout, p: P2, except: number, pad = 0.6): boolean {
-  const hit = layout.nearestEdge(p[0], p[1], (e) => e.id !== except && e.surface !== 'wood');
-  return hit.edge >= 0 && hit.d < layout.edges[hit.edge].width / 2 + pad;
+  if (except >= 0) return around(layout, layout.edges[except]).some((o) => polyDistance(o.pts, p[0], p[1]) < o.width / 2 + pad);
+  const hit = layout.nearestEdge(p[0], p[1]);
+  return hit.edge >= 0 && layout.edges[hit.edge].surface !== 'wood' && hit.d < layout.edges[hit.edge].width / 2 + pad;
 }
 
 /** Disc occupancy so street furniture, posts and props never overlap. */

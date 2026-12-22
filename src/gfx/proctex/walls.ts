@@ -86,11 +86,12 @@ void surf(vec2 t, inout S s) {
 }`,
 };
 
+/** 20 x 20 blocks, so shuffled courses do not repeat the same mortar smears within one wall. */
 export const brick: Recipe = {
-  size: [2, 2], px: 512, bump: 1, ao: 1,
+  size: [4, 4], px: 1024, bump: 1, ao: 1,
   glsl: BRICK + /* glsl */ `
 void surf(vec2 t, inout S s) {
-  bricks(t, vec2(10), s);
+  bricks(t, vec2(20), s);
 }`,
 };
 

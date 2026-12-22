@@ -22,6 +22,8 @@ export interface PrimOpts {
 const tmpC = new THREE.Color();
 const v = new THREE.Vector3();
 const nm = new THREE.Matrix3();
+/** sRGB hex to linear 16-bit channels. */
+const linear = new Map<number, [number, number, number]>();
 
 class Bucket {
   nv = 0;
@@ -102,21 +104,33 @@ export class Batcher {
 
   private updateChunk() {
     const e = this.m.elements;
-    this.chunkKey = this.chunk > 0 ? `${Math.floor(e[12] / this.chunk)},${Math.floor(e[14] / this.chunk)}` : '0,0';
+    const k = this.chunk > 0 ? `${Math.floor(e[12] / this.chunk)},${Math.floor(e[14] / this.chunk)}` : '0,0';
+    if (k === this.chunkKey) return;
+    this.chunkKey = k;
+    this.recent.clear();
   }
 
   private bucket(name: MatName): Bucket {
+    let b = this.recent.get(name);
+    if (b) return b;
     const k = `${this.chunkKey}|${name}`;
-    let b = this.buckets.get(k);
+    b = this.buckets.get(k);
     if (!b) this.buckets.set(k, (b = new Bucket()));
+    this.recent.set(name, b);
     return b;
   }
+  /** Buckets of the current chunk by material, so the hot path never builds string keys. */
+  private recent = new Map<MatName, Bucket>();
 
   private tint(hex = 0xffffff) {
-    tmpC.set(hex);
-    this.r = tmpC.r * 65535;
-    this.g = tmpC.g * 65535;
-    this.b = tmpC.b * 65535;
+    let c = linear.get(hex);
+    if (!c) {
+      tmpC.set(hex);
+      linear.set(hex, (c = [tmpC.r * 65535, tmpC.g * 65535, tmpC.b * 65535]));
+    }
+    this.r = c[0];
+    this.g = c[1];
+    this.b = c[2];
   }
 
   private vert(b: Bucket, x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, w: number) {
@@ -151,7 +165,11 @@ export class Batcher {
     nm.getNormalMatrix(this.m);
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
     const wx = d[0] - a[0], wy = d[1] - a[1], wz = d[2] - a[2];
-    const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+    // Normal from the diagonals: stays valid when one edge has collapsed to a point.
+    const px = c[0] - a[0], py = c[1] - a[1], pz = c[2] - a[2];
+    const qx = d[0] - b[0], qy = d[1] - b[1], qz = d[2] - b[2];
+    const nx = py * qz - pz * qy, ny = pz * qx - px * qz, nz = px * qy - py * qx;
+    if (nx * nx + ny * ny + nz * nz < 1e-14) return this;
     const s = o.uvScale ?? 1;
     const [ou, ov] = o.uvOffset ?? [0, 0];
     const [u0, v0, u1, v1] = o.uv ?? [ou, ov, ou + Math.hypot(ux, uy, uz) * s, ov + Math.hypot(wx, wy, wz) * s];
@@ -173,6 +191,7 @@ export class Batcher {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
     const wx = c[0] - a[0], wy = c[1] - a[1], wz = c[2] - a[2];
     const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+    if (nx * nx + ny * ny + nz * nz < 1e-14) return this;
     const lu = Math.hypot(ux, uy, uz) || 1;
     const proj = (ux * wx + uy * wy + uz * wz) / lu;
     const h = Math.sqrt(Math.max(0, wx * wx + wy * wy + wz * wz - proj * proj));
@@ -435,6 +454,7 @@ export class Batcher {
       group.add(mesh);
     }
     this.buckets.clear();
+    this.recent.clear();
     return group;
   }
 }

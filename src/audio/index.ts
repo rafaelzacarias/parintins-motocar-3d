@@ -24,13 +24,12 @@ const MAX_AHEAD = 2.5;
 
 const sfxIds = (names: SfxName[]) => names.flatMap((n) => Array.from({ length: SFX[n].n }, (_, v) => `sfx:${n}:${v}`));
 
-/** Baking order: what the title screen needs, then the road, then everything else. */
+/** Baking order: what the title screen needs, then the road, then everything else. The other tunes follow later. */
 export function bakeOrder(): string[] {
   const first: SfxName[] = ['uiMove', 'uiSelect', 'uiBack', 'uiDeny', 'cash', 'buy'];
   const ids = [
     ...sfxIds(first), 'verb:hall', ...tuneOf('menu').ids, 'horn:bibi', ...Object.keys(LOOPS), ...sfxIds((Object.keys(SFX) as SfxName[]).filter((n) => !first.includes(n))),
     'horn:boi', 'horn:toada', ...Array.from({ length: BIRDS }, (_, i) => `bird:${i}`), 'macaw:0', 'macaw:1', 'frog:0', 'frog:1', 'frog:2',
-    ...tuneOf('city').ids, ...tuneOf('garage').ids, ...tuneOf('race').ids, ...tuneOf('festival').ids,
   ];
   return [...new Set(ids)];
 }
@@ -91,6 +90,14 @@ class GameAudio implements AudioSystem {
     this.make = make;
     this.bank = new Bank();
     this.bank.request(bakeOrder());
+    // Writing out a tune takes a few milliseconds of main thread, so they go one at a time.
+    const later = ['city', 'garage', 'race', 'festival'] as const;
+    const prepare = (i: number) => {
+      if (i >= later.length) return;
+      this.bank.request(tuneOf(later[i]).ids);
+      setTimeout(() => prepare(i + 1), 250);
+    };
+    setTimeout(() => prepare(0), 250);
   }
 
   async unlock() {

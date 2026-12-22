@@ -6,7 +6,8 @@ import { Batcher } from '../../gfx/batcher';
 import type { Block, Layout } from '../layout';
 import { createSignMaterial } from './art';
 import { archHouse, eaveHouse, gatedHouse, modernHouse, rawHouse, rowHouse, timberHouse } from './houses';
-import { CHUNK, Kit } from './kit';
+import { segGround } from './fronts';
+import { bx, CHUNK, Kit } from './kit';
 import { shedShop, shop } from './shops';
 import { planBlock, type Site } from './site';
 import { balconyHouse, galleryHouse, shopHouse, SignDeck, stairHouse, terraceHouse } from './sobrados';
@@ -39,6 +40,15 @@ const SHOPS: Option[] = [
   ['shopHouse', shopHouse, (_s, b) => (b.kind === 'commerce' ? 0.8 : 0.2)],
 ];
 
+/** Threshold slab under a chamfered corner, where the rounded pavement would leave a sliver of yard. */
+function cornerStep(k: Kit, s: Site) {
+  const g = s.segs[1], e = g.len / 2 - 0.12;
+  k.onSeg(g);
+  const y = Math.max(segGround(s, g, -e, 0.3), segGround(s, g, 0, 0.3), segGround(s, g, e, 0.3));
+  bx(k.base, 'concrete', -e, e, y - 0.4, y + 0.035, -0.02, 0.66, 0xd8d2c4, 'flrt');
+  k.pop();
+}
+
 /** Weighted pick that never repeats the previous neighbour's archetype. */
 function choose(list: Option[], s: Site, b: Block, last: string[]): Option {
   const outskirts = s.dirt || Math.abs(s.x) > 340;
@@ -48,7 +58,7 @@ function choose(list: Option[], s: Site, b: Block, last: string[]): Option {
   return list[0];
 }
 
-const DETAIL_RADIUS: Record<Quality, number> = { low: 60, medium: 85, high: 115, ultra: 170 };
+const DETAIL_RADIUS: Record<Quality, number> = { low: 45, medium: 70, high: 95, ultra: 150 };
 
 export function createBuildings(layout: Layout, quality: Quality): WorldModule {
   const k = new Kit(), ground = new Batcher(CHUNK * 2), deck = new SignDeck(new Rng(layout.seed + 99));
@@ -61,6 +71,7 @@ export function createBuildings(layout: Layout, quality: Quality): WorldModule {
     const last: string[] = [];
     for (const s of plan.sites) {
       k.at(s.x, s.y, s.z, s.heading);
+      if (s.corner) cornerStep(k, s);
       if (s.lot.kind === 'vacant') { vacantLot(k, s); last.unshift('vacant'); continue; }
       const o = choose(s.lot.kind === 'house' ? HOUSES : s.lot.kind === 'sobrado' ? SOBRADOS : SHOPS, s, block, last);
       o[1](k, s, deck);
@@ -76,8 +87,8 @@ export function createBuildings(layout: Layout, quality: Quality): WorldModule {
     for (const m of g.children) (m as THREE.Mesh).material = paint;
     return g;
   };
-  const base = k.base.build({ cast: (m) => m !== 'windowDark' });
-  const det = k.det.build({ cast: (m) => m === 'woodPainted' || m === 'fabric' || m === 'plastic' });
+  const base = k.base.build({ cast: (m) => m !== 'windowDark' && m !== 'tileWall' });
+  const det = k.det.build({ cast: (m) => m === 'fabric' });
   const mural = atlas(k.mural);
   group.add(ground.build({ cast: false }), base, atlas(k.board), det, mural);
 

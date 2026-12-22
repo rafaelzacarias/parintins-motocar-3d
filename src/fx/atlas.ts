@@ -23,6 +23,8 @@ interface Texel {
 }
 type Painter = (x: number, y: number, o: Texel) => void;
 
+/** Math.hypot is an order of magnitude slower, and this runs a few million times. */
+const norm = (x: number, y: number) => Math.sqrt(x * x + y * y);
 const SDF_RANGE = 0.25;
 const sdf = (d: number) => clamp(0.5 - d / (2 * SDF_RANGE));
 
@@ -75,7 +77,7 @@ function sdPolygon(x: number, y: number, p: number[]): number {
 
 function sdHeart(x: number, y: number): number {
   x = Math.abs(x);
-  if (x + y > 1) return Math.hypot(x - 0.25, y - 0.75) - Math.SQRT2 / 4;
+  if (x + y > 1) return norm(x - 0.25, y - 0.75) - Math.SQRT2 / 4;
   const m = 0.5 * Math.max(x + y, 0);
   return Math.sqrt(Math.min(x * x + (y - 1) ** 2, (x - m) ** 2 + (y - m) ** 2)) * Math.sign(x - y);
 }
@@ -100,24 +102,28 @@ const bevel = (inside: number, w: number) => {
 
 function puff(seed: number): Painter {
   const rng = new Rng(seed);
-  const blobs: number[][] = [];
-  for (let i = 0; i < 20; i++) {
+  const COUNT = 18;
+  const blobs = new Float64Array(COUNT * 4);
+  for (let i = 0; i < COUNT; i++) {
     const a = rng.next() * TAU;
     const d = 0.62 * Math.sqrt(rng.next());
-    blobs.push([Math.cos(a) * d, Math.sin(a) * d, rng.range(0, 0.25) * (1 - d), rng.range(0.3, 0.5) * (1.12 - d * 0.5)]);
+    blobs.set([Math.cos(a) * d, Math.sin(a) * d, rng.range(0, 0.25) * (1 - d), rng.range(0.3, 0.5) * (1.12 - d * 0.5)], i * 4);
   }
   return (x, y, o) => {
-    const wx = x + (fbm(x * 2.6 + 7, y * 2.6, seed, 3) - 0.5) * 0.3;
-    const wy = y + (fbm(x * 2.6, y * 2.6 + 9, seed + 5, 3) - 0.5) * 0.3;
+    const r = norm(x, y);
+    o.h = o.r = o.a = 0;
+    if (r > 0.99) return;
+    const wx = x + (fbm(x * 2.6 + 7, y * 2.6, seed, 2) - 0.5) * 0.3;
+    const wy = y + (fbm(x * 2.6, y * 2.6 + 9, seed + 5, 2) - 0.5) * 0.3;
     let field = 0, h = 0;
-    for (const [cx, cy, cz, r] of blobs) {
-      const q = 1 - ((wx - cx) ** 2 + (wy - cy) ** 2) / (r * r);
+    for (let i = 0; i < blobs.length; i += 4) {
+      const dx = wx - blobs[i], dy = wy - blobs[i + 1], br = blobs[i + 3];
+      const q = 1 - (dx * dx + dy * dy) / (br * br);
       if (q <= 0) continue;
       field += q * q;
-      h = -smin(-h, -(cz + r * q ** 0.7), 0.14);
+      h = -smin(-h, -(blobs[i + 2] + br * q ** 0.7), 0.14);
     }
     const n = fbm(x * 4.2 + 3, y * 4.2, seed + 9, 4);
-    const r = Math.hypot(x, y);
     const rim = 1 - smoothstep(0.6, 0.99, r);
     const body = 0.6 * (1 - smoothstep(0.15, 0.95, r)) + 0.2 * Math.min(field, 2);
     o.h = h + n * 0.12;
@@ -143,7 +149,7 @@ const streak: Painter = (x, y, o) => {
 };
 
 const flare: Painter = (x, y, o) => {
-  const ax = Math.abs(x), ay = Math.abs(y), r = Math.hypot(x, y);
+  const ax = Math.abs(x), ay = Math.abs(y), r = norm(x, y);
   const ray = (along: number, across: number, len: number) => (0.04 / (across + 0.04)) ** 1.35 * Math.max(0, 1 - along / len) ** 1.7;
   const dx = Math.abs(x + y) * Math.SQRT1_2, dy = Math.abs(x - y) * Math.SQRT1_2;
   const v = ray(ax, ay, 0.98) + ray(ay, ax, 0.98) + 0.45 * (ray(dx, dy, 0.5) + ray(dy, dx, 0.5)) + 0.8 * Math.exp(-r * r * 38);
@@ -162,7 +168,7 @@ const flame: Painter = (x, y, o) => {
 };
 
 const ring: Painter = (x, y, o) => {
-  const r = Math.hypot(x, y);
+  const r = norm(x, y);
   const n = fbm(x * 4 + 20, y * 4, 31, 3);
   o.h = Math.sin(clamp((r - 0.6) / 0.35) * Math.PI) * 0.12;
   o.a = smoothstep(0.3, 0.82, r) ** 2 * (1 - smoothstep(0.86, 0.985, r)) * (0.55 + 0.75 * n);
@@ -182,7 +188,7 @@ const boom: Painter = (() => {
 })();
 
 const drop: Painter = (x, y, o) => {
-  const r = Math.hypot(x, y) / 0.84;
+  const r = norm(x, y) / 0.84;
   o.h = Math.sqrt(Math.max(0, 1 - r * r)) * 0.84;
   o.a = sdf((r - 1) * 0.84);
   o.r = 1 - 0.5 * r * r;
@@ -199,7 +205,7 @@ const crown: Painter = (x, y, o) => {
   const tall = 0.52 + 0.34 * lattice(cell, 2, 9);
   const finger = Math.exp(-((across / 0.27) ** 2));
   const top = 0.34 + (tall - 0.34) * finger;
-  const bead = 1 - smoothstep(0.7, 1, Math.hypot(across * 1.5 * Math.cos(phi) * w * 0.9, v - tall) / 0.058);
+  const bead = 1 - smoothstep(0.7, 1, norm(across * 1.5 * Math.cos(phi) * w * 0.9, v - tall) / 0.058);
   const sheet = smoothstep(0, 0.06, top - v) * smoothstep(0, 0.12, 1 - Math.abs(u)) * smoothstep(0, 0.08, v);
   const lip = Math.exp(-(((top - v) / 0.07) ** 2));
   const n = vnoise(phi * 10, v * 2.4, 12);
@@ -209,7 +215,7 @@ const crown: Painter = (x, y, o) => {
 };
 
 const bubble: Painter = (x, y, o) => {
-  const r = Math.hypot(x, y);
+  const r = norm(x, y);
   const shine = Math.exp(-((x + 0.34) ** 2 + (y - 0.36) ** 2) * 34);
   o.h = Math.sqrt(Math.max(0, 1 - r * r)) * 0.8;
   o.a = clamp(Math.exp(-(((r - 0.8) / 0.075) ** 2)) + (r < 0.8 ? 0.14 : 0) + shine);
@@ -224,11 +230,12 @@ const splat: Painter = (() => {
     return [Math.cos(a), Math.sin(a), d, rng.range(0.08, 0.15) * (1.3 - d * 0.5)];
   });
   return (x: number, y: number, o: Texel) => {
-    let d = Math.hypot(x, y) - 0.4;
-    for (const [cx, cy, len, r] of arms) {
+    let d = norm(x, y) - 0.4;
+    for (let i = 0; i < arms.length; i++) {
+      const cx = arms[i][0], cy = arms[i][1], len = arms[i][2], r = arms[i][3];
       const t = clamp(x * cx + y * cy, 0, len);
-      const neck = Math.hypot(x - cx * t, y - cy * t) - lerp(0.15, r * 0.6, t / len);
-      const bead = Math.hypot(x - cx * len, y - cy * len) - r;
+      const neck = norm(x - cx * t, y - cy * t) - lerp(0.15, r * 0.6, t / len);
+      const bead = norm(x - cx * len, y - cy * len) - r;
       d = smin(d, Math.min(neck, bead), 0.07);
     }
     o.h = bevel(-d, 0.16) + fbm(x * 5, y * 5, 14, 2) * 0.03;
@@ -238,7 +245,7 @@ const splat: Painter = (() => {
 })();
 
 const clod: Painter = (x, y, o) => {
-  const a = Math.atan2(y, x), r = Math.hypot(x, y);
+  const a = Math.atan2(y, x), r = norm(x, y);
   const edge = 0.7 + 0.2 * (vnoise(Math.cos(a) * 2.2 + 5, Math.sin(a) * 2.2 + 5, 41) - 0.35);
   const n = fbm(x * 4 + 8, y * 4, 42, 4);
   o.h = Math.sqrt(Math.max(0, 1 - (r / edge) ** 2)) * 0.62 + n * 0.3;
@@ -268,11 +275,9 @@ const feather: Painter = (x, y, o) => {
   const u = clamp((y + 0.62) / 1.56);
   let w = (cx < 0 ? 0.33 : 0.44) * smoothstep(0, 0.22, u) * Math.sqrt(Math.max(0, 1 - Math.max(0, (u - 0.35) / 0.65) ** 3.2));
   // Barbs part here and there along the vane.
-  for (const [s, side] of [[0.36, 1], [0.52, -1], [0.68, 1]]) {
-    if (Math.sign(cx) !== side) continue;
-    const slit = Math.abs(u - ax * 0.42 - s);
-    w -= 0.17 * (1 - smoothstep(0, 0.035, slit));
-  }
+  const lean = u - ax * 0.42;
+  if (cx > 0) w -= 0.17 * (2 - smoothstep(0, 0.035, Math.abs(lean - 0.36)) - smoothstep(0, 0.035, Math.abs(lean - 0.68)));
+  else w -= 0.17 * (1 - smoothstep(0, 0.035, Math.abs(lean - 0.52)));
   const barb = 0.5 + 0.5 * Math.sin((y - ax * 0.85) * 74);
   const vane = u > 0.01 ? ax - w : 1;
   const quill = Math.max(ax - lerp(0.03, 0.014, u), -0.97 - y, y - 0.86);
@@ -300,12 +305,12 @@ const star: Painter = (() => {
 })();
 
 const coin: Painter = (x, y, o) => {
-  const r = Math.hypot(x, y);
+  const r = norm(x, y);
   const hx = Math.abs(x);
   // Embossed ox head: tapered face, ears and a crescent of horns.
-  const face = Math.hypot(hx * (1.25 + (0.12 - y) * 0.55), (y + 0.16) * 0.78) - 0.27;
-  const ears = Math.hypot((hx - 0.34) * 0.75, (y - 0.06) * 1.7) - 0.11;
-  const horns = Math.max(Math.abs(Math.hypot(x, y - 0.42) - 0.33) - 0.075 * (1.15 - clamp((y - 0.1) / 0.5)), y - 0.56);
+  const face = norm(hx * (1.25 + (0.12 - y) * 0.55), (y + 0.16) * 0.78) - 0.27;
+  const ears = norm((hx - 0.34) * 0.75, (y - 0.06) * 1.7) - 0.11;
+  const horns = Math.max(Math.abs(norm(x, y - 0.42) - 0.33) - 0.075 * (1.15 - clamp((y - 0.1) / 0.5)), y - 0.56);
   const head = smin(smin(face, ears, 0.05), horns, 0.05);
   const relief = smoothstep(0.03, -0.05, head);
   const rim = smoothstep(0.74, 0.79, r) * (1 - smoothstep(0.93, 1, r));
@@ -327,13 +332,14 @@ const ice: Painter = (() => {
   return (x: number, y: number, o: Texel) => {
     const d = sdPolygon(x, y, poly);
     let h = 0.3, facet = 0;
-    planes.forEach(([nx, ny, slope, off], k) => {
-      const z = 0.3 + (off - (x * nx + y * ny)) * slope - 0.18;
+    for (let k = 0; k < planes.length; k++) {
+      const p = planes[k];
+      const z = 0.12 + (p[3] - (x * p[0] + y * p[1])) * p[2];
       if (z < h) {
         h = z;
         facet = k + 1;
       }
-    });
+    }
     o.h = h;
     o.a = sdf(d);
     o.r = clamp(0.45 + 0.5 * lattice(facet, 3, 5) + 0.35 * smoothstep(0.08, 0, -d));
@@ -362,7 +368,7 @@ const paper: Painter[] = [
   },
   (x, y, o) => {
     o.h = -(x + y) * (x + y) * 0.2;
-    o.a = sdf(Math.hypot(x, y) - 0.72);
+    o.a = sdf(norm(x, y) - 0.72);
     o.r = 1;
   },
   (x, y, o) => {
@@ -374,8 +380,9 @@ const paper: Painter[] = [
   },
 ];
 
-const PAINTERS: [painter: Painter, relief: number, blur?: number][] = [
-  [puff(101), 1.15, 4], [puff(202), 1.15, 4], [puff(303), 1.15, 4], [puff(404), 1.15, 4],
+/** One entry per layer: a painter with its relief strength, or the index of a layer to mirror (sprites roll, nobody notices). */
+const LAYERS: ([painter: Painter, relief: number, blur?: number] | number)[] = [
+  [puff(101), 1.15, 4], [puff(404), 1.15, 4], 0, 1,
   [glow, 0], [streak, 0], [flare, 0], [flame, 0], [ring, 1], [boom, 0], [drop, 1], [crown, 0.9], [bubble, 0.8], [splat, 1], [clod, 1],
   [leaf(0.3, 0.12, 0), 1], [leaf(0.5, -0.06, 0.05), 1], [feather, 1], [heart, 1], [star, 1.1], [coin, 2.2], [ice, 1],
   [chip([-0.16, -0.94, 0.1, -0.8, 0.24, -0.9, 0.3, 0.62, 0.12, 0.94, 0.02, 0.6, -0.12, 0.8, -0.26, 0.4], false), 1],
@@ -383,13 +390,29 @@ const PAINTERS: [painter: Painter, relief: number, blur?: number][] = [
   [paper[0], 1], [paper[1], 1], [paper[2], 1],
 ];
 
-/** Box blur, one axis per call: billows need rounder normals than the noise that shapes them. */
-function blurAxis(src: Float32Array, dst: Float32Array, size: number, radius: number, stepX: number, stepY: number) {
-  for (let j = 0, i = 0; j < size; j++) {
-    for (let k = 0; k < size; k++, i++) {
-      let sum = 0;
-      for (let q = -radius; q <= radius; q++) sum += src[clamp(j + q * stepY, 0, size - 1) * size + clamp(k + q * stepX, 0, size - 1)];
-      dst[i] = sum / (2 * radius + 1);
+/** Box blur along one axis with a running sum: billows need rounder normals than the noise that shapes them. */
+function blurAxis(src: Float32Array, dst: Float32Array, size: number, radius: number, step: number, line: number) {
+  const k = 1 / (2 * radius + 1);
+  for (let j = 0; j < size; j++) {
+    const at = j * line;
+    let sum = src[at] * (radius + 1);
+    for (let q = 1; q <= radius; q++) sum += src[at + q * step];
+    for (let i = 0; i < size; i++) {
+      dst[at + i * step] = sum * k;
+      sum += src[at + Math.min(size - 1, i + radius + 1) * step] - src[at + Math.max(0, i - radius) * step];
+    }
+  }
+}
+
+function mirrorLayer(out: Uint8Array, size: number, from: number, to: number) {
+  const src = from * size * size * 4, dst = to * size * size * 4;
+  for (let j = 0; j < size; j++) {
+    for (let k = 0; k < size; k++) {
+      const a = src + (j * size + size - 1 - k) * 4, b = dst + (j * size + k) * 4;
+      out[b] = 255 - out[a];
+      out[b + 1] = out[a + 1];
+      out[b + 2] = out[a + 2];
+      out[b + 3] = out[a + 3];
     }
   }
 }
@@ -401,21 +424,26 @@ export function paintAtlas(size: number): Uint8Array<ArrayBuffer> {
   const scratch = new Float32Array(size * size);
   const o: Texel = { h: 0, r: 0, a: 0 };
   const texel = 2 / size;
-  PAINTERS.forEach(([paint, relief, blur], layer) => {
+  LAYERS.forEach((entry, layer) => {
     const base = layer * size * size * 4;
+    if (typeof entry === 'number') {
+      mirrorLayer(out, size, entry, layer);
+      return;
+    }
+    const [paint, relief, blur] = entry;
     for (let j = 0, i = 0; j < size; j++) {
       for (let k = 0; k < size; k++, i++) {
         paint((k + 0.5) * texel - 1, (j + 0.5) * texel - 1, o);
         height[i] = o.h;
-        out[base + i * 4 + 2] = Math.round(clamp(o.r) * 255);
-        out[base + i * 4 + 3] = Math.round(clamp(o.a) * 255);
+        out[base + i * 4 + 2] = (clamp(o.r) * 255 + 0.5) | 0;
+        out[base + i * 4 + 3] = (clamp(o.a) * 255 + 0.5) | 0;
       }
     }
     if (blur) {
       const radius = Math.max(1, Math.round((blur * size) / 128));
       for (let pass = 0; pass < 2; pass++) {
-        blurAxis(height, scratch, size, radius, 1, 0);
-        blurAxis(scratch, height, size, radius, 0, 1);
+        blurAxis(height, scratch, size, radius, 1, size);
+        blurAxis(scratch, height, size, radius, size, 1);
       }
     }
     for (let j = 0, i = 0; j < size; j++) {
@@ -423,9 +451,9 @@ export function paintAtlas(size: number): Uint8Array<ArrayBuffer> {
         const l = height[k > 0 ? i - 1 : i], r = height[k < size - 1 ? i + 1 : i];
         const d = height[j > 0 ? i - size : i], u = height[j < size - 1 ? i + size : i];
         const nx = ((l - r) / (2 * texel)) * relief, ny = ((d - u) / (2 * texel)) * relief;
-        const inv = 1 / Math.hypot(nx, ny, 1);
-        out[base + i * 4] = Math.round((nx * inv * 0.5 + 0.5) * 255);
-        out[base + i * 4 + 1] = Math.round((ny * inv * 0.5 + 0.5) * 255);
+        const inv = 1 / Math.sqrt(nx * nx + ny * ny + 1);
+        out[base + i * 4] = ((nx * inv * 0.5 + 0.5) * 255 + 0.5) | 0;
+        out[base + i * 4 + 1] = ((ny * inv * 0.5 + 0.5) * 255 + 0.5) | 0;
       }
     }
   });

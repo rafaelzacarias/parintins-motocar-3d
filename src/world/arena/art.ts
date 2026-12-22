@@ -427,6 +427,8 @@ function drawAtlas(g: G2) {
   {
     const [x, y, w, h] = R.seal;
     const cx = x + w / 2, cy = y + h / 2;
+    g.fillStyle = '#5a1408';
+    g.fillRect(x, y, w, h);
     for (const [r, c] of [[0.49, GOLD], [0.45, '#123c22'], [0.36, CREAM]] as [number, string][]) {
       g.fillStyle = c;
       g.beginPath();

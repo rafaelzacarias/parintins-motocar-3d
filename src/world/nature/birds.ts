@@ -206,20 +206,18 @@ export class Birds {
     return out;
   }
 
-  scare(pos: THREE.Vector3, radius = 46) {
-    let any = false;
+  /** A bang flushes everything within `radius`; `loud` also sends parakeets bursting out of the nearest crowns. */
+  scare(pos: THREE.Vector3, radius = 46, loud = true) {
     for (const c of this.colonies) for (const b of c.birds) {
       if (!Number.isNaN(b.t)) continue;
       const d = Math.hypot(b.x - pos.x, b.z - pos.z);
       if (d > radius) continue;
-      any = true;
       b.t = -d * 0.018 - Math.random() * 0.25;
       b.dur = 13 + Math.random() * 7;
       b.out = Math.atan2(b.x - pos.x, b.z - pos.z) + (Math.random() - 0.5) * 0.9;
       b.turn = Math.random() < 0.5 ? -1 : 1;
     }
-    // Parakeets burst out of the nearest crowns.
-    if (this.burst.t < 0 && (any || Math.random() < 0.75)) {
+    if (loud && this.burst.t < 0) {
       const u = this.burst, a = Math.random() * TAU;
       u.t = 0;
       u.x = pos.x + Math.cos(a) * 9;
@@ -297,7 +295,7 @@ export class Birds {
         if (Number.isNaN(b.t)) {
           c.fly.hide(i);
           const near = Math.abs(b.x - p.x) + Math.abs(b.z - p.z);
-          if (near < (fast ? 17 : 5) && ctx.time > 1) this.scare(this.wary.copy(p), 13);
+          if (near < (fast ? 17 : 5) && ctx.time > 1) this.scare(this.wary.copy(p), 13, false);
           // Slow glances and pecks.
           const glance = Math.sin(ctx.time * 0.35 + b.seed) * 0.5;
           const peck = Math.max(0, Math.sin(ctx.time * 0.8 + b.seed * 3) - 0.82) * 3.4;
@@ -315,7 +313,6 @@ export class Birds {
           return;
         }
         // One wide loop that starts and ends at the perch.
-        const w = b.out + b.turn * (k * TAU * 0.96);
         const R = 26 + (b.seed % 12);
         const cx = b.x + Math.sin(b.out + b.turn * 1.45) * R, cz = b.z + Math.cos(b.out + b.turn * 1.45) * R;
         const a0 = b.out + b.turn * 1.45 + Math.PI;
@@ -326,7 +323,7 @@ export class Birds {
         const head = Math.atan2(Math.cos(a) * b.turn, -Math.sin(a) * b.turn);
         const work = 0.35 + 0.65 * smoothstep(0.55, 0.05, k) + 0.5 * smoothstep(0.86, 1, k);
         const beat = Math.sin(ctx.time * 9.5 + b.seed);
-        c.fly.place(i, x, y, z, head, b.scale, 0.35 * smoothstep(0.3, 0.02, k) - 0.12 * smoothstep(0.6, 0.9, k) + 0.3 * smoothstep(0.95, 1, k), -b.turn * 0.25 + (w - w));
+        c.fly.place(i, x, y, z, head, b.scale, 0.35 * smoothstep(0.3, 0.02, k) - 0.12 * smoothstep(0.6, 0.9, k) + 0.3 * smoothstep(0.95, 1, k), -b.turn * 0.25);
         c.fly.pose(i, 0.06 + beat * 0.3 * work, Math.sin(ctx.time * 9.5 + b.seed - 0.9) * 0.14 * work, 0, 0);
       });
     }

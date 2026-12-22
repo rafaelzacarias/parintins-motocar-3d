@@ -25,7 +25,7 @@ export type SignKey =
   | 'rainha' | 'comandante' | 'estrela' | 'boiuna' | 'andira' | 'tracaja'
   | 'embarque' | 'bilhetes' | 'redes' | 'horarios' | 'bemvindo' | 'heart' | 'star' | 'navega' | 'cargas' | 'gelo'
   | 'tambaqui' | 'jaraqui' | 'pirarucu' | 'banana' | 'farinha' | 'tucupi' | 'pimenta' | 'cupuacu'
-  | 'taberna' | 'dindin' | 'horta' | 'rabeta' | 'capela' | 'plaque' | 'festa' | 'poster0' | 'poster1' | 'data' | 'buoy';
+  | 'taberna' | 'dindin' | 'horta' | 'rabeta' | 'capela' | 'plaque' | 'festa' | 'poster0' | 'poster1' | 'data';
 
 // ---------------------------------------------------------------- brushes
 
@@ -116,9 +116,9 @@ function boatLetters(text: string, p: Letters): Paint {
     c.width = w;
     c.height = h;
     const t = c.getContext('2d')!;
-    const px = h * 0.6;
+    const px = h * 0.62;
     t.font = `400 ${px}px ${HEAD}`;
-    const room = w - h * 1.7;
+    const room = w - h * 1.75;
     const k = Math.min(1.15, room / t.measureText(text).width);
     const half = (t.measureText(text).width * k) / 2;
     centred(t);
@@ -138,13 +138,13 @@ function boatLetters(text: string, p: Letters): Paint {
     t.lineTo(w, h);
     t.fill();
     t.strokeStyle = p.glow;
-    t.lineWidth = h * 0.03;
+    t.lineWidth = h * 0.018;
     t.beginPath();
     for (let x = 0; x <= w; x += 4) t.lineTo(x, h * 0.515 + Math.sin(x / (h * 0.16)) * h * 0.035);
     t.stroke();
-    t.globalAlpha = 0.75;
+    t.globalAlpha = 0.6;
     t.fillStyle = '#fff';
-    t.fillRect(0, h * 0.3, w, h * 0.045);
+    t.fillRect(0, h * 0.33, w, h * 0.028);
     t.globalAlpha = 1;
 
     g.lineJoin = 'round';
@@ -158,9 +158,10 @@ function boatLetters(text: string, p: Letters): Paint {
       g.strokeText(text, 0, 0);
       g.restore();
     };
-    pass(h * 0.045, h * 0.055, p.edge, h * 0.13);
-    pass(0, 0, p.edge, h * 0.17);
-    pass(0, 0, p.glow, h * 0.08);
+    pass(h * 0.04, h * 0.05, p.edge, h * 0.2);
+    pass(0, 0, p.edge, h * 0.21);
+    pass(0, 0, p.glow, h * 0.145);
+    pass(0, 0, p.edge, h * 0.075);
     g.drawImage(c, 0, 0);
     // Flourishes: a curl, a leaf and a diamond.
     for (const s of [-1, 1]) {
@@ -300,7 +301,7 @@ function lancet(kind: number): Paint {
     for (let r = 0; r < 22; r++) for (const x of [2, w - m + 2]) {
       g.beginPath();
       g.rect(x, 2 + (r * (h - 4)) / 22, m - 5, (h - 4) / 22 - 3);
-      pane(g, r % 2 ? GLASS[2] : GLASS[(kind + 0) % 2 ? 1 : 0], rng, 2);
+      pane(g, r % 2 ? GLASS[2] : GLASS[kind % 2], rng, 2);
     }
     const cx = w / 2, cy = h * 0.46, R = w * 0.33;
     g.beginPath();
@@ -589,17 +590,6 @@ const crest = (bg: string, fn: (g: Ctx, c: number) => void): Paint => (g, w, h) 
   fn(g, w / 2);
 };
 
-const buoy: Paint = (g, w) => {
-  const c = w / 2;
-  for (let i = 0; i < 8; i++) {
-    g.fillStyle = i % 2 ? '#fffaf0' : '#f04a1c';
-    g.beginPath();
-    g.moveTo(c, c);
-    g.arc(c, c, c, (i / 8) * TAU, ((i + 1) / 8) * TAU);
-    g.fill();
-  }
-};
-
 const GLOW: [SignKey, number, number, Paint][] = [
   ['rose', 420, 420, rose],
   ['lancet0', 112, 336, lancet(0)], ['lancet1', 112, 336, lancet(1)], ['lancet2', 112, 336, lancet(2)], ['lancet3', 112, 336, lancet(3)],
@@ -611,13 +601,13 @@ const GLOW: [SignKey, number, number, Paint][] = [
 const PAINT: [SignKey, number, number, Paint][] = [
   ['horarios', 340, 260, timetable], ['poster0', 180, 250, poster(true)], ['poster1', 180, 250, poster(false)],
   ['heart', 150, 150, crest('#d7141a', (g, c) => heart(g, c, c * 1.02, c * 0.5))], ['star', 150, 150, crest('#0f4fc4', (g, c) => star(g, c, c * 1.04, c * 0.66))],
-  ['buoy', 96, 96, buoy], ['dindin', 220, 140, plate('DINDIN', '#fff3d6', '#d0218a', '#2aa9c9', { sub: 'cupuaçu • taperebá • R$ 2', subFg: '#0e6a4a' })],
+  ['dindin', 220, 140, plate('DINDIN', '#fff3d6', '#d0218a', '#2aa9c9', { sub: 'cupuaçu • taperebá • R$ 2', subFg: '#0e6a4a' })],
   ['plaque', 240, 130, plate('N. SRA. DO CARMO', '#8a6a34', '#ffe9b0', '#5d4420', { sub: 'Padroeira de Parintins', font: TEXT })],
-  ['rainha', 1080, 130, boatLetters('Rainha do Baixo Amazonas', { top: '#ffd034', low: '#e0301e', edge: '#12275c', glow: '#fffbe8', accent: '#2f9a4a' })],
-  ['comandante', 860, 130, boatLetters('Comandante Jaraqui', { top: '#58c4f2', low: '#1450b4', edge: '#1a1230', glow: '#fff6d8', accent: '#f2a31c' })],
-  ['estrela', 860, 130, boatLetters('Estrela de Parintins', { top: '#ff7a5a', low: '#b3121c', edge: '#2a0d12', glow: '#fff2cf', accent: '#1f6fd0' })],
-  ['andira', 760, 130, boatLetters('Flor do Andirá', { top: '#ffa9d4', low: '#c41e78', edge: '#0e4a3a', glow: '#fffdf2', accent: '#ffc21c' })],
-  ['boiuna', 520, 130, boatLetters('Boiúna II', { top: '#a6e04a', low: '#16803e', edge: '#1b1408', glow: '#fff9da', accent: '#e8641c' })],
+  ['rainha', 1080, 130, boatLetters('Rainha do Baixo Amazonas', { top: '#ffb400', low: '#d8201a', edge: '#0e1f52', glow: '#fff3c4', accent: '#2f9a4a' })],
+  ['comandante', 860, 130, boatLetters('Comandante Jaraqui', { top: '#25a7ea', low: '#0f3f9c', edge: '#130d28', glow: '#fff0c0', accent: '#f2a31c' })],
+  ['estrela', 860, 130, boatLetters('Estrela de Parintins', { top: '#f4452e', low: '#9c0d18', edge: '#22090e', glow: '#ffe9b0', accent: '#1f6fd0' })],
+  ['andira', 760, 130, boatLetters('Flor do Andirá', { top: '#f45aa6', low: '#a8125f', edge: '#0a3a2e', glow: '#ffeec8', accent: '#ffc21c' })],
+  ['boiuna', 520, 130, boatLetters('Boiúna II', { top: '#7cc82a', low: '#0f6a32', edge: '#171005', glow: '#fff2b8', accent: '#e8641c' })],
   ['tracaja', 520, 110, boatLetters('Balsa Tracajá', { top: '#ffffff', low: '#f2b632', edge: '#0c2a1c', glow: '#ffffff', accent: '#ffffff' })],
   ['festa', 980, 120, (g, w, h, rng) => {
     board(g, w, h, '#f8efd8', '#7a4a22', 0.09);

@@ -92,7 +92,7 @@ export function buildGalpao(site: Site, team: Team): V3 {
   p.led.line([[-11.6, 7.72, 31.9], [11.6, 7.72, 31.9]], 0.06, { c: HUE.gold, glow: 0.8 });
   for (const [x, z] of [[M * 31.5, -24], [-M * 33, -25], [M * 32, 26], [-M * 36.5, 26.5]]) {
     planter(p, x, ground(x, z) - 0.02, z, 1.7, deep, rng);
-    palm(b, p.art, x, ground(x, z) + 0.4, z, rng.range(6.5, 9), rng);
+    palm(b, p.leaf, x, ground(x, z) + 0.4, z, rng.range(6.5, 9), rng);
   }
   return spark;
 }
@@ -152,8 +152,9 @@ function shed(p: Parts, team: Team, main: number, deep: number, hot: number, M: 
   p.solids.box(dx, 0, FRONT + 0.4, dw * 2, 6, 0.4);
   // Shop sign and symbol over the middle door.
   const w = 17;
-  b.box('metalPaint', 0, DOOR_H + 0.55, FRONT + 0.22, w + 0.5, w / 6 + 0.4, 0.2, { color: HUE.gold, bottom: true });
-  p.sign.push(0, DOOR_H + 0.75 + w / 12, FRONT + 0.36).poster(w, w / 6, artUv(red ? 'galpaoG' : 'galpaoC'), { c: 0xffffff, glow: 1 }).pop();
+  b.box('metalPaint', 0, DOOR_H + 0.55, FRONT + 1.12, w + 0.5, w / 6 + 0.4, 0.2, { color: HUE.gold, bottom: true });
+  for (const k of [-1, 1]) b.box('metalPaint', k * w * 0.4, DOOR_H + 0.7, FRONT + 0.55, 0.16, 0.16, 1.1, { color: deep, bottom: true });
+  p.sign.push(0, DOOR_H + 0.75 + w / 12, FRONT + 1.26).poster(w, w / 6, artUv(red ? 'galpaoG' : 'galpaoC'), { c: 0xffffff, glow: 1 }).pop();
   p.art.push(M * 18.6, 9.1, FRONT + 0.35).emblem(teamShape(team, 2.7), 0.35, 0.1, { c: HUE.white, glow: 0.8 }, { c: hot, glow: 0.7 }).pop();
   for (const [x, n] of [[BAYS[1][0] - 7.9, 'cuidado'], [BAYS[1][0] + 7.9, 'cuidado']] as [number, ArtName][]) p.sign.push(x, 5.3, FRONT + 0.34).poster(2.6, 0.5, artUv(n), { c: 0xffffff, glow: 0.4 }).pop();
   p.led.line(prof.map(([x, y]) => [x, y + 0.16, FRONT + 0.96] as V3), 0.07, { c: hot, glow: 0.8 });
@@ -192,8 +193,10 @@ function headFloat(p: Parts, M: number, main: number): V3 {
   const x = 0, z = -4.6;
   chassis(p, x, 0, z, 6.4, 7.4);
   const s = p.art;
+  // Raw foam neck, still unpainted, bolted to the deck.
+  s.add(new THREE.CylinderGeometry(1.15, 1.75, 3.1, 14, 2), (_px, py) => ({ c: py > 0.6 ? 0xfbf6ea : 0xf1ead6, pat: PAT.velvet }), new THREE.Matrix4().makeRotationX(0.22).setPosition(x, 2.4, z - 1.1));
   s.push(x, 4.5, z + 0.3, 0, 0.06, 0, 4.7);
-  oxHead(s, { team: () => 'garantido', cell: 0.038, eyeGlow: 0.6, flowers: false });
+  oxHead(s, { team: () => 'garantido', cell: 0.04, detail: 0.8, eyeGlow: 0.6, flowers: false });
   s.pop();
   for (let i = 0; i < 25; i++) {
     const a = -0.45 + ((Math.PI + 0.9) * i) / 24;

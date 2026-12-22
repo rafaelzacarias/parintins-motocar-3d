@@ -97,9 +97,9 @@ export function buildCurral(site: Site, team: Team): CrowdPoint[] {
 
   for (const [x, z, r] of [[M * 38, 22.5, 2.6], [-M * 38, 24, 2.6], [M * 68, 21, 2.2], [-M * 64, 21.5, 2.2]] as [number, number, number][]) {
     planter(p, x, ground(x, z) - 0.02, z, r, deep, rng);
-    palm(b, p.art, x, ground(x, z) + 0.4, z, rng.range(8, 10.5), rng);
+    palm(b, p.leaf, x, ground(x, z) + 0.4, z, rng.range(8, 10.5), rng);
   }
-  for (const [x, z] of [[M * 38, -23], [M * 68, -21], [-M * 38, -25], [-M * 70, -22], [M * 66, 4], [-M * 66, 3]]) palm(b, p.art, x, ground(x, z), z, rng.range(7.5, 11), rng);
+  for (const [x, z] of [[M * 38, -23], [M * 68, -21], [-M * 38, -25], [-M * 70, -22], [M * 66, 4], [-M * 66, 3]]) palm(b, p.leaf, x, ground(x, z), z, rng.range(7.5, 11), rng);
   for (const k of [-1, 1]) for (const z of [5, 12, 21]) bench(near.b, k * 21, 0, z, -k * Math.PI / 2, z === 12 ? HUE.gold : main);
   bunting(near, team, main, rng);
 
@@ -151,9 +151,9 @@ function hall(p: Parts, team: Team, main: number, deep: number, hot: number) {
     const z = Z0 + 0.4 + (k * (Z1 - Z0 - 0.4)) / 5;
     for (let i = 0; i < prof.length - 1; i++) {
       const [x0, y0] = prof[i], [x1, y1] = prof[i + 1];
-      b.tube('metalPaint', [x0, y0 - 0.35, z], [x1, y1 - 0.35, z], 0.09, 5, { color: HUE.gold });
-      b.tube('metalPaint', [x0 * 0.985, y0 - 1.15, z], [x1 * 0.985, y1 - 1.15, z], 0.08, 5, { color: HUE.gold });
-      b.tube('metalPaint', [x0, y0 - 0.35, z], [x1 * 0.985, y1 - 1.15, z], 0.045, 4, { color: HUE.white });
+      b.tube('metalPaint', [x0, y0 - 0.35, z], [x1, y1 - 0.35, z], 0.09, 4, { color: HUE.gold });
+      b.tube('metalPaint', [x0 * 0.985, y0 - 1.15, z], [x1 * 0.985, y1 - 1.15, z], 0.08, 4, { color: HUE.gold });
+      b.tube('metalPaint', [x0, y0 - 0.35, z], [x1 * 0.985, y1 - 1.15, z], 0.045, 3, { color: HUE.white });
     }
     for (const s of [-1, 1]) {
       b.box('concrete', s * 30.7, 0, z, 0.8, 5.5, 0.8, { color: 0xf0e8da }).box('tileWall', s * 30.7, 0, z, 0.92, 1.3, 0.92, { color: main });
@@ -336,7 +336,7 @@ function bunting(p: Parts, team: Team, main: number, rng: Rng) {
 export function curralLights(site: Site, team: Team) {
   const { rig, ox, oy, oz } = site;
   const c = team === 'garantido' ? 0xff4636 : 0x3f7dff;
-  rig.light(0, ox, oy + 9, oz - 12, 38, c, 0.95).light(1, ox, oy + 7, oz - 20, 24, 0xffe0b0, 0.8).light(2, ox, oy + 9, oz + 34, 34, 0xfff0dc, 0.8);
+  rig.light(0, ox, oy + 9, oz - 12, 38, c, 0.95).light(1, ox, oy + 7, oz - 20, 24, 0xffe0b0, 0.8).light(2, ox, oy + 8, oz + 32, 34, 0xfff0dc, team === 'garantido' ? 0.8 : 1.7);
   rig.light(3, ox, oy + 13, oz + 30, 46, c, 0.6).light(4, ox - 48, oy + 7, oz + 8, 32, 0xffd9a0, 0.7).light(5, ox + 48, oy + 7, oz + 8, 32, 0xffd9a0, 0.7);
   rig.light(6, ox - 54, oy + 6, oz - 12, 22, 0xffc890, 0.6).light(7, ox + 52, oy + 6, oz - 10, 22, 0xffc890, 0.6);
 }

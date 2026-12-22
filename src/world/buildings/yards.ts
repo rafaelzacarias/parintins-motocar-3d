@@ -4,7 +4,6 @@ import { clamp } from '../../core/math';
 import { hash, Rng } from '../../core/rng';
 import type { Batcher } from '../../gfx/batcher';
 import { type Layout, type P2, pointInPoly } from '../layout';
-import { terrainNormal } from '../terrain';
 import { BOARDS, FAIXAS, UNLIT } from './art';
 import { clothesline, plant } from './clutter';
 import { emblemOf, frieze, muralOn, teamColor } from './fronts';
@@ -32,49 +31,60 @@ function clip(p: P2[], a: P2, b: P2, keep: 1 | -1): P2[] {
 
 const area = (p: P2[]) => p.reduce((s, a, i) => { const b = p[(i + 1) % p.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0) / 2;
 
-/** Ground of one block: the building-line polygon on a 5 m grid, minus the footprints other modules pave. */
+/** Ground of one block: the building-line polygon on a coarse grid, minus the footprints other modules pave. */
 export function yardGround(b: Batcher, plan: BlockPlan) {
-  const ring = plan.ring, xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]);
+  const { ring } = plan, xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]);
+  const i0 = Math.floor(Math.min(...xs) / CELL), j0 = Math.floor(Math.min(...zs) / CELL), nx = Math.ceil(Math.max(...xs) / CELL) - i0, nz = Math.ceil(Math.max(...zs) / CELL) - j0;
   const holes = plan.places.map(({ poly }) => (area(poly) > 0 ? poly : [...poly].reverse()));
-  const pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [];
+  const pos: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [];
   const grass = plan.block.kind === 'houses';
-  const emit = (p: P2[]) => {
-    if (p.length < 3 || Math.abs(area(p)) < 1e-3) return;
-    const base = pos.length / 3, up = area(p) < 0;
-    for (const [x, z] of p) {
-      const n = terrainNormal(x, z), t = hash(Math.round(x / 5), Math.round(z / 5)) * 0.6 + hash(Math.round(x / 2), Math.round(z / 2), 3) * 0.4;
-      pos.push(x, groundY(x, z) - YARD_DROP, z);
-      nor.push(...n);
-      uv.push(x, z);
-      const d = clamp(t * 1.5 - 0.35);
-      grass ? col.push(1 - d * 0.12, 1 - d * 0.34, 1 - d * 0.3) : col.push(1 - d * 0.25, 1 - d * 0.2, 1 - d * 0.15);
-    }
-    for (let i = 1; i < p.length - 1; i++) up ? idx.push(base, base + i, base + i + 1) : idx.push(base, base + i + 1, base + i);
+  const vert = (x: number, z: number) => {
+    pos.push(x, groundY(x, z) - YARD_DROP, z);
+    uv.push(x, z);
+    const d = clamp((hash(Math.round(x / 5), Math.round(z / 5)) * 0.6 + hash(x, z, 3) * 0.4) * 1.5 - 0.35);
+    grass ? col.push(1 - d * 0.08, 1 - d * 0.2, 1 - d * 0.18) : col.push(1 - d * 0.25, 1 - d * 0.2, 1 - d * 0.15);
+    return pos.length / 3 - 1;
   };
-  for (let x = Math.floor(Math.min(...xs) / CELL) * CELL; x < Math.max(...xs); x += CELL) for (let z = Math.floor(Math.min(...zs) / CELL) * CELL; z < Math.max(...zs); z += CELL) {
+  // Grid corners are shared; only cells cut by the outline or by a footprint get vertices of their own.
+  const w = nx + 1, inside = new Uint8Array(w * (nz + 1)), shared = new Int32Array(w * (nz + 1)).fill(-1);
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) inside[i + j * w] = pointInPoly((i0 + i) * CELL, (j0 + j) * CELL, ring) ? 1 : 0;
+  const corner = (i: number, j: number) => { const k = i + j * w; return shared[k] < 0 ? (shared[k] = vert((i0 + i) * CELL, (j0 + j) * CELL)) : shared[k]; };
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const x = (i0 + i) * CELL, z = (j0 + j) * CELL, q = i + j * w;
     const c: P2[] = [[x, z], [x + CELL, z], [x + CELL, z + CELL], [x, z + CELL]];
-    const inside = c.filter((q) => pointInPoly(q[0], q[1], ring)).length;
-    let poly = c;
-    if (inside < 4) {
-      poly = ring;
-      for (let i = 0; i < 4 && poly.length > 2; i++) poly = clip(poly, c[i], c[(i + 1) % 4], 1);
+    const full = inside[q] + inside[q + 1] + inside[q + w] + inside[q + w + 1] === 4;
+    const cut = holes.filter((h) => overlaps(c, h, 0));
+    if (full && !cut.length) {
+      const [a, d, e, f] = [corner(i, j), corner(i + 1, j), corner(i + 1, j + 1), corner(i, j + 1)];
+      idx.push(a, e, d, a, f, e);
+      continue;
     }
-    if (poly.length < 3) continue;
-    let parts = [poly];
-    for (const h of holes) {
+    let poly = c;
+    if (!full) {
+      poly = ring;
+      for (let s = 0; s < 4 && poly.length > 2; s++) poly = clip(poly, c[s], c[(s + 1) % 4], 1);
+    }
+    let parts = poly.length > 2 ? [poly] : [];
+    for (const h of cut) {
       const next: P2[][] = [];
-      for (let rest of parts) for (let i = 0; i < h.length && rest.length > 2; i++) {
-        const a = h[i], q = h[(i + 1) % h.length];
-        next.push(clip(rest, a, q, -1));
-        rest = clip(rest, a, q, 1);
+      for (let rest of parts) for (let s = 0; s < h.length && rest.length > 2; s++) {
+        const a = h[s], e = h[(s + 1) % h.length];
+        next.push(clip(rest, a, e, -1));
+        rest = clip(rest, a, e, 1);
       }
       parts = next;
     }
-    parts.forEach(emit);
+    for (const p of parts) {
+      if (p.length < 3 || Math.abs(area(p)) < 1e-3) continue;
+      const base = pos.length / 3, up = area(p) < 0;
+      for (const v of p) vert(v[0], v[1]);
+      for (let s = 1; s < p.length - 1; s++) up ? idx.push(base, base + s, base + s + 1) : idx.push(base, base + s + 1, base + s);
+    }
   }
-  const g = new THREE.BufferGeometry();
+  const g = new THREE.BufferGeometry(), nor = new Float32Array(pos.length);
+  for (let i = 1; i < nor.length; i += 3) nor[i] = 1;
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.setIndex(idx);
@@ -109,8 +119,9 @@ function wallRun(k: Kit, rng: Rng, a: P2, c: P2, w: WallStyle, both: boolean, dr
     return;
   }
   if (w.kind === 'boards') {
-    const n = Math.max(1, Math.round(L / 0.24)), t = L / n;
-    for (let i = 0; i < n; i++) { const x = -e + i * t; bx(k.base, 'woodPainted', x + 0.008, x + t - 0.008, low, h - 0.2 + rng.range(-0.12, 0.08), -0.05, 0, mix(w.color, 0x8a6a48, rng.range(0.25, 0.6)), 'fkt'); }
+    const n = Math.max(1, Math.round(L / 0.3)), t = L / n;
+    for (let i = 0; i < n; i++) { const x = -e + i * t; face(k.base, 'woodPainted', x + 0.008, x + t - 0.008, low, h - 0.2 + rng.range(-0.12, 0.08), 0, mix(w.color, 0x8a6a48, rng.range(0.25, 0.6))); }
+    bx(k.base, 'woodPainted', -e, e, low, h - 0.32, -0.05, -0.01, 0x8a6a48, 'fkt');
     for (const v of [0.4, h - 0.6]) bx(k.det, 'woodPainted', -e, e, v, v + 0.09, 0, 0.035, 0x8a6a48, 'ftb');
     return;
   }
@@ -120,7 +131,7 @@ function wallRun(k: Kit, rng: Rng, a: P2, c: P2, w: WallStyle, both: boolean, dr
   bx(k.base, 'concrete', -e, e, h, h + 0.09, -0.21, 0.05, 0xe2dccf, 'fktb');
   if (L > 1.2) for (let i = 0, n = Math.max(1, Math.round(L / 3)); i <= n; i++) {
     const x = clamp(-e + (L * i) / n, -e + 0.1, e - 0.1);
-    bx(k.base, w.kind === 'brick' ? 'concrete' : mat, x - 0.1, x + 0.1, low, h, 0, 0.05, w.kind === 'brick' ? 0xd6cfc0 : lk.trim, 'flr');
+    bx(k.base, w.kind === 'brick' ? 'concrete' : mat, x - 0.1, x + 0.1, low, h, 0, 0.05, w.kind === 'brick' ? 0xd6cfc0 : lk.trim, 'f');
   }
   if (!dress || L < 1.4) return;
   const r = rng.next(), z = 0.03;
@@ -142,28 +153,25 @@ function wallLine(k: Kit, rng: Rng, pts: P2[], team: Look['team'], both: boolean
     const kind: WallKind = both ? (r < 0.6 ? 'plaster' : 'brick') : len > 2.4 && len < 4.6 && r < 0.5 ? 'gate' : r < 0.6 ? 'plaster' : r < 0.82 ? 'brick' : 'boards';
     return { kind, look, h: rng.range(2.1, 2.45), color: look.wall, band: rng.chance(0.5) };
   };
+  // Rounded corners are many short pieces: they repeat the last solid style.
+  let bend: WallStyle = { ...style(3), kind: 'plaster' };
   for (let i = 0; i < pts.length - 1; i++) {
     const a = pts[i], c = pts[i + 1], L = Math.hypot(c[0] - a[0], c[1] - a[1]);
-    if (L < 1.2 && i > 0) { wallRun(k, rng, a, c, curved, both, false); continue; }
+    if (L < 1.2 && i > 0) { wallRun(k, rng, a, c, bend, both, false); continue; }
     const n = both ? 1 : Math.max(1, Math.round(L / rng.range(4.5, 7)));
     for (let j = 0; j < n; j++) {
       const p = (t: number): P2 => [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t];
       const w = style(L / n);
-      curved = w.kind === 'gate' ? { ...w, kind: 'plaster' } : w;
+      bend = w.kind === 'gate' ? { ...w, kind: 'plaster' } : w;
       wallRun(k, rng, p(j / n), p((j + 1) / n), w, both, !both);
     }
   }
 }
-let curved: WallStyle = { kind: 'plaster', look: null as unknown as Look, h: 2.3, color: 0xffffff, band: false };
 
 export function closeBlock(k: Kit, plan: BlockPlan) {
   const rng = new Rng(plan.block.id * 977 + 5);
   const team = (x: number): Look['team'] => (rng.chance(clamp(0.5 - x / 320, 0.08, 0.92)) ? 'garantido' : 'caprichoso');
-  for (const g of plan.gaps) {
-    curved = { kind: 'plaster', look: makeLook(rng, team(g[0][0]), []), h: 2.3, color: 0xfff6e6, band: true };
-    curved.color = curved.look.wall;
-    wallLine(k, rng, g, team(g[0][0]), false);
-  }
+  for (const g of plan.gaps) wallLine(k, rng, g, team(g[0][0]), false);
   for (const { place } of plan.places) {
     const [fl, fr, br, bl] = placePoly(place, 0.05);
     const inset = (p: P2, q: P2): P2 => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]); return [p[0] + ((q[0] - p[0]) * 0.08) / l, p[1] + ((q[1] - p[1]) * 0.08) / l]; };
@@ -176,7 +184,7 @@ export function yardLife(k: Kit, plan: BlockPlan, layout: Layout) {
   const { block, ring } = plan, rng = new Rng(block.id * 131 + 77);
   const solid: P2[][] = [...plan.sites.map((s) => s.ring.map((p) => toWorld(s, ...p))), ...plan.places.map((p) => placePoly(p.place, 0.4))];
   const trees = layout.trees.filter((t) => t.x > block.bb[0] && t.x < block.bb[2] && t.z > block.bb[1] && t.z < block.bb[3]);
-  for (let i = 0, made = 0; i < 40 && made < 5; i++) {
+  for (let i = 0, made = 0; i < 40 && made < 2; i++) {
     const x = rng.range(block.bb[0] + 12, block.bb[2] - 12), z = rng.range(block.bb[1] + 12, block.bb[3] - 12), yaw = rng.range(-0.2, 0.2) + rng.int(0, 3) * (Math.PI / 2);
     const kind = rng.int(0, 3), w = kind === 1 ? 6 : 3.2, d = kind === 1 ? 1 : 2.6, c = Math.cos(yaw), s = Math.sin(yaw);
     const poly = ([[-1, 1], [1, 1], [1, -1], [-1, -1]] as P2[]).map(([u, v]): P2 => [x + (u * w * c) / 2 + (v * d * s) / 2, z - (u * w * s) / 2 + (v * d * c) / 2]);

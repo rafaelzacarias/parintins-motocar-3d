@@ -52,7 +52,8 @@ export function buildStage(p: Parts, rig: LightRig): Stage {
     }
     p.led.line(front.map(([x, z]) => [x, DECK + 0.03, z] as V3), 0.08, { c: HUE.gold, glow: 1 });
     p.led.line(step.map(([x, z]) => [x, 0.75, z] as V3), 0.07, { c: c.hot, glow: 1 });
-    for (let i = 0; i < step.length - 1; i++) p.solids.wall(front[i][0], front[i][1] + 0.3, front[i + 1][0], front[i + 1][1] + 0.3, 0, DECK, 2.2, 'stage');
+    for (let i = 3; i < step.length - 1; i++) p.solids.wall(front[i][0], front[i][1] + 0.3, front[i + 1][0], front[i + 1][1] + 0.3, 0, DECK, 2.2, 'stage');
+    p.solids.box(X(-(EXIT_HW + 0.2 + 5) + 2.3), 0, 35.6, 4.6, DECK, 5.4, 0, 'wood', 'stage');
     p.solids.box(X(-(EXIT_HW + 30) / 2 + 0.2), 0, 48, 30 - EXIT_HW, DECK, 24, 0, 'wood', 'stage');
 
     // River waves rolling along the front of the deck.
@@ -130,6 +131,12 @@ export function buildStage(p: Parts, rig: LightRig): Stage {
   p.sign.push(0, 6.15, 39.52, Math.PI).poster(3.4, 0.85, artUv('saida'), { c: 0xffffff, glow: 1.2 }).pop();
   p.solids.box(0, CLEAR + 0.9, BACK + 0.8, EXIT_HW * 2 + 0.4, 3.8, 1.4, 0, 'concrete', 'stage');
 
+  // Medallion on the back of the sun, for whoever arrives from the south.
+  const seal = new THREE.CircleGeometry(4.3, 36);
+  const uv = seal.getAttribute('uv');
+  const [u0, v0, u1, v1] = artUv('seal');
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + (u1 - u0) * uv.getX(i), v0 + (v1 - v0) * uv.getY(i));
+  p.sign.push(0, 17.6, 57.7).add(seal, { c: 0xffffff, glow: 0.5 }).pop();
   jungle(set);
   return {
     floats: [featherSun(rig), boiuna(rig), jaguar(rig, -17.6, DECK + 1.6, 45.5, Math.PI - 0.24), macaw(rig, 17.6, DECK + 1.6, 45.8, Math.PI + 0.2)],

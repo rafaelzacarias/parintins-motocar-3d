@@ -66,6 +66,13 @@ export const S = {
   hair: { color: 0x15100e, rough: 0.7 },
 } satisfies Record<string, Surf>;
 
+/** Slice of the index buffer holding one optional part (0 = the core model). */
+export interface Range {
+  part: number;
+  start: number;
+  count: number;
+}
+
 export interface SweepOpts {
   seg?: number;
   /** Direction of the second radius. Without it the frame is transported along the path. */
@@ -78,7 +85,6 @@ export interface SweepOpts {
 
 const tmp = new THREE.Vector3();
 const col = new THREE.Color();
-const nrm = new THREE.Matrix3();
 
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -97,6 +103,7 @@ export class Kit {
   private rigs: number[] = [];
   private idx: number[] = [];
   private m = new THREE.Matrix4();
+  private nm = new THREE.Matrix3();
   private stack: THREE.Matrix4[] = [];
   private flip = false;
   private rgb: V3 = [1, 1, 1];
@@ -143,14 +150,18 @@ export class Kit {
   push(x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1): this {
     this.stack.push(this.m.clone());
     this.m.multiply(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(sx, sy, sz)));
+    return this.reframe();
+  }
+
+  private reframe(): this {
+    this.nm.getNormalMatrix(this.m);
     this.flip = this.m.determinant() < 0;
     return this;
   }
 
   pop(): this {
     this.m.copy(this.stack.pop()!);
-    this.flip = this.m.determinant() < 0;
-    return this;
+    return this.reframe();
   }
 
   /** Runs `fn` for the left side (+x) and again mirrored for the right. */
@@ -166,7 +177,7 @@ export class Kit {
   private vert(p: V3, n: V3): number {
     tmp.set(p[0], p[1], p[2]).applyMatrix4(this.m);
     this.pos.push(tmp.x, tmp.y, tmp.z);
-    tmp.set(n[0], n[1], n[2]).applyMatrix3(nrm.getNormalMatrix(this.m)).normalize();
+    tmp.set(n[0], n[1], n[2]).applyMatrix3(this.nm).normalize();
     this.nor.push(tmp.x, tmp.y, tmp.z);
     this.col.push(this.rgb[0], this.rgb[1], this.rgb[2], 1);
     this.mat.push(this.surf[0], this.surf[1], this.surf[2], this.surf[3]);
@@ -289,7 +300,7 @@ export class Kit {
 
   /** Solid cylinder along an axis with softened rims. */
   cyl(axis: 'x' | 'y' | 'z', at: V3, r: number, len: number, seg = 14, r1 = r): this {
-    const h = len / 2, e = this.near ? Math.min(r, len) * 0.12 : 0;
+    const h = len / 2, e = this.near && r > 0.03 ? Math.min(r, len) * 0.12 : 0;
     const p: [number, number][] = e ? [[0, -h], [r - e, -h], [r, -h + e], [r1, h - e], [r1 - e, h], [0, h]] : [[0, -h], [r, -h], [r1, h], [0, h]];
     return this.lathe(axis, at, p, seg, { crease: 0.9 });
   }
@@ -481,46 +492,80 @@ export class Kit {
     return this;
   }
 
-  /** Bakes ambient occlusion into the colour alpha and returns the finished geometry. */
-  finish(o: { cell?: number; occluders?: readonly number[] } = {}): THREE.BufferGeometry {
-    this.occlude(o.cell ?? 0.05, new Set(o.occluders ?? [0, 1]));
+  /**
+   * Bakes ambient occlusion into the colour alpha and returns the finished geometry. Triangles are sorted so that each of
+   * the `extras` parts is one index range (see ranges()); everything else forms the core range.
+   */
+  finish(cell = 0.05, extras: readonly number[] = []): THREE.BufferGeometry {
+    this.occlude(cell);
     const g = new THREE.BufferGeometry();
+    const buckets = new Map<number, number[]>([0, ...extras].map((p) => [p, []]));
+    for (let f = 0; f < this.idx.length; f += 3) {
+      const b = buckets.get(Math.floor(this.rigs[this.idx[f] * 4] / 32)) ?? buckets.get(0)!;
+      b.push(this.idx[f], this.idx[f + 1], this.idx[f + 2]);
+    }
+    const index = this.pos.length / 3 < 65536 ? new Uint16Array(this.idx.length) : new Uint32Array(this.idx.length);
+    const ranges: Range[] = [];
+    let start = 0;
+    for (const [part, list] of buckets) {
+      if (!list.length) continue;
+      index.set(list, start);
+      ranges.push({ part, start, count: list.length });
+      start += list.length;
+    }
+    g.userData.ranges = ranges;
+    const col = new Uint16Array(this.col.length), mat = new Uint8Array(this.mat.length);
+    for (let i = 0; i < col.length; i++) {
+      col[i] = Math.min(1, this.col[i]) * 65535 + 0.5;
+      mat[i] = this.mat[i] * 255 + 0.5;
+    }
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.pos), 3));
     g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(this.nor), 3));
-    g.setAttribute('aCol', new THREE.BufferAttribute(Uint16Array.from(this.col, (c) => Math.round(Math.min(1, c) * 65535)), 4, true));
-    g.setAttribute('aMat', new THREE.BufferAttribute(Uint8Array.from(this.mat, (c) => Math.round(c * 255)), 4, true));
+    g.setAttribute('aCol', new THREE.BufferAttribute(col, 4, true));
+    g.setAttribute('aMat', new THREE.BufferAttribute(mat, 4, true));
     g.setAttribute('aRig', new THREE.BufferAttribute(new Float32Array(this.rigs), 4));
-    const n = this.pos.length / 3;
-    g.setIndex(new THREE.BufferAttribute(n < 65536 ? new Uint16Array(this.idx) : new Uint32Array(this.idx), 1));
+    g.setIndex(new THREE.BufferAttribute(index, 1));
     return g;
   }
 
   /** Voxelises the model and marches a few rays per vertex: cheap, and it grounds every overlapping part. */
-  private occlude(cell: number, parts: Set<number>) {
+  private occlude(cell: number) {
     const P = this.pos, N = this.nor, R = this.rigs;
-    const solid = new Set<number>();
-    const key = (x: number, y: number, z: number) => (Math.floor(x / cell) + 256) * 1048576 + (Math.floor(y / cell) + 256) * 1024 + Math.floor(z / cell) + 512;
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < P.length; i++) {
+      lo[i % 3] = Math.min(lo[i % 3], P[i]);
+      hi[i % 3] = Math.max(hi[i % 3], P[i]);
+    }
+    const [nx0, ny0, nz0] = [0, 1, 2].map((a) => Math.ceil((hi[a] - lo[a]) / cell) + 1);
+    const solid = new Uint8Array(nx0 * ny0 * nz0);
+    /** Cell index, or -1 outside the model's box. */
+    const key = (x: number, y: number, z: number) => {
+      const i = Math.floor((x - lo[0]) / cell), j = Math.floor((y - lo[1]) / cell), k = Math.floor((z - lo[2]) / cell);
+      return i < 0 || j < 0 || k < 0 || i >= nx0 || j >= ny0 || k >= nz0 ? -1 : (i * ny0 + j) * nz0 + k;
+    };
     const skip = (i: number) => {
       const t = R[i * 4] % 32;
       return t >= RIG.thighL && t <= RIG.footR;
     };
     for (let f = 0; f < this.idx.length; f += 3) {
       const [a, b, c] = [this.idx[f], this.idx[f + 1], this.idx[f + 2]];
-      if (!parts.has(Math.floor(R[a * 4] / 32)) || skip(a)) continue;
+      // Optional cargo must not leave a shadow on vehicles that do not carry it.
+      if (R[a * 4] >= 64 || skip(a)) continue;
       const ab = Math.hypot(P[b * 3] - P[a * 3], P[b * 3 + 1] - P[a * 3 + 1], P[b * 3 + 2] - P[a * 3 + 2]);
       const ac = Math.hypot(P[c * 3] - P[a * 3], P[c * 3 + 1] - P[a * 3 + 1], P[c * 3 + 2] - P[a * 3 + 2]);
       const n = Math.max(1, Math.ceil(Math.max(ab, ac) / cell));
       for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) {
         const u = i / n, v = j / n, w = 1 - u - v;
-        solid.add(key(P[a * 3] * w + P[b * 3] * u + P[c * 3] * v, P[a * 3 + 1] * w + P[b * 3 + 1] * u + P[c * 3 + 1] * v, P[a * 3 + 2] * w + P[b * 3 + 2] * u + P[c * 3 + 2] * v));
+        solid[key(P[a * 3] * w + P[b * 3] * u + P[c * 3] * v, P[a * 3 + 1] * w + P[b * 3 + 1] * u + P[c * 3 + 1] * v, P[a * 3 + 2] * w + P[b * 3 + 2] * u + P[c * 3 + 2] * v)] = 1;
       }
     }
     const rays: V3[] = [];
-    for (let i = 0; i < 26; i++) {
-      const y = 1 - (2 * (i + 0.5)) / 26, r = Math.sqrt(1 - y * y), a = i * 2.39996;
+    const count = this.near ? 16 : 10;
+    for (let i = 0; i < count; i++) {
+      const y = 1 - (2 * (i + 0.5)) / count, r = Math.sqrt(1 - y * y), a = i * 2.39996;
       rays.push([Math.cos(a) * r, y, Math.sin(a) * r]);
     }
-    const steps = 6;
+    const steps = this.near ? 5 : 4;
     for (let i = 0; i < P.length / 3; i++) {
       if (skip(i)) continue;
       const nx = N[i * 3], ny = N[i * 3 + 1], nz = N[i * 3 + 2];
@@ -532,8 +577,9 @@ export class Kit {
         sum += w;
         let light = 1;
         for (let k = 1; k <= steps; k++) {
-          const d = k * cell * 1.35;
-          if (solid.has(key(x + rx * d, y + ry * d, z + rz * d))) {
+          const d = k * cell * 1.6;
+          const at = key(x + rx * d, y + ry * d, z + rz * d);
+          if (at >= 0 && solid[at]) {
             light = (k - 1) / steps;
             break;
           }

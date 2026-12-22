@@ -25,7 +25,7 @@ float cloudV( float el ) {
 }
 `;
 
-const NOISE = 64;
+const NOISE = 48;
 
 /** Tiling 3D noise. r, g, b: rounded bumps with 4, 9 and 16 cells per side; a: soft gradient fbm. */
 function noiseVolume(): THREE.Data3DTexture {
@@ -34,23 +34,28 @@ function noiseVolume(): THREE.Data3DTexture {
   const rng = new Rng(77);
   [4, 9, 16].forEach((cells, channel) => {
     const pts = new Float32Array(cells ** 3 * 3).map(() => rng.next());
-    const prev = Array.from({ length: cells }, (_, i) => (i + cells - 1) % cells);
-    const next = Array.from({ length: cells }, (_, i) => (i + 1) % cells);
     const s = cells / n;
     let o = channel;
-    const idx = [0, 0, 0];
     for (let z = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, o += 4) {
       const px = x * s, py = y * s, pz = z * s;
       const cx = px | 0, cy = py | 0, cz = pz | 0;
+      const fx = px - cx, fy = py - cy, fz = pz - cz;
       let best = 1;
-      for (let k = -1; k <= 1; k++) {
-        idx[2] = k < 0 ? prev[cz] : k ? next[cz] : cz;
-        for (let j = -1; j <= 1; j++) {
-          idx[1] = j < 0 ? prev[cy] : j ? next[cy] : cy;
-          for (let i = -1; i <= 1; i++) {
-            idx[0] = i < 0 ? prev[cx] : i ? next[cx] : cx;
-            const q = ((idx[2] * cells + idx[1]) * cells + idx[0]) * 3;
-            const dx = cx + i + pts[q] - px, dy = cy + j + pts[q + 1] - py, dz = cz + k + pts[q + 2] - pz;
+      // Own cell first; neighbours whose nearest face is already farther than the best point are skipped.
+      for (let c = 0; c < 3; c++) {
+        const k = c === 2 ? -1 : c;
+        const gz = k < 0 ? fz : k ? 1 - fz : 0;
+        if (gz * gz >= best) continue;
+        const wz = (cz + k + cells) % cells;
+        for (let e = 0; e < 3; e++) {
+          const j = e === 2 ? -1 : e;
+          const gy = j < 0 ? fy : j ? 1 - fy : 0;
+          if (gz * gz + gy * gy >= best) continue;
+          const row = (wz * cells + ((cy + j + cells) % cells)) * cells;
+          for (let g = 0; g < 3; g++) {
+            const i = g === 2 ? -1 : g;
+            const q = (row + ((cx + i + cells) % cells)) * 3;
+            const dx = i + pts[q] - fx, dy = j + pts[q + 1] - fy, dz = k + pts[q + 2] - fz;
             const d = dx * dx + dy * dy + dz * dz;
             if (d < best) best = d;
           }
@@ -302,12 +307,12 @@ export interface CloudMaps {
   b: THREE.Texture;
 }
 
-/** Bakes the panorama. Software renderers and `low` get a quarter of the pixels. */
+/** Bakes the panorama, smaller on weak machines. */
 export function bakeClouds(renderer: THREE.WebGLRenderer, quality: Quality, width?: number): CloudMaps {
   const gl = renderer.getContext();
   const info = gl.getExtension('WEBGL_debug_renderer_info');
   const software = /swiftshader|llvmpipe|software|basic render/i.test(String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
-  const w = width ?? (software || quality === 'low' ? 2048 : quality === 'medium' ? 3072 : 4096);
+  const w = width ?? (software ? 1536 : quality === 'low' ? 2048 : quality === 'medium' ? 3072 : 4096);
   const h = w / 8;
   const target = new THREE.WebGLRenderTarget(w, h, {
     count: 2, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping,

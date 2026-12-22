@@ -34,7 +34,7 @@ export function cellUV(name: CellName, s: number, t: number): [number, number] {
 const cache = new Map<number, THREE.DataTexture>();
 
 export function leafAtlas(quality: Quality): THREE.DataTexture {
-  const size = quality === 'low' ? 1024 : 2048;
+  const size = quality === 'high' || quality === 'ultra' ? 2048 : 1024;
   let tex = cache.get(size);
   if (!tex) cache.set(size, (tex = bake(size)));
   return tex;
@@ -82,17 +82,22 @@ function bake(size: number): THREE.DataTexture {
 
   for (let s = size >> 1; s >= GRID * 4; s >>= 1) {
     const up = levels[levels.length - 1].data;
+    const packed = new Uint32Array(up.buffer);
     const out = new Uint8Array(s * s * 4);
     const w2 = s * 2;
     for (let y = 0; y < s; y++) {
-      for (let x = 0; x < s; x++) {
-        const a = (y * 2 * w2 + x * 2) * 4, b = a + 4, c = a + w2 * 4, d = c + 4;
+      let q = y * 2 * w2, o = y * s * 4;
+      for (let x = 0; x < s; x++, q += 2, o += 4) {
+        // Most of the sheet is empty: skip blank quads outright.
+        if (!(packed[q] | packed[q + 1] | packed[q + w2] | packed[q + w2 + 1])) continue;
+        const a = q * 4, b = a + 4, c = a + w2 * 4, d = c + 4;
         const wa = up[a + 3], wb = up[b + 3], wc = up[c + 3], wd = up[d + 3];
         const sum = wa + wb + wc + wd;
-        const o = (y * s + x) * 4;
         if (!sum) continue;
-        for (let k = 0; k < 3; k++) out[o + k] = (up[a + k] * wa + up[b + k] * wb + up[c + k] * wc + up[d + k] * wd) / sum;
-        out[o + 3] = sum / 4;
+        out[o] = (up[a] * wa + up[b] * wb + up[c] * wc + up[d] * wd) / sum;
+        out[o + 1] = (up[a + 1] * wa + up[b + 1] * wb + up[c + 1] * wc + up[d + 1] * wd) / sum;
+        out[o + 2] = (up[a + 2] * wa + up[b + 2] * wb + up[c + 2] * wc + up[d + 2] * wd) / sum;
+        out[o + 3] = sum >> 2;
       }
     }
     levels.push({ data: out, width: s, height: s });
@@ -101,16 +106,18 @@ function bake(size: number): THREE.DataTexture {
   // Leaf colour bleeds outwards from the coarse levels so filtering never picks up black.
   for (let i = levels.length - 2; i >= 0; i--) {
     const { data, width } = levels[i];
-    const up = levels[i + 1].data;
+    const px = new Uint32Array(data.buffer), up = new Uint32Array(levels[i + 1].data.buffer);
     const half = width >> 1;
-    for (let y = 0; y < width; y++) {
-      for (let x = 0; x < width; x++) {
-        const o = (y * width + x) * 4;
-        if (data[o + 3]) continue;
-        const p = ((y >> 1) * half + (x >> 1)) * 4;
-        data[o] = up[p];
-        data[o + 1] = up[p + 1];
-        data[o + 2] = up[p + 2];
+    for (let y = 0; y < half; y++) {
+      for (let x = 0; x < half; x++) {
+        // Little-endian ABGR: keep the colour, drop the alpha.
+        const c = up[y * half + x] & 0xffffff;
+        if (!c) continue;
+        const o = (y * width + x) * 2;
+        if (px[o] < 0x1000000) px[o] = c;
+        if (px[o + 1] < 0x1000000) px[o + 1] = c;
+        if (px[o + width] < 0x1000000) px[o + width] = c;
+        if (px[o + width + 1] < 0x1000000) px[o + width + 1] = c;
       }
     }
   }

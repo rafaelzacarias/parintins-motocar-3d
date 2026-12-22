@@ -72,7 +72,7 @@ export const mangoTree: TreeBuilder = (seed, lod) => {
   const cards = new Rng(seed + 1);
   crown(b, cards, puffs, lod
     ? { cells: ['mangoA', 'mangoB'], size: 2.5, n: 8, bulge: 0, core: 0.72, coreSeg: 4, sway: 0.16, dye: 1 }
-    : { cells: ['mangoA', 'mangoA', 'mangoB'], size: 1.7, n: 27, bulge: 0.26, core: 0.7, coreSeg: 6, sway: 0.16, dye: 1 });
+    : { cells: ['mangoA', 'mangoA', 'mangoB'], size: 1.7, n: 27, bulge: 0.26, core: 0.62, coreSeg: 6, sway: 0.16, dye: 1 });
   if (!lod) {
     for (let i = 0; i < 13; i++) {
       const f = cards.pick(puffs.slice(1));

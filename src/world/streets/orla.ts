@@ -5,7 +5,7 @@ import { CURB_H, type Layout, type P2 } from '../layout';
 import { bankZ, terrainHeight } from '../terrain';
 import type { Ground } from './ground';
 import { groundY } from './ground';
-import { type Kit, QUAY, TEAM, colors, standY } from './kit';
+import { type Kit, QUAY, TEAM, colors, quayY, standY } from './kit';
 import type { Batcher, V3 } from '../../gfx/batcher';
 import { type Rgb, rgb } from './meshbuf';
 import { bench, parasol, plaque, shrub } from './models';
@@ -68,46 +68,53 @@ function pavement(k: Kit, g: Ground, line: P2[]) {
   const xs = columns(line, 3);
   const verts: number[] = [];
   const idx: number[] = [];
-  const cell = (a: P2, b: P2, c: P2, d: P2, tint: number) => {
-    g.drape('calcadao', [a, b, c, d], CURB_H, { color: tint });
+  const white = rgb(0xffffff);
+  // The same rows feed the drawn pavement and its collider, so wheels touch what you see.
+  const rows = (x: number, ramp: boolean): number[] => {
+    const a = topZ(x), b = bankZ(x) + 0.05, c = ramp ? -8 : zAt(line, x) - 0.13;
+    const n = 4;
+    return [a, ...Array.from({ length: n + 1 }, (_, i) => b + ((c - b) * i) / n)];
   };
   for (let i = 0; i < xs.length - 1; i++) {
     const [x0, x1] = [xs[i], xs[i + 1]];
-    const m = (x0 + x1) / 2;
-    const ramp = Math.abs(m - RAMP.x) < RAMP.half;
     // The port ramp stays at road level down to its end node.
-    const c0 = ramp ? -8 : zAt(line, x0) - 0.13, c1 = ramp ? -8 : zAt(line, x1) - 0.13;
-    const w0 = topZ(x0) + 0.3, w1 = topZ(x1) + 0.3;
-    cell([x0, w0], [x1, w1], [x1, c1], [x0, c0], 0xffffff);
-    // Coloured stone band along the edge of the water.
-    const n = 4;
-    for (let q = 0; q < n; q++) {
-      const z = (t: number, a: number, b: number) => a + (b - a) * t;
-      const base = verts.length / 3;
-      for (const [x, a, b] of [[x0, w0 - 0.3, c0], [x1, w1 - 0.3, c1]] as const) for (const t of [q / n, (q + 1) / n]) {
-        const zz = z(t, a, b);
-        verts.push(x, groundY(x, zz) + CURB_H, zz);
-      }
-      idx.push(base, base + 1, base + 2, base + 2, base + 1, base + 3);
+    const ramp = Math.abs((x0 + x1) / 2 - RAMP.x) < RAMP.half;
+    const r0 = rows(x0, ramp), r1 = rows(x1, ramp);
+    const m = r0.length;
+    const buf = g.chunks.at('calcadao', (x0 + x1) / 2, r0[m - 1]);
+    const base = verts.length / 3;
+    let first = 0;
+    for (const [x, r] of [[x0, r0], [x1, r1]] as const) for (let q = 0; q < m; q++) {
+      const y = q === m - 1 ? groundY(x, r[q]) + CURB_H : quayY(x, r[q]);
+      const sx = (quayY(x + 1, r[q]) - quayY(x - 1, r[q])) / 2, sz = (quayY(x, r[q] + 1) - quayY(x, r[q])) / 1;
+      const l = 1 / Math.hypot(sx, 1, sz);
+      const v = buf.v(x, y, r[q], -sx * l, l, -sz * l, x, r[q], white);
+      if (!q && x === x0) first = v;
+      verts.push(x, y, r[q]);
+    }
+    for (let q = 0; q < m - 1; q++) {
+      const a = first + q;
+      buf.q(a, a + 1, a + m + 1, a + m);
+      idx.push(base + q, base + q + 1, base + m + q, base + m + q, base + q + 1, base + m + q + 1);
     }
     // Bevelled curb in the collider so wheels climb it.
     if (!ramp) {
-      const base = verts.length / 3;
-      for (const [x, c] of [[x0, c0], [x1, c1]] as const) verts.push(x, groundY(x, c) + CURB_H, c, x, groundY(x, c) - 0.25, c + 0.2);
-      idx.push(base, base + 1, base + 2, base + 2, base + 1, base + 3);
+      const c = verts.length / 3;
+      for (const [x, r] of [[x0, r0], [x1, r1]] as const) verts.push(x, groundY(x, r[m - 1]) + CURB_H, r[m - 1], x, groundY(x, r[m - 1]) - 0.25, r[m - 1] + 0.26);
+      idx.push(c, c + 1, c + 2, c + 2, c + 1, c + 3);
     }
   }
   k.colliders.push({ kind: 'mesh', verts: new Float32Array(verts), idx: new Uint32Array(idx), surface: 'concrete', tag: 'orla' });
 
   // Curb stones along the avenue and round the ramp.
   const buf = (x: number, z: number) => g.chunks.at('curb', x, z);
-  const [red, blue, white] = [rgb(0xc9202a), rgb(0x1a52c0), rgb(0xf4ede0)];
+  const [red, blue, pale] = [rgb(0xc9202a), rgb(0x1a52c0), rgb(0xf4ede0)];
   const stone = (a: P2, b: P2, n: P2) => {
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const marks: number[] = [];
     for (let s = 1.5; s < len; s += 1.5) marks.push(s / len);
     const main = (a[0] + b[0]) / 2 < 0 ? red : blue;
-    curbStone(buf((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), a, b, n, n, CURB_H, (t) => (Math.floor((t * len) / 1.5) % 2 ? white : main), marks);
+    curbStone(buf((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), a, b, n, n, CURB_H, (t) => (Math.floor((t * len) / 1.5) % 2 ? pale : main), marks);
   };
   const L = RAMP.x - RAMP.half, R = RAMP.x + RAMP.half;
   for (let i = 0; i < line.length - 1; i++) {
@@ -124,12 +131,12 @@ function pavement(k: Kit, g: Ground, line: P2[]) {
 /** Battered stone revetment: leans out far enough to cover the natural slope of the bank. */
 function wall(k: Kit, g: Ground) {
   const xs: number[] = [];
-  for (let x = X0; x < X1; x += 2) xs.push(x);
+  for (let x = X0; x < X1; x += 2.4) xs.push(x);
   xs.push(X1);
-  const rows = 6;
+  const rows = 5;
   const section = (x: number): [number, number][] => {
     const b = bankZ(x);
-    const h = groundY(x, b) + CURB_H - 0.2;
+    const h = quayY(x, b) - 0.2;
     // Distance at which the bank dips below the water, plus a margin.
     let d = 4;
     while (terrainHeight(x, b - d) > -0.4 && d < 9) d += 0.25;
@@ -175,7 +182,7 @@ function wall(k: Kit, g: Ground) {
     // Coping stone with a dark shadow gap below it.
     const b = k.tall;
     const [z0, z1] = [topZ(x), topZ(x1)];
-    const [h0, h1] = [groundY(x, z0) + CURB_H, groundY(x1, z1) + CURB_H];
+    const [h0, h1] = [quayY(x, z0), quayY(x1, z1)];
     b.at(x, 0, z0);
     const dx = x1 - x, dzz = z1 - z0;
     const paint = atStairs((x + x1) / 2) ? 0xf4ede0 : Math.floor(i / 2) % 2 ? 0xf4ede0 : colors(x).main;
@@ -205,7 +212,7 @@ const RAIL_IN = 0.18;
 
 /** Ironwork bays between painted posts: hearts in the west, stars in the east. */
 function balustrade(k: Kit) {
-  const bay = 2.4;
+  const bay = 2.9;
   let x = X0 + 0.3;
   let run: P2[] = [];
   const flush = () => {
@@ -216,7 +223,7 @@ function balustrade(k: Kit) {
       while (j < run.length - 1 && j - i < 4 && Math.abs(Math.atan2(run[j + 1][0] - run[j][0], run[j + 1][1] - run[j][1]) - h) < 0.03) j++;
       const [a, b] = [run[i], run[j]];
       const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
-      k.colliders.push({ kind: 'box', pos: [mx, groundY(mx, mz) + CURB_H + 0.6, mz], half: [0.14, 0.75, Math.hypot(b[0] - a[0], b[1] - a[1]) / 2 + 0.1], rotY: h, surface: 'metal', tag: 'railing' });
+      k.colliders.push({ kind: 'box', pos: [mx, quayY(mx, mz) + 0.6, mz], half: [0.14, 0.75, Math.hypot(b[0] - a[0], b[1] - a[1]) / 2 + 0.1], rotY: h, surface: 'metal', tag: 'railing' });
       i = j;
     }
     run = [];
@@ -246,7 +253,7 @@ function balustrade(k: Kit) {
 
 function post(k: Kit, p: P2) {
   const c = colors(p[0]);
-  const y = groundY(p[0], p[1]) + CURB_H;
+  const y = quayY(p[0], p[1]);
   const b = k.small.at(p[0], y, p[1]);
   b.box('concrete', 0, 0, 0, 0.24, 1.04, 0.24, { color: 0xf6f0e2, skip: '+y' });
   b.box('concrete', 0, 1.04, 0, 0.32, 0.07, 0.32, { color: 0xf6f0e2, bottom: true });
@@ -255,7 +262,7 @@ function post(k: Kit, p: P2) {
 
 function panel(k: Kit, a: P2, b: P2, i: number) {
   const c = colors(a[0]);
-  const ya = groundY(a[0], a[1]) + CURB_H, yb = groundY(b[0], b[1]) + CURB_H;
+  const ya = quayY(a[0], a[1]), yb = quayY(b[0], b[1]);
   const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
   const h = Math.atan2(b[0] - a[0], b[1] - a[1]) - Math.PI / 2;
   const s = k.small.at((a[0] + b[0]) / 2, (ya + yb) / 2, (a[1] + b[1]) / 2, h);
@@ -263,18 +270,18 @@ function panel(k: Kit, a: P2, b: P2, i: number) {
   const L = len / 2;
   const iron = { color: c.dark };
   for (const [y, r] of [[0.14, 0.024], [0.8, 0.024], [0.97, 0.042]] as const) s.tube('metalPaint', [-L, y - slope * L, 0], [L, y + slope * L, 0], r, y > 0.9 ? 5 : 4, y > 0.9 ? { color: c.main } : iron);
-  const bars = 9;
+  const bars = 10;
   for (let j = 1; j < bars; j++) {
     const u = -L + (j / bars) * len;
     if (i % 2 === 0 && Math.abs(u) < 0.36) continue;
-    s.tube('metalPaint', [u, 0.14 + slope * u, 0], [u, 0.8 + slope * u, 0], 0.013, 3, iron);
+    s.box('metalPaint', u, 0.14 + slope * u, 0, 0.024, 0.66, 0.02, { ...iron, skip: '+x-x+y' });
   }
   if (i % 2 === 0) plaque(s, a[0] < 0 ? heartShape(0.52, 12) : starShape(0.3), 0, 0.46, -0.015, 0.03, a[0] < 0 ? 0xe01b24 : 0x2a6ae8, { both: true });
 }
 
 function stairs(k: Kit, x: number) {
   const z0 = topZ(x) + 0.42;
-  const top = groundY(x, z0) + CURB_H;
+  const top = quayY(x, z0);
   const c = colors(x === 0 ? -1 : x);
   const c2 = colors(x === 0 ? 1 : x);
   const rise = 0.19, run = 0.34;
@@ -329,7 +336,7 @@ function furnish(k: Kit, line: P2[]) {
   for (let x = X0 + 10; x < X1; x += 21) {
     const z = topZ(x) + 1.15;
     if ((isOpen(x) && !atStairs(x)) || atStairs(x, 1.6) || !free(x, z, 0.5)) continue;
-    lampPost(k, x, z, 0, [-1.6, 0, 3, 6].map((q) => ({ z: q, y: (a: number, w: number) => groundY(a, w) + CURB_H + 0.03 })));
+    lampPost(k, x, z, 0, [-1.6, 0, 3, 6].map((q) => ({ z: q, y: (a: number, w: number) => quayY(a, w) + 0.03 })));
   }
 
   const kiosks: [number, Food, string][] = [[-392, 'PEIXE FRITO', 'fish'], [-282, 'ÁGUA DE COCO', 'coco'], [-52, 'TACACÁ', 'snack'], [152, 'GUARANÁ', 'coco'], [226, 'PEIXE FRITO', 'fish'], [322, 'X-CABOQUINHO', 'snack'], [414, 'ÁGUA DE COCO', 'coco']];
@@ -356,8 +363,8 @@ function furnish(k: Kit, line: P2[]) {
       if (!free(x, z, 1.2)) continue;
       const y = standY(k.layout, x, z);
       const b = k.small.at(x, y, z);
-      b.lathe('concrete', 0, 0, 0, [[0.95, 0], [1.0, 0.05], [1.0, 0.4], [0.94, 0.46], [0.8, 0.46], [0.78, 0.36], [0, 0.36]], 18, { color: 0xf0e8d8 });
-      b.lathe('concrete', 0, 0.16, 0, [[1.005, 0], [1.02, 0.02], [1.02, 0.12], [1.005, 0.14]], 18, { color: c.main });
+      b.lathe('concrete', 0, 0, 0, [[0.97, 0], [1.0, 0.42], [0.93, 0.47], [0.8, 0.46], [0.78, 0.36], [0, 0.36]], 16, { color: 0xf0e8d8 });
+      b.lathe('concrete', 0, 0.16, 0, [[1.0, 0], [1.02, 0.07], [1.0, 0.14]], 16, { color: c.main });
       const blooms = x < 0 ? [0xe8242c, 0xff6a4a, 0xfff0e8] : [0x4a6cf0, 0x9a58d8, 0xf4f4ff];
       for (let i = 0; i < 3; i++) { const a = i * 2.09 + rng.next(); b.push(Math.cos(a) * 0.42, 0, Math.sin(a) * 0.42); shrub(b, 0.36, rng.range(0.36, 0.46), rng.pick(blooms), rng); b.pop(); }
       k.colliders.push({ kind: 'cyl', pos: [x, y + 0.25, z], halfH: 0.25, r: 1, surface: 'concrete', tag: 'planter' });
@@ -405,7 +412,7 @@ function kiosk(k: Kit, x: number, z: number, food: Food, menu: string, rng: Rng)
   for (let i = 0; i < 20; i++) {
     const a = rng.range(-1.9, 1.9);
     const [px, pz] = [Math.sin(a) * 1.72, Math.cos(a) * 1.72];
-    if (i % 3) b.sphere('matte', px, 1.18, pz, 0.1, 0.095, 0.1, 7, { color: rng.pick([0x5f9a3a, 0x6fae44, 0xf2a21c, 0x8a5a2c]) });
+    if (i % 3) b.sphere('matte', px, 1.18, pz, 0.1, 0.095, 0.1, 6, { color: rng.pick([0x5f9a3a, 0x6fae44, 0xf2a21c, 0x8a5a2c]) });
     else b.cyl('plastic', px, 1.095, pz, 0.036, 0.02, 0.26, 6, { color: rng.pick([0x5a3010, 0x1f6a30, 0xc8501c]), caps: false });
   }
   k.signs.board(b, `fd:${food}`, 0, 1.96, 1.92, 1.9, 0.44, { both: true, tilt: 0.06 });
@@ -423,7 +430,7 @@ function kiosk(k: Kit, x: number, z: number, food: Food, menu: string, rng: Rng)
     k.lights.halo(l.x, l.y, l.z, 0.34, [0xffd27a, 0xff7a5a, 0x7ab4ff, 0x9affa0][i % 4], 0.05, 0.9);
   }
   k.lights.halo(x, y + 2.3, z, 2.2, 0xffcf96, 0.05, 0.8);
-  k.lights.pool(x, z, 0, [-4.4, -1.5, 1.5, 4.4].map((q) => ({ z: q, y: (a: number, w: number) => groundY(a, w) + CURB_H + 0.12 })), 0, 4.8, 4.8, 0xffcf96, 0.05, 1);
+  k.lights.pool(x, z, 0, [-4.4, -1.5, 1.5, 4.4].map((q) => ({ z: q, y: (a: number, w: number) => quayY(a, w) + 0.12 })), 0, 4.8, 4.8, 0xffcf96, 0.05, 1);
   k.colliders.push({ kind: 'cyl', pos: [x, y + 0.6, z], halfH: 0.6, r: 1.95, surface: 'wood', tag: 'kiosk' });
   // Two parasol tables in the shade.
   for (const s of [-1, 1]) {

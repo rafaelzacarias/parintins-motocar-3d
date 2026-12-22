@@ -15,6 +15,8 @@ export const S = {
   uLowSun: color(),
   uMid: color(),
   uZenith: color(),
+  /** 1 with the sun well up: the gradient passes from gold to blue without turning pink. */
+  uClean: { value: 0 },
   uSunDir: { value: new THREE.Vector3(0, 1, 0) },
   /** Radiance of the sun disc. */
   uDisc: color(),

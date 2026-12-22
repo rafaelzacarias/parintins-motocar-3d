@@ -91,9 +91,9 @@ function springs(k: Kit, l: Loadout) {
     k.pop().on(coil).pushM(REST[coil]).use(S.coat, color, { wear: t === 0 ? 0.66 : 0 });
     if (t === 3) {
       // Dual-rate stack split by a floating collar.
-      k.spring([0, 0, 0], [0, SPRING_LEN * 0.3, 0], R, wire * 0.8, 3.5, { per: 11 }).use(S.gold).lathe([0, SPRING_LEN * 0.3, 0], [0, 1, 0], [[R - 0.012, 0], [R + wire, 0.001], [R + wire, 0.007], [R - 0.012, 0.008]], { seg: 18 });
-      k.use(S.coat, color).spring([0, SPRING_LEN * 0.3 + 0.008, 0], [0, SPRING_LEN, 0], R, wire, 4.2, { per: 11 });
-    } else k.spring([0, 0, 0], [0, SPRING_LEN, 0], R, wire, turns, { per: 10, sides: 5 });
+      k.spring([0, 0, 0], [0, SPRING_LEN * 0.3, 0], R, wire * 0.8, 3.5, { per: 10, sides: 5 }).use(S.gold).lathe([0, SPRING_LEN * 0.3, 0], [0, 1, 0], [[R - 0.012, 0], [R + wire, 0.001], [R + wire, 0.007], [R - 0.012, 0.008]], { seg: 18 });
+      k.use(S.coat, color).spring([0, SPRING_LEN * 0.3 + 0.008, 0], [0, SPRING_LEN, 0], R, wire, 4.2, { per: 10, sides: 5 });
+    } else k.spring([0, 0, 0], [0, SPRING_LEN, 0], R, wire, turns, { per: 9, sides: 4 });
     k.pop();
   }
 }
@@ -142,11 +142,11 @@ function drive(k: Kit, l: Loadout) {
   const color = l.engine === 2 ? S.gold : S.steel;
   k.skin((p) => [B.body, B.axle, Math.min(1, Math.max(0, (zF - p.z) / len))]);
   k.use(color, l.engine === 2 ? undefined : 0x77726b, { wear: l.engine === 0 ? 0.6 : 0 });
-  const n = 40;
+  const n = 32;
   for (const e of SIDES) for (let i = 0; i < n; i++) {
     const t = (i + 0.5) / n, sag = e < 0 ? Math.sin(t * Math.PI) * 0.02 : Math.sin(t * Math.PI) * 0.006;
     const y = yF + e * rF + (yR + e * rR - yF - e * rF) * t - sag;
-    k.box(x, y, zF - len * t, i % 2 ? 0.013 : 0.009, i % 2 ? 0.0115 : 0.009, 0.0255, { b: 0 });
+    k.box(x, y, zF - len * t, i % 2 ? 0.013 : 0.009, i % 2 ? 0.0115 : 0.009, 0.031, { b: 0 });
   }
   k.skin(null).on(B.axle);
   for (let i = 0; i < 14; i++) {
@@ -154,12 +154,12 @@ function drive(k: Kit, l: Loadout) {
     k.push(x, yR, zR, -a).box(0, rR, 0, i % 2 ? 0.013 : 0.009, 0.01, 0.019, { b: 0 }).pop();
   }
   const teeth: P2[] = [];
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 48; i++) {
     const r = i % 2 ? rR + 0.003 : rR - 0.007;
-    teeth.push([Math.cos((i / 60) * 6.283) * r, Math.sin((i / 60) * 6.283) * r]);
+    teeth.push([Math.cos((i / 48) * 6.283) * r, Math.sin((i / 48) * 6.283) * r]);
   }
   k.push(x, yR, zR, 0, Math.PI / 2).use(S.steel, undefined, { wear: l.engine === 0 ? 0.4 : 0 });
-  k.plate(teeth, 0.005, { b: 0.0008, holes: Array.from({ length: 6 }, (_, i) => circle(0.014, 8, Math.cos((i / 6) * 6.283) * 0.055, Math.sin((i / 6) * 6.283) * 0.055)) }).pop();
+  k.plate(teeth, 0.005, { holes: Array.from({ length: 6 }, (_, i) => circle(0.014, 8, Math.cos((i / 6) * 6.283) * 0.055, Math.sin((i / 6) * 6.283) * 0.055)) }).pop();
   // Guard over the top run.
   k.on(B.body).use(S.frame, undefined, { wear: l.engine === 0 ? 0.35 : 0 });
   k.push(x + 0.016, 0.424, -0.18, 0.035).box(0, 0, 0, 0.003, 0.048, 0.62).box(-0.014, 0.024, 0, 0.031, 0.003, 0.62).pop();
@@ -170,7 +170,7 @@ function fenders(k: Kit, l: Loadout) {
   for (const s of SIDES) {
     const c: V3 = [s * M.rearX, M.rearR, M.rearZ];
     k.on(B.body).into('paint').use(S.coat, 0xffffff, { wear: l.engine === 0 ? 0.12 : 0 });
-    k.map((p, u) => paintUv('gen', 0.1 + u / 1.5, 0.5 + (p.x - c[0]) / 0.512)).fender(c, R, -1.5, 1.42, half, { crown: 0.012, seg: 22, lip: 0.012 }).map(null).into('solid');
+    k.map((p, u) => paintUv('gen', 0.1 + u / 1.5, 0.5 + (p.x - c[0]) / 0.512)).fender(c, R, -1.5, 1.42, half, { crown: 0.012, seg: 16, lip: 0.012 }).map(null).into('solid');
     k.use(S.steel, undefined, { wear: l.engine === 0 ? 0.4 : 0 });
     for (const a of [-1.28, 1.2]) {
       const y = c[1] + Math.cos(a) * (R - 0.012), z = c[2] + Math.sin(a) * (R - 0.012);
@@ -188,8 +188,8 @@ function fenders(k: Kit, l: Loadout) {
 
 export const UNDER_PARTS: readonly Part[] = [
   { id: 'chassis', key: (l) => `${l.engine === 0}`, build: chassis },
-  { id: 'springs', key: (l) => `${l.suspension}`, build: springs },
-  { id: 'axle', key: (l) => `${l.engine}|${l.brakes}`, build: axle },
-  { id: 'drive', key: (l) => `${l.engine}`, build: drive },
+  { id: 'springs', noShadow: true, key: (l) => `${l.suspension}`, build: springs },
+  { id: 'axle', noShadow: true, key: (l) => `${l.engine}|${l.brakes}`, build: axle },
+  { id: 'drive', noShadow: true, key: (l) => `${l.engine}`, build: drive },
   { id: 'fenders', key: (l) => `${l.tires === 3}|${l.engine === 0}`, build: fenders },
 ];

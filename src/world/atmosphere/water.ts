@@ -190,6 +190,7 @@ function waterGeometry(): THREE.BufferGeometry {
 export function createWater(quality: Quality): { mesh: THREE.Object3D; update(ctx: FrameCtx, sunDir: THREE.Vector3, sunColor: THREE.Color): void } {
   const light = { value: new THREE.Color() };
   const lightDir = { value: new THREE.Vector3(0, 1, 0) };
+  const rain = { value: 0 };
   const material = new THREE.ShaderMaterial({
     name: 'Water',
     vertexShader,
@@ -198,7 +199,7 @@ export function createWater(quality: Quality): { mesh: THREE.Object3D; update(ct
     defines: quality === 'low' ? { WATER_LITE: 1 } : {},
     uniforms: {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights),
-      ...S, uTime: G.uTime, uRain: G.uRain, uWind: G.uWind,
+      ...S, uTime: G.uTime, uRain: rain, uWind: G.uWind,
       uLight: light, uLightDir: lightDir,
       uShore: { value: shoreTexture() },
     },
@@ -219,9 +220,12 @@ export function createWater(quality: Quality): { mesh: THREE.Object3D; update(ct
   mesh.add(plane, createFarBanks());
   return {
     mesh,
-    update(_ctx, sunDir, sunColor) {
-      light.value.copy(sunColor);
+    update(ctx, sunDir, sunColor) {
+      // Atmosphere publishes the light with its intensity; a bare colour is only used without one.
+      const lit = S.uLight.value;
+      light.value.copy(lit.r + lit.g + lit.b > 0 ? lit : sunColor);
       lightDir.value.copy(sunDir);
+      rain.value = ctx.rain;
     },
   };
 }

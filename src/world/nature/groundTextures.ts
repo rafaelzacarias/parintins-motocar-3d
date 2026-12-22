@@ -68,13 +68,13 @@ const painters: Record<(typeof GROUND_LAYERS)[number], (g: G, rng: Rng) => void>
   grass(g, rng) {
     g.fillStyle = css([50, 66, 30]);
     g.fillRect(0, 0, N, N);
-    blotches(g, rng, 40, [30, 90], [[66, 58, 34], [40, 62, 26], [78, 88, 40]], 0.6);
-    const tufts = 560;
+    blotches(g, rng, 26, [30, 80], [[66, 58, 34], [40, 62, 26], [78, 88, 40]], 0.6);
+    const tufts = 430;
     for (let i = 0; i < tufts; i++) {
       const d = i / tufts;
       const x = rng.range(0, N), y = rng.range(0, N);
       const tone = blend([52, 78, 30], [128, 154, 66], clamp(d * 0.62 + rng.range(-0.12, 0.38)));
-      const n = rng.int(9, 15), turn = rng.range(0, TAU), size = rng.range(0.7, 1.25);
+      const n = rng.int(8, 13), turn = rng.range(0, TAU), size = rng.range(0.7, 1.25);
       // Tufts comb over in one direction; full rosettes would read as stars.
       const blades = Array.from({ length: n }, (_, k) => ({ a: turn + (k / n - 0.5) * 2.1 + rng.range(-0.35, 0.35), l: rng.range(15, 38) * size, b: rng.range(-0.35, 0.35), dry: rng.chance(0.08), k: rng.range(0.82, 1.16) }));
       wrapped(g, x, y, 52, () => {
@@ -87,7 +87,7 @@ const painters: Record<(typeof GROUND_LAYERS)[number], (g: G, rng: Rng) => void>
     g.fillRect(0, 0, N, N);
     blotches(g, rng, 30, [30, 80], [[36, 26, 18], [66, 50, 32], [46, 50, 26]], 0.7);
     const cols: RGB[] = [[126, 88, 50], [152, 110, 62], [98, 66, 40], [174, 130, 68], [132, 70, 42], [84, 60, 40], [112, 96, 54]];
-    const n = 620;
+    const n = 470;
     for (let i = 0; i < n; i++) {
       const d = i / n;
       const len = rng.range(20, 46), a = rng.range(0, TAU), bend = rng.range(-0.25, 0.25), wid = len * rng.range(0.16, 0.26);
@@ -114,11 +114,11 @@ const painters: Record<(typeof GROUND_LAYERS)[number], (g: G, rng: Rng) => void>
     }
   },
   dirt(g, rng) {
-    g.fillStyle = css([160, 94, 56]);
+    g.fillStyle = css([172, 106, 64]);
     g.fillRect(0, 0, N, N);
-    blotches(g, rng, 90, [20, 90], [[182, 112, 68], [134, 74, 44], [172, 104, 58], [150, 92, 62]], 0.55);
-    blotches(g, rng, 320, [4, 15], [[196, 128, 82], [122, 66, 40], [176, 106, 64]], 0.5);
-    pebbles(g, rng, 420, [1.2, 7.5], [[176, 116, 78], [148, 96, 66], [188, 142, 104], [128, 84, 60], [164, 148, 128]]);
+    blotches(g, rng, 60, [20, 80], [[194, 126, 78], [146, 84, 50], [184, 116, 66], [162, 102, 70]], 0.55);
+    blotches(g, rng, 220, [4, 15], [[206, 140, 92], [134, 76, 46], [188, 118, 72]], 0.5);
+    pebbles(g, rng, 320, [1.2, 7.5], [[176, 116, 78], [148, 96, 66], [188, 142, 104], [128, 84, 60], [164, 148, 128]]);
     for (let i = 0; i < 26; i++) {
       const a = rng.range(0, TAU), L = rng.range(10, 24);
       wrapped(g, rng.range(0, N), rng.range(0, N), 26, () => leaf(g, 0, 0, a, L, 2.4, 0.2, rng.chance(0.4) ? [122, 128, 62] : [148, 116, 66], 0, 0.2));
@@ -127,7 +127,7 @@ const painters: Record<(typeof GROUND_LAYERS)[number], (g: G, rng: Rng) => void>
   sand(g, rng) {
     g.fillStyle = css([208, 184, 138]);
     g.fillRect(0, 0, N, N);
-    blotches(g, rng, 60, [24, 90], [[222, 200, 156], [188, 162, 118], [214, 188, 148]], 0.5);
+    blotches(g, rng, 40, [24, 80], [[222, 200, 156], [188, 162, 118], [214, 188, 148]], 0.5);
     for (let k = 0; k < 15; k++) {
       const y = (k + 0.5) * (N / 15);
       for (const [o, c, w] of [[0, css([178, 152, 110], 1, 0.45), 9], [-7, css([236, 216, 174], 1, 0.4), 7]] as const) {
@@ -146,7 +146,7 @@ const painters: Record<(typeof GROUND_LAYERS)[number], (g: G, rng: Rng) => void>
   mud(g, rng) {
     g.fillStyle = css([98, 75, 52]);
     g.fillRect(0, 0, N, N);
-    blotches(g, rng, 70, [18, 80], [[76, 57, 40], [118, 93, 66], [84, 69, 49], [102, 88, 58]], 0.6);
+    blotches(g, rng, 46, [18, 70], [[76, 57, 40], [118, 93, 66], [84, 69, 49], [102, 88, 58]], 0.6);
     blotches(g, rng, 160, [5, 16], [[46, 34, 24], [112, 88, 62]], 0.5);
     pebbles(g, rng, 90, [1, 5], [[104, 86, 66], [70, 54, 42]]);
   },
@@ -175,39 +175,43 @@ export function groundTextures(): GroundTextures {
   cv.width = cv.height = N;
   const g = cv.getContext('2d', { willReadFrequently: true })!;
   const h = new Float32Array(px);
+  const grainRng = new Rng(9);
+  const grains = Float32Array.from({ length: 4099 }, () => (grainRng.next() - 0.5) * 15);
   GROUND_LAYERS.forEach((name, l) => {
-    const rng = new Rng(l * 77 + 11);
-    painters[name](g, rng);
+    painters[name](g, new Rng(l * 77 + 11));
     const src = g.getImageData(0, 0, N, N).data;
-    let lo = 255, hi = 0, r = 0, gg = 0, b = 0;
-    for (let i = 0; i < px; i++) {
-      const grain = (rng.next() - 0.5) * 15;
-      const o = i * 4;
-      const v = src[o] * 0.3 + src[o + 1] * 0.59 + src[o + 2] * 0.11 + grain;
+    const base = l * px * 4;
+    let lo = 255, hi = 0;
+    const sum = [0, 0, 0];
+    for (let i = 0, o = 0; i < px; i++, o += 4) {
+      const grain = grains[(i * 31 + (i >> 9) * 7) % 4099];
+      const r = src[o], gr = src[o + 1], b = src[o + 2];
+      const v = r * 0.3 + gr * 0.59 + b * 0.11 + grain;
       h[i] = v;
       if (v < lo) lo = v;
       if (v > hi) hi = v;
-      const k = l * px * 4 + o;
-      for (let c = 0; c < 3; c++) albedo[k + c] = clamp(src[o + c] + grain, 0, 255);
-      r += (src[o] / 255) ** 2.2;
-      gg += (src[o + 1] / 255) ** 2.2;
-      b += (src[o + 2] / 255) ** 2.2;
+      albedo[base + o] = Math.max(0, Math.min(255, r + grain));
+      albedo[base + o + 1] = Math.max(0, Math.min(255, gr + grain));
+      albedo[base + o + 2] = Math.max(0, Math.min(255, b + grain));
+      if (i % 16 === 0) for (let c = 0; c < 3; c++) sum[c] += (src[o + c] / 255) ** 2.2;
     }
-    mean.push(new THREE.Vector3(r / px, gg / px, b / px));
-    const span = Math.max(1, (hi - lo) * 0.82);
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      const i = y * N + x;
-      const k = (l * px + i) * 4;
-      const H = clamp((h[i] - lo) / span);
-      const dx = h[y * N + ((x + 1) % N)] - h[y * N + ((x + N - 1) % N)];
-      const dy = h[((y + 1) % N) * N + x] - h[((y + N - 1) % N) * N + x];
-      const s = (RELIEF[name] / 255) * 0.9;
-      const nx = -dx * s, ny = -dy * s, il = 1 / Math.hypot(nx, ny, 1);
-      albedo[k + 3] = H * 255;
-      detail[k] = (nx * il * 0.5 + 0.5) * 255;
-      detail[k + 1] = (ny * il * 0.5 + 0.5) * 255;
-      detail[k + 2] = lerp(ROUGH[name][0], ROUGH[name][1], H) * 255;
-      detail[k + 3] = lerp(0.62, 1, Math.min(1, H * 1.5)) * 255;
+    mean.push(new THREE.Vector3(sum[0], sum[1], sum[2]).multiplyScalar(16 / px));
+    const span = 255 / Math.max(1, (hi - lo) * 0.82);
+    const s = (RELIEF[name] / 255) * 0.9;
+    const [r0, r1] = ROUGH[name];
+    for (let y = 0; y < N; y++) {
+      const row = y * N, down = ((y + 1) % N) * N, up = ((y + N - 1) % N) * N;
+      for (let x = 0; x < N; x++) {
+        const i = row + x, k = base + i * 4;
+        const H = Math.min(255, (h[i] - lo) * span);
+        const nx = (h[row + ((x + N - 1) & (N - 1))] - h[row + ((x + 1) & (N - 1))]) * s, ny = (h[up + x] - h[down + x]) * s;
+        const il = 127.5 / Math.sqrt(nx * nx + ny * ny + 1);
+        albedo[k + 3] = H;
+        detail[k] = nx * il + 127.5;
+        detail[k + 1] = ny * il + 127.5;
+        detail[k + 2] = r0 * 255 + (r1 - r0) * H;
+        detail[k + 3] = 158 + 97 * Math.min(1, (H * 1.5) / 255);
+      }
     }
   });
 

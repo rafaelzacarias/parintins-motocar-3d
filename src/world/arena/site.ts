@@ -34,7 +34,7 @@ export function openSite(layout: Layout, id: string, paving: 'calcadao' | 'concr
   const place = layout.place(id);
   const block = layout.blocks.find((k) => k.placeId === id)!;
   const ox = place.x, oy = place.y + CURB_H, oz = place.z;
-  const parts = (): Parts => ({ b: new Batcher(0), art: new Sculpt(), led: new Sculpt(), sign: new Sculpt(), screen: new Sculpt(), solids: new Solids(), beams: [], rng: new Rng(layout.seed + Math.round(ox)) });
+  const parts = (): Parts => ({ b: new Batcher(0), art: new Sculpt(), leaf: new Sculpt(), led: new Sculpt(), sign: new Sculpt(), screen: new Sculpt(), solids: new Solids(), beams: [], rng: new Rng(layout.seed + Math.round(ox)) });
   const p = parts();
   const near = { ...parts(), solids: p.solids };
   const ground = (x: number, z: number) => terrainHeight(x + ox, z + oz) + CURB_H - oy;
@@ -46,15 +46,17 @@ export function openSite(layout: Layout, id: string, paving: 'calcadao' | 'concr
   return { p, near, rig: new LightRig(), root, ox, oy, oz, inner, ground, paved: drape(p.b, paving, inner, ground, 9, tint) };
 }
 
-const NO_SHADOW = new Set<MatName>(['glass', 'lampGlow', 'windowLit', 'windowDark', 'roadPaint', 'calcadao', 'cobble', 'grass']);
-export const castsShadow = (m: MatName) => !NO_SHADOW.has(m);
+/** Big opaque volumes only: rails, trusses, lamps and trims are too thin to be worth a second pass. */
+const CASTERS = new Set<MatName>(['plaster', 'concrete', 'zinc', 'brick', 'thatch', 'roofTile', 'woodPlank', 'woodPainted', 'fabric']);
+export const castsShadow = (m: MatName) => CASTERS.has(m);
 
 /** Bakes the accumulated parts into meshes under the site's root. Returns the group of near-only props. */
 export function closeSite(s: Site): THREE.Group {
   const sign = signMaterial(s.rig), led = stripMaterial(s.rig);
   const bake = (p: Parts, to: THREE.Group) => {
     to.add(s.rig.adopt(p.b.build({ cast: castsShadow })));
-    if (p.art.triangles) to.add(p.art.mesh(s.rig.sculpt()));
+    if (p.art.triangles) to.add(p.art.mesh(s.rig.sculpt(), p === s.p));
+    if (p.leaf.triangles) to.add(p.leaf.mesh(s.rig.sculpt()));
     if (p.sign.triangles) to.add(p.sign.mesh(sign, false));
     if (p.led.triangles) to.add(p.led.mesh(led, false));
     if (p.screen.triangles) to.add(p.screen.mesh(videoMaterial(s.rig), false));

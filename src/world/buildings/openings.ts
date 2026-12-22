@@ -1,7 +1,7 @@
 /** Everything that fills a hole in a wall: windows, doors, roll-up shutters, glazing, iron gates and grilles. */
 import type { Rng } from '../../core/rng';
 import type { Batcher } from '../../gfx/batcher';
-import { arc, bx, face, type Hole, type Kit, plate, ringOf, rod, rodPath, strip, stripPath, surround } from './kit';
+import { arc, bx, face, type Hole, type Kit, plate, ringOf, rod, strip, stripPath, surround } from './kit';
 import { type Look, mix, shade } from './palette';
 
 /** Dark pane; the random colour seeds the shader that lights windows at night. */
@@ -14,9 +14,9 @@ export function grille(b: Batcher, x0: number, x1: number, y0: number, y1: numbe
   const w = x1 - x0, h = y1 - y0, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
   const r = 0.014, m = 'metalPaint' as const;
   const line = (a: number, c: number, d: number, e: number) => strip(b, m, a, c, d, e, z, r, color);
-  stripPath(b, m, [[x0, y0 + 0.02], [x1, y0 + 0.02], [x1, y1 - 0.02], [x0, y1 - 0.02]], z, 0.02, color, true);
+  for (const y of [y0 + 0.02, y1 - 0.02]) strip(b, m, x0, y, x1, y, z, 0.022, color);
   if (kind === 1) {
-    const n = Math.max(2, Math.round(w / 0.42)), s = w / n, rows = Math.max(1, Math.round(h / (s * 1.3))), t = h / rows;
+    const n = Math.max(2, Math.round(w / 0.5)), s = w / n, rows = Math.max(1, Math.round(h / (s * 1.3))), t = h / rows;
     for (let i = 0; i < n; i++) for (let j = 0; j < rows; j++) {
       const a = x0 + i * s, c = y0 + j * t;
       line(a, c, a + s, c + t);
@@ -24,9 +24,9 @@ export function grille(b: Batcher, x0: number, x1: number, y0: number, y1: numbe
     }
   } else if (kind === 2) {
     const R = Math.min(w / 2, h) * 0.55;
-    for (const f of [0.42, 1]) stripPath(b, m, arc(cx, y0, R * f, R * f, Math.PI, 0, 6), z, r, color);
-    for (let i = 1; i < 8; i++) {
-      const a = (i / 8) * Math.PI, c = Math.cos(a), s = Math.sin(a);
+    for (const f of [0.42, 1]) stripPath(b, m, arc(cx, y0, R * f, R * f, Math.PI, 0, 5), z, r, color);
+    for (let i = 1; i < 7; i++) {
+      const a = (i / 7) * Math.PI, c = Math.cos(a), s = Math.sin(a);
       const L = Math.min(Math.abs(c) > 1e-3 ? w / 2 / Math.abs(c) : 9, h / s);
       line(cx + c * R * 0.42, y0 + s * R * 0.42, cx + c * L, y0 + s * L);
     }
@@ -34,7 +34,7 @@ export function grille(b: Batcher, x0: number, x1: number, y0: number, y1: numbe
     for (const f of [0.68, 0.36]) stripPath(b, m, [[cx - (w / 2) * f, cy - (h / 2) * f], [cx + (w / 2) * f, cy - (h / 2) * f], [cx + (w / 2) * f, cy + (h / 2) * f], [cx - (w / 2) * f, cy + (h / 2) * f]], z, r, color, true);
     for (const s of [-1, 1]) for (const t of [-1, 1]) line(cx + s * w * 0.18, cy + t * h * 0.18, cx + (s * w) / 2, cy + (t * h) / 2);
   } else {
-    const n = Math.max(2, Math.round(w / 0.19));
+    const n = Math.max(2, Math.round(w / 0.32));
     for (let i = 1; i < n; i++) {
       const x = x0 + (w * i) / n;
       if (kind === 3 && Math.abs(x - cx) < 0.17) { line(x, y0, x, cy - 0.17); line(x, cy + 0.17, x, y1); } else line(x, y0, x, y1);
@@ -60,10 +60,10 @@ function leaf(b: Batcher, x: number, y: number, w: number, h: number, z: number,
   const x0 = dir > 0 ? x : x - w, x1 = x0 + w;
   bx(b, 'woodPainted', x0, x1, y, y + h, z, z + 0.045, color, dir > 0 ? 'fr' : 'fl');
   const dark = shade(color, -0.11);
-  const n = Math.max(4, Math.round(h / 0.27));
+  const n = Math.max(3, Math.round(h / 0.4));
   for (let i = 0; i < n; i++) {
     const yy = y + 0.08 + ((i + 0.5) * (h - 0.16)) / n;
-    strip(b, 'woodPainted', x0 + 0.06, yy, x1 - 0.06, yy, z + 0.058, 0.042, dark);
+    strip(b, 'woodPainted', x0 + 0.06, yy, x1 - 0.06, yy, z + 0.058, 0.06, dark);
   }
 }
 
@@ -86,7 +86,7 @@ export function windowAt(k: Kit, rng: Rng, h: Hole, z: number, lk: Look, o: WinO
     const bar = (x0: number, y0: number, x1: number, y1: number, q = rr) => strip(b, m, x0, y0, x1, y1, zf, q, f);
     stripPath(b, m, [[l + rr, h.y + rr], [r - rr, h.y + rr], [r - rr, t - rr], [l + rr, t - rr]], zf, rr, f, true);
     if (o.style === 'grid') {
-      const n = Math.max(2, Math.round(h.w / 0.42)), v = Math.max(2, Math.round(h.h / 0.42));
+      const n = Math.max(2, Math.round(h.w / 0.5)), v = Math.max(2, Math.round(h.h / 0.5));
       for (let i = 1; i < n; i++) bar(l + (h.w * i) / n, h.y, l + (h.w * i) / n, t, 0.014);
       for (let i = 1; i < v; i++) bar(l, h.y + (h.h * i) / v, r, h.y + (h.h * i) / v, 0.014);
     } else {
@@ -151,7 +151,7 @@ export function doorAt(k: Kit, rng: Rng, h: Hole, z: number, lk: Look, style: Do
   }
   if (leaves === 2) rod(b, m, h.x, h.y, h.x, y1, zi, 0.03, 0.035, lite);
   const kx = leaves === 2 ? h.x + 0.09 : r - 0.1;
-  bx(b, 'metalPaint', kx - 0.02, kx + 0.02, h.y + 0.95, h.y + 1.12, zi + 0.02, zi + 0.07, 0xe8c878, 'flr');
+  bx(b, 'metalPaint', kx - 0.02, kx + 0.02, h.y + 0.95, h.y + 1.12, zi + 0.02, zi + 0.07, 0xe8c878, 'f');
 }
 
 /** Corrugated roll-up door. `open` 0 closed .. 1 fully rolled; the zinc ribs run horizontally. */
@@ -194,7 +194,7 @@ export function gate(k: Kit, x0: number, x1: number, y0: number, y1: number, z: 
   if (sheet > 0) bx(k.base, m, x0, x1, y0, y0 + sheet, z - 0.02, z + 0.01, color, 'fkt');
   for (let i = 0; i < leaves; i++) {
     const a = x0 + (w * i) / leaves + 0.02, c = x0 + (w * (i + 1)) / leaves - 0.02;
-    for (const x of [a, c]) bx(b, m, x - 0.025, x + 0.025, y0, y1, z - 0.025, z + 0.03, color, 'flr');
+    for (const x of [a, c]) strip(b, m, x, y0, x, y1, z + 0.02, 0.028, color);
     if (sheet > 0.4) {
       const e = 0.09, lite = mix(color, 0xffffff, 0.12), zz = z + 0.024;
       stripPath(b, m, [[a + e, y0 + e], [c - e, y0 + e], [c - e, y0 + sheet - e], [a + e, y0 + sheet - e]], zz, 0.02, lite, true);
@@ -202,7 +202,7 @@ export function gate(k: Kit, x0: number, x1: number, y0: number, y1: number, z: 
       strip(b, m, a + e, y0 + sheet - e, c - e, y0 + e, zz, 0.018, lite);
     }
     grille(b, a, c, y0 + sheet + 0.04, y1, z + 0.01, color, kind, lk.team === 'garantido' ? 'heart' : 'star');
-    if (kind === 0) for (let j = 0, n = Math.round((c - a) / 0.19); j < n; j++) {
+    if (kind === 0) for (let j = 0, n = Math.round((c - a) / 0.27); j < n; j++) {
       const x = a + ((c - a) * (j + 0.5)) / n;
       b.triangle(m, [x - 0.035, y1, z + 0.01], [x + 0.035, y1, z + 0.01], [x, y1 + 0.13, z + 0.01], { color });
     }
@@ -225,15 +225,15 @@ export function railing(b: Batcher, x0: number, x1: number, y: number, h: number
     }
     return;
   }
-  const n = Math.max(2, Math.round(w / 0.23));
+  const n = Math.max(2, Math.round(w / 0.36));
   for (let i = 0; i <= n; i++) strip(b, m, x0 + (w * i) / n, y, x0 + (w * i) / n, y + h - 0.04, z, i % 6 ? 0.013 : 0.024, color);
   if (kind === 2) for (let i = 3; i < n; i += 6) stripPath(b, m, ringOf(x0 + (w * i) / n, y + h * 0.62, 0.13, 7), z + 0.01, 0.013, color, true);
 }
 
 /** Fabric awning. `drop` is how far the front edge falls; the valance adds a scalloped fringe. */
 export function awning(b: Batcher, x0: number, x1: number, y: number, z: number, out: number, drop: number, c1: number, c2: number, curved = false) {
-  const n = Math.max(3, Math.round((x1 - x0) / 0.5) | 1), s = (x1 - x0) / n;
-  const steps = curved ? 3 : 1;
+  const n = Math.max(3, Math.round((x1 - x0) / 0.62) | 1), s = (x1 - x0) / n;
+  const steps = curved ? 2 : 1;
   const prof = Array.from({ length: steps + 1 }, (_, i) => {
     const a = ((i / steps) * Math.PI) / 2;
     return curved ? [Math.sin(a) * out, -(1 - Math.cos(a)) * drop] : [(i / steps) * out, -(i / steps) * drop];
@@ -251,10 +251,10 @@ export function awning(b: Batcher, x0: number, x1: number, y: number, z: number,
   for (const x of [x0, x1]) for (let j = 0; j < steps; j++) b.triangle('fabric', [x, y - drop, z], [x, y + prof[j + 1][1], z + prof[j + 1][0]], [x, y + prof[j][1], z + prof[j][0]], { color: c1 });
 }
 
-/** Pierced concrete block screen ("cobogó"). */
+/** Pierced concrete block screen ("cobogó") standing 5 cm proud of the wall behind it. */
 export function cobogo(k: Kit, x0: number, x1: number, y0: number, y1: number, z: number, color: number) {
-  face(k.base, 'plaster', x0, x1, y0, y1, z - 0.1, 0x3a332c);
+  face(k.det, 'plaster', x0, x1, y0, y1, z + 0.015, 0x3a332c);
   const nx = Math.max(2, Math.round((x1 - x0) / 0.26)), ny = Math.max(2, Math.round((y1 - y0) / 0.26));
-  for (let i = 0; i <= nx; i++) { const x = x0 + ((x1 - x0) * i) / nx; bx(k.det, 'plaster', x - 0.03, x + 0.03, y0, y1, z - 0.1, z, color, 'flr'); }
-  for (let i = 0; i <= ny; i++) { const y = y0 + ((y1 - y0) * i) / ny; bx(k.det, 'plaster', x0, x1, y - 0.03, y + 0.03, z - 0.1, z - 0.005, color, 'ftb'); }
+  for (let i = 0; i <= nx; i++) { const x = x0 + ((x1 - x0) * i) / nx; bx(k.det, 'plaster', x - 0.03, x + 0.03, y0, y1, z, z + 0.06, color, 'flr'); }
+  for (let i = 0; i <= ny; i++) { const y = y0 + ((y1 - y0) * i) / ny; bx(k.det, 'plaster', x0, x1, y - 0.03, y + 0.03, z, z + 0.055, color, 'ftb'); }
 }

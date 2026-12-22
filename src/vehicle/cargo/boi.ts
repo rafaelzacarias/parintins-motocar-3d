@@ -92,7 +92,7 @@ function buildHead(st: Style): Sculpt {
   const white = st.emblem === 'heart';
   const velvet: Skin = { color: st.body, tint: st.sheen, sheen: white ? 0.5 : 0.26, rough: 0.82, det: D.velvet, amt: 0.8 };
   h.push(0, 0, 0, TILT, 0, 0, SIZE);
-  h.field(headF, [-0.26, -0.24, -0.34], [0.26, 0.32, 0.62], 0.0185, {
+  h.field(headF, [-0.26, -0.24, -0.34], [0.26, 0.32, 0.62], 0.0205, {
     ...velvet,
     paint: (p) => {
       const { ly: y, lz: z } = p, x = Math.abs(p.lx);
@@ -154,11 +154,13 @@ function buildHead(st: Style): Sculpt {
     for (let i = 0; i < 4; i++) streamer(h, [0.14 + i * 0.013, 0.215 - i * 0.004, 0.085 - i * 0.018], [0.9, 0, 0.35 - i * 0.3], 0.3 + (i % 2) * 0.07, 0.024, st.ribbons[(i + (side > 0 ? 0 : 1)) % st.ribbons.length], (i * 0.23 + (side > 0 ? 0 : 0.4)) % 1, { side: [0.3, 0.1, 1], trail: [0.22, -1, -0.12] });
   });
 
-  // Curly forelock tumbling between the horns.
-  for (let i = 0; i < 11; i++) {
-    const front = i < 6, k = front ? i / 5 - 0.5 : (i - 6) / 4 - 0.5, turn = k < 0 ? -1 : 1, x = k * (front ? 0.13 : 0.11), y = front ? 0.262 : 0.272, z = front ? 0.165 : 0.115;
-    const L = (front ? 0.058 : 0.05) * (1.15 - Math.abs(k) * 0.5);
-    h.tube([[x, y - 0.02, z - 0.012], [x + turn * L * 0.12, y + L * 0.42, z + L * 0.25], [x + turn * L * 0.55, y + L * 0.5, z + L * 0.85], [x + turn * L * 0.8, y + L * 0.05, z + L * 1.15], [x + turn * L * 0.5, y - L * 0.22, z + L * 1.02], [x + turn * L * 0.28, y - L * 0.02, z + L * 0.86]], (t) => 0.0195 * (1 - t) ** 0.55 + 0.003, { ...velvet, color: white ? 0xfff0dc : 0x191a22, sheen: white ? 0.6 : 0.4 }, { seg: 8, n: 16 });
+  // Forelock: tapered locks combed forward from the poll, stopping short of the emblem.
+  for (let i = 0; i < 17; i++) {
+    const k = (i % 9) / 8 - 0.5, back = i > 8, w = noise(i * 7.7, 3), x = k * (back ? 0.085 : 0.12), y = back ? 0.272 : 0.262, z = back ? 0.085 : 0.115;
+    const L = (back ? 0.105 : 0.085) * (1.12 - 0.6 * Math.abs(k)) * (0.85 + 0.35 * w), out = k * 0.55 + (w - 0.5) * 0.35;
+    h.tube([[x, y - 0.018, z - 0.02], [x + out * L * 0.2, y + 0.016, z + L * 0.2], [x + out * L * 0.6, y + 0.02, z + L * 0.62], [x + out * L, y - 0.004 - 0.03 * w, z + L]], (t) => 0.0165 * (1 - t) ** 0.6 * Math.min(1, 0.6 + t * 3), {
+      ...velvet, color: white ? 0xffeed8 : 0x1b1c26, tint: white ? 0xd9b08a : 0x39508c, det: D.straw, turn: true, amt: 0.55, sheen: white ? 0.35 : 0.3,
+    }, { seg: 7, n: 12 });
   }
 
   // The emblem: puffed satin and sequins wrapped over the forehead, edged with gold cord and pearls.
@@ -237,7 +239,7 @@ function buildBody(st: Style): Sculpt {
   const s = new Sculpt();
   const white = st.emblem === 'heart';
   const velvet: Skin = { color: st.body, tint: st.sheen, sheen: white ? 0.5 : 0.28, rough: 0.85, det: D.velvet, amt: 0.85 };
-  s.field(bodyF, [-0.46, 0.66, -1.04], [0.46, 1.53, 0.72], 0.042, { ...velvet, paint: (p) => p.mix(st.shade, 0.7 * smoothstep(0.95, 0.76, p.y)) });
+  s.field(bodyF, [-0.46, 0.66, -1.04], [0.46, 1.53, 0.72], 0.05, { ...velvet, paint: (p) => p.mix(st.shade, 0.7 * smoothstep(0.95, 0.76, p.y)) });
 
   // ---- skirt: k runs 0..1 around the hem by arc length, 0 = front centre, turning towards +x
   const Y0 = 0.81, Z0 = -0.24, N = 240;
@@ -287,7 +289,7 @@ function buildBody(st: Style): Sculpt {
   s.grid(steps(K * 10), [0.002, 0.03, 0.062], (u, y, p) => at(u, y, 0.036 + 0.018 * Math.cos(u * TAU * K * 2) * (1 - y * 9), p), {
     color: 0xffffff, tint: 0xbfae9a, rough: 0.85, paint: (p) => p.mul(0.72 + 0.3 * smoothstep(-1, 0.7, Math.cos(p.u * TAU * K * 2))),
   }, 'keep');
-  const line = (y: number, out: number, r: number, skin: Skin, n = 64) => s.tube(steps(n).slice(0, n).map((k) => at(k, y, out, new THREE.Vector3()).toArray() as V3), r, skin, { closed: true, seg: 6, n: n * 2 });
+  const line = (y: number, out: number, r: number, skin: Skin, n = 64) => s.tube(steps(n).slice(0, n).map((k) => at(k, y, out, new THREE.Vector3()).toArray() as V3), r, skin, { closed: true, seg: 6, n: Math.round(n * 1.4) });
   line(0.1, 0.04, 0.0065, GOLD);
 
   // Velvet band with metal-thread embroidery, one motif per panel, braids over the joins.
@@ -312,14 +314,11 @@ function buildBody(st: Style): Sculpt {
     streamer(s, [v.x, v.y, v.z], [w.x, 0.1, w.z], 0.32 + 0.05 * (i % 3), 0.03, st.ribbons[i % st.ribbons.length], (i * 0.17) % 1, { wave: 0.016 });
   }
   const badge = (k: number, y: number, r: number, depth: number) => {
-    s.warp = onSkirt(k, y);
-    s.push(0, 0, 0);
-    const lift = (z: number) => { const f = onSkirt(k, y); s.warp = (p) => { p.z += z; f(p); }; };
-    lift(0.052);
+    const bend = onSkirt(k, y), lifted = (z: number) => (p: THREE.Vector3) => { p.z += z; bend(p); };
+    s.warp = lifted(0.052);
     piping(s, st, r * 1.22, r * 0.92, depth * 0.45);
-    lift(0.054);
+    s.warp = lifted(0.054);
     s.puff(outline(st, r), depth, { ...sequins(white ? 0xe5101a : 0x1c6dff, 0.35), rough: 0.3, glow: 0.1 }, { rings: 5, skirt: 0.01 });
-    s.pop();
     s.warp = null;
   };
   for (const k of [0, 0.5]) badge(k, 0.268, 0.122, 0.032);
@@ -427,8 +426,8 @@ function boi(st: Style): Model {
   const pivot: V3 = [0, SIZE * (EYE[1] * c - EYE[2] * n), SIZE * (EYE[1] * n + EYE[2] * c)];
   return {
     parts: [
-      { geo: buildBody(st).build({ reach: 0.05, ao: 0.85 }) },
-      { geo: buildHead(st).build({ reach: 0.03, ao: 0.7 }), name: 'head', pos: NECK },
+      { geo: buildBody(st).build({ reach: 0.05, ao: 0.85, shadow: 0.2 }) },
+      { geo: buildHead(st).build({ reach: 0.03, ao: 0.7, shadow: 0.1 }), name: 'head', pos: NECK },
       { geo: buildLids(st, pivot).build({ ao: 0 }), name: 'lids', pos: pivot, parent: 'head' },
     ],
     animate: sway,

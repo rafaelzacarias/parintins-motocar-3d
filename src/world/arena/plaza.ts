@@ -5,7 +5,7 @@ import type { Batcher, V3 } from '../../gfx/batcher';
 import { type ArtName, artUv } from './art';
 import { flagpole, LIVERY, type Parts } from './bowl';
 import { heartShape, HUE, mix, type Sculpt, starShape } from './kit';
-import { floorOutline, GATE_HW, type Side, type Solids } from './plan';
+import { floorOutline, GATE_HW, type Side } from './plan';
 
 type Yard = Pick<Parts, 'b' | 'art' | 'sign' | 'led' | 'solids'>;
 
@@ -23,20 +23,21 @@ export function palm(b: Batcher, s: Sculpt, x: number, y: number, z: number, h: 
     s.push(pts[3][0], pts[3][1] - 0.05, pts[3][2], (i / n) * 6.283 + rng.range(-0.15, 0.15), 0.42 + tier * 0.42 + rng.range(-0.08, 0.08), rng.range(-0.1, 0.1));
     s.feather(len, len * 0.27, [0x6a8a3a, tier === 2 ? 0x4c8a34 : 0x2f7a34, tier === 2 ? 0x9aa84a : 0x5ba83e], { bend: -1.15, seg: 6, twist: rng.range(-0.3, 0.3) }).pop();
   }
-  for (let i = 0; i < 5; i++) s.ball(pts[3][0] + Math.cos(i * 1.26) * 0.3, pts[3][1] - 0.35, pts[3][2] + Math.sin(i * 1.26) * 0.3, 0.13, { c: 0xc07a2a }, 6);
+  const nut = new THREE.OctahedronGeometry(0.15);
+  for (let i = 0; i < 5; i++) s.push(pts[3][0] + Math.cos(i * 1.26) * 0.3, pts[3][1] - 0.35, pts[3][2] + Math.sin(i * 1.26) * 0.3).add(nut, { c: 0xc07a2a }).pop();
 }
 
 /** Round raised bed with shrubs and flowers; palms are added by the caller. */
 export function planter(p: Yard, x: number, y: number, z: number, r: number, color: number, rng: Rng) {
   p.b.at(0, 0, 0).cyl('tileWall', x, y, z, r, r, 0.55, 24, { color, caps: false }).cyl('concrete', x, y + 0.55, z, r + 0.14, r + 0.14, 0.12, 24, { color: 0xeee6d8, caps: false }).cyl('grass', x, y, z, r, r, 0.6, 20, { caps: true });
   p.b.lathe('concrete', x, y + 0.55, z, [[r - 0.25, 0.06], [r - 0.25, 0.12], [r + 0.14, 0.12]], 24, { color: 0xeee6d8 });
-  const n = Math.round(r * 7);
+  const n = Math.round(2 + r * 3.4);
   for (let i = 0; i < n; i++) {
     const a = rng.range(0, 6.283), d = r * Math.sqrt(rng.range(0.05, 0.86));
     const X = x + Math.cos(a) * d, Z = z + Math.sin(a) * d;
     const hue = rng.pick([0x2f7a34, 0x4c9a3a, 0x1f6a3a, 0x8a2f4a]);
-    const k = rng.range(0.7, 1.15);
-    for (let q = 0; q < 6; q++) p.art.push(X, y + 0.55, Z, q * 1.05 + a, rng.range(0.35, 0.9)).feather(1.0 * k, 0.32 * k, [mix(hue, 0x000000, 0.25), hue, mix(hue, 0xd8ff8a, 0.45)], { bend: -0.7, seg: 3 }).pop();
+    const k = rng.range(0.85, 1.35);
+    for (let q = 0; q < 5; q++) p.art.push(X, y + 0.55, Z, q * 1.26 + a, rng.range(0.35, 0.9)).feather(1.0 * k, 0.4 * k, [mix(hue, 0x000000, 0.25), hue, mix(hue, 0xd8ff8a, 0.45)], { bend: -0.7, seg: 2 }).pop();
     if (i % 3 === 0) p.art.ball(X, y + 0.55 + k * 0.62, Z, 0.13, { c: rng.pick([0xff4f8b, HUE.gold, 0xff6a1a, 0xffffff]), glow: 0.1 }, 6);
   }
   p.solids.cyl(x, y, z, r + 0.1, 0.9, 'planter');
@@ -47,7 +48,7 @@ export function lampPost(p: Yard, x: number, y: number, z: number, color: number
   b.at(x, y, z).lathe('metalPaint', 0, 0, 0, [[0.3, 0], [0.3, 0.22], [0.17, 0.5], [0.1, 0.8], [0.075, h], [0.12, h + 0.06], [0, h + 0.3]], 8, { color });
   for (const k of [-1, 1]) {
     b.tube('metalPaint', [0, h - 0.5, 0], [k * 0.72, h - 0.18, 0], 0.045, 5, { color });
-    b.sphere('lampGlow', k * 0.78, h + 0.06, 0, 0.27, 0.27, 0.27, 10, { color: 0xfff2d6 }).cyl('metalPaint', k * 0.78, h - 0.24, 0, 0.1, 0.17, 0.1, 8, { color: HUE.gold });
+    b.sphere('lampGlow', k * 0.78, h + 0.06, 0, 0.27, 0.27, 0.27, 8, { color: 0xfff2d6 }).cyl('metalPaint', k * 0.78, h - 0.24, 0, 0.1, 0.17, 0.1, 8, { color: HUE.gold });
   }
   b.at(0, 0, 0);
   p.solids.cyl(x, y, z, 0.25, h, 'pole');
@@ -68,9 +69,12 @@ export function fence(p: Yard, pts: [number, number][], y: (x: number, z: number
       b.at((x0 + x1) / 2, yy, (z0 + z1) / 2, rot);
       b.box('plaster', 0, -0.2, 0, l, 0.75, 0.24, { color }).box('concrete', 0, 0.55, 0, l, 0.09, 0.32, { color: 0xeee6d8, bottom: true });
       b.box('plaster', -l / 2, -0.2, 0, 0.36, 1.95, 0.36, { color }).box('concrete', -l / 2, 1.75, 0, 0.46, 0.12, 0.46, { color: 0xeee6d8, bottom: true });
-      b.box('metalPaint', 0, 1.52, 0, l, 0.05, 0.05, { color: rail, bottom: true }).box('metalPaint', 0, 0.78, 0, l, 0.05, 0.05, { color: rail, bottom: true });
-      const bars = Math.round(l / 0.28);
-      for (let q = 1; q < bars; q++) b.box('metalPaint', -l / 2 + (q * l) / bars, 0.64, 0, 0.03, 1.02, 0.03, { color: rail, skip: '+y' });
+      b.box('metalPaint', 0, 1.52, 0, l, 0.05, 0.05, { color: rail, skip: '+x -x' }).box('metalPaint', 0, 0.78, 0, l, 0.05, 0.05, { color: rail, skip: '+x -x' });
+      const bars = Math.round(l / 0.45);
+      for (let q = 1; q < bars; q++) {
+        const u = -l / 2 + (q * l) / bars;
+        b.quad('metalPaint', [u - 0.02, 0.64, 0], [u + 0.02, 0.64, 0], [u + 0.02, 1.66, 0], [u - 0.02, 1.66, 0], { color: rail }).quad('metalPaint', [u + 0.02, 0.64, 0], [u - 0.02, 0.64, 0], [u - 0.02, 1.66, 0], [u + 0.02, 1.66, 0], { color: rail });
+      }
       if (solid) p.solids.box((x0 + x1) / 2, yy, (z0 + z1) / 2, l + 0.3, 1.7, 0.34, rot, 'concrete', 'fence');
     }
   }
@@ -143,7 +147,7 @@ export function buildPlaza(p: Parts, inner: [number, number][]) {
       const n = r > 4 ? 3 : 1;
       for (let i = 0; i < n; i++) {
         const a = i * 2.1 + x;
-        palm(b, p.art, X(x) + (n > 1 ? Math.cos(a) * 2.1 : 0), 0.5, z + (n > 1 ? Math.sin(a) * 2.1 : 0), rng.range(7.5, 10.5), rng);
+        palm(b, p.leaf, X(x) + (n > 1 ? Math.cos(a) * 2.1 : 0), 0.5, z + (n > 1 ? Math.sin(a) * 2.1 : 0), rng.range(7.5, 10.5), rng);
       }
     }
     kiosk(p, X(33.5), 0, -65.6, Math.PI, side < 0 ? 'tacaca' : 'acai', side < 0 ? HUE.green : 0x5b1a63, c.main);

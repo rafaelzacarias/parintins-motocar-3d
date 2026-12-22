@@ -267,15 +267,15 @@ export function skyAt(p: V3, puffs: Puff[], density = 0.62): number {
   for (const { d, w } of RAYS) {
     let path = 0;
     for (const f of puffs) {
-      const o = sub(p, f.c);
+      const ox = p[0] - f.c[0], oy = p[1] - f.c[1], oz = p[2] - f.c[2];
       const r = f.r * 0.86;
-      const b = dot(o, d);
-      const disc = b * b - (dot(o, o) - r * r);
+      const b = ox * d[0] + oy * d[1] + oz * d[2];
+      const disc = b * b - (ox * ox + oy * oy + oz * oz - r * r);
       if (disc <= 0) continue;
       const s = Math.sqrt(disc);
-      path += Math.max(0, -b + s) - Math.max(0, -b - s);
+      if (s > b) path += s - b - Math.max(0, -b - s);
     }
-    open += w * Math.exp(-density * path);
+    open += path > 0 ? w * Math.exp(-density * path) : w;
     total += w;
   }
   return open / total;
@@ -304,7 +304,7 @@ export function crown(b: PlantBuilder, rng: Rng, puffs: Puff[], o: CrownStyle) {
       const k = o.core;
       b.blob(f.c, [f.r * k, f.r * k * q, f.r * k], o.coreSeg ?? 6, o.coreRings ?? 3, 'mass', (p, n) => ({
         n: norm(add(normalAt(p), n, 0.5)),
-        s: { ao: 0.36 + 0.5 * skyAt(p, puffs), glow: 0.6, sway: o.sway, tint: scale(o.tint ?? [1, 1, 1], 0.66), dye: o.dye ?? 1, flutter: 0.2 },
+        s: { ao: 0.36 + 0.5 * lerp(0.15, 0.6, n[1] * 0.5 + 0.5), glow: 0.6, sway: o.sway, tint: scale(o.tint ?? [1, 1, 1], 0.66), dye: o.dye ?? 1, flutter: 0.2 },
       }), { rng, rough: 0.14 });
     }
     const turn = rng.range(0, TAU);
@@ -321,9 +321,10 @@ export function crown(b: PlantBuilder, rng: Rng, puffs: Puff[], o: CrownStyle) {
       const tone = rng.range(0.8, 1.2), warm = rng.range(-0.1, 0.14);
       const base = o.tint ?? [1, 1, 1];
       const tint: V3 = [base[0] * tone * (1 + warm), base[1] * tone, base[2] * tone * (1 - warm)];
+      const sky = 0.3 + 0.7 * skyAt(p, puffs);
       b.card(p, face, rng.range(-0.6, 0.6), size, size * (o.aspect ?? 1), rng.pick(o.cells), (v) => ({
         n: normalAt(v),
-        s: { ao: 0.3 + 0.7 * skyAt(v, puffs), glow, sway: o.sway, tint, dye: o.dye ?? 1 },
+        s: { ao: Math.min(1, sky * (1 + (0.28 * (v[1] - p[1])) / size)), glow, sway: o.sway, tint, dye: o.dye ?? 1 },
       }), o.bulge ?? 0.24);
     }
   }

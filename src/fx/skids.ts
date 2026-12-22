@@ -1,6 +1,6 @@
 /** Tyre marks: a ring buffer of quads that share edges per wheel, so they read as one continuous ribbon. */
 import * as THREE from 'three';
-import { CLOCK, type FxUniforms, InstanceRing, fxMaterial, fxMesh, quadGeometry } from './shared';
+import { CLOCK, type FxUniforms, InstanceRing, fxMaterial, fxMesh, quadGeometry, trackViewport } from './shared';
 
 const STRIDE = 20;
 const SLOTS = 8;
@@ -51,6 +51,7 @@ export class Skids {
       fragment: FRAGMENT,
       defines: { CLOCK: CLOCK.toFixed(1), HOLD: HOLD.toFixed(1), FADE: FADE.toFixed(1) },
     }), -20);
+    this.mesh.onBeforeRender = trackViewport(u);
   }
 
   mark(slot: number, pos: THREE.Vector3, normal: THREE.Vector3, width: number, alpha: number): void {
@@ -166,10 +167,13 @@ flat out float vSeed;
 
 void main() {
   float e = position.y * 0.5 + 0.5;
-  vec3 p = mix(aFrom.xyz, aTo.xyz, e) + mix(aSideA.xyz, aSideB.xyz, e) * position.x * 1.2;
+  vec3 p = mix(aFrom.xyz, aTo.xyz, e), side = mix(aSideA.xyz, aSideB.xyz, e) * 1.2;
   float age = mod(uClock - aInfo.x + CLOCK, CLOCK);
   vDist = distance(cameraPosition, p);
-  vAlpha = mix(aFrom.w, aTo.w, e) * (1.0 - smoothstep(HOLD, HOLD + FADE, age)) * (1.0 - smoothstep(80.0, 130.0, vDist));
+  // Far marks stay a pixel wide and fade instead of breaking into dashes.
+  float thin = min(1.0, length(side) / (fxPixel(vDist) * 0.8));
+  p += side * position.x / max(thin, 0.05);
+  vAlpha = thin * mix(aFrom.w, aTo.w, e) * (1.0 - smoothstep(HOLD, HOLD + FADE, age)) * (1.0 - smoothstep(80.0, 130.0, vDist));
   // Dissolve the oldest marks before the ring reuses them.
   if (uRing.y > 0.0) vAlpha *= smoothstep(0.0, 0.12, mod(aInfo.y - uRing.x + uRing.y, uRing.y) / uRing.y);
   vUv = vec2(position.x, mix(aSideA.w, aSideB.w, e));

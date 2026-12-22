@@ -45,7 +45,7 @@ const defs: Record<MatName, Def> = {
 
   plaster: { tex: walls.plaster, on: ['TEX', 'UNTILE', 'WALL'], macro: 0.2, second: [CLAY, 0.8] },
   plasterOld: { tex: walls.plasterOld, on: ['TEX', 'MASK', 'UNTILE', 'WALL'], macro: 0.3, second: [CLAY, 1.1] },
-  brick: { tex: walls.brick, on: ['TEX', 'CELLS', 'WALL'], cells: [0, 10, 10, 5], macro: 0.35, second: [CLAY, 0.8] },
+  brick: { tex: walls.brick, on: ['TEX', 'CELLS', 'WALL'], cells: [0, 20, 20, 10], macro: 0.35, second: [CLAY, 0.8] },
   tileWall: { tex: walls.tileWall, on: ['TEX', 'MASK', 'CELLS', 'WALL'], cells: [10, 10, 10, 10], macro: 0.12, second: [CLAY, 0.6] },
   woodPlank: { tex: walls.woodPlank, on: ['TEX', 'CELLS', 'GRAIN', 'WALL'], cells: [0, 10, 16, 10], macro: 0.35, second: [CLAY, 0.8] },
   woodPainted: { tex: walls.woodPainted, on: ['TEX', 'MASK', 'CELLS', 'GRAIN', 'WALL'], cells: [0, 12, 16, 12], macro: 0.2, second: [CLAY, 0.8] },
@@ -162,14 +162,18 @@ export function matClone(name: MatName, over: THREE.MeshStandardMaterialParamete
   return m;
 }
 
-/** Hands the renderer to the texture baker. Must run once before the first render, before or after `mat()` calls. */
+/**
+ * Hands the renderer to the texture baker. Must run before the first render, before or after `mat()` calls.
+ * Calling it again (new renderer or quality) bakes every known texture anew.
+ */
 export function initMaterials(renderer: THREE.WebGLRenderer, quality: 'low' | 'medium' | 'high' | 'ultra'): void {
   const gl = renderer.getContext();
   const info = gl.getExtension('WEBGL_debug_renderer_info');
   const software = quality !== 'ultra' && /swiftshader|llvmpipe|software|basic render/i.test(String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)));
   low = quality === 'low';
   const scale = software || low || quality === 'medium' ? 0.5 : 1;
-  baker = new Baker(renderer, scale, software ? 1 : Math.min(low ? 2 : 8, renderer.capabilities.getMaxAnisotropy()));
+  baker = new Baker(renderer, scale, software ? 1 : Math.min(low ? 2 : quality === 'medium' ? 4 : 8, renderer.capabilities.getMaxAnisotropy()));
   noise.value = baker.noise();
+  for (const recipe of slots.keys()) pending.add(recipe);
   flush();
 }

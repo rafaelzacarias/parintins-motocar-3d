@@ -3,7 +3,6 @@ import { $, bindClass, bindNum, bindText, el, html, raw } from './dom';
 import { icon } from './icons';
 import { t } from './i18n';
 
-export const KMH = 3.6;
 const MAX_KMH = 140;
 const A0 = 135, SWEEP = 270;
 
@@ -103,10 +102,10 @@ export class Gauges {
     $(this.root, '.gi.h').title = t('health');
   }
 
-  update(speed: number, rpm: number, fuel: number, health: number, boost: number, boosting: boolean, dt: number) {
-    const v = Math.abs(speed) * KMH;
+  /** `kmh` as sent in HudState.speed. */
+  update(kmh: number, rpm: number, fuel: number, health: number, boost: number, boosting: boolean, dt: number) {
     const k = Math.min(1, dt * 14);
-    this.shown += (v - this.shown) * k;
+    this.shown += (Math.abs(kmh) - this.shown) * k;
     this.revs += (rpm - this.revs) * k;
     this.speed(Math.round(this.shown));
     this.needle(A0 + Math.min(1.03, this.shown / MAX_KMH) * SWEEP);

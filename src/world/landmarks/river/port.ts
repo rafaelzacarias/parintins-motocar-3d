@@ -386,7 +386,7 @@ function gangway(s: Site, fr: PortFrame) {
     }
   }
   s.mesh(verts, idx, { surface: 'wood', tag: 'gangway' });
-  // Side walls follow the slope in three straight runs.
+  // Side walls follow the slope in four straight runs.
   for (let k = 0; k < 4; k++) {
     const a = z0 + ((z1 - z0) * k) / 4, c = z0 + ((z1 - z0) * (k + 1)) / 4;
     for (const sd of [-1, 1]) {
@@ -462,11 +462,12 @@ function dock(s: Site, fr: PortFrame) {
     }
     for (let x = x0 + 3; x < x1; x += 7) {
       b.lathe('metalPaint', x, T, z0 + 0.62, [[0.2, 0], [0.2, 0.08], [0.13, 0.12], [0.12, 0.42], [0.24, 0.5], [0.24, 0.58], [0, 0.62]], 8, { color: C.black });
+      s.post(x, T, z0 + 0.62, 0.22, 0.62, { surface: 'metal', tag: 'bollard' });
       tyre(f, x + 1.4, 0.8, z0 - 0.12, 'z', 0.34);
       tyre(f, x + 4.4, 0.8, z0 - 0.12, 'z', 0.34);
     }
     // Shelter for people and freight.
-    s.in(29, T, zc + 1.2, 0, () => {
+    s.in(29, T, zc + 1.95, 0, () => {
       const w = 26, d = 4.6, h = 2.9;
       for (let i = 0; i <= 5; i++) for (const q of [-1, 1]) {
         const x = -w / 2 + 0.5 + (i * (w - 1)) / 5;

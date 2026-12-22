@@ -6,12 +6,25 @@ import { J, RIG, ROWS } from './rig';
 const f = (n: number) => (Number.isInteger(n) ? `${n}.` : `${n}`);
 const slot = (n: keyof typeof S) => `vPk.w == ${S[n]}.`;
 
+/** Signed distance to the heart of Garantido (team 1) or the star of Caprichoso (team 2). */
+export const crestGlsl = /* glsl */ `
+// A square on its corner plus two discs.
+float heart(vec2 p, float a) { p.x = abs(p.x); return min((p.x + abs(p.y) - a) * .7071, length(p - a * .5) - a * .7071); }
+float star(vec2 p, float r) {
+  float k = 1.2566, a = abs(mod(atan(p.x, p.y) + k * .5, k) - k * .5);
+  vec2 q = length(p) * vec2(sin(a), cos(a)) - vec2(0., r);
+  vec2 e = r * .44 * vec2(sin(k * .5), cos(k * .5)) - vec2(0., r);
+  return dot(q, normalize(vec2(-e.y, e.x)));
+}
+float crest(vec2 p, float r, float team) { return team < 1.5 ? heart(p + vec2(0., r * .1), r * .82) : star(p, r); }`;
+
 /**
  * Per vertex: position, normal, aNor (feminine normal, octahedral), aFem (morph, occlusion), aFat (morph, spine
  * weight), aW (chain weights), aCode (part + 64 slot + 4096 limb, own-proportions flag, uv).
- * Per person, ten texels of uPeople: iM0..2 (matrix rows), iAnim (clip + phase, next clip + phase, cross-fade, right-arm layer), iMix (gaze
- * yaw / pitch, seed, eyelids), iShape (feminine, heavy, legs, arms), iBody (head size, shoulder offset),
- * iMask (part bits x2, skin, hair), iCol (shirt, lower, accent, shoe), iFace (gaze x / y, face digits, cloth digits).
+ * Per person, ten texels of uPeople: iM0..2 (matrix rows), iAnim (clip + phase, next clip + phase, cross-fade,
+ * right-arm layer), iMix (head yaw / pitch, seed, eyelids), iShape (feminine, heavy, legs, arms), iBody (head size,
+ * shoulder offset), iMask (part bits x2, skin, hair), iCol (shirt, lower, accent, shoe), iFace (gaze x / y, face
+ * digits, cloth digits).
  */
 export const vertexPars = /* glsl */ `
 attribute vec2 aNor;
@@ -77,6 +90,10 @@ bool people() {
   vec3 p = position + aFem.xyz * iShape.x + aFat.xyz * iShape.y;
   vec3 n = normalize(mix(normal, pplOct(aNor), iShape.x));
   float legL = iShape.z, armL = iShape.w;
+#ifdef PEOPLE_DEPTH
+  // The caster is the coarse model: slimmed so it never pokes through the detailed one.
+  p -= n * .008;
+#endif
   float up = (legL - 1.) * ${f(RIG.hipY)};
   bool low = p.y < ${f(RIG.hipY)} && limb != 1 && limb != 2 && limb != 5;
   p.y = low ? p.y * legL : p.y + up;
@@ -186,7 +203,7 @@ float curls3(vec3 p) {
   for (int k = 0; k < 8; k++) {
     vec3 o = vec3(float(k & 1), float((k >> 1) & 1), float(k >> 2));
     float h = hash2(i.xy + o.xy + (i.z + o.z) * vec2(13.7, 5.3));
-    vec3 q = o + .25 + .5 * vec3(h, fract(h * 57.), fract(h * 113.)) - f;
+    vec3 q = o + .06 + .88 * vec3(h, fract(h * 57.), fract(h * 113.)) - f;
     d = min(d, dot(q, q));
   }
   return sqrt(d);
@@ -194,19 +211,10 @@ float curls3(vec3 p) {
 float fill(float d, float w) { return clamp(.5 - d / max(w, 1e-5), 0., 1.); }
 float gauss2(vec2 p, vec2 s) { p /= s; return exp(-dot(p, p)); }
 float seg(vec2 p, vec2 a, vec2 b) { p -= a; b -= a; return length(p - b * clamp(dot(p, b) / dot(b, b), 0., 1.)); }
-// A square on its corner plus two discs.
-float heart(vec2 p, float a) { p.x = abs(p.x); return min((p.x + abs(p.y) - a) * .7071, length(p - a * .5) - a * .7071); }
-float star(vec2 p, float r) {
-  float k = 1.2566, a = abs(mod(atan(p.x, p.y) + k * .5, k) - k * .5);
-  vec2 q = length(p) * vec2(sin(a), cos(a)) - vec2(0., r);
-  vec2 e = r * .44 * vec2(sin(k * .5), cos(k * .5)) - vec2(0., r);
-  return dot(q, normalize(vec2(-e.y, e.x)));
-}
+${crestGlsl}
 float digit(float v, float b) { return mod(floor(v / b), 16.); }
 // 0 none, 1 Garantido, 2 Caprichoso
 float iTeam() { return mod(floor(vF1.w / 512.), 4.); }
-// Heart of Garantido or star of Caprichoso.
-float crest(vec2 p, float r, float team) { return team < 1.5 ? heart(p + vec2(0., r * .1), r * .82) : star(p, r); }
 
 vec3 paintFace(vec3 f, vec3 skin, vec3 hair, vec3 team) {
   vec3 c = skin;

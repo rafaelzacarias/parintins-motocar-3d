@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import type { FrameCtx, Quality, WorldModule } from '../../core/contracts';
 import type { Layout } from '../layout';
+import { terrainHeight } from '../terrain';
 import { canopyPatch, farGeometries, type FarKind } from './farTrees';
 import { foliageMaterials, STRIDE, uEye } from './foliageMaterial';
 import { PlantBatch } from './instancing';
@@ -26,7 +27,7 @@ interface Ranges {
 const RANGES: Record<Quality, Ranges> = {
   low: { near: 18, mid: 66, tile: 210, under: [12, 42], grass: 32, shadow: 50 },
   medium: { near: 30, mid: 110, tile: 320, under: [19, 66], grass: 46, shadow: 75 },
-  high: { near: 44, mid: 155, tile: 420, under: [25, 84], grass: 60, shadow: 100 },
+  high: { near: 38, mid: 140, tile: 420, under: [25, 84], grass: 60, shadow: 100 },
   ultra: { near: 70, mid: 230, tile: 600, under: [40, 120], grass: 80, shadow: 140 },
 };
 
@@ -49,7 +50,11 @@ interface Slot {
   h: number;
   /** Ground cover thins out plant by plant. */
   thin: number;
+  /** Forest species, as opposed to the trees of the town. */
+  woods: boolean;
 }
+
+const KIND_INDEX = new Map(KIND_NAMES.map((n, i) => [n, i]));
 
 /** Plants of one group, sorted by cell. */
 class CellStore {
@@ -71,8 +76,8 @@ class CellStore {
     this.slot = new Uint8Array(ids.length);
     for (const i of ids) {
       const k = fill[cellOf(i)]++;
-      this.data.set(list.data.subarray(i * STRIDE, (i + 1) * STRIDE), k * STRIDE);
-      this.slot[k] = KIND_NAMES.indexOf(list.kind[i]);
+      for (let q = 0; q < STRIDE; q++) this.data[k * STRIDE + q] = list.data[i * STRIDE + q];
+      this.slot[k] = KIND_INDEX.get(list.kind[i])!;
     }
   }
 }
@@ -88,7 +93,7 @@ export function createVegetation(layout: Layout, quality: Quality): WorldModule 
   const count = new Map<KindName, number>();
   for (const k of plants.kind) count.set(k, (count.get(k) ?? 0) + 1);
   const mats = foliageMaterials(quality);
-  const cover = foliageMaterials(quality, range.grass);
+  const coverMats = foliageMaterials(quality, range.grass);
   const batches: PlantBatch[] = [];
   const batch = (shape: THREE.BufferGeometry, capacity: number, name: string, cast: boolean, m = mats) => {
     const b = new PlantBatch(shape, Math.max(1, capacity), m, { cast, name });
@@ -118,7 +123,7 @@ export function createVegetation(layout: Layout, quality: Quality): WorldModule 
   const slots: Slot[] = KIND_NAMES.map((name) => {
     const k = KINDS[name];
     const n = count.get(name) ?? 0;
-    const s: Slot = { near: null, mid: null, far: null, n2: 0, m2: 0, f2: 0, farR: k.r, farH: k.h, r: k.r, h: k.h, thin: 0 };
+    const s: Slot = { near: null, mid: null, far: null, n2: 0, m2: 0, f2: 0, farR: k.r, farH: k.h, r: k.r, h: k.h, thin: 0, woods: /^(canopy|bush|acai|embauba)/.test(name) };
     if (k.role === 'patch') {
       s.far = batch(canopyPatch(k.seed), 1600, name, false);
       s.farR = s.farH = 1;
@@ -127,7 +132,7 @@ export function createVegetation(layout: Layout, quality: Quality): WorldModule 
     }
     if (!n) return s;
     if (k.role === 'grass') {
-      s.near = batch(shapeOf(k, 0), Math.min(n, 12000), name, false, cover);
+      s.near = batch(shapeOf(k, 0), Math.min(n, 12000), name, false, coverMats);
       s.n2 = range.grass ** 2;
       s.thin = 1;
       return s;
@@ -150,19 +155,27 @@ export function createVegetation(layout: Layout, quality: Quality): WorldModule 
 
   // Plants under closed forest give way to canopy tiles far away; everything else is always drawn individually.
   const wooded = (i: number) => {
+    if (KINDS[plants.kind[i]].role !== 'tree') return false;
     const x = plants.data[i * STRIDE], z = plants.data[i * STRIDE + 2];
-    const role = KINDS[plants.kind[i]].role;
-    return (role === 'tree' || role === 'under') && x > EXTENT.minX && z < EXTENT.maxZ && site.forest(x, z) > 0.75;
+    return x > EXTENT.minX && z < EXTENT.maxZ && site.forest(x, z) > 0.75;
   };
   const inForest = Uint8Array.from({ length: plants.n }, (_, i) => (wooded(i) ? 1 : 0));
-  const open = new CellStore(plants, (i) => !inForest[i]);
-  const forest = new CellStore(plants, (i) => !!inForest[i]);
+  const low = (i: number) => {
+    const role = KINDS[plants.kind[i]].role;
+    return role === 'under' || role === 'grass';
+  };
+  const open = new CellStore(plants, (i) => !inForest[i] && !low(i));
+  const forest = new CellStore(plants, (i) => !!inForest[i] && !low(i));
+  const cover = new CellStore(plants, low);
   const canopy = new CellStore(tiles, () => true);
+  const coverReach = Math.max(range.under[1], range.grass) + CELL * 0.71;
+
+  const empty = Uint8Array.from({ length: CX * CZ }, (_, c) => ([open, forest, cover, canopy].every((t) => t.start[c] === t.start[c + 1]) ? 1 : 0));
 
   const planes = new Float32Array(16);
   const view = new THREE.Matrix4();
   const last = { x: Infinity, y: 0, z: 0, dx: 0, dy: 0, dz: 0, fov: 0 };
-  let ex = 0, ey = 0, ez = 0;
+  let ex = 0, ey = 0, ez = 0, grounded = true;
 
   const outside = (x: number, y: number, z: number, r: number) => {
     for (let i = 0; i < 16; i += 4) if (planes[i] * x + planes[i + 1] * y + planes[i + 2] * z + planes[i + 3] < -r) return true;
@@ -182,6 +195,8 @@ export function createVegetation(layout: Layout, quality: Quality): WorldModule 
       if (s.thin && d2 > s.n2 * (0.45 + 0.55 * data[o + 7]) ** 2) continue;
       const lod = d2 < s.n2 ? s.near : d2 < s.m2 ? s.mid : s.far;
       if (!lod) continue;
+      // Seen from the ground, the forest hides most of itself.
+      if (grounded && s.woods && d2 > 48400 && data[o + 7] > (d2 > 90000 ? 0.45 : 0.68)) continue;
       // Off-screen plants still drop shadows into the picture, hence the generous margin close by.
       const margin = s.thin ? 1 : d2 < 8100 ? s.h * tall * 1.1 : 3 + Math.sqrt(d2) * 0.035;
       if (outside(x, data[o + 1] + s.h * tall * 0.5, z, Math.max(s.r * k, s.h * tall * 0.5) + margin)) continue;
@@ -198,12 +213,13 @@ export function createVegetation(layout: Layout, quality: Quality): WorldModule 
       for (let cz = 0; cz < CZ; cz++) {
         for (let cx = 0; cx < CX; cx++) {
           const c = cz * CX + cx;
-          if (open.start[c] === open.start[c + 1] && forest.start[c] === forest.start[c + 1] && canopy.start[c] === canopy.start[c + 1]) continue;
+          if (empty[c]) continue;
           const x = X0 + (cx + 0.5) * CELL, z = Z0 + (cz + 0.5) * CELL;
           const d = Math.hypot(x - ex, z - ez);
           if (d - reach < range.shadow !== (pass === 0)) continue;
           if (outside(x, 16, z, reach + 26 + (d < 150 ? 22 : d * 0.035))) continue;
           emit(open, c);
+          if (d < coverReach) emit(cover, c);
           if (d * d + ey * ey * 0.5 < tile2 || canopy.start[c] === canopy.start[c + 1]) emit(forest, c);
           else emit(canopy, c);
         }
@@ -221,6 +237,7 @@ export function createVegetation(layout: Layout, quality: Quality): WorldModule 
     ey = m[13];
     ez = m[14];
     uEye.value.set(ex, ey, ez);
+    grounded = ey < terrainHeight(ex, ez) + 13;
     const moved = (ex - last.x) ** 2 + (ey - last.y) ** 2 + (ez - last.z) ** 2;
     const turned = m[8] * last.dx + m[9] * last.dy + m[10] * last.dz;
     if (moved < 5 && turned > 0.9994 && Math.abs(cam.fov - last.fov) < 1.5) return;

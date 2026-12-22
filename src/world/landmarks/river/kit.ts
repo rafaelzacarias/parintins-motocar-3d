@@ -152,6 +152,74 @@ export function pyramid(b: Batcher, name: MatName, ring: P2[], y0: number, y1: n
   }
 }
 
+/**
+ * Growable stand-in for a BufferGeometry. Batcher.add() only reads attributes through these accessors, so thousands of
+ * small pipes and lofts share one scratch buffer instead of allocating a geometry each.
+ */
+class Soup {
+  private d = new Float32Array(11 * 2048);
+  private idx = new Uint32Array(6 * 2048);
+  private nv = 0;
+  private ni = 0;
+  private tinted = false;
+  private readonly attr = {
+    position: { count: 0, getX: (i: number) => this.d[i * 11], getY: (i: number) => this.d[i * 11 + 1], getZ: (i: number) => this.d[i * 11 + 2] },
+    normal: { getX: (i: number) => this.d[i * 11 + 3], getY: (i: number) => this.d[i * 11 + 4], getZ: (i: number) => this.d[i * 11 + 5] },
+    uv: { getX: (i: number) => this.d[i * 11 + 6], getY: (i: number) => this.d[i * 11 + 7] },
+    color: { getX: (i: number) => this.d[i * 11 + 8], getY: (i: number) => this.d[i * 11 + 9], getZ: (i: number) => this.d[i * 11 + 10] },
+  };
+  private readonly index = { count: 0, getX: (i: number) => this.idx[i] };
+
+  begin(tinted: boolean): this {
+    this.nv = this.ni = 0;
+    this.tinted = tinted;
+    return this;
+  }
+
+  get count() {
+    return this.nv;
+  }
+
+  vert(x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number, r = 1, g = 1, b = 1) {
+    if ((this.nv + 1) * 11 > this.d.length) {
+      const n = new Float32Array(this.d.length * 2);
+      n.set(this.d);
+      this.d = n;
+    }
+    const o = this.nv++ * 11, d = this.d;
+    d[o] = x; d[o + 1] = y; d[o + 2] = z;
+    d[o + 3] = nx; d[o + 4] = ny; d[o + 5] = nz;
+    d[o + 6] = u; d[o + 7] = v;
+    d[o + 8] = r; d[o + 9] = g; d[o + 10] = b;
+  }
+
+  tri(a: number, b: number, c: number) {
+    if (this.ni + 3 > this.idx.length) {
+      const n = new Uint32Array(this.idx.length * 2);
+      n.set(this.idx);
+      this.idx = n;
+    }
+    this.idx[this.ni++] = a;
+    this.idx[this.ni++] = b;
+    this.idx[this.ni++] = c;
+  }
+
+  getAttribute(name: 'position' | 'normal' | 'uv' | 'color') {
+    return name === 'color' && !this.tinted ? undefined : this.attr[name];
+  }
+
+  getIndex() {
+    return this.index;
+  }
+
+  flush(b: Batcher, name: MatName, color?: number) {
+    this.attr.position.count = this.nv;
+    this.index.count = this.ni;
+    b.add(name, this as unknown as THREE.BufferGeometry, undefined, { color });
+  }
+}
+const soup = new Soup();
+
 export interface LoftOpts {
   /** Colour per strip (between rows j and j + 1). */
   color?: number | ((strip: number) => number);
@@ -160,97 +228,65 @@ export interface LoftOpts {
   uv?: [number, number, number, number];
 }
 
+const dist = (a: V3, c: V3) => Math.hypot(a[0] - c[0], a[1] - c[1], a[2] - c[2]);
+
 /** Smooth-shaded surface through a grid of points, rows[j][i]. Faces along (d/di x d/dj). */
 export function loft(b: Batcher, name: MatName, rows: V3[][], o: LoftOpts = {}) {
-  const J = rows.length, I = rows[0].length;
-  const s = o.flip ? -1 : 1;
-  const e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
-  const nor = rows.map((r, j) => r.map((_, i) => {
-    const a = r[Math.max(0, i - 1)], c = r[Math.min(I - 1, i + 1)];
-    const d = rows[Math.max(0, j - 1)][i], u = rows[Math.min(J - 1, j + 1)][i];
-    e1.set(c[0] - a[0], c[1] - a[1], c[2] - a[2]);
-    e2.set(u[0] - d[0], u[1] - d[1], u[2] - d[2]);
-    return e1.cross(e2).multiplyScalar(s).normalize().toArray();
-  }));
-  const pos: number[] = [], nr: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [];
-  const dist = (a: V3, c: V3) => Math.hypot(a[0] - c[0], a[1] - c[1], a[2] - c[2]);
+  const J = rows.length, I = rows[0].length, s = o.flip ? -1 : 1;
+  const q = soup.begin(true);
   let v0 = 0;
   for (let j = 0; j < J - 1; j++) {
     lin.set(typeof o.color === 'function' ? o.color(j) : (o.color ?? 0xffffff));
     const dv = dist(rows[j][I >> 1], rows[j + 1][I >> 1]);
-    const base = pos.length / 3;
-    for (const [k, v] of [[j, v0], [j + 1, v0 + dv]] as const) {
+    const base = q.count;
+    for (let e = 0; e < 2; e++) {
+      const k = j + e, r = rows[k], down = rows[Math.max(0, k - 1)], up = rows[Math.min(J - 1, k + 1)];
       let u = 0;
       for (let i = 0; i < I; i++) {
-        if (i) u += dist(rows[k][i], rows[k][i - 1]);
-        pos.push(...rows[k][i]);
-        nr.push(...nor[k][i]);
-        if (o.uv) uv.push(o.uv[0] + ((o.uv[2] - o.uv[0]) * i) / (I - 1), o.uv[1] + ((o.uv[3] - o.uv[1]) * k) / (J - 1));
-        else uv.push(u, v);
-        col.push(lin.r, lin.g, lin.b);
+        const p = r[i], a = r[Math.max(0, i - 1)], c = r[Math.min(I - 1, i + 1)], d = down[i], w = up[i];
+        if (i) u += dist(p, a);
+        const ax = c[0] - a[0], ay = c[1] - a[1], az = c[2] - a[2], bx = w[0] - d[0], by = w[1] - d[1], bz = w[2] - d[2];
+        const nx = (ay * bz - az * by) * s, ny = (az * bx - ax * bz) * s, nz = (ax * by - ay * bx) * s;
+        q.vert(p[0], p[1], p[2], nx, ny, nz, o.uv ? o.uv[0] + ((o.uv[2] - o.uv[0]) * i) / (I - 1) : u, o.uv ? o.uv[1] + ((o.uv[3] - o.uv[1]) * k) / (J - 1) : v0 + dv * e, lin.r, lin.g, lin.b);
       }
     }
     for (let i = 0; i < I - 1; i++) {
       const a = base + i, d = a + I;
-      if (o.flip) idx.push(a, d + 1, a + 1, a, d, d + 1);
-      else idx.push(a, a + 1, d + 1, a, d + 1, d);
+      if (o.flip) { q.tri(a, d + 1, a + 1); q.tri(a, d, d + 1); }
+      else { q.tri(a, a + 1, d + 1); q.tri(a, d + 1, d); }
     }
     v0 += dv;
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nr, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.setIndex(idx);
-  b.add(name, g);
+  q.flush(b, name);
 }
 
 const up = new THREE.Vector3(0, 1, 0), tan = new THREE.Vector3(), n1 = new THREE.Vector3(), n2 = new THREE.Vector3();
 
 /** Round bar swept along a path. `r` may taper along 0..1. */
 export function pipe(b: Batcher, name: MatName, pts: V3[], r: number | ((t: number) => number), seg = 5, o: { color?: number } = {}) {
-  const rows: V3[][] = [];
-  n1.set(0, 0, 0);
-  for (let i = 0; i < pts.length; i++) {
-    const a = pts[Math.max(0, i - 1)], c = pts[Math.min(pts.length - 1, i + 1)];
+  const q = soup.begin(false), n = pts.length;
+  let v = 0;
+  for (let i = 0; i < n; i++) {
+    const p = pts[i], a = pts[Math.max(0, i - 1)], c = pts[Math.min(n - 1, i + 1)];
+    if (i) v += dist(p, a);
     tan.set(c[0] - a[0], c[1] - a[1], c[2] - a[2]).normalize();
-    if (i === 0) n1.copy(Math.abs(tan.y) > 0.9 ? n1.set(1, 0, 0) : up);
+    if (i === 0) Math.abs(tan.y) > 0.9 ? n1.set(1, 0, 0) : n1.copy(up);
     // Parallel transport keeps the tube from twisting.
     n1.addScaledVector(tan, -n1.dot(tan)).normalize();
     n2.crossVectors(tan, n1);
-    const R = typeof r === 'number' ? r : r(i / (pts.length - 1));
-    rows.push(Array.from({ length: seg + 1 }, (_, k) => {
-      const t = (k / seg) * TAU, x = Math.cos(t) * R, y = Math.sin(t) * R;
-      return [pts[i][0] + n1.x * x + n2.x * y, pts[i][1] + n1.y * x + n2.y * y, pts[i][2] + n1.z * x + n2.z * y] as V3;
-    }));
-  }
-  tube(b, name, rows, pts, o.color);
-}
-
-/** Like loft but with radial normals, so thin bars shade as cylinders. */
-function tube(b: Batcher, name: MatName, rows: V3[][], pts: V3[], color?: number) {
-  const I = rows[0].length;
-  const pos: number[] = [], nr: number[] = [], uv: number[] = [], idx: number[] = [];
-  let v = 0;
-  rows.forEach((r, j) => {
-    if (j) v += Math.hypot(pts[j][0] - pts[j - 1][0], pts[j][1] - pts[j - 1][1], pts[j][2] - pts[j - 1][2]);
-    r.forEach((p, i) => {
-      pos.push(...p);
-      nr.push(p[0] - pts[j][0], p[1] - pts[j][1], p[2] - pts[j][2]);
-      uv.push(i * 0.05, v);
-      if (j < rows.length - 1 && i < I - 1) {
-        const a = j * I + i;
-        idx.push(a, a + 1, a + I + 1, a, a + I + 1, a + I);
+    const R = typeof r === 'number' ? r : r(i / (n - 1));
+    for (let k = 0; k <= seg; k++) {
+      const t = (k / seg) * TAU, x = Math.cos(t), y = Math.sin(t);
+      const nx = n1.x * x + n2.x * y, ny = n1.y * x + n2.y * y, nz = n1.z * x + n2.z * y;
+      q.vert(p[0] + nx * R, p[1] + ny * R, p[2] + nz * R, nx, ny, nz, k * 0.05, v);
+      if (i < n - 1 && k < seg) {
+        const e = i * (seg + 1) + k, d = e + seg + 1;
+        q.tri(e, e + 1, d + 1);
+        q.tri(e, d + 1, d);
       }
-    });
-  });
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nr, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setIndex(idx);
-  b.add(name, g, undefined, { color });
+    }
+  }
+  q.flush(b, name, o.color);
 }
 
 /** Points of a rope hanging between two ends. */

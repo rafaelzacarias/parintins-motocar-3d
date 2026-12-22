@@ -104,9 +104,8 @@ function standPole(k: Kit, p: Pole) {
 
   // Crossarm, insulators, braces.
   b.box('concrete', 0, H - 0.42, 0.12, 0.1, 0.12, 2.0, { color: 0xb8ad98, bottom: true });
-  for (const z of [-0.76, 0.24, 1.0]) b.cyl('metalPaint', 0, H - 0.3, z, 0.06, 0.03, 0.17, 4, { color: r(3) < 0.5 ? 0x6e3a20 : 0xd9ded8, caps: false });
-  b.box('metalPaint', 0.02, 6.55, 0.13, 0.05, 1.05, 0.05, { color: 0x8b9094, skip: '-z' });
-  b.cyl('metalPaint', 0.02, 6.6, 0.2, 0.045, 0.045, 0.9, 4, { color: 0xd9d4c8, caps: false });
+  for (const z of [-0.76, 0.24, 1.0]) b.cyl('metalPaint', 0, H - 0.3, z, 0.065, 0.032, 0.17, 3, { color: r(3) < 0.5 ? 0x6e3a20 : 0xd9ded8, caps: false });
+  b.box('metalPaint', 0.02, 6.55, 0.17, 0.07, 1.05, 0.12, { color: 0xb9b6ac, skip: '-z' });
 
   if (r(4) < 0.17) transformer(b, r(5));
 
@@ -116,7 +115,7 @@ function standPole(k: Kit, p: Pole) {
   b.tube('metalPaint', [0, 8.18, 0.85], [0, 8.32, 1.75], 0.03, 4, g);
   b.push(0, 8.34, 2.05, 0, -0.1);
   b.box('metalPaint', 0, -0.05, 0, 0.23, 0.1, 0.66, { color: 0xc6cacc, bottom: true });
-  b.box('lampGlow', 0, -0.095, 0.06, 0.17, 0.05, 0.42, { bottom: true, skip: '+y' });
+  b.box('lampGlow', 0, -0.095, 0.06, 0.17, 0.05, 0.42, { bottom: true, skip: '+y+z-z' });
   b.pop();
 
   const led = Math.abs(p.x) < 130 || p.edge.width > 10;
@@ -146,9 +145,9 @@ function transformer(b: Batcher, r: number) {
   const c = { color: r < 0.5 ? 0x9aa4a6 : 0x7f8d86 };
   b.push(0.5, 6.0, 0);
   b.cyl('metalPaint', 0, 0, 0, 0.27, 0.27, 0.82, 9, { ...c, caps: false }).cyl('metalPaint', 0, 0.82, 0, 0.3, 0.26, 0.07, 9, c);
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI * 2 + 0.5;
-    b.box('metalPaint', Math.cos(a) * 0.31, 0.12, Math.sin(a) * 0.31, 0.12, 0.56, 0.025, { ...c, rotY: -a });
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + 0.5;
+    b.box('metalPaint', Math.cos(a) * 0.31, 0.12, Math.sin(a) * 0.31, 0.12, 0.56, 0.025, { ...c, rotY: -a, skip: '-x' });
   }
   for (const x of [-0.12, 0.02, 0.14]) b.cyl('metalPaint', x, 0.89, 0.04, 0.035, 0.022, 0.19, 4, { color: 0x6e3a20, caps: false });
   b.box('metalPaint', -0.32, 0.2, 0, 0.14, 0.4, 0.16, { color: 0x72787a, bottom: true });
@@ -182,7 +181,7 @@ function span(k: Kit, a: Pole, b: Pole, full: boolean) {
   if (full || flip > 0) for (const z of [-0.76, 0.24, 1.0]) wire(k.fine, at(a, H - 0.13, z), at(b, H - 0.13, 0.12 + (z - 0.12) * flip), rng.range(0.28, 0.42), 0.012, 3, ALU);
   for (let i = 0; i < 3; i++) if (k.dense || i !== 1) wire(k.fine, at(a, 6.75 + i * 0.32, 0.24), at(b, 6.75 + i * 0.32, 0.24), rng.range(0.4, 0.62), 0.013, 4, DARKS[i]);
   // The telecom bundle: thick, uneven, some of it nearly falling off.
-  const n = k.dense ? rng.int(2, 4) : 2;
+  const n = k.dense ? rng.int(2, 3) : 2;
   for (let i = 0; i < n; i++) {
     const y0 = 5.75 + rng.range(-0.22, 0.22), y1 = 5.75 + rng.range(-0.22, 0.22);
     wire(k.fine, at(a, y0, 0.18 + i * 0.03), at(b, y1, 0.18 + i * 0.03), rng.range(0.35, i === n - 1 ? 1.05 : 0.7), rng.range(0.014, 0.036), 5, DARKS[i % 4]);
@@ -191,7 +190,7 @@ function span(k: Kit, a: Pole, b: Pole, full: boolean) {
   // Service drops to the houses.
   const mid: P2 = [(a.x + b.x) / 2 - a.fx * 4, (a.z + b.z) / 2 - a.fz * 4];
   const near = k.layout.lots.filter((l) => l.kind !== 'vacant' && Math.hypot(l.x - mid[0], l.z - mid[1]) < 16);
-  for (const l of near.slice(0, k.dense ? 3 : 1)) {
+  for (const l of near.slice(0, k.dense ? 2 : 1)) {
     const p = Math.hypot(a.x - l.x, a.z - l.z) < Math.hypot(b.x - l.x, b.z - l.z) ? a : b;
     const u = (rng.next() - 0.5) * l.width * 0.7;
     const ex = l.x + Math.cos(l.heading) * u - Math.sin(l.heading) * 0.35, ez = l.z - Math.sin(l.heading) * u - Math.cos(l.heading) * 0.35;
@@ -244,7 +243,8 @@ export function lightAvenue(k: Kit) {
   }
 }
 
-/** Trees planted by the nature module keep their spot. */
-export function reserveTrees(k: Kit) {
+/** Street trees and waiting passengers keep their spots. */
+export function reserveSpots(k: Kit) {
   for (const t of k.layout.trees) k.occ.add(t.x, t.z, 0.7);
+  for (const h of k.layout.hails) k.occ.add(h.px, h.pz, 0.8);
 }

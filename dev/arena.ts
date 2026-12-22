@@ -1,4 +1,4 @@
-/** Bench for the arena, the currais and the float warehouses. ?m=arena|currais, &crowd=1 adds stand-in spectators. */
+/** Bench for the arena, the currais and the float warehouses. ?m=arena|currais|all, &crowd=1 adds stand-in spectators. */
 import '@fontsource/bungee';
 import '@fontsource-variable/baloo-2';
 import * as THREE from 'three';
@@ -20,13 +20,13 @@ function streets(h: Harness, ids: string[]) {
   }
   for (const id of ids) {
     const p = h.layout.place(id);
-    b.box('asphalt', p.x, p.y - 1.06, p.z, 420, 1, 420);
+    b.box('asphalt', p.x, p.y - 1.06, p.z, 170, 1, 170);
   }
   h.scene.add(b.build({ cast: false }));
 }
 
 function spectators(h: Harness, pts: CrowdPoint[]) {
-  const g = new THREE.CapsuleGeometry(0.2, 0.55, 2, 6).translate(0, 0.62, 0);
+  const g = new THREE.CapsuleGeometry(0.2, 0.55, 1, 5).translate(0, 0.62, 0);
   const mesh = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ roughness: 0.9, emissive: 0x222222 }), pts.length);
   const m = new THREE.Matrix4(), c = new THREE.Color();
   pts.forEach((p, i) => {
@@ -43,7 +43,7 @@ harness(async (h) => {
   const w = window as unknown as Record<string, unknown>;
   const t0 = performance.now();
   const m = h.params.get('m') ?? 'arena';
-  if (m === 'arena') {
+  if (m !== 'currais') {
     const a = createArena(h.layout, h.ctx.quality);
     streets(h, ['bumbodromo']);
     h.add(a);
@@ -51,9 +51,9 @@ harness(async (h) => {
     w.__show = (v: number) => a.setShow(v);
     w.__arena = a;
   }
-  if (m === 'currais') {
+  if (m !== 'arena') {
     const c = createCurrais(h.layout, h.ctx.quality);
-    streets(h, (h.params.get('at') ?? 'curral_garantido').split(','));
+    streets(h, ['curral_garantido', 'curral_caprichoso', 'galpao_garantido', 'galpao_caprichoso']);
     h.add(c);
     if (h.params.has('crowd')) spectators(h, c.crowd);
   }

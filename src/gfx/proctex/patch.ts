@@ -177,12 +177,17 @@ const FRAG_ALBEDO = /* glsl */ `
   A = textureGrad(ptA, t + o, dx, dy);
   B = textureGrad(ptB, t + o, dx, dy);
   #elif defined(PT_UNTILE) && !defined(PT_LOW)
-  float l = m1.g * 9.0, li = floor(l), lf = l - li;
-  vec2 oa = ptHash(vec2(li, 3.0)).xy, ob = ptHash(vec2(li + 1.0, 3.0)).xy;
-  vec4 a0 = textureGrad(ptA, t + oa, dx, dy), a1 = textureGrad(ptA, t + ob, dx, dy);
-  float w = smoothstep(0.32, 0.68, lf + (a1.a - a0.a) * 0.25);
-  A = mix(a0, a1, w);
-  B = mix(textureGrad(ptB, t + oa, dx, dy), textureGrad(ptB, t + ob, dx, dy), w);
+  float l = m1.g * 9.0, li = floor(l), k = clamp((l - li - 0.3) * 2.5, 0.0, 1.0);
+  vec2 oa = ptHash(vec2(li + step(1.0, k), 3.0)).xy;
+  A = textureGrad(ptA, t + oa, dx, dy);
+  B = textureGrad(ptB, t + oa, dx, dy);
+  if (k > 0.0 && k < 1.0) { // only the seams between two copies pay for both
+    vec2 ob = ptHash(vec2(li + 1.0, 3.0)).xy;
+    vec4 a1 = textureGrad(ptA, t + ob, dx, dy);
+    float w = smoothstep(0.0, 1.0, k + (a1.a - A.a) * k * (1.0 - k) * 1.6);
+    A = mix(A, a1, w);
+    B = mix(B, textureGrad(ptB, t + ob, dx, dy), w);
+  }
   #else
   A = texture(ptA, t);
   B = texture(ptB, t);
@@ -258,12 +263,19 @@ const FRAG_ALBEDO = /* glsl */ `
     c = mix(c, mix(c * vec3(0.72, 0.56, 0.44), ptC.rgb, 0.4), min(0.8, sp * 0.8));
     float dirt = sp * 0.8;
     #ifndef PT_LOW
-    float speck = smoothstep(0.56, 0.72, texture(ptN, P * 0.61).b) * smoothstep(1.1, 0.1, hb) * side * ptC.a;
-    c = mix(c, ptC.rgb, speck * 0.28);
+    vec2 px = dFdx(P), py = dFdy(P);
+    if (hb < 1.1) {
+      float speck = smoothstep(0.56, 0.72, textureGrad(ptN, P * 0.61, px * 0.61, py * 0.61).b) * (1.0 - smoothstep(0.1, 1.1, hb)) * side * ptC.a;
+      c = mix(c, ptC.rgb, speck * 0.2);
+    }
     // Dark run-off streaks in loose clusters.
-    float st = smoothstep(0.56, 0.95, texture(ptN, vec2(P.x * 0.17, vPtPos.y * 0.055)).a) * smoothstep(0.47, 0.72, m1.b * 0.25 + m0.g * 0.75) * side * ptC.a;
-    c *= 1.0 - 0.42 * st * vec3(0.9, 1.0, 1.12);
-    dirt += st * 0.3;
+    float cl = smoothstep(0.47, 0.72, m1.b * 0.25 + m0.g * 0.75) * side * ptC.a;
+    if (cl > 0.0) {
+      const vec2 sc = vec2(0.17, 0.055);
+      float st = smoothstep(0.56, 0.95, textureGrad(ptN, P * sc, px * sc, py * sc).a) * cl;
+      c *= 1.0 - 0.42 * st * vec3(0.9, 1.0, 1.12);
+      dirt += st * 0.3;
+    }
     #endif
     ptRough = mix(ptRough, 0.95, min(1.0, dirt));
     #ifdef PT_METAL
@@ -277,7 +289,7 @@ const FRAG_ALBEDO = /* glsl */ `
     ptWet = smoothstep(0.0, 0.45, ptRain);
     #ifdef PT_WALL
     float run = texture(ptN, vec2(P.x * 0.23, vPtPos.y * 0.05)).a;
-    ptWet *= mix(0.3 + 0.7 * smoothstep(0.35, 0.65, run + ptRain * 0.2), 1.0, up);
+    ptWet *= mix(0.45 + 0.35 * smoothstep(0.3, 0.7, m1.r * 0.65 + run * 0.35), 1.0, up);
     #endif
     #ifdef PT_PUDDLE
     float lvl = m1.r * 0.62 + m0.g * 0.38 - (A.a - 0.5) * 0.2;
@@ -472,7 +484,7 @@ const FRAG_OUT = /* glsl */ `
 let terrain: { ptHt: THREE.IUniform<THREE.DataTexture>; ptHr: THREE.IUniform<THREE.Vector4> } | null = null;
 function terrainUniforms() {
   if (!terrain) {
-    const nx = 256, nz = 216, step = 5, x0 = -640, z0 = -80;
+    const nx = 160, nz = 136, step = 8, x0 = -640, z0 = -80;
     const data = new Uint16Array(nx * nz);
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) data[j * nx + i] = THREE.DataUtils.toHalfFloat(terrainHeight(x0 + (i + 0.5) * step, z0 + (j + 0.5) * step));
     const t = new THREE.DataTexture(data, nx, nz, THREE.RedFormat, THREE.HalfFloatType);

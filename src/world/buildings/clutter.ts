@@ -17,7 +17,7 @@ export function acUnit(k: Kit, x: number, y: number, z: number) {
   for (const s of [-0.09, 0.09]) strip(b, 'metalPaint', x - 0.32, y + 0.28 + s, x + 0.12, y + 0.28 + s, z + 0.4, 0.008, 0xc9c6bc);
   for (let i = 0; i < 2; i++) face(b, 'metalPaint', x + 0.2, x + 0.37, y + 0.16 + i * 0.16, y + 0.22 + i * 0.16, z + 0.387, 0x9a988f);
   bx(b, 'metalPaint', x - 0.36, x + 0.36, y - 0.05, y, z, z + 0.34, 0x6a6660, 'fb');
-  bx(b, 'rubber', x + 0.44, x + 0.48, y - 0.7, y + 0.2, z, z + 0.04, 0xffffff, 'fl');
+  strip(b, 'metalPaint', x + 0.46, y - 0.7, x + 0.46, y + 0.2, z + 0.04, 0.02, 0x1b1b1d);
 }
 
 const DISH = (() => {
@@ -67,7 +67,7 @@ export function clothesline(k: Kit, rng: Rng, a: V3, c: V3, density = 1) {
   const b = k.det;
   const dx = c[0] - a[0], dz = c[2] - a[2], l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l;
   const at = (t: number): V3 => [a[0] + dx * t, a[1] + (c[1] - a[1]) * t - 0.55 * t * (1 - t), a[2] + dz * t];
-  for (let i = 0; i < 4; i++) b.tube('fabric', at(i / 4), at((i + 1) / 4), 0.009, 3, { color: 0xffffff });
+  for (let i = 0; i < 3; i++) b.tube('fabric', at(i / 3), at((i + 1) / 3), 0.009, 3, { color: 0xffffff });
   for (let s = 0.35; s < l - 0.5; ) {
     const t = s / l, p = at(t);
     const kind = rng.next(), col = rng.pick(CLOTH);
@@ -81,19 +81,15 @@ export function clothesline(k: Kit, rng: Rng, a: V3, c: V3, density = 1) {
   }
 }
 
-/** Potted plant: 0 sword leaves, 1 bushy, 2 broad leaves. */
+/** Potted plant: 0 sword leaves, 1 broad leaves in flower, 2 broad leaves. */
 export function plant(k: Kit, rng: Rng, x: number, y: number, z: number, s: number) {
   const b = k.det, pot = rng.pick([0xb5532c, 0xb5532c, 0xf0ede2, 0x2f7fb8, 0x3a3a3e, 0xe8b52c]);
-  b.cyl('plastic', x, y, z, 0.12 * s, 0.17 * s, 0.26 * s, 6, { color: pot, caps: false });
+  b.cyl('metalPaint', x, y, z, 0.12 * s, 0.17 * s, 0.26 * s, 5, { color: pot, caps: false });
   const t = y + 0.25 * s, kind = rng.int(0, 2), col = rng.pick(LEAF);
-  if (kind === 1) {
-    b.sphere('fabric', x, t + 0.24 * s, z, 0.27 * s, 0.28 * s, 0.27 * s, 5, { color: col });
-    if (rng.chance(0.6)) for (let i = 0; i < 3; i++) plate(b, 'fabric', 'dot', x + rng.range(-0.2, 0.2) * s, t + rng.range(0.15, 0.45) * s, z + 0.22 * s, 0.11 * s, 0.11 * s, 0.05, rng.pick([0xff4f6a, 0xffc21c, 0xffffff]));
-    return;
-  }
-  const n = kind ? 7 : 6, len = kind ? 0.55 : 0.75;
+  if (kind === 1) for (let i = 0; i < 2; i++) plate(b, 'fabric', 'dot', x + (i - 0.5) * 0.26 * s, t + rng.range(0.28, 0.48) * s, z + 0.16 * s, 0.13 * s, 0.13 * s, 0.05, rng.pick([0xff4f6a, 0xffc21c, 0xfff6e6]));
+  const n = kind ? 7 : 5, len = kind ? 0.6 : 0.75;
   for (let i = 0; i < n; i++) {
-    const a = (i / n) * TAU + rng.range(-0.3, 0.3), lean = kind ? rng.range(0.55, 0.95) : rng.range(0.1, 0.3), w = (kind ? 0.11 : 0.05) * s;
+    const a = (i / n) * TAU + rng.range(-0.3, 0.3), lean = kind ? rng.range(0.55, 0.95) : rng.range(0.1, 0.3), w = (kind ? 0.13 : 0.055) * s;
     const c = Math.cos(a), q = Math.sin(a), L = len * s * rng.range(0.75, 1.1);
     const mid: V3 = [x + c * L * lean * 0.55, t + L * 0.6, z + q * L * lean * 0.55];
     const tip: V3 = [x + c * L * lean, t + L * (kind ? 0.72 : 1), z + q * L * lean];
@@ -107,7 +103,7 @@ export function plant(k: Kit, rng: Rng, x: number, y: number, z: number, s: numb
 /** Hammock slung between two hooks, striped along its length. */
 export function hammock(b: Batcher, a: V3, c: V3, sag: number, colors: [number, number]) {
   const dx = c[0] - a[0], dz = c[2] - a[2], l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l;
-  const N = 6, wide = 0.42;
+  const N = 5, wide = 0.42;
   const at = (i: number, s: number): V3 => {
     const t = i / N, f = Math.sin(t * Math.PI), w = s * (0.05 + wide * Math.sqrt(f));
     return [a[0] + dx * t + nx * w, a[1] + (c[1] - a[1]) * t - sag * f + Math.abs(s) * 0.22 * f, a[2] + dz * t + nz * w];
@@ -121,7 +117,7 @@ export function hammock(b: Batcher, a: V3, c: V3, sag: number, colors: [number, 
 export function lamp(k: Kit, x: number, y: number, z: number) {
   const b = k.det;
   bx(b, 'lampGlow', x - 0.06, x + 0.06, y - 0.02, y + 0.17, z + 0.06, z + 0.18, 0xffffff, 'flrb');
-  bx(b, 'metalPaint', x - 0.085, x + 0.085, y + 0.165, y + 0.2, z, z + 0.205, 0x2a2a2e, 'flrt');
+  bx(b, 'metalPaint', x - 0.085, x + 0.085, y + 0.165, y + 0.2, z, z + 0.205, 0x2a2a2e, 'ft');
 }
 
 /** Electricity meter with its conduit running to the eaves. */
@@ -140,7 +136,7 @@ export function downpipe(k: Kit, x: number, y0: number, y1: number, z: number, c
 /** The white plastic chair of every Brazilian pavement. */
 export function chair(k: Kit, x: number, y: number, z: number, yaw: number, color: number) {
   k.push(x, y, z, yaw);
-  const b = k.det, m = 'plastic' as const;
+  const b = k.det, m = 'metalPaint' as const;
   bx(b, m, -0.24, 0.24, 0.4, 0.44, -0.22, 0.24, color, 'flrt');
   bx(b, m, -0.22, 0.22, 0.44, 0.86, -0.24, -0.2, color, 'fkt');
   for (const s of [-1, 1]) {
@@ -152,8 +148,8 @@ export function chair(k: Kit, x: number, y: number, z: number, yaw: number, colo
 
 export function table(k: Kit, x: number, y: number, z: number, color: number) {
   const b = k.det;
-  bx(b, 'plastic', x - 0.36, x + 0.36, y + 0.7, y + 0.74, z - 0.36, z + 0.36, color, 'flrt');
-  for (const s of [-1, 1]) for (const q of [-1, 1]) bx(b, 'plastic', x + s * 0.3 - 0.02, x + s * 0.3 + 0.02, y, y + 0.7, z + q * 0.3 - 0.02, z + q * 0.3 + 0.02, color, s > 0 ? 'fr' : 'fl');
+  bx(b, 'metalPaint', x - 0.36, x + 0.36, y + 0.7, y + 0.74, z - 0.36, z + 0.36, color, 'flrt');
+  for (const s of [-1, 1]) for (const q of [-1, 1]) bx(b, 'metalPaint', x + s * 0.3 - 0.02, x + s * 0.3 + 0.02, y, y + 0.7, z + q * 0.3 - 0.02, z + q * 0.3 + 0.02, color, s > 0 ? 'fr' : 'fl');
 }
 
 /** Bicycle leaning along local x, wheels on y. */
@@ -161,24 +157,24 @@ export function bike(k: Kit, x: number, y: number, z: number, color: number, til
   const b = k.det;
   b.push(x, y, z, 0, -tilt);
   for (const s of [-0.52, 0.52]) {
-    rodPath(b, 'rubber', ringOf(s, 0.33, 0.31, 9), 0, 0.022, 0.03, 0xffffff, true);
+    rodPath(b, 'metalPaint', ringOf(s, 0.33, 0.31, 9), 0, 0.022, 0.03, 0x1b1b1d, true);
     for (let i = 0; i < 3; i++) { const a = (i * Math.PI) / 3; stripPath(b, 'metalPaint', [[s - Math.cos(a) * 0.3, 0.33 - Math.sin(a) * 0.3], [s + Math.cos(a) * 0.3, 0.33 + Math.sin(a) * 0.3]], 0.01, 0.006, STEEL); }
   }
   const o = 0.03;
   rodPath(b, 'metalPaint', [[-0.52, 0.33], [-0.05, 0.3], [0.38, 0.78], [-0.16, 0.74], [-0.05, 0.3]], o, 0.02, 0.03, color);
   rodPath(b, 'metalPaint', [[-0.52, 0.33], [-0.18, 0.8]], o, 0.017, 0.03, color);
   rodPath(b, 'metalPaint', [[0.52, 0.33], [0.36, 0.92], [0.46, 0.98]], o, 0.018, 0.03, color);
-  bx(b, 'rubber', -0.3, -0.06, 0.8, 0.86, -0.05, 0.07, 0xffffff, 'flrt');
+  bx(b, 'metalPaint', -0.3, -0.06, 0.8, 0.86, -0.05, 0.07, 0x1b1b1d, 'flrt');
   b.pop();
 }
 
 /** Drooping service cable from a facade to a utility pole. Points in the current local frame. */
-export function cable(b: Batcher, a: V3, c: V3, sag: number, n = 4) {
+export function cable(b: Batcher, a: V3, c: V3, sag: number, n = 3) {
   let p = a;
   for (let i = 1; i <= n; i++) {
     const t = i / n;
     const q: V3 = [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (c[2] - a[2]) * t];
-    b.tube('rubber', p, q, 0.013, 3);
+    b.tube('metalPaint', p, q, 0.013, 3, { color: 0x1b1b1d });
     p = q;
   }
 }

@@ -19,7 +19,7 @@
 .rotate { display: none; }
 
 /* HUD makes room for the thumbs */
-.touching .key b { display: none; } .touching .key .hand { display: block; --ia: var(--gold); --ib: #17382a; --ic: #fff; }
+.touching .dlg .keycap, .touching .tt-foot, .touching .ph-bar .keycap { display: none; }
 .touching .prompt { pointer-events: auto; touch-action: none; } .mpui.touching .prompt.down { transform: scale(.95); background: var(--gold); }
 .touching .h-bl { left: auto; right: var(--sr); bottom: auto; top: calc(var(--st) + 6.8rem); } .touching .mm { width: 8.6rem; height: 8.6rem; }
 .touching .sign { left: auto; right: 7.9rem; bottom: 1.6rem; padding: .4rem 1.300rem .36rem .8rem; } .touching .sign b { font-size: .95rem; }
@@ -34,11 +34,18 @@
 .touching .toasts { bottom: auto; top: calc(var(--st) + 10.500rem); }
 
 @media (max-aspect-ratio: 1/1) {
-  .rotate { position: absolute; left: 50%; bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 19.5rem); transform: translateX(-50%); display: flex; align-items: center; gap: .6rem; font-size: .92rem; font-weight: 700; line-height: 1.05; background: #0b1511cc; border-radius: 2rem; padding: .4rem 1rem .4rem .6rem; white-space: nowrap; animation: hint 7s forwards; } .rotate .ic { font-size: 1.7rem; }
+  .rotate { position: absolute; left: 50%; bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 27rem); transform: translateX(-50%); display: flex; align-items: center; gap: .6rem; font-size: .92rem; font-weight: 700; line-height: 1.05; background: #0b1511cc; border-radius: 2rem; padding: .4rem 1rem .4rem .6rem; white-space: nowrap; animation: hint 7s forwards; } .rotate .ic { font-size: 1.7rem; }
   @keyframes hint { 0% { opacity: 0; } 6%, 88% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+  .hud.warned ~ .touch .rotate, .touching .sign { display: none; }
   .steer { width: 13.4rem; height: 7rem; left: .6rem; } .knob { width: 5.8rem; height: 5.8rem; } .knob svg { width: 4.4rem; }
-  .pedals { width: 17rem; } .tb.throttle { width: 6rem !important; height: 6rem !important; right: .8rem; } .tb.brake { right: 7.4rem; width: 4.8rem !important; height: 4.8rem !important; } .tb.handbrake { right: 6.4rem; bottom: 7rem; width: 4.4rem; height: 4.4rem; } .tb.boost { right: 1.3rem; bottom: 8.1rem; width: 4.6rem; height: 4.6rem; } .tb.horn { right: auto; left: 1rem; bottom: 9.4rem; }
-  .minis { left: auto; right: 1rem; transform: none; top: calc(var(--st) + 5.9rem); flex-direction: column; } .mpui .tb.mini { width: 3.2rem; height: 3.2rem; font-size: 1.5rem; }
-  .touching .h-tr { top: calc(var(--st) + 6rem); right: 5rem; } .touching .h-bl { top: calc(var(--st) + 12.5rem); right: 4.900rem; }
-  .touching .h-br { left: 50%; bottom: calc(var(--sb) + 9.2rem); } .touching .h-bc { bottom: calc(var(--sb) + 22.5rem); } .touching .chat { bottom: calc(var(--sb) + 26rem); }
+  .pedals { width: 100%; }
+  .tb.throttle { width: 6rem !important; height: 6rem !important; right: .8rem; } .tb.brake { right: 7.4rem; width: 4.8rem !important; height: 4.8rem !important; }
+  .tb.handbrake { right: 6.4rem; bottom: 7rem; width: 4.4rem; height: 4.4rem; } .tb.boost { right: 1.3rem; bottom: 8.1rem; width: 4.6rem; height: 4.6rem; }
+  .tb.horn { right: auto; left: 1rem; bottom: 8.8rem; }
+  .minis { left: auto; right: var(--sr); transform: none; top: var(--st); flex-direction: column; } .mpui .tb.mini { width: 3.2rem; height: 3.2rem; font-size: 1.5rem; }
+  .touching .h-bl { top: calc(var(--st) + 13rem); }
+  .touching .h-br { left: var(--sl); transform: none; bottom: calc(var(--sb) + 13rem); }
+  .touching .h-tc { top: calc(var(--st) + 21.500rem); }
+  .touching .h-bc { bottom: calc(var(--sb) + 22.500rem); } .touching .prompt { max-width: calc(100vw - 2.8rem); }
+  .touching .chat { bottom: calc(var(--sb) + 26.500rem); } .touching .toasts { top: calc(var(--st) + 26.500rem); }
 }

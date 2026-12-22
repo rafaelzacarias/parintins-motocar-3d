@@ -31,8 +31,8 @@ interface Budget {
 
 const BUDGET: Record<Quality, Budget> = {
   low: { particles: 1200, density: 0.5, skids: 600, sprite: 64, icon: 128, stars: 180, starSegments: 3 },
-  medium: { particles: 2600, density: 0.8, skids: 1100, sprite: 128, icon: 256, stars: 320, starSegments: 4 },
-  high: { particles: 4000, density: 1, skids: 1500, sprite: 128, icon: 256, stars: 460, starSegments: 5 },
+  medium: { particles: 2600, density: 0.8, skids: 1100, sprite: 128, icon: 160, stars: 320, starSegments: 4 },
+  high: { particles: 4000, density: 1, skids: 1500, sprite: 128, icon: 192, stars: 460, starSegments: 5 },
   ultra: { particles: 6000, density: 1.25, skids: 1800, sprite: 128, icon: 256, stars: 600, starSegments: 6 },
 };
 
@@ -60,6 +60,8 @@ export function createFx(quality: Quality): FxSystem {
   const markers = new Markers(u, atlas, budget.icon);
   const fireworks = new Fireworks(budget.stars, budget.starSegments, u);
   const eye = new THREE.Vector3();
+  const rider = new THREE.Vector3();
+  const riderVel = new THREE.Vector3();
   const gateHint = (x: number, z: number) => route.headingAt(x, z, 9);
 
   const group = new THREE.Group();
@@ -74,6 +76,8 @@ export function createFx(quality: Quality): FxSystem {
       u.uClock.value = ctx.time % CLOCK;
       u.uWindVec.value.set(0.92 * ctx.wind * 3.2, 0, -0.38 * ctx.wind * 3.2);
       eye.copy(ctx.camera.position);
+      rider.copy(ctx.player);
+      riderVel.copy(ctx.playerVel);
       particles.update(ctx.time);
       skids.update(ctx.time);
       route.update(ctx.dt, ctx.time, ctx.player);
@@ -85,7 +89,7 @@ export function createFx(quality: Quality): FxSystem {
       const away = eye.distanceTo(pos);
       if (away > FAR && kind !== 'explosion') return;
       particles.ground = surfaceBelow(pos.x, pos.y, pos.z);
-      emitKind(particles, kind, pos, opts, budget.density * (1 - 0.65 * clamp((away - 40) / (FAR - 40))));
+      emitKind(particles, kind, pos, opts, budget.density * (1 - 0.65 * clamp((away - 40) / (FAR - 40))), rider.distanceToSquared(pos) < 25 ? riderVel : null);
     },
 
     skid(slot: number, pos: THREE.Vector3, normal: THREE.Vector3, width: number, alpha: number): void {

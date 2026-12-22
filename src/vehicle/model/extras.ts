@@ -17,11 +17,11 @@ function straps(k: Kit, l: Loadout) {
     const c: V3 = [-(xo + 0.012), Y0 + 0.15, ZR + 0.16];
     k.use(S.rope, 0xb59660);
     const pts: V3[] = [];
-    for (let i = 0; i <= 84; i++) {
-      const a = (i / 84) * Math.PI * 2 * 5, j = i / 84;
+    for (let i = 0; i <= 70; i++) {
+      const a = (i / 70) * Math.PI * 2 * 5, j = i / 70;
       pts.push([c[0] - 0.006 - 0.014 * Math.sin(a * 0.37) - j * 0.012, c[1] + Math.sin(a) * (0.112 + 0.008 * Math.sin(a * 1.7)) - 0.02, c[2] + Math.cos(a) * (0.078 + 0.007 * Math.cos(a * 1.3))]);
     }
-    k.tube(pts, 0.0078, { sides: 6, seg: 90 });
+    k.tube(pts, 0.0078, { sides: 5, seg: 70 });
     k.tube([[c[0] + 0.02, c[1] + 0.12, c[2]], [c[0] - 0.03, c[1] + 0.105, c[2] + 0.012], [c[0] - 0.034, c[1] + 0.06, c[2]], [c[0] + 0.01, c[1] + 0.05, c[2] - 0.012]], 0.0078, { sides: 6 });
     k.soft(SOFT.hang, (p) => Math.max(0, c[1] - 0.1 - p.y)).tube([[c[0] - 0.02, c[1] - 0.09, c[2] + 0.05], [c[0] - 0.026, c[1] - 0.2, c[2] + 0.06], [c[0] - 0.02, c[1] - 0.29, c[2] + 0.052]], 0.0075, { sides: 6 }).ball(c[0] - 0.02, c[1] - 0.29, c[2] + 0.052, 0.012, 0.014, 0.012, { seg: 7 }).soft(0);
   } else if (l.straps === 1) {
@@ -41,9 +41,9 @@ function straps(k: Kit, l: Loadout) {
       for (const p of [top(1), top(0)]) k.pipe([[p[0], p[1], p[2]], [p[0] + s * 0.018, p[1] - 0.004, p[2] - 0.01], [p[0] + s * 0.018, p[1] - 0.035, p[2] - 0.01], [p[0] + s * 0.004, p[1] - 0.038, p[2] - 0.01]], 0.0038, { bend: 0.01, sides: 5 });
     }
     // Spare net rolled along the headboard.
-    k.use(S.cloth, color).tube([[-0.52, hi + 0.018, ZF + 0.018], [-0.2, hi + 0.026, ZF + 0.02], [0.2, hi + 0.022, ZF + 0.018], [0.52, hi + 0.018, ZF + 0.018]], (t) => 0.02 + 0.004 * Math.sin(t * 40), { sides: 8, seg: 26 });
+    k.use(S.cloth, color).tube([[-0.52, hi + 0.018, ZF + 0.034], [-0.2, hi + 0.026, ZF + 0.036], [0.2, hi + 0.022, ZF + 0.034], [0.52, hi + 0.018, ZF + 0.034]], (t) => 0.02 + 0.004 * Math.sin(t * 40), { sides: 8, seg: 26 });
     k.use(S.coat, 0x23262b);
-    for (const xx of [-0.4, -0.13, 0.15, 0.42]) k.lathe([xx, hi + 0.021, ZF + 0.019], [1, 0, 0], [[0.0235, 0], [0.026, 0.002], [0.026, 0.012], [0.0235, 0.014]], { seg: 10 });
+    for (const xx of [-0.4, -0.13, 0.15, 0.42]) k.lathe([xx, hi + 0.021, ZF + 0.035], [1, 0, 0], [[0.0235, 0], [0.026, 0.002], [0.026, 0.012], [0.0235, 0.014]], { seg: 10 });
   } else if (l.straps === 2) {
     // Ratchet webbing over the rails, ready to throw across.
     for (const s of SIDES) for (const z of [ZF - 0.4, ZR + 0.4]) {
@@ -81,7 +81,7 @@ function cage(k: Kit, l: Loadout) {
   for (let i = 1; i < 5; i++) k.cyl([-x, mid + ((hi - mid) * i) / 5, f], [x, mid + ((hi - mid) * i) / 5, f], 0.0028, undefined, { seg: 5, b: 0, open: true });
   for (const s of SIDES) for (const z of [ZF - 0.27, MID, ZR + 0.27]) {
     const ring: V3[] = Array.from({ length: 10 }, (_, i) => [s * (x + 0.012) + s * 0.014 * Math.cos((i / 10) * 6.283), mid - 0.026 + 0.018 * Math.sin((i / 10) * 6.283), z]);
-    k.tube(ring, 0.0036, { loop: true, seg: 14, sides: 5 });
+    k.tube(ring, 0.0036, { loop: true, seg: 9, sides: 4 });
   }
   k.use(S.decal);
   const a = decalUv('arrows', 0, 0), b = decalUv('arrows', 1, 1);
@@ -100,7 +100,7 @@ function bottle(k: Kit, x: number, y: number, z: number, R: number, h: number, t
   const level = pet ? 9 : 4;
   k.use(S.lens, 0x64ff3c, { glow: GLOW.guarana }).lathe([0, 0, 0], [0, 1, 0], [[0, 0.003], ...wall.slice(0, level).map(fill), [0, wall[level - 1][1] + 0.002]], { seg: 16, crease: 1.1 });
   k.into('glass').use(S.lens, 0x2f9e3f).lathe([0, 0, 0], [0, 1, 0], wall, { seg: 18, crease: 1.1 }).into('solid');
-  const n = 18, r = R * 1.012, y0 = h * 0.29, y1 = h * 0.53;
+  const n = 14, r = R * 1.02, y0 = h * 0.29, y1 = h * 0.53;
   k.use(S.decal);
   for (let i = 0; i < n; i++) {
     const p = (j: number): P2 => [Math.sin((j / n) * 6.2832) * r, Math.cos((j / n) * 6.2832) * r];
@@ -179,7 +179,7 @@ function hornTweeter(k: Kit, x: number, y: number, z: number, w: number, h: numb
 function cabinet(k: Kit, x: number, y0: number, z0: number, w: number, h: number, d: number, color: number) {
   k.use(S.cloth, color).box(x, y0 + h / 2, z0 + d / 2, w, h, d, { b: 0.008, div: 0.2 });
   k.use(S.polished);
-  for (const sx of SIDES) for (const sy of SIDES) for (const sz of SIDES) k.box(x + sx * (w / 2 - 0.018), y0 + h / 2 + sy * (h / 2 - 0.018), z0 + d / 2 + sz * (d / 2 - 0.018), 0.042, 0.042, 0.042, { b: 0.01 });
+  for (const sx of SIDES) for (const sy of SIDES) for (const sz of SIDES) k.box(x + sx * (w / 2 - 0.018), y0 + h / 2 + sy * (h / 2 - 0.018), z0 + d / 2 + sz * (d / 2 - 0.018), 0.042, 0.042, 0.042, { b: 0 });
 }
 
 function sound(k: Kit, l: Loadout) {
@@ -224,7 +224,7 @@ function sound(k: Kit, l: Loadout) {
     driver(k, x, Y0 + 0.79, z - 0.001, 0.085, T.hex, S.gold, true);
     hornTweeter(k, x, Y0 + 0.93, z - 0.002, 0.24, 0.07);
     k.use(S.lens, 0xffffff, { glow: GLOW.ledB });
-    for (const e of SIDES) k.box(x + e * (w / 2 - 0.007), Y0 + 0.69, z - 0.003, 0.008, 0.6, 0.006, { b: 0.002, div: 0.06 });
+    for (const e of SIDES) k.box(x + e * (w / 2 - 0.007), Y0 + 0.69, z - 0.003, 0.008, 0.6, 0.006, { b: 0.002 });
     // Kerb side: vented baffle, crest, bass port.
     k.push(x, 0, z + 0.192).use(S.gloss).push(0, y + 0.62, 0).plate(rrect(w * 0.84, 0.66, 0.03), 0.008, { b: 0.003 }).pop();
     k.use(S.decal).push(0, y + 0.74, 0.0).card(rrect(0.15, 0.15, 0.02), decalRect('crest'), 0.0055).pop();
@@ -248,8 +248,8 @@ function showLights(k: Kit, l: Loadout) {
   if (l.lights < 2) return;
   const x = W + 0.045, hoop = l.bed === 0 ? 0.455 : 0.5;
   // Chasing LED strips along rails and headboard.
-  for (const s of SIDES) k.use(S.lens, s > 0 ? 0xffffff : 0xffffff, { glow: GLOW.ledB }).box(s * (x + (l.bed === 2 ? 0.004 : 0)), Y0 + (l.bed === 0 ? 0.285 : 0.326), MID, 0.008, 0.012, LEN - 0.1, { b: 0.002, div: 0.05 });
-  k.box(0, Y0 + hoop + 0.02, ZF + 0.012, 2 * W - 0.24, 0.01, 0.012, { b: 0.002, div: 0.05 });
+  for (const s of SIDES) k.use(S.lens, s > 0 ? 0xffffff : 0xffffff, { glow: GLOW.ledB }).box(s * (x + (l.bed === 2 ? 0.004 : 0)), Y0 + (l.bed === 0 ? 0.285 : 0.326), MID, 0.008, 0.012, LEN - 0.1, { b: 0.002 });
+  k.box(0, Y0 + hoop + 0.02, ZF + 0.012, 2 * W - 0.24, 0.01, 0.012, { b: 0.002 });
   const roof = l.canopy > 0;
   // Rally pods on stalks beside the rider, or a light bar across the roof brow.
   if (!roof) for (const s of SIDES) {
@@ -287,8 +287,8 @@ function flags(k: Kit, l: Loadout) {
 
 export const EXTRA_PARTS: readonly Part[] = [
   { id: 'straps', key: (l) => `${l.straps}|${l.bed}|${l.canopy > 0}`, build: straps },
-  { id: 'guarana', key: (l) => `${l.guarana}`, build: guarana },
+  { id: 'guarana', noShadow: true, key: (l) => `${l.guarana}`, build: guarana },
   { id: 'sound', key: (l) => `${l.sound}|${l.sound > 1 ? l.team : ''}`, build: sound },
-  { id: 'showLights', key: (l) => `${l.lights}|${l.bed}|${l.canopy}|${l.sound === 3}`, build: showLights },
+  { id: 'showLights', noShadow: true, key: (l) => `${l.lights}|${l.bed}|${l.canopy}|${l.sound === 3}`, build: showLights },
   { id: 'flags', key: (l) => `${l.bed > 0}|${l.canopy}`, build: flags },
 ];

@@ -34,14 +34,12 @@ harness(async (h) => {
   const view = (...a: Parameters<View>) => (w.__view as View)(...a);
   const at = (x: number, z: number, up: number) => [x, terrainHeight(x, z) + up, z];
   const presets: Record<string, [number[], number[], Record<string, number>]> = {
-    red: [at(-340, 337, 1.8), at(-290, 335, 2.6), {}],
-    red2: [at(-172, 232, 1.8), at(-176, 200, 3), {}],
-    blue: [at(272, 337, 1.8), at(322, 336.5, 2.6), {}],
-    blue2: [at(440, 236, 1.8), at(441, 200, 3), {}],
+    red: [at(-256, 339, 1.8), at(-228, 340.5, 2.7), {}],
+    outskirts: [at(-426, 183, 1.8), at(-404, 180, 2.4), {}],
+    blue: [at(256, 337, 1.8), at(230, 335, 2.7), {}],
     centre: [at(-80, 261, 1.8), at(-40, 262, 3.2), {}],
-    centre2: [at(96, 182, 1.8), at(140, 184, 3.2), {}],
+    corner: [at(-176, 262, 1.9), at(-158, 277, 3), {}],
     aerial: [at(-330, 440, 62), at(-250, 330, 0), { shadow: 120 }],
-    aerial2: [at(60, 330, 48), at(130, 240, 0), { shadow: 110 }],
   };
   w.__preset = (name: string, q: Record<string, number> = {}) => { const v = presets[name]; return view(v[0], v[1], { hour: 10, night: 0, ...v[2], ...q }); };
   w.__lot = (id: number, dist = 9, side = 0, up = 1.9, q: Record<string, number> = {}) => {

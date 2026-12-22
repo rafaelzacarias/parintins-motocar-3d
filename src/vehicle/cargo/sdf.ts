@@ -28,7 +28,8 @@ export function bone(x: number, y: number, z: number, ax: number, ay: number, az
   const px = x - ax, py = y - ay, pz = z - az;
   const dx = bx - ax, dy = by - ay, dz = bz - az;
   const h = clamp((px * dx + py * dy + pz * dz) / (dx * dx + dy * dy + dz * dz));
-  return Math.hypot(px - dx * h, py - dy * h, pz - dz * h) - (ra + (rb - ra) * h);
+  const ex = px - dx * h, ey = py - dy * h, ez = pz - dz * h;
+  return Math.sqrt(ex * ex + ey * ey + ez * ez) - (ra + (rb - ra) * h);
 }
 
 /** Marches from a point inside the shape along `d` and returns the distance to the skin. */
@@ -77,7 +78,7 @@ export function polygonise(f: Field, lo: V3, hi: V3, cell: number): Raw {
     g[0] = a - b - c + d;
     g[1] = -a - b + c + d;
     g[2] = -a + b - c + d;
-    const l = Math.hypot(g[0], g[1], g[2]) || 1;
+    const l = Math.sqrt(g[0] * g[0] + g[1] * g[1] + g[2] * g[2]) || 1;
     g[0] /= l;
     g[1] /= l;
     g[2] /= l;
@@ -100,14 +101,12 @@ export function polygonise(f: Field, lo: V3, hi: V3, cell: number): Raw {
     x = lo[0] + (i + x / n) * cell;
     y = lo[1] + (j + y / n) * cell;
     z = lo[2] + (k + z / n) * cell;
-    // Two projections onto the true skin remove the voxel staircase.
-    for (let it = 0; it < 2; it++) {
-      grad(x, y, z);
-      const d = clamp(f(x, y, z), -cell * 0.5, cell * 0.5);
-      x -= g[0] * d;
-      y -= g[1] * d;
-      z -= g[2] * d;
-    }
+    // Projecting onto the true skin removes the voxel staircase.
+    grad(x, y, z);
+    const d = clamp(f(x, y, z), -cell * 0.5, cell * 0.5);
+    x -= g[0] * d;
+    y -= g[1] * d;
+    z -= g[2] * d;
     grad(x, y, z);
     cellVert[at(i, j, k)] = P.length / 3;
     P.push(x, y, z);

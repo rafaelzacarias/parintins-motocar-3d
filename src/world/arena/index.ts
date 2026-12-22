@@ -39,7 +39,7 @@ export function createArena(layout: Layout, quality: Quality): ArenaModule {
   root.position.set(ox, oy, oz);
 
   const rig = new LightRig();
-  const p: Parts = { b: new Batcher(0), art: new Sculpt(), led: new Sculpt(), sign: new Sculpt(), screen: new Sculpt(), solids: new Solids(), beams: [], rng: new Rng(layout.seed + 495) };
+  const p: Parts = { b: new Batcher(0), art: new Sculpt(), leaf: new Sculpt(), led: new Sculpt(), sign: new Sculpt(), screen: new Sculpt(), solids: new Solids(), beams: [], rng: new Rng(layout.seed + 495) };
   const seats = buildBowl(p);
   const head = buildGate(p);
   const stage = buildStage(p, rig);
@@ -54,11 +54,20 @@ export function createArena(layout: Layout, quality: Quality): ArenaModule {
   root.add(floor);
 
   root.add(rig.adopt(p.b.build({ cast: castsShadow })));
-  const art = p.art.mesh(rig.sculpt());
+  const art = p.art.mesh(rig.sculpt(), false);
   const sign = p.sign.mesh(signMaterial(rig), false);
   const led = p.led.mesh(stripMaterial(rig), false);
   const screen = p.screen.mesh(videoMaterial(rig), false);
-  root.add(art, head.mesh(rig.sculpt()), stage.set.mesh(rig.sculpt()), sign, led, screen, ...stage.floats.map((f) => f.root));
+  root.add(art, p.leaf.mesh(rig.sculpt()), head.mesh(rig.sculpt()), sign, led, screen);
+  // Interior that the street never sees: dropped when the camera is far away.
+  const seating = new THREE.Group();
+  const scenery = new THREE.Group();
+  scenery.add(stage.set.mesh(rig.sculpt(), false), ...stage.floats.map((f) => f.root));
+  root.add(seating, scenery);
+  const actors: THREE.Mesh[] = [];
+  scenery.traverse((o) => {
+    if (o.castShadow) actors.push(o as THREE.Mesh);
+  });
 
   const seatGeo = seatGeometry();
   const m4 = new THREE.Matrix4();
@@ -71,7 +80,7 @@ export function createArena(layout: Layout, quality: Quality): ArenaModule {
       mesh.setColorAt(i, color.set(s.color));
     });
     mesh.receiveShadow = true;
-    root.add(mesh);
+    seating.add(mesh);
   }
 
   const show = { uBeam: { value: 0 } };
@@ -119,7 +128,12 @@ export function createArena(layout: Layout, quality: Quality): ArenaModule {
       show.uBeam.value = smoothstep(0.02, 0.9, level) * (0.12 + 0.88 * ctx.night);
       beamMesh.visible = gobos.visible = show.uBeam.value > 0.004;
       sparks.visible = level > 0.36;
-      for (const f of stage.floats) f.update(level, beat, ctx.dt);
+      const cam = ctx.camera.position;
+      const far = Math.hypot(cam.x - ox, cam.z - oz) * (cam.y > oy + 24 ? 0.4 : 1);
+      seating.visible = far < 125;
+      scenery.visible = far < 250;
+      if (actors[0].castShadow !== far < 105) for (const m of actors) m.castShadow = far < 105;
+      if (scenery.visible) for (const f of stage.floats) f.update(level, beat, ctx.dt);
       const pulse = 0.82 + 0.18 * Math.sin(beat * 6);
       rig.dim(0, (0.55 + 0.75 * level) * (1 - level * 0.35 * (1 - pulse)));
       rig.dim(1, (0.55 + 0.75 * level) * (1 - level * 0.35 * pulse));
@@ -135,7 +149,7 @@ export function createCurrais(layout: Layout, quality: Quality): WorldModule & {
   group.name = 'currais';
   const colliders: ColliderSpec[] = [];
   const crowd: CrowdPoint[] = [];
-  const reach = { low: 90, medium: 130, high: 180, ultra: 240 }[quality];
+  const reach = { low: 80, medium: 110, high: 140, ultra: 200 }[quality];
   const updates: ((ctx: FrameCtx) => void)[] = [];
   let beat = 0;
   for (const team of ['garantido', 'caprichoso'] as Team[]) {
@@ -156,7 +170,9 @@ export function createCurrais(layout: Layout, quality: Quality): WorldModule & {
       group.add(s.root);
       colliders.push(...siteColliders(s, s.root.name));
       updates.push((ctx) => {
-        near.visible = Math.hypot(ctx.camera.position.x - s.ox, ctx.camera.position.z - s.oz) < reach;
+        const d = Math.hypot(ctx.camera.position.x - s.ox, ctx.camera.position.z - s.oz);
+        near.visible = d < reach;
+        s.root.visible = d < reach * 3.4;
       });
     }
     updates.push((ctx) => {
@@ -171,7 +187,8 @@ export function createCurrais(layout: Layout, quality: Quality): WorldModule & {
       u.uShow.value = burst ? 0.9 : 0;
       for (let i = 0; i < 7; i++) shed.rig.dim(i, ctx.night);
       shed.rig.dim(7, arc * (0.5 + 0.5 * ctx.night));
-      weld.visible = sparks.visible = arc > 0.02;
+      weld.visible = arc > 0.02;
+      sparks.visible = weld.visible && shed.root.visible;
       weld.scale.setScalar(0.6 + arc * 0.7);
       weld.quaternion.copy(ctx.camera.quaternion);
     });

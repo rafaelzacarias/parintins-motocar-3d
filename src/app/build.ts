@@ -69,7 +69,8 @@ export async function buildWorld(engine: Engine, layout: Layout, ui: GameUi, inp
   await mark('physics');
   const physics = await Physics.create();
   physics.addGround(layout);
-  const add = (m: WorldModule) => {
+  const add = (m: WorldModule, name: string) => {
+    m.group.name = name;
     scene.add(m.group);
     if (m.colliders.length) physics.addStatic(m.colliders);
     if (m.update) updates.push((c) => m.update!(c));
@@ -82,29 +83,30 @@ export async function buildWorld(engine: Engine, layout: Layout, ui: GameUi, inp
   await mark('river');
   const water = createWater(quality);
   scene.add(water.mesh);
-  add(createTerrain(layout, quality));
+  add(createTerrain(layout, quality), 'terrain');
   await mark('streets');
   const streets = createStreets(layout, quality);
-  add(streets);
+  add(streets, 'streets');
   await mark('houses');
-  add(createBuildings(layout, quality));
+  add(createBuildings(layout, quality), 'buildings');
   await mark('arena');
   const arena = createArena(layout, quality);
-  add(arena);
+  add(arena, 'arena');
   const currais = createCurrais(layout, quality);
-  add(currais);
+  add(currais, 'currais');
   await mark('port');
-  add(createRiverLandmarks(layout, quality));
+  add(createRiverLandmarks(layout, quality), 'river');
   await mark('places');
   const city = createCityLandmarks(layout, quality);
-  add(city);
+  add(city, 'places');
   await mark('forest');
-  add(createVegetation(layout, quality));
+  add(createVegetation(layout, quality), 'vegetation');
   await mark('animals');
   const fauna = createFauna(layout, quality);
-  add(fauna);
+  add(fauna, 'fauna');
   await mark('people');
   const people = createPeople(quality);
+  people.group.name = 'people';
   scene.add(people.group);
   const crowds: { h: CrowdHandle; at: (c: FrameCtx) => number; x: number; z: number; r: number }[] = [
     { h: people.addCrowd(arena.crowd, { seated: true }), at: (c) => clamp(c.festival * 1.5 - 0.35 + c.festival * 0.2), x: 0, z: 495, r: 330 },
@@ -112,23 +114,32 @@ export async function buildWorld(engine: Engine, layout: Layout, ui: GameUi, inp
     { h: people.addCrowd(avenueCrowd(layout)), at: (c) => clamp(c.festival * 1.7 - 0.5), x: 0, z: 300, r: 330 },
   ];
   const peds = new Pedestrians(layout, people, quality);
+  peds.useBenches(streets.colliders);
+  atmosphere.onLightning = (delay) => void setTimeout(() => audio.play('thunder', { gain: 0.9 - Math.min(0.5, delay * 0.12) }), delay * 1000);
   await mark('traffic');
   const traffic = new Traffic(layout, physics, quality);
+  traffic.group.name = 'traffic';
   scene.add(traffic.group);
-  add(createParked(layout));
+  add(createParked(layout), 'parked');
   const props = new PropSystem(physics, streets.props ?? []);
+  props.group.name = 'props';
   scene.add(props.group);
   await mark('motocar');
   const fx = createFx(quality);
+  fx.group.name = 'fx';
   scene.add(fx.group);
   const rain = new Rain(quality);
   scene.add(rain.group);
   const model = createMotocar({ ...STOCK, team: 'garantido' });
+  model.root.name = 'motocar';
   scene.add(model.root);
   const dynamic = new THREE.Group();
   scene.add(dynamic);
 
-  const lamps = new LampPool(streets.lamps, TIERS[quality].lamps);
+  // The arena only lights its own materials: real lights over the floor pick up the motocar, the ox and the fans.
+  const f = arena.finish;
+  const flood = [[-9, -9], [9, -9], [-9, 9], [9, 9], [0, 18], [0, -20], [-20, 4], [20, 4]].map(([x, z]) => new THREE.Vector3(f.x + x, f.y + 8, f.z + z));
+  const lamps = new LampPool([...streets.lamps, ...flood], TIERS[quality].lamps);
   scene.add(lamps.group);
   const beam = new THREE.SpotLight(0xfff0d0, 0, 60, 0.52, 0.65, 1.2);
   const hl = (model.root.userData.headlight as { x: number; y: number; z: number } | undefined) ?? { x: 0, y: 1, z: 1.2 };

@@ -18,11 +18,12 @@ import { S } from './state';
 export { Rain } from './rain';
 export { createWater } from './water';
 
+/** Half-width of the area with shadows in metres. Everything inside is drawn a second time, so it is kept tight. */
 const SHADOWS: Record<Quality, { size: number; extent: number }> = {
-  low: { size: 1024, extent: 75 },
-  medium: { size: 2048, extent: 88 },
-  high: { size: 2048, extent: 100 },
-  ultra: { size: 4096, extent: 120 },
+  low: { size: 1024, extent: 50 },
+  medium: { size: 2048, extent: 64 },
+  high: { size: 2048, extent: 76 },
+  ultra: { size: 4096, extent: 105 },
 };
 
 /** Seasonal offset of the sun towards the north; noon elevation is 90 degrees minus this. */
@@ -81,7 +82,7 @@ export class Atmosphere {
   private strikeBolt = 0;
   private readonly castDir = new THREE.Vector3();
   private readonly grey = new THREE.Color();
-  private readonly hemiBase = { intensity: 1, sky: new THREE.Color(), ground: new THREE.Color() };
+  private readonly hemiBase = { sky: new THREE.Color(), ground: new THREE.Color() };
 
   constructor(renderer: THREE.WebGLRenderer, private readonly scene: THREE.Scene, quality: Quality) {
     this.group.name = 'atmosphere';
@@ -108,7 +109,6 @@ export class Atmosphere {
     this.pmrem = new THREE.PMREMGenerator(renderer);
     this.setTime(16.8, 0);
     this.follow(centre.set(0, 0, 0), bx.set(0, 0, 1));
-    this.refreshProbe();
   }
 
   /** hour 0..24, storm 0..1 */
@@ -135,6 +135,7 @@ export class Atmosphere {
     }
     fogParams[7] = k[F.side];
     fogParams[11] = k[F.tight];
+    S.uClean.value = smoothstep(0.05, 0.2, sunUp);
 
     mixInto(S.fogColor.value, k, F.haze);
     mixInto(S.uLow.value, k, F.low);
@@ -150,7 +151,9 @@ export class Atmosphere {
     const dir = this.castDir.copy(day ? S.uSunDir.value : S.uMoonDir.value);
     dir.y = Math.max(dir.y, 0.125);
     dir.normalize();
-    const visible = day ? smoothstep(-0.02, 0.05, sunUp) : smoothstep(0.02, 0.16, moonUp);
+    // Between sunset and the first moonlight (and again before sunrise) nothing shines: the light changes sides unseen.
+    const between = hour > 5.35 && hour < 18.4;
+    const visible = day ? smoothstep(-0.02, 0.05, sunUp) : between ? 0 : smoothstep(0.02, 0.16, moonUp);
     mixInto(S.uLight.value, k, F.sun).multiplyScalar(visible);
     // The disc is whiter than the light it casts, and reddens on the horizon.
     const { r, g, b } = S.uLight.value;
@@ -187,28 +190,30 @@ export class Atmosphere {
     this.applyFlash();
   }
 
+  private slate(c: THREE.Color, r: number, g: number, b: number, amount: number): void {
+    c.lerp(this.grey.setRGB(r, g, b), this.storm * amount);
+  }
+
   /** Pulls the palette towards slate, dims the sun and thickens the air. Returns the new fog density. */
   private applyStorm(density: number): number {
     const s = this.storm;
-    const g = this.grey;
     const day = luma(S.uMid.value) + 0.6 * luma(S.fogColor.value);
-    const slate = (c: THREE.Color, r: number, gr: number, b: number, amount: number) => c.lerp(g.setRGB(r * day, gr * day, b * day), s * amount);
-    slate(S.fogColor.value, 0.36, 0.44, 0.45, 0.95);
-    slate(S.uLow.value, 0.27, 0.34, 0.36, 0.95);
-    slate(S.uLowSun.value, 0.3, 0.37, 0.38, 0.93);
-    slate(S.uMid.value, 0.13, 0.17, 0.195, 0.95);
-    slate(S.uZenith.value, 0.08, 0.108, 0.13, 0.95);
-    slate(S.uCloudShade.value, 0.14, 0.18, 0.205, 1);
+    this.slate(S.fogColor.value, 0.36 * day, 0.44 * day, 0.45 * day, 0.95);
+    this.slate(S.uLow.value, 0.27 * day, 0.34 * day, 0.36 * day, 0.95);
+    this.slate(S.uLowSun.value, 0.3 * day, 0.37 * day, 0.38 * day, 0.93);
+    this.slate(S.uMid.value, 0.13 * day, 0.17 * day, 0.195 * day, 0.95);
+    this.slate(S.uZenith.value, 0.08 * day, 0.108 * day, 0.13 * day, 0.95);
+    this.slate(S.uCloudShade.value, 0.14 * day, 0.18 * day, 0.205 * day, 1);
     S.uCloudSun.value.multiplyScalar(1 - 0.85 * s);
-    g.setRGB(0.38 * day, 0.45 * day, 0.45 * day);
-    fogParams[4] = lerp(fogParams[4], g.r, s * 0.88);
-    fogParams[5] = lerp(fogParams[5], g.g, s * 0.88);
-    fogParams[6] = lerp(fogParams[6], g.b, s * 0.88);
+    fogParams[4] = lerp(fogParams[4], 0.38 * day, s * 0.88);
+    fogParams[5] = lerp(fogParams[5], 0.45 * day, s * 0.88);
+    fogParams[6] = lerp(fogParams[6], 0.45 * day, s * 0.88);
+    fogParams[7] *= 1 - 0.9 * s;
     for (let i = 8; i < 11; i++) fogParams[i] *= 1 - 0.93 * s;
     S.uLight.value.multiplyScalar(1 - 0.86 * s);
     const hemi = this.hemiBase;
     const lum = luma(hemi.sky);
-    hemi.sky.lerp(g.setRGB(lum * 0.6, lum * 0.7, lum * 0.76), s * 0.9);
+    this.slate(hemi.sky, lum * 0.6, lum * 0.7, lum * 0.76, 0.9);
     hemi.ground.multiplyScalar(1 - 0.6 * s);
     this.exposure *= 1 + 0.12 * s;
     fogParams[3] = lerp(fogParams[3], 1 / 320, s);
@@ -241,7 +246,7 @@ export class Atmosphere {
     S.uDrift.value = 0.035 * Math.sin(ctx.time * 0.0026);
     this.updateLightning(ctx);
     this.probeWait -= ctx.dt;
-    if (this.probeWait <= 0 && this.probeDrift() > 0.07) this.refreshProbe();
+    if (!this.probe || (this.probeWait <= 0 && this.probeDrift() > 0.09)) this.refreshProbe();
   }
 
   /** Lightning somewhere in front of the camera; `bolt` draws the channel, otherwise only the clouds light up. */
@@ -304,8 +309,8 @@ export class Atmosphere {
 
   private refreshProbe(): void {
     this.probeLook.set(this.look());
-    // Captures cost a few milliseconds; two seconds apart they disappear.
-    this.probeWait = 2;
+    // A capture costs a few milliseconds of GPU time: rare enough to disappear.
+    this.probeWait = 3;
     const next = this.pmrem.fromScene(this.probeScene, 0, 0.1, 10);
     this.scene.environment = next.texture;
     this.probe?.dispose();

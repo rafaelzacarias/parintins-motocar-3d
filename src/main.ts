@@ -109,6 +109,10 @@ async function main() {
   const ui = createUi($('ui'), layout, cb, settings);
   ui.loading(0, '');
 
+  // Every painted sign is drawn to a canvas while the world is built: the lettering must be ready first.
+  const glyphs = 'AÁÂÃÇÉÊÍÓÔÕÚaáâãçéêíóôõúñ0123456789';
+  await Promise.all(["32px 'Bungee'", "600 32px 'Baloo 2 Variable'", "800 32px 'Baloo 2 Variable'"].map((f) => document.fonts.load(f, glyphs))).catch(() => {});
+
   const engine = new Engine($('view'), settings.quality);
   engine.adaptive = !manual;
   const input = new Input(engine.renderer.domElement, ui.touch);
@@ -121,7 +125,7 @@ async function main() {
   game = new Game(built.world);
   const g = game;
   applySettings(settings);
-  input.onAction = (a) => g.action(a);
+  input.onAction = (a, inMenu) => g.action(a, inMenu);
   input.onNav = (d) => ui.nav(d);
   const ride = new RideFeedback(g, built.world.fx, audio);
 
@@ -132,10 +136,12 @@ async function main() {
   const dir = new THREE.Vector3();
   let acc = 0;
 
+  let override: Partial<typeof input.drive> | null = null;
   const simulate = (dt: number) => {
     const hold = g.paused || g.photo || (ui.blocking && g.mode === 'drive');
     input.menu = ui.blocking;
     input.update(dt);
+    if (override) Object.assign(input.drive, override);
     if (!hold) {
       acc = Math.min(acc + dt, STEP * 5);
       while (acc >= STEP) {
@@ -200,10 +206,10 @@ async function main() {
       /** Advances the game without drawing. */
       __run: (seconds: number, drive?: Partial<typeof input.drive>) => {
         for (let t = 0; t < seconds; t += 1 / 30) {
-          const active = simulate(1 / 30);
-          if (drive) Object.assign(input.drive, drive);
-          present(1 / 30, active);
+          override = drive ?? null;
+          present(1 / 30, simulate(1 / 30));
         }
+        override = null;
       },
       /** Free camera for screenshots: draws one frame from a fixed viewpoint. */
       __shot: (p: number[], l: number[], fov = 55, hour?: number) => {

@@ -19,20 +19,20 @@ export function rgb(hex: number): Rgb {
 export class MeshBuf {
   nv = 0;
   ni = 0;
-  private pos = new Float32Array(3 * 256);
-  private nor = new Float32Array(3 * 256);
-  private uv = new Float32Array(2 * 256);
-  private col = new Uint16Array(4 * 256);
-  private idx = new Uint32Array(3 * 256);
+  private pos = new Float32Array(3 * 1024);
+  private nor = new Float32Array(3 * 1024);
+  private uv = new Float32Array(2 * 1024);
+  private col = new Uint16Array(4 * 1024);
+  private idx = new Uint32Array(3 * 1024);
 
   /** Appends a vertex with a linear colour; returns its index. */
   v(x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, w: number, c: Rgb, a = 1): number {
     const i = this.nv++;
     if (i * 3 + 3 > this.pos.length) {
-      this.pos = double(this.pos);
-      this.nor = double(this.nor);
-      this.uv = double(this.uv);
-      this.col = double(this.col);
+      this.pos = grow(this.pos);
+      this.nor = grow(this.nor);
+      this.uv = grow(this.uv);
+      this.col = grow(this.col);
     }
     const p = i * 3;
     this.pos[p] = x; this.pos[p + 1] = y; this.pos[p + 2] = z;
@@ -44,7 +44,7 @@ export class MeshBuf {
   }
 
   t(a: number, b: number, c: number) {
-    if (this.ni + 3 > this.idx.length) this.idx = double(this.idx);
+    if (this.ni + 3 > this.idx.length) this.idx = grow(this.idx);
     this.idx[this.ni++] = a;
     this.idx[this.ni++] = b;
     this.idx[this.ni++] = c;
@@ -69,8 +69,8 @@ export class MeshBuf {
   }
 }
 
-function double<T extends Float32Array | Uint16Array | Uint32Array>(a: T): T {
-  const b = new (a.constructor as new (n: number) => T)(a.length * 2);
+function grow<T extends Float32Array | Uint16Array | Uint32Array>(a: T): T {
+  const b = new (a.constructor as new (n: number) => T)(a.length * 4);
   b.set(a);
   return b;
 }

@@ -105,7 +105,7 @@ function canopy(s: Site, k: FuelStyle): number {
     d.quad('lampGlow', [x + 0.42, yy - 0.056, z - 0.25], [x + 0.42, yy - 0.056, z + 0.25], [x - 0.42, yy - 0.056, z + 0.25], [x - 0.42, yy - 0.056, z - 0.25], { color: 0xf4f8ff });
     s.halo(x, yy - 0.15, z, 1.5, 0x7a8290);
   }
-  s.pool(0, s.g(0, CZ) + 0.05, CZ, 11.5, 8, 0x5a5c58);
+  s.groundPool(0, CZ, 11.5, 8, 0x5a5c58);
   bunting(d, [-hx, y + lift(hx), CZ + hz], [-15.4, s.g(-15.4, 9.6) + 3.3, 9.8], [k.main, k.accent, 0xffffff], 0.5, 0.3);
   bunting(d, [hx, y + lift(hx), CZ + hz], [15.6, s.g(15.6, 9.6) + 3.0, 9.8], [k.main, k.accent, 0xffffff], 0.5, 0.3);
   return y;

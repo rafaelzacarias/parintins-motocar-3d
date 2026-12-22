@@ -91,7 +91,7 @@ const cache = new Map<string, FoliageMaterials>();
 
 /** `fade` in metres makes plants shrink away with distance (ground cover); 0 keeps them at any range. */
 export function foliageMaterials(quality: Quality, fade = 0): FoliageMaterials {
-  const key = `${quality === 'low' ? 1 : 0}|${fade}`;
+  const key = `${leafAtlas(quality).image.width}|${fade}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const map = leafAtlas(quality);

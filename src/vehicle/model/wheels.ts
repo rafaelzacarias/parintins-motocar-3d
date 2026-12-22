@@ -31,7 +31,7 @@ function tyre(k: Kit, R: number, w: number, rim: number, round: number, tier: nu
       const groove = x === 0.45 || x === 0.44 || x === 0.05 || x === 0;
       top.push([crown(x * h) - (groove ? 0.006 : 0), x * h]);
     }
-  } else for (const x of [0.88, 0.7, 0.45, 0.2, 0]) top.push([crown(x * h) - base, x * h]);
+  } else for (const x of [0.86, 0.6, 0.3, 0]) top.push([crown(x * h) - base, x * h]);
   const half = [...side, ...top];
   const prof: P2[] = [...half.map(([r, x]) => [r, -x] as P2), ...half.slice(0, -1).reverse()];
   k.use(S.tyre, tier === 0 ? 0x2a2927 : 0x161618, { wear: tier === 0 ? 0.35 : 0 }).lathe([0, 0, 0], [1, 0, 0], prof, { seg, crease: 0.9 });
@@ -58,7 +58,7 @@ function tyre(k: Kit, R: number, w: number, rim: number, round: number, tier: nu
 
 /** Raised white lettering around a sidewall. */
 function lettering(k: Kit, x: number, r0: number, r1: number, s: number) {
-  const n = 32;
+  const n = 28;
   k.use(S.decal);
   for (let i = 0; i < n; i++) {
     const p = (j: number, r: number) => [x, Math.cos((j / n) * TAU) * r, -s * Math.sin((j / n) * TAU) * r] as const;
@@ -69,23 +69,23 @@ function lettering(k: Kit, x: number, r0: number, r1: number, s: number) {
 
 function rotor(k: Kit, x: number, R: number, wave: boolean) {
   k.push(x, 0, 0, 0, Math.PI / 2);
-  const n = 40;
+  const n = wave ? 40 : 30;
   const out: P2[] = Array.from({ length: n }, (_, i) => {
     const a = (i / n) * TAU, r = R - (wave ? 0.007 * (0.5 + 0.5 * Math.cos(a * 10)) : 0);
     return [Math.cos(a) * r, Math.sin(a) * r];
   });
-  const holes: P2[][] = [circle(R * 0.6, 20).reverse()];
-  for (let i = 0; i < 16; i++) holes.push(circle(0.0052, 5, Math.cos((i / 16) * TAU) * R * (i % 2 ? 0.86 : 0.72), Math.sin((i / 16) * TAU) * R * (i % 2 ? 0.86 : 0.72)));
-  k.use(S.polished, 0xb9bec4).plate(out, 0.0045, { b: 0.001, holes });
+  const holes: P2[][] = [circle(R * 0.6, 16).reverse()];
+  for (let i = 0; i < 16; i++) holes.push(circle(0.0052, 4, Math.cos((i / 16) * TAU) * R * (i % 2 ? 0.86 : 0.72), Math.sin((i / 16) * TAU) * R * (i % 2 ? 0.86 : 0.72)));
+  k.use(S.polished, 0xb9bec4).plate(out, 0.0045, { holes });
   k.use(S.gloss).plate(circle(R * 0.28, 16), 0.007, { b: 0.002 });
-  for (let i = 0; i < 5; i++) k.push(0, 0, 0, 0, 0, (i / 5) * TAU).plate(hull([[R * 0.2, 0, 0.012], [R * 0.6, 0.012, 0.007]], 8), 0.006, { b: 0.0015 }).use(S.gold).lathe([R * 0.61, 0.012, -0.005], [0, 0, 1], [[0.007, 0], [0.007, 0.01], [0, 0.01]], { seg: 8 }).use(S.gloss).pop();
+  for (let i = 0; i < 5; i++) k.push(0, 0, 0, 0, 0, (i / 5) * TAU).plate(hull([[R * 0.2, 0, 0.012], [R * 0.6, 0.012, 0.007]], 6), 0.006).use(S.gold).lathe([R * 0.61, 0.012, -0.005], [0, 0, 1], [[0.007, 0.01], [0, 0.01]], { seg: 6 }).use(S.gloss).pop();
   k.pop();
 }
 
 function front(k: Kit, l: Loadout) {
   const t = l.tires, R = M.frontR, rim = 0.232;
   k.on(B.wheelF).push(0, M.frontR, M.frontZ);
-  tyre(k, R, [0.072, 0.08, 0.092, 0.098][t], rim, 0.62, t, 44);
+  tyre(k, R, [0.072, 0.08, 0.092, 0.098][t], rim, 0.62, t, 40);
   // Rim.
   const rimSurf = [S.steel, S.chrome, S.gloss, S.gold][t];
   k.use(rimSurf, t === 0 ? 0x8b8781 : undefined, { wear: t === 0 ? 0.42 : 0 });
@@ -118,7 +118,7 @@ function front(k: Kit, l: Loadout) {
 function rear(k: Kit, s: 1 | -1, l: Loadout) {
   const t = l.tires, R = M.rearR, w = [0.13, 0.148, 0.164, 0.182][t], rim = [0.15, 0.152, 0.152, 0.17][t], h = w / 2;
   k.on(s > 0 ? B.wheelL : B.wheelR).push(s * M.rearX, M.rearR, M.rearZ);
-  tyre(k, R, w, rim, t === 3 ? 0.12 : 0.2, t, 40);
+  tyre(k, R, w, rim, t === 3 ? 0.12 : 0.2, t, 36);
   if (t === 3) lettering(k, s * (h + 0.0012), rim + 0.034, R - 0.03, s);
   const X = [s, 0, 0] as const;
   // Barrel seen through the openings, then the outer lip.
@@ -138,7 +138,7 @@ function rear(k: Kit, s: 1 | -1, l: Loadout) {
         return [c * u - q * v, q * u + c * v] as P2;
       }));
     }
-    k.push(face, 0, 0, 0, (s * Math.PI) / 2).plate(circle(rim - 0.01, 36), 0.007, { b: 0.002, holes }).pop();
+    k.push(face, 0, 0, 0, (s * Math.PI) / 2).plate(circle(rim - 0.01, 36), 0.007, { b: 0, holes }).pop();
     k.lathe([face, 0, 0], X, [[rim * 0.55, 0], [rim * 0.5, 0.012], [rim * 0.36, 0.016], [0.03, 0.013]], { seg: 28, crease: 1 });
     k.use(t === 1 ? S.chrome : S.alu, undefined, { wear: t === 0 ? 0.4 : 0 }).lathe([face + s * 0.008, 0, 0], X, [[0.031, 0], [0.03, 0.022], [0.022, 0.032], [0, 0.034]], { seg: 18 });
     k.use(S.steel, undefined, { wear: t === 0 ? 0.6 : 0 });

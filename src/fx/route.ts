@@ -36,6 +36,7 @@ export class RouteRibbon {
   private wanted = false;
   private uColor = { value: new THREE.Color(DEFAULT_COLOR) };
   private uSpan = { value: new THREE.Vector3() };
+  private hsl = { h: 0, s: 0, l: 0 };
 
   constructor(u: FxUniforms) {
     this.position = new THREE.BufferAttribute(new Float32Array(MAX_SECTIONS * 6), 3).setUsage(THREE.DynamicDrawUsage);
@@ -62,7 +63,7 @@ export class RouteRibbon {
   }
 
   set(points: THREE.Vector3[] | null, color?: number): void {
-    if (color !== undefined) this.uColor.value.setHex(color);
+    if (color !== undefined) this.paint(color);
     this.wanted = !!points && points.length > 1;
     if (!this.wanted || this.unchanged(points!)) return;
     // A re-plan that merely drops the driven part swaps in silently; a new way there blinks in.
@@ -70,6 +71,13 @@ export class RouteRibbon {
     this.remember(points!);
     this.build(points!);
     this.snap = true;
+  }
+
+  /** Pastels wash out as light on sunlit asphalt: keep the hue, deepen the tone. */
+  private paint(hex: number): void {
+    const c = this.uColor.value.setHex(hex);
+    c.getHSL(this.hsl);
+    c.setHSL(this.hsl.h, this.hsl.s < 0.1 ? this.hsl.s : Math.max(this.hsl.s, 0.8), Math.min(this.hsl.l, 0.56));
   }
 
   /** Direction of travel where the route passes within `reach` metres of a point, or null. */
@@ -289,25 +297,26 @@ void main() {
   float aa = max(fwidth(vLane.y) * 1.2, 0.012);
   float edgeX = max(fwidth(vLane.x) * 1.2, 0.02);
 
-  float tip = smoothstep(0.0, aa, back) * smoothstep(PERIOD, PERIOD - aa, back);
+  float tip = smoothstep(0.0, aa, back) * (1.0 - smoothstep(PERIOD - aa, PERIOD, back));
   float bar = tip * (1.0 - smoothstep(0.5 - aa, 0.5 + aa, back));
   float wake = tip * exp(-max(back - 0.42, 0.0) * 2.1) * 0.42;
   float inside = 1.0 - smoothstep(0.78 - edgeX, 0.78 + edgeX, x);
   float body = (1.0 - smoothstep(0.3, 1.0, x)) * 0.2;
-  float rail = exp(-pow((x - 0.91) / max(0.06, edgeX), 2.0)) * 0.55;
+  float railX = (x - 0.91) / max(0.06, edgeX);
+  float rail = exp(-railX * railX) * 0.55;
 
   // Far away the pattern is finer than a pixel: settle on its average.
   float far = smoothstep(0.25, 0.9, aa / PERIOD * 2.6);
   float chevron = mix((bar + wake) * inside, 0.45 * inside, far);
 
   // A travelling pulse keeps the eye moving forward.
-  float pulse = 0.85 + 0.3 * pow(0.5 + 0.5 * sin((vLane.y - uSpan.z * 3.1) * 0.12), 6.0);
+  float pulse = 0.85 + 0.3 * pow(fxSat(0.5 + 0.5 * sin((vLane.y - uSpan.z * 3.1) * 0.12)), 6.0);
   float a = clamp((chevron * pulse + rail + body) * vFade, 0.0, 1.0);
   if (a < 0.004) discard;
 
   // Saturated paint by day, soft neon by night; only the chevron's leading edge goes pale.
   float lip = bar * inside * (1.0 - far) * exp(-back * 7.0);
-  vec3 color = uColor * mix(1.05, 1.35, uNight) + vec3(1.0, 0.98, 0.9) * lip * 0.55;
+  vec3 color = uColor * mix(1.1, 1.3, uNight) * mix(1.0, FX_POWER, 0.35 + 0.3 * uNight) + vec3(1.0, 0.98, 0.9) * lip * 0.28;
   color *= 0.8 + 0.3 * chevron;
   gl_FragColor = fxOut(color, a * mix(0.96, 0.8, uNight), mix(0.0, 0.4, uNight), vDist);
 }

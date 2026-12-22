@@ -35,7 +35,7 @@ export function buildGate(p: Parts) {
   crown(s);
   s.push(0, HEAD.y, HEAD.z, Math.PI, HEAD.tilt, 0, HEAD.s);
   // Rotated to face north, the ox's +X points west: that half is Garantido.
-  oxHead(s, { team: (x) => (x > 0 ? 'garantido' : 'caprichoso'), cell: 0.025, detail: 1.5, eyeGlow: 1.9, flowers: true });
+  oxHead(s, { team: (x) => (x > 0 ? 'garantido' : 'caprichoso'), cell: 0.029, detail: 1.3, eyeGlow: 1.9, flowers: true });
   foreheadEmblem(s, 'garantido', 0.152, 0.35, 0.225, 0.02);
   foreheadEmblem(s, 'caprichoso', -0.152, 0.35, 0.236, 0.02);
   // Gilded seam between the two oxen.
@@ -195,7 +195,7 @@ function skirt(p: Parts, side: Side) {
     const u = (i + 0.25) / FOLDS;
     at(u, 0.2 + k * 0.215, 0.1, q);
     const size = 1.35 + k * 0.2;
-    p.art.push(q.x, q.y, q.z, Math.PI).emblem(teamShape(c.team, size * 1.18), 0.07, 0.05, { c: HUE.gold, metal: 1, glow: 0.3 }, { c: HUE.gold, metal: 1 }).push(0, 0, 0.12).emblem(teamShape(c.team, size * 0.9), 0.06, 0.04, { c: c.main, glow: 0.9, pat: PAT.sequin }, { c: c.hot }).pop().pop();
+    p.art.push(q.x, q.y, q.z, Math.PI).emblem(teamShape(c.team, size * 1.18), 0.07, 0.05, { c: HUE.gold, metal: 1, glow: 0.3 }, { c: HUE.gold, metal: 1 }, 3).push(0, 0, 0.12).emblem(teamShape(c.team, size * 0.9), 0.06, 0.04, { c: c.main, glow: 0.9, pat: PAT.sequin }, { c: c.hot }, 3).pop().pop();
   }
 }
 

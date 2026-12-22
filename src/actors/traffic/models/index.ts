@@ -1,5 +1,6 @@
 /** Registry of vehicle models, in the order of KINDS, with their rigs and lamp positions. */
 import type * as THREE from 'three';
+import { PART } from '../looks';
 import type { RigParams } from '../material';
 import { bicycle, CYCLIST, motorbike, RAKE } from './bikes';
 import { hatchback, minibus, pickup } from './cars';
@@ -36,6 +37,8 @@ export const MODELS: readonly Model[] = [
   { build: minibus, cell: 0.1, rig: { band: [1, 0, 0.72, 1.16], dust: 1.1 }, lamps: [lamp(0.66, 0.79, 3.17, true, 0.68), lamp(0.82, 0.88, -3.15, false, 0.45)] },
 ];
 
+/** Drawn separately, and only for the vehicles that carry them. */
+const EXTRAS = [PART.passenger, PART.x1, PART.x2, PART.x3, PART.x4, PART.x5];
 const cache = new Map<string, THREE.BufferGeometry>();
 
 /** Shared vehicle geometry; built on first use. */
@@ -45,9 +48,9 @@ export function geometryOf(type: number, near: boolean): THREE.BufferGeometry {
   if (!g) {
     const k = new Kit(near);
     MODELS[type].build(k);
-    cache.set(key, (g = k.finish({ cell: MODELS[type].cell })));
+    cache.set(key, (g = k.finish(MODELS[type].cell, EXTRAS)));
   }
   return g;
 }
 
-export const complainerGeometry = () => complainer().finish({ cell: 0.045 });
+export const complainerGeometry = () => complainer().finish(0.045);

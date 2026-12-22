@@ -12,7 +12,7 @@ const vertex = (src: string, depth: boolean) =>
     .replace('#include <begin_vertex>', 'vec3 transformed = pplPos;');
 
 /** Perturbs `normal` by the painted height field. */
-export const bumpGlsl = /* glsl */ `
+const bumpGlsl = /* glsl */ `
 {
   vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
   vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);

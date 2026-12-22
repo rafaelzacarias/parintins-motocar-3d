@@ -37,16 +37,16 @@ export function buildFurniture(k: Kit, bumps: Bump[]) {
     const b = layout.blocks[w.block];
     const central = b.kind === 'commerce' || b.kind === 'park' || b.kind === 'landmark';
     const c = colors(w.a[0]);
-    for (let s = rng.range(1, central ? 14 : 24); s < w.len - 1; s += rng.range(11, central ? 26 : 44)) {
+    for (let s = rng.range(1, central ? 14 : 24); s < w.len - 1; s += rng.range(13, central ? 30 : 48)) {
       const r = rng.next();
-      if (r < (central ? 0.32 : 0.16)) {
+      if (r < (central ? 0.26 : 0.14)) {
         spot(k, w, s, 0.72, 1, (x, y, z) => {
           bench(k.small.at(x, y, z, w.heading), c, rng.next());
           k.colliders.push({ kind: 'box', pos: [x, y + 0.42, z], half: [0.85, 0.42, 0.26], rotY: w.heading, surface: 'wood', tag: 'bench' });
         });
-      } else if (r < (central ? 0.55 : 0.4)) {
+      } else if (r < (central ? 0.5 : 0.36)) {
         spot(k, w, s, 0.5, 0.5, (x, y, z) => litterBin(k.small.at(x, y, z, w.heading), c));
-      } else if (r < (central ? 0.84 : 0.72)) {
+      } else if (r < (central ? 0.72 : 0.58)) {
         spot(k, w, s, 0.6, 0.85, (x, y, z) => {
           planter(k.small.at(x, y, z, w.heading), c, new Rng(Math.floor(hash(x, z) * 1e6)));
           k.colliders.push({ kind: 'cyl', pos: [x, y + 0.25, z], halfH: 0.25, r: 0.38, surface: 'concrete', tag: 'planter' });
@@ -71,6 +71,7 @@ function spot(k: Kit, w: Walk, s: number, d: number, r: number, make: (x: number
 function nearest(walks: Walk[], x: number, z: number, max: number): { w: Walk; s: number }[] {
   const out: { w: Walk; s: number; d: number }[] = [];
   for (const w of walks) {
+    if (Math.hypot((w.a[0] + w.b[0]) / 2 - x, (w.a[1] + w.b[1]) / 2 - z) > max + w.len / 2 + 1) continue;
     const tx = (w.b[0] - w.a[0]) / w.len, tz = (w.b[1] - w.a[1]) / w.len;
     const s0 = (x - w.a[0]) * tx + (z - w.a[1]) * tz;
     for (const ds of [0, 2, -2, 4, -4, 7, -7]) {

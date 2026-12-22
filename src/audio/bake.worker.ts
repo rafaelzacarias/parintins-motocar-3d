@@ -1,5 +1,5 @@
 /** Synthesises sounds off the main thread, one at a time, so that urgent requests can jump the queue. */
-import { bake } from './bake';
+import { bakeSafely } from './bake';
 
 const port = self as unknown as {
   onmessage: ((e: MessageEvent<{ ids: string[]; urgent: boolean }>) => void) | null;
@@ -14,7 +14,7 @@ async function pump() {
   for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
     if (done.has(id)) continue;
     done.add(id);
-    const sound = bake(id);
+    const sound = bakeSafely(id);
     port.postMessage({ id, sound }, sound ? sound.ch.map((c) => c.buffer as ArrayBuffer) : []);
     await new Promise((r) => setTimeout(r));
   }

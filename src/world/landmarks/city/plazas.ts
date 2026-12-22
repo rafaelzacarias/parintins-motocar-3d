@@ -1,4 +1,5 @@
 /** Praça do Cristo and Praça dos Bois. */
+import type { BufferGeometry } from 'three';
 import { lerp } from '../../../core/math';
 import type { P2 } from '../../layout';
 import { insetRing, runs } from './blocks';
@@ -7,7 +8,7 @@ import { bush, flowerRing, hedge, palm, tree } from './plants';
 import { bench, bulbs, bunting, chair, FESTA, lampPost, litterBin, PAL, parasol, potPlant, speaker } from './props';
 import { circlePts, heartPts, mix, pipe, prism, rbox, ringSolid, shade, starPts, turn } from './shapes';
 import type { Site } from './site';
-import { christ, ox } from './statues';
+import { christ, ox, oxCast } from './statues';
 
 const SAND = 0xe9dcc0, STONE = 0xf1ecdf;
 
@@ -42,7 +43,7 @@ export function buildPracaCristo(s: Site, inner: P2[]) {
 }
 
 function walks(s: Site) {
-  const lay = (ring: P2[], color: number, lift = 0.03) => s.drape('concrete', ring, lift, { color, surface: 'concrete', cell: 3 });
+  const lay = (ring: P2[], color: number, lift = 0.03) => s.drape('sidewalk', ring, lift, { color, surface: 'concrete', cell: 3 });
   lay(circlePts(13.4, 40).map(([a, b]) => [CX + a, CZ + b] as P2), SAND);
   lay([[-4.6, 5.8], [6.6, 5.8], [6.6, 31], [-4.6, 31]], SAND);
   lay([[-33.4, CZ - 1.9], [-11.4, CZ - 1.9], [-11.4, CZ + 1.9], [-33.4, CZ + 1.9]], SAND);
@@ -55,7 +56,7 @@ function walks(s: Site) {
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2, b = ((i + 1) / n) * Math.PI * 2;
       const p = (r: number, q: number): P2 => [CX + Math.cos(q) * r, CZ + Math.sin(q) * r];
-      s.drape('concrete', [p(r0, a), p(r1, a), p(r1, b), p(r0, b)], 0.042, { color, cell: 30 });
+      s.drape('sidewalk', [p(r0, a), p(r1, a), p(r1, b), p(r0, b)], 0.042, { color, cell: 30 });
     }
   };
   band(12.5, 13.1, 0xc06a44);
@@ -63,22 +64,22 @@ function walks(s: Site) {
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * Math.PI * 2, w = 0.16, r = i % 2 ? 11.2 : 12.4;
     const p = (q: number, l: number): P2 => [CX + Math.cos(q) * l, CZ + Math.sin(q) * l];
-    s.drape('concrete', [p(a, r), p(a + w, 8.9), p(a - w, 8.9)], 0.044, { color: i % 4 === 0 ? 0xb5452a : i % 2 ? 0xd9b07a : 0xcf8a5a, cell: 30 });
+    s.drape('sidewalk', [p(a, r), p(a + w, 8.9), p(a - w, 8.9)], 0.044, { color: i % 4 === 0 ? 0xb5452a : i % 2 ? 0xd9b07a : 0xcf8a5a, cell: 30 });
   }
   for (let i = 0; i < 8; i++) {
     const z = 9 + i * 2.9;
-    s.drape('concrete', [[-4.4, z], [1, z - 1.1], [6.4, z], [6.4, z + 0.5], [1, z - 0.6], [-4.4, z + 0.5]], 0.042, { color: i % 2 ? 0xc06a44 : 0xd9b07a, cell: 30 });
+    s.drape('sidewalk', [[-4.4, z], [1, z - 1.1], [6.4, z], [6.4, z + 0.5], [1, z - 0.6], [-4.4, z + 0.5]], 0.042, { color: i % 2 ? 0xc06a44 : 0xd9b07a, cell: 30 });
   }
   const c = { color: 0xf4efe2 };
-  for (const x of [-4.7, 6.7]) s.kerb('concrete', [[x, x > 0 ? 17.3 : 7.2], [x, 30.8]], 0.14, 0.18, c);
-  s.kerb('concrete', [[6.7, 8.0], [6.7, 13.5]], 0.14, 0.18, c);
+  for (const x of [-4.7, 6.7]) s.kerb('sidewalk', [[x, x > 0 ? 17.3 : 7.2], [x, 30.8]], 0.14, 0.18, c);
+  s.kerb('sidewalk', [[6.7, 8.0], [6.7, 13.5]], 0.14, 0.18, c);
 }
 
 function statue(s: Site) {
   const { a, d } = s, y = 0.14;
   // Octagonal steps, planter ring, battered plinth.
   [[5.6, 0.32], [5.0, 0.32], [4.4, 0.32]].forEach(([r, h], i) => {
-    turn(a, 'concrete', CX, y + i * 0.32 - (i ? 0 : 0.3), CZ, [[r, 0], [r, h + (i ? 0 : 0.3)], [0, h + (i ? 0 : 0.3)]], 8, { color: i % 2 ? 0xe2d9c6 : 0xd3c8b2, rotY: Math.PI / 8 });
+    turn(a, 'sidewalk', CX, y + i * 0.32 - (i ? 0 : 0.3), CZ, [[r, 0], [r, h + (i ? 0 : 0.3)], [0, h + (i ? 0 : 0.3)]], 8, { color: i % 2 ? 0xe2d9c6 : 0xd3c8b2, rotY: Math.PI / 8 });
     s.pillar(CX, y + i * 0.32, CZ, r * 0.95, 0.32);
   });
   const b = y + 0.96;
@@ -108,21 +109,21 @@ function statue(s: Site) {
     s.halo(x, 0.7, z, 1.3, 0xa07a48);
   }
   s.halo(CX, b + 11, CZ + 0.5, 9, 0x3a3222);
-  s.pool(CX, 0.24, CZ, 14, 14, 0x3a2c1a);
+  s.groundPool(CX, CZ, 14, 14, 0x3a2c1a);
   // Heart of the garden: rings of flowers between steps and paving.
-  for (let i = 0; i < 4; i++) flowerRing(s, CX, CZ, 6.2, 8.1, [0xffffff, PAL.gold, PAL.red], 5, { arc: [(i * Math.PI) / 2 + 0.28, ((i + 1) * Math.PI) / 2 - 0.28] });
+  for (let i = 0; i < 4; i++) flowerRing(s, CX, CZ, 6.2, 8.1, [0xffffff, PAL.gold, PAL.red], 3.6, { arc: [(i * Math.PI) / 2 + 0.28, ((i + 1) * Math.PI) / 2 - 0.28] });
   for (const r of [6.1, 8.2]) for (let i = 0; i < 4; i++) {
     const p: P2[] = Array.from({ length: 11 }, (_, k) => {
       const q = (i * Math.PI) / 2 + 0.26 + (k / 10) * (Math.PI / 2 - 0.52);
       return [CX + Math.cos(q) * r, CZ + Math.sin(q) * r];
     });
-    s.kerb('concrete', p, 0.17, 0.16, { color: 0xf4efe2 });
+    s.kerb('sidewalk', p, 0.17, 0.16, { color: 0xf4efe2 });
   }
 }
 
 function playground(s: Site) {
   const d = s.d, x0 = -27, x1 = -11, z0 = 7, z1 = 24;
-  s.pad('concrete', x0, z0, x1, z1, 0.03, { color: 0xf0c98a, surface: 'sand', cell: 4 });
+  s.pad('sidewalk', x0, z0, x1, z1, 0.03, { color: 0xf0c98a, surface: 'sand', cell: 4 });
   // Border of half-buried tyres, painted by the neighbourhood.
   let n = 0;
   const border = (ax: number, az: number, bx: number, bz: number) => {
@@ -203,7 +204,7 @@ function bandstand(s: Site, x: number, z: number) {
     const ring = Array.from({ length: n }, (_, i) => v(i, R));
     a.walls('plaster', ring, -0.3, F, { color: 0xf0dfc0 });
     a.walls('plaster', Array.from({ length: n }, (_, i) => v(i, R + 0.12)), F - 0.14, F + 0.02, { color: PAL.forest });
-    a.poly('concrete', Array.from({ length: n }, (_, i) => v(i, R + 0.12)), F + 0.02, { color: 0xc98a62 });
+    a.poly('sidewalk', Array.from({ length: n }, (_, i) => v(i, R + 0.12)), F + 0.02, { color: 0xc98a62 });
     s.pillar(0, -0.3, 0, R * 0.97, F + 0.32);
     for (let i = 0; i < n; i++) {
       const [px, pz] = v(i, R - 0.2);
@@ -226,13 +227,13 @@ function bandstand(s: Site, x: number, z: number) {
     s.halo(0, F + 2.6, 0, 3, 0x8a6a3c);
     s.pool(0, F + 0.06, 0, 4.2, 4.2, 0x5a4222);
     s.in(-R * Math.cos(off) + 0.02, 0, 0, -Math.PI / 2, () => {
-      for (let i = 0; i < 4; i++) s.block(a, 'concrete', 0, -0.2, 0.95 - i * 0.3, 2.5, 0.2 + ((i + 1) * F) / 5, 0.32, { color: 0xd3c8b2 });
+      for (let i = 0; i < 4; i++) s.block(a, 'sidewalk', 0, -0.2, 0.95 - i * 0.3, 2.5, 0.2 + ((i + 1) * F) / 5, 0.32, { color: 0xd3c8b2 });
     });
     for (let i = 0; i < 5; i++) chair(d, -1.6 + i * 0.8, F + 0.02, -1.3 - Math.abs(i - 2) * -0.25, 0, 0xffffff);
     speaker(d, 2.3, F + 0.02, 1.6, 0.5, 0.95, 0.42, 0.8);
     speaker(d, -2.3, F + 0.02, 1.9, 0.5, 0.95, 0.42, -0.8);
   });
-  flowerRing(s, x, z, 5.0, 6.1, [PAL.gold, PAL.pink], 4, { arc: [-2.6, 2.6] });
+  flowerRing(s, x, z, 5.0, 6.1, [PAL.gold, PAL.pink], 3, { arc: [-2.6, 2.6] });
   for (const [dx, dz] of [[4.4, 8.4], [-4.6, 7.8]]) lampPost(s, x + dx, z + dz, { globes: 1 });
   bulbs(s, [x - 3.6, 4.4, z + 2], [7.8, 4.0, 15.2], 0.7, 0.7, [0xffd9a0, 0xff9a8a, 0x9ad0ff]);
 }
@@ -270,15 +271,16 @@ function popcorn(s: Site, x: number, z: number) {
 const BX = -2, BZ = 3;
 
 export function buildPracaBois(s: Site, inner: P2[]) {
-  s.drape('concrete', inner, 0, { color: 0xded2b8, surface: 'concrete' });
+  s.drape('sidewalk', inner, 0, { color: 0xded2b8, surface: 'concrete' });
   mosaic(s, inner);
-  plinth(s, 'garantido', BX - 11.5, BZ - 1);
-  plinth(s, 'caprichoso', BX + 11.5, BZ - 1);
+  const cast = oxCast();
+  plinth(s, cast, 'garantido', BX - 11.5, BZ - 1);
+  plinth(s, cast, 'caprichoso', BX + 11.5, BZ - 1);
   stage(s, BX, -22);
   fountain(s, BX - 20.5, 17, PAL.red);
   fountain(s, BX + 20.5, 17, PAL.blue);
   arch(s, 0, 28.2);
-  for (const r of runs(insetRing(inner, 0.7), (x, z) => z < 22 && !(Math.abs(z - BZ) < 4))) hedge(s, r, 0.75, 0.65, { flowers: r[0][0] < 0 ? [PAL.red] : [0x5a8cff] });
+  for (const r of runs(insetRing(inner, 0.7), (_, z) => z < 22 && !(Math.abs(z - BZ) < 4))) hedge(s, r, 0.75, 0.65, { flowers: r[0][0] < 0 ? [PAL.red] : [0x5a8cff], core: s.d });
   for (const x of [-32, -25, 21, 28]) for (const z of [-24, -13]) palm(s, x, z, 7.4);
   for (const [x, z, q] of [[-31, 11, 1], [-31, -4, 1], [27, 11, -1], [27, -4, -1]] as const) {
     bench(s, x, z, (q * Math.PI) / 2, x < 0 ? PAL.red : PAL.blue);
@@ -328,7 +330,7 @@ function mosaic(s: Site, inner: P2[]) {
   }
 }
 
-function plinth(s: Site, team: 'garantido' | 'caprichoso', x: number, z: number) {
+function plinth(s: Site, cast: BufferGeometry, team: 'garantido' | 'caprichoso', x: number, z: number) {
   const { a, d } = s, red = team === 'garantido', main = red ? PAL.red : PAL.blue;
   s.in(x, s.g(x, z), z, red ? Math.PI / 2 : -Math.PI / 2, () => {
     // Tiled plinth, long axis along the ox.
@@ -339,14 +341,14 @@ function plinth(s: Site, team: 'garantido' | 'caprichoso', x: number, z: number)
     s.solid(0, 0.5, 0, 3.8, 1.5, 7);
     for (const q of [1, -1]) s.sign(red ? 'bois.garantido' : 'bois.caprichoso', q * 1.905, 1.15, 0, 3.2, 1.0, { rotY: (q * Math.PI) / 2, glow: 0.6 });
     s.sign(red ? 'bois.garantido' : 'bois.caprichoso', 0, 1.15, 3.47, 2.6, 0.81, { glow: 0.6 });
-    ox(a, d, team, 0, 1.97, -0.35, 2.62, 0);
+    ox(a, d, cast, team, 0, 1.97, -0.35, 2.62, 0);
     s.solid(0, 1.97, 0, 2.4, 4.6, 6.4);
     for (const [px, pz] of [[2.3, 3.7], [-2.3, 3.7], [2.3, -3.7], [-2.3, -3.7]]) {
       turn(d, 'metalPaint', px, 0.55, pz, [[0.13, 0], [0.16, 0.2], [0.1, 0.2]], 9, { color: 0x2b3238 });
       d.sphere('lampGlow', px, 0.74, pz, 0.11, 0.04, 0.11, 7, { color: red ? 0xffd9c0 : 0xc8dcff });
       s.halo(px, 0.85, pz, 1.2, red ? 0x9a4030 : 0x3a5fb0);
     }
-    s.halo(0, 5, 0, 7, red ? 0x3a1612 : 0x12244e);
+    s.halo(0, 4.4, 1.2, 6, red ? 0x22100c : 0x0a142c);
   });
 }
 
@@ -354,11 +356,11 @@ function stage(s: Site, x: number, z: number) {
   const { a, d } = s;
   s.in(x, s.g(x, z), z, 0, () => {
     const W = 17, D = 8, H = 1.15;
-    a.box('concrete', 0, -0.3, 0, W, H + 0.3, D, { color: 0xcfc4ae });
+    a.box('sidewalk', 0, -0.3, 0, W, H + 0.3, D, { color: 0xcfc4ae });
     s.solid(0, -0.3, 0, W, H + 0.3, D);
     for (let i = 0; i < 17; i++) prism(d, 'metalPaint', -W / 2 + 0.5 + i, 0.6, D / 2 + 0.02, [[-0.5, -0.45], [0.5, -0.45], [0, 0.45]], 0.03, { color: i < 8 ? PAL.red : i > 8 ? PAL.blue : PAL.gold });
     d.box('woodPainted', 0, H, 0, W - 0.1, 0.05, D - 0.1, { color: 0x9a6f42 });
-    for (const q of [-1, 1]) for (let i = 0; i < 4; i++) s.block(a, 'concrete', q * 6.6, -0.2, D / 2 + 1.05 - i * 0.3, 2, 0.2 + ((i + 1) * H) / 5, 0.32, { color: 0xbfb39c });
+    for (const q of [-1, 1]) for (let i = 0; i < 4; i++) s.block(a, 'sidewalk', q * 6.6, -0.2, D / 2 + 1.05 - i * 0.3, 2, 0.2 + ((i + 1) * H) / 5, 0.32, { color: 0xbfb39c });
     // Backdrop inside a lighting truss.
     d.box('woodPainted', 0, H, -D / 2 + 0.3, 14.4, 6.7, 0.2, { color: 0x2a1a30 });
     s.sign('bois.stage', 0, H + 3.4, -D / 2 + 0.42, 14, 6.36, { glow: 0.55 });

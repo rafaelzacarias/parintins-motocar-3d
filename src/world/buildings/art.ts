@@ -108,7 +108,7 @@ const PLACAS: [lines: string[], bg: string, fg: string, accent: string][] = [
 ];
 
 const hex = (s: string) => parseInt(s.slice(1), 16);
-const toSign = (d: Def, x: number, y: number, w: number): Sign => ({ cell: cell(x, y, w, RH), badge: cell(x + 13, y + 6, 84, 84, 0), goods: d[4], shelf: d[5], bg: hex(d[6]), accent: hex(d[9]) });
+const toSign = (d: Def, x: number, y: number, w: number): Sign => ({ cell: cell(x, y, w, RH), badge: cell(x + 10, y + 3, 90, 90, 0), goods: d[4], shelf: d[5], bg: hex(d[6]), accent: hex(d[9]) });
 
 /** 8:1 boards. */
 export const WIDE_SIGNS: Sign[] = WIDE.map((d, i) => toSign(d, (i % 2) * 768, (i >> 1) * RH, 768));

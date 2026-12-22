@@ -31,7 +31,7 @@ const pitched = (s: Site): RoofBox => {
 };
 
 /** Thin storey line, painted in the trim colour. */
-const beltCourse = (k: Kit, g: Seg, y: number, color: number) => bx(k.base, 'plaster', -g.len / 2, g.len / 2, y - 0.12, y + 0.08, 0, 0.1, color, 'flrtb');
+const beltCourse = (k: Kit, g: Seg, y: number, color: number) => bx(k.base, 'plaster', -g.len / 2, g.len / 2, y - 0.12, y + 0.08, 0, 0.1, color, 'ftb');
 
 /** Garage and door below, balcony above. */
 export function balconyHouse(k: Kit, s: Site, old: boolean) {
@@ -169,7 +169,7 @@ export function galleryHouse(k: Kit, s: Site) {
     k.det.tube(wood, [x, y2 - 0.75, 0.04], [x, y2 - 0.18, out - 0.2], 0.045, 4, { color: lk.trim });
   }
   bx(k.base, wood, x0 + 0.1, x1 - 0.1, y2 + 0.88, y2 + 0.96, zp - 0.045, zp + 0.045, lk.trim, 'fktb');
-  for (let i = 0, m = Math.round(W / 0.21); i <= m; i++) { const x = x0 + 0.14 + ((W - 0.28) * i) / m; strip(k.det, wood, x, y2, x, y2 + 0.88, zp + 0.01, i % 3 ? 0.026 : 0.055, i % 3 ? lk.trim : lk.accent); }
+  for (let i = 0, m = Math.round(W / 0.26); i <= m; i++) { const x = x0 + 0.14 + ((W - 0.28) * i) / m; strip(k.det, wood, x, y2, x, y2 + 0.88, zp + 0.01, i % 3 ? 0.026 : 0.055, i % 3 ? lk.trim : lk.accent); }
   bx(k.base, lk.sideMat, x0, x1, low, y2, -D, 0, lk.side, 'lrk');
   bx(k.base, wood, x0, x1, y2, top, -D, 0, lk.wall, 'lrk');
   const tile = rng.chance(0.55), ridge = roofX(k.base, { x0, x1, zb: -D, zf: 0, y: top, mat: tile ? 'roofTile' : 'zinc', color: tile ? lk.roof : lk.zinc, pitch: tile ? 0.44 : 0.3, of: 0.05, ob: 0.35, gable: wood, gableColor: lk.wall });

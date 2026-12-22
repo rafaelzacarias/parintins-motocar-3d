@@ -44,6 +44,15 @@ describe('motocar dynamics', () => {
     kill(s);
   });
 
+  it('stays put while locked, even though the brake is held', () => {
+    const s = spawn();
+    const x = s.pos.x;
+    s.locked = true;
+    run(s, 6, { ...idle, throttle: 1 });
+    expect(Math.abs(s.pos.x - x)).toBeLessThan(0.15);
+    kill(s);
+  });
+
   it.each([0, 2])('accelerates to its rated speed and brakes to a halt (tier %i)', (tier) => {
     const s = spawn(tier);
     let t50 = 0;

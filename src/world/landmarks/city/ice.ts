@@ -104,7 +104,7 @@ function dock(s: Site, F: number) {
   for (const x of [-11, -7.7, -4.3, -1]) d.tube('metalPaint', [x, F + 3.5, 6.2], [x, F + 4.7, 3.65], 0.025, 5, { color: 0x8a9299 });
   s.solid(-6.0, F + 3.35, 5.0, 11.2, 0.22, 3.0);
   s.pool(-5.6, F + 0.03, 5, 6.4, 2.2, 0x33505e);
-  s.pool(-4, s.g(-4, 7.6) + 0.05, 7.6, 8, 2.4, 0x26404c);
+  s.groundPool(-4, 7.6, 8, 2.4, 0x26404c);
   // Pallets of block ice.
   for (const [x, z, n, r] of [[-10.3, 4.9, 3, 0.1], [-7.1, 4.8, 2, -0.08], [-1.9, 4.75, 3, 0.05]] as const) {
     pallet(d, x, F, z, r, 1.2, 0.95);

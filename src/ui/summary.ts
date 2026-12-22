@@ -32,7 +32,6 @@ export class Summary {
   private render(first: boolean) {
     const s = this.s!;
     const row = (k: StrKey, v: number, cost = false) => (v || k === 'sEarned' ? html`<tr class="${cost ? 'neg' : ''}"><td>${t(k)}</td><td>${cost ? '−' : ''}${money(v)}</td></tr>` : '');
-    const stars = Math.round(s.avgStars * 2) / 2;
     const n = el(html`<section class="scr paperscr"><div class="news ${first ? 'drop' : ''}"><div class="nw-scroll scroll">
       <header class="nw-mast"><small>${t('paperSub')}</small><h2>${t('paper')}</h2><div class="nw-line"><span>${t('paperDate', { d: s.day })}</span><span>${t('paperPrice')}</span></div></header>
       <h3 class="nw-head">${s.headline}</h3>
@@ -41,7 +40,7 @@ export class Summary {
         <section class="nw-acc"><h4>${t('accounts')}</h4><table><tbody>${row('sEarned', s.earned)}${row('sTips', s.tips)}${row('sFuel', s.fuelCost, true)}${row('sRepair', s.repairCost, true)}${row('sUpkeep', s.upkeep, true)}</tbody>
           <tfoot><tr class="${s.net < 0 ? 'neg' : 'pos'}"><td>${t(s.net < 0 ? 'sLost' : 'sNet')}</td><td class="net">${money(s.net)}</td></tr></tfoot></table>
           <p class="nw-pocket">${icon('coin')}${t('sMoney')} <b>${money(s.money)}</b></p></section>
-        <section class="nw-side"><div class="nw-nums"><div><b>${num(s.jobs)}</b><small>${t('sJobs')}</small></div><div><b>${dec(stars)}</b><small>${icon('star')}${t('sStars')}</small></div><div><b>${num(s.bestCombo)}</b><small>${t('sCombo')}</small></div><div><b>+${num(s.fameGained)}</b><small>${t('sFame')}</small></div></div>
+        <section class="nw-side"><div class="nw-nums"><div><b>${num(s.jobs)}</b><small>${t('sJobs')}</small></div><div><b>${dec(s.avgStars)}</b><small>${icon('star')}${t('sStars')}</small></div><div><b>${num(s.bestCombo)}</b><small>${t('sCombo')}</small></div><div><b>+${num(s.fameGained)}</b><small>${t('sFame')}</small></div></div>
           ${s.goals.length ? html`<h4>${t('sGoals')}</h4><ul class="nw-goals">${s.goals.map((g, i) => html`<li class="${g.done ? 'done' : ''}" style="--i:${i}"><span>${icon('star')}</span><em>${g.text}</em><b>${g.done ? `+${money(g.reward)}` : `${num(Math.min(g.value, g.target))}/${num(g.target)}`}</b></li>`)}</ul>` : ''}</section>
       </div></div>
       <footer><button class="btn red" data-a="next">${icon('sun')}${t('nextDay')}</button></footer></div></section>`);

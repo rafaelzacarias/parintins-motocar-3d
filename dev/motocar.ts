@@ -1,6 +1,6 @@
 /**
  * Motocar bench. `__view` draws whatever is parked; `__car(slot, loadout, pose, x)` changes or adds a motocar.
- * Presets are in `__shot(name)`: rear, front, side, engine, rider, low, night, versus.
+ * `__shot(name, { night, hour })` frames it: see VIEWS for the names. `rear` and `chase` are what the player sees all game.
  */
 import '@fontsource/bungee';
 import '@fontsource-variable/baloo-2';

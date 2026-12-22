@@ -36,7 +36,7 @@ const make = (seed: number, fn: (b: PlantBuilder, rng: Rng) => void) => {
 export const farGeometries = {
   round: () => make(3, (b, rng) => {
     post(b, 0.5, 0.06, 'bark');
-    dome(b, rng, [0, 0.62, 0], [0.98, 0.38, 0.98], { seg: 7, rings: 3, cards: 9, size: [0.95, 0.3], cell: 'broadA', bottom: 0.7 });
+    dome(b, rng, [0, 0.62, 0], [0.98, 0.38, 0.98], { seg: 6, rings: 3, cards: 7, size: [1.02, 0.32], cell: 'broadA', bottom: 0.7 });
   }),
   bush: () => make(5, (b, rng) => {
     dome(b, rng, [0, 0.34, 0], [0.98, 0.66, 0.98], { seg: 6, rings: 2, cards: 5, size: [1, 0.55], cell: 'broadB', bottom: 0.66, low: 0.32 });
@@ -74,12 +74,12 @@ export type FarKind = keyof typeof farGeometries;
 
 export const PATCH = 26;
 
-/** About a dozen crowns merged into one 26 m tile; stands in for the forest beyond the tree LODs. */
+/** Half a dozen crowns merged into one 26 m tile; stands in for the forest beyond the tree LODs. */
 export const canopyPatch = (seed: number) => make(seed, (b, rng) => {
   const spots: [number, number][] = [[0, 0]];
-  for (let i = 0; i < 6; i++) spots.push([Math.cos((i / 6) * TAU + 0.3) * 9, Math.sin((i / 6) * TAU + 0.3) * 9]);
+  for (let i = 0; i < 5; i++) spots.push([Math.cos((i / 5) * TAU + 0.3) * 8.6, Math.sin((i / 5) * TAU + 0.3) * 8.6]);
   for (const [x, z] of spots) {
-    const r = rng.range(4.8, 6.6), h = rng.range(3.6, 5.2);
+    const r = rng.range(5.4, 7.2), h = rng.range(3.8, 5.4);
     const y = rng.range(8.5, 13);
     const k = rng.range(0.82, 1.24), w = rng.range(-0.12, 0.14);
     dome(b, rng, [x + rng.range(-1.6, 1.6), y, z + rng.range(-1.6, 1.6)], [r, h, r], {

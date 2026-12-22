@@ -67,14 +67,14 @@ export function makeLook(rng: Rng, team: Team, near: number[]): Look {
   }
   const wall = shade(s[0], rng.range(-0.035, 0.03), rng.range(-0.06, 0.04), rng.range(-0.008, 0.008));
   const r = rng.next();
-  const sideMat: MatName = r < 0.4 ? 'plaster' : r < 0.74 ? 'brick' : 'plasterOld';
+  const sideMat: MatName = r < 0.66 ? 'plaster' : 'brick';
   return {
     wall, trim: s[1], accent: s[2], base: s[3],
     iron: rng.pick([0xf4f1e8, 0x26262b, s[2], s[3], 0xf4f1e8]),
     frame: rng.chance(0.55) ? 0xf7f3e8 : rng.chance(0.5) ? s[2] : 0x5b3a22,
     roof: rng.pick(ROOF_TINTS),
     zinc: rng.pick(ZINC_TINTS),
-    sideMat, side: sideMat === 'plaster' ? wall : sideMat === 'brick' ? rng.pick([0xffffff, 0xf2d8c8, 0xe0c0b0]) : rng.pick([0xd8d0c0, 0xc2bbae, wall]),
+    sideMat, side: sideMat === 'brick' ? rng.pick([0xffffff, 0xf2d8c8, 0xe0c0b0]) : r < 0.4 ? wall : rng.pick([0xd8d0c0, 0xc2bbae, 0xcfc4b0]),
     team,
   };
 }

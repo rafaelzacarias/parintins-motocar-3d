@@ -74,7 +74,7 @@ vec3 groundColor() {
   c *= mix(vec3(0.94), vec3(1.08, 1.04, 1.0), broad.g);
   c *= mix(1.0, 0.56, vSplat.y);
   // From afar the forest floor reads as undergrowth, not as bare litter.
-  c = mix(c, vec3(0.026, 0.05, 0.014) * (0.6 + patchy.r), litter * smoothstep(45.0, 150.0, distance(cameraPosition, vWorldP)));
+  c = mix(c, vec3(0.034, 0.074, 0.019) * (0.35 + patchy.r * 0.7 + fine * 0.7), litter * smoothstep(35.0, 120.0, distance(cameraPosition, vWorldP)));
   float wet = max(smoothstep(0.35, 0.02, vWorldP.y) * 0.85, uRain * 0.55);
   c *= mix(1.0, 0.7, wet);
   gDetail.z = mix(gDetail.z, 0.34, wet * 0.8);
@@ -101,7 +101,7 @@ export function groundMaterial(): THREE.MeshStandardMaterial {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gDetail.z;')
       .replace('#include <normal_fragment_maps>', `vec2 bump = (gDetail.xy * 2.0 - 1.0) * 1.25;
 normal = normalize((viewMatrix * vec4(normalize(vWorldN + vec3(bump.x, 0.0, bump.y)), 0.0)).xyz);`)
-      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= gDetail.w;\nreflectedLight.directDiffuse *= mix(1.0, gDetail.w, 0.5);');
+      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= gDetail.w;\nreflectedLight.directDiffuse *= mix(1.0, gDetail.w, 0.5);\nreflectedLight.indirectSpecular *= gDetail.w * (1.25 - gDetail.z);');
   };
   m.customProgramCacheKey = () => 'terrain-splat';
   material = m;

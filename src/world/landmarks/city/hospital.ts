@@ -104,7 +104,7 @@ function entrance(s: Site) {
     d.box('lampGlow', x, 3.93, z, 1.3, 0.03, 0.22, { color: 0xf2f7ff, bottom: true });
     s.halo(x, 3.85, z, 1.2, 0x6a7480);
   }
-  s.pool(1, 0.2, 9.4, 9, 6.4, 0x4a4c4a);
+  s.groundPool(1, 9.4, 9, 6.4, 0x4a4c4a);
   // Raised walk with ramp, rails and pots.
   a.box('concrete', 1, 0.05, 5.0, 12, F - 0.05, 1.9, { color: 0xd8cfbd });
   s.soup([[-5, 0.03, 7.4], [7, 0.03, 7.4], [7, F, 5.9], [-5, 0.03, 7.4], [7, F, 5.9], [-5, F, 5.9]], 'concrete');
@@ -132,7 +132,7 @@ function emergency(s: Site) {
     d.box('lampGlow', x, 3.47, 5, 1.4, 0.03, 0.22, { color: 0xffe9d8, bottom: true });
     s.halo(x, 3.4, 5, 1.2, 0x80604e);
   }
-  s.pool(15, 0.2, 6, 7.5, 5, 0x4a2c24);
+  s.groundPool(15, 6, 7.5, 5, 0x4a2c24);
   // Hatched ambulance bay.
   for (let i = 0; i < 6; i++) s.drape('concrete', [[11.6 + i * 1.2, 8.6], [11.9 + i * 1.2, 8.6], [12.9 + i * 1.2, 9.6], [12.6 + i * 1.2, 9.6]], 0.045, { color: 0xffd84a });
   ambulance(s, 15.4, 11.6, 0.14);
@@ -165,7 +165,7 @@ function garden(s: Site, inner: P2[]) {
     for (let k = 0; k < 5; k++) s.d.quad('flag', [x + 0.05 + k * 0.32, gy + h - 1.2, 31], [x + 0.05 + (k + 1) * 0.32, gy + h - 1.2, 31], [x + 0.05 + (k + 1) * 0.32, gy + h - 0.15, 31], [x + 0.05 + k * 0.32, gy + h - 0.15, 31], { color: mix(c, 0xffffff, k === 2 ? 0.75 : 0), uv: [0, 0.4 + k * 0.1, 1, 0.4 + k * 0.1] });
     s.pillar(x, gy, 31, 0.08, h, 'metal');
   });
-  flowerRing(s, 12.5, 26, 0, 2.6, [PAL.red, 0xffffff, 0x2f7fd0], 5);
+  flowerRing(s, 12.5, 26, 0, 2.6, [PAL.red, 0xffffff, 0x2f7fd0], 3.6);
   s.kerb('concrete', circlePts(2.75, 24).map(([a, b]) => [12.5 + a, 26 + b] as P2), 0.14, 0.18, { closed: true, color: 0xeae4d5 });
   for (const [x, z, k] of [[-20, 24, 1.15], [-27, 12, 1.0], [-14, 31, 0.95], [-28, 30, 1.1], [34, 26, 1.1], [37, 10, 1.0], [32, -14, 1.15], [-28, -12, 1.1]] as const) tree(s, x, z, k);
   for (const [x, z] of [[-23, 5.5], [-16.5, 13], [31, 5], [9.6, 23], [15.6, 23]]) palm(s, x, z, 5.6 + s.rng.range(0, 1.4));

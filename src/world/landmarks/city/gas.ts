@@ -110,7 +110,7 @@ function office(s: Site) {
   // Mural on the wall you see from the gate.
   s.sign('gas.mural', x0 - 0.02, F + 1.95, cz - 0.4, 4.9, 2.8, { rotY: -Math.PI / 2, glow: 0.12 });
   extinguisher(d, x0, F + 0.9, z1 - 0.5, -Math.PI / 2);
-  condenser(d, x0, F + 2.55, z0 + 0.9, -Math.PI / 2);
+  condenser(d, cx + 2.4, F + 1.9, z0, Math.PI);
   windowUnit(s, cx, F + 1.2, z0, 1.6, 1.1, { rotY: Math.PI, grid: true, frame: 0xffffff });
   chair(d, 8.0, s.g(8, 11) + 0.0, 11.3, 0.4, WHITE);
 }
@@ -181,9 +181,9 @@ function platform(s: Site) {
     canister(d, x, T, z, CANS[q], { rot: s.rng.range(0, 2), lite: true });
     if (r === 0 || i % 4 !== 3) canister(d, x, T + 0.5, z, CANS[q], { rot: s.rng.range(0, 2), lite: true });
   }
-  for (let i = 0; i < 7; i++) canister(d, x0 + 1.0 + (i % 4) * 0.42, T, z1 - 0.75 - Math.floor(i / 4) * 0.42, ORANGE, { rot: i, seg: 9 });
+  for (let i = 0; i < 7; i++) canister(d, x0 + 1.0 + (i % 4) * 0.42, T, z1 - 0.75 - Math.floor(i / 4) * 0.42, ORANGE, { rot: i, seg: 7 });
   pallet(d, x1 - 1.3, T, z0 + 1.2, 0.1);
-  for (let i = 0; i < 6; i++) canister(d, x1 - 1.7 + (i % 3) * 0.4, T + 0.115, z0 + 1.0 + Math.floor(i / 3) * 0.42, BLUE, { rot: i * 0.7, seg: 9 });
+  for (let i = 0; i < 6; i++) canister(d, x1 - 1.7 + (i % 3) * 0.4, T + 0.115, z0 + 1.0 + Math.floor(i / 3) * 0.42, BLUE, { rot: i * 0.7, seg: 7 });
   handTruck(s, x1 - 1.0, T, z1 - 1.3, 0.5);
   // Platform scale.
   rbox(d, 'metalPaint', 0.4, T, z1 - 1.1, 0.6, 0.12, 0.6, 0.03, { color: 0x3b8f5a });
@@ -218,7 +218,7 @@ function yard(s: Site) {
   // Loose canisters queueing for refill.
   for (let i = 0; i < 10; i++) {
     const x = 6.2 - (i % 5) * 0.43, z = -4.2 - Math.floor(i / 5) * 0.44;
-    canister(d, x, s.g(x, z) + 0.02, z, CANS[(i * 7) % 3], { rot: i, seg: 9 });
+    canister(d, x, s.g(x, z) + 0.02, z, CANS[(i * 7) % 3], { rot: i, seg: 7 });
     s.pillar(x, s.g(x, z), z, 0.18, 0.5, 'metal');
   }
   // Sand buckets on a rack: every depot has them, nobody has ever used one.
@@ -251,7 +251,7 @@ function yard(s: Site) {
     }
     s.halo(x, g + 5.5, z, 1.9, 0x8a90a0);
   }
-  s.pool(-1, s.g(-1, 2) + 0.05, 2, 9, 7.5, 0x3a3830);
-  s.pool(10, s.g(10, 11) + 0.1, 11.2, 4.6, 1.8, 0x4a3014);
+  s.groundPool(-1, 2, 9, 7.5, 0x3a3830);
+  s.groundPool(10, 11.2, 4.6, 1.8, 0x4a3014);
   bulbs(s, [-5.4, s.g(-5.4, 10.7) + 3.7, 11.1], [5.6, s.g(5.6, 10.7) + 3.7, 11.1], 0.35, 0.6);
 }

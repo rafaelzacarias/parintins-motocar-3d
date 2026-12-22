@@ -23,7 +23,7 @@ function posts(k: Kit, l: Loadout, zs: readonly number[], r: number, top: number
 }
 
 function brackets(k: Kit, x: number) {
-  for (const s of SIDES) for (const z of [ZF - 0.16, MID, ZR + 0.16]) k.pipe([[s * (W + 0.03), Y0 + 0.2, z], [s * (x - 0.02), Y0 + 0.352, z], [s * (x - 0.22), Y0 + 0.352, z]], 0.0085, { bend: 0.02, sides: 6 });
+  for (const s of SIDES) for (const z of [ZF - 0.16, MID, ZR + 0.16]) k.pipe([[s * (W + 0.03), Y0 + 0.2, z], [s * (x - 0.02), Y0 + 0.352, z], [s * (x - 0.19), Y0 + 0.352, z]], 0.0085, { bend: 0.02, sides: 6 });
 }
 
 /** Tier 1: a farm tarp over bent tubes, two planks to sit on. */
@@ -176,10 +176,10 @@ function vip(k: Kit, l: Loadout) {
   k.soft(SOFT.curtain, (p) => (ye - p.y) * 9).use(S.cloth, 0xf2b32c);
   const edge = ring(0.002, ye + 0.002);
   for (let i = 0; i < edge.length; i++) {
-    const a = edge[i], b = edge[(i + 1) % edge.length], L = a.distanceTo(b), n = Math.max(1, Math.round(L / 0.021));
+    const a = edge[i], b = edge[(i + 1) % edge.length], L = a.distanceTo(b), n = Math.max(1, Math.round(L / 0.026));
     for (let j = 0; j < n; j++) {
       const t = (j + 0.5) / n, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, len = 0.062 + 0.014 * Math.sin((i * 7 + j) * 0.9);
-      const dx = ((b.x - a.x) / L) * 0.0065, dz = ((b.z - a.z) / L) * 0.0065;
+      const dx = ((b.x - a.x) / L) * 0.008, dz = ((b.z - a.z) / L) * 0.008;
       k.quad([x - dx, ye - len, z - dz], [x + dx, ye - len, z + dz], [x + dx * 1.25, ye, z + dz * 1.25], [x - dx * 1.25, ye, z - dz * 1.25], { two: true });
     }
   }
@@ -203,7 +203,7 @@ function vip(k: Kit, l: Loadout) {
       const w = (LEN - 0.12) / 3, z = ZF - 0.06 - w * (i + 0.5);
       k.use(S.leather, T.darkHex).box(s * 0.65, Y0 + 0.406, z, 0.226, 0.058, w - 0.008, { b: 0.02 }).box(s * 0.75, Y0 + 0.64, z, 0.042, 0.26, w - 0.008, { b: 0.018 });
       k.use(S.gold);
-      for (const dz of [-0.13, 0, 0.13]) for (const y of [0.57, 0.7]) k.ball(s * 0.7285, Y0 + y, z + dz, 0.004, 0.008, 0.008, { seg: 8 });
+      for (const dz of [-0.13, 0, 0.13]) for (const y of [0.57, 0.7]) k.lathe([s * 0.7295, Y0 + y, z + dz], [-s, 0, 0], [[0.009, 0], [0.006, 0.004], [0, 0.005]], { seg: 6, crease: 1.4 });
     }
     k.use(S.chrome).pipe([[s * 0.55, Y0 + 0.4, ZR + 0.05], [s * 0.55, Y0 + 0.6, ZR + 0.05], [s * 0.76, Y0 + 0.6, ZR + 0.05]], 0.0105, { bend: 0.06 });
     k.use(S.chrome).cyl([s * 0.778, Y0 + 0.78, ZF - 0.02], [s * 0.778, Y0 + 0.78, ZR + 0.02], 0.0115, undefined, { seg: 8 });

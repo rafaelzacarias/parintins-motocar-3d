@@ -39,8 +39,7 @@ export function jaguar(rig: LightRig, x: number, y: number, z: number, yaw: numb
   // Collar: three tiers of feathers and a gold gorget with jewels.
   const fan = (n: number, r0: number, len: number, w: number, zz: number, a0: number, hue: (i: number) => [number, number, number], bend: number) => {
     for (let i = 0; i < n; i++) {
-      const a = a0 + ((Math.PI * 2 - (a0 + Math.PI / 2) * 2) * i) / (n - 1) + 0;
-      const ang = a;
+      const ang = a0 + ((Math.PI - 2 * a0) * i) / (n - 1);
       chest.push(Math.cos(ang) * r0, -0.1 + Math.sin(ang) * r0, zz + (i % 2) * 0.02, 0, -0.12, ang - Math.PI / 2).feather(len * (0.9 + 0.1 * Math.sin(ang)), w, hue(i), { bend, seg: 7, tipGlow: 1, glow: 0.1 }).pop();
     }
   };
@@ -70,12 +69,12 @@ export function jaguar(rig: LightRig, x: number, y: number, z: number, yaw: numb
     d = smax(d, -ell(a, py, pz, 0.205, 0.195, 0.405, 0.088, 0.062, 0.07), 0.03);
     return smax(d, -(py + 0.115 + Math.max(0, 0.12 - pz) * 0.9), 0.03);
   };
-  h.add(meshSdf(skull, [-0.58, -0.4, -0.58], [0.58, 0.74, 0.78], 0.031), (px, py, pz, nx, ny) => {
+  h.add(meshSdf(skull, [-0.58, -0.4, -0.58], [0.58, 0.74, 0.78], 0.031), (px, py, pz, _nx, ny) => {
     if (ny < -0.55 && pz > 0.05) return { c: 0xb3122e, glow: 0.35 };
     const a = Math.abs(px);
     if (ell(a, py, pz, 0.345, 0.56, -0.06, 0.09, 0.105, 0.06) < 0.012) return { c: 0xf6a08a };
     if (Math.hypot(a - 0.205, (py - 0.195) * 1.25, pz - 0.38) < 0.105) return { c: 0x160a06 };
-    return coat(px, py, pz + nx * 0);
+    return coat(px, py, pz);
   });
   const dark: Paint = { c: 0x1a0d0c };
   h.ball(0, 0.085, 0.685, 0.078, { c: 0x6a2622 }, 14, 0.72, 0.62);

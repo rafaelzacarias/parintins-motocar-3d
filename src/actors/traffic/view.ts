@@ -10,7 +10,9 @@ import { complainerGeometry, MODELS } from './models';
 import { type Bystander, KNOCKED, shownParts, type Vehicle } from './vehicle';
 
 /** Distance at which the simple version takes over, metres. */
-export const DETAIL: Record<Quality, number> = { low: 16, medium: 28, high: 42, ultra: 60 };
+export const DETAIL: Record<Quality, number> = { low: 11, medium: 18, high: 26, ultra: 42 };
+/** Vehicles further away than this do not cast shadows. */
+const SHADOW_RANGE = 65;
 
 const m = new THREE.Matrix4();
 const q = new THREE.Quaternion();
@@ -32,8 +34,8 @@ export class TrafficView {
 
   constructor(quality: Quality) {
     this.detail = DETAIL[quality];
-    this.fleet = new Fleet(KINDS.map((k) => Math.ceil(MAX_VEHICLES * k.share * 1.3) + 4), quality !== 'low');
-    this.people = new Batch(complainerGeometry(), vehicleMaterials({ dust: 0.3 }), 24, 'thrown-riders');
+    this.fleet = new Fleet(KINDS.map((k) => Math.ceil(MAX_VEHICLES * k.share * 1.3) + 4));
+    this.people = new Batch(complainerGeometry(), vehicleMaterials({ dust: 0.3 }), 24, 'thrown-riders', { start: 0, count: Infinity });
     this.lights = new NightLights(MAX_VEHICLES);
     this.group.add(this.fleet.group, this.people.mesh, this.lights.group);
   }
@@ -52,7 +54,7 @@ export class TrafficView {
       const d = p.distanceTo(eye);
       sphere.center.copy(p);
       sphere.radius = v.spec.hl + 7;
-      if (d > 270 || !this.frustum.intersectsSphere(sphere)) continue;
+      if (d > 250 || !this.frustum.intersectsSphere(sphere)) continue;
 
       const s = v.pqx * v.qx + v.pqy * v.qy + v.pqz * v.qz + v.pqw * v.qw < 0 ? -1 : 1;
       q.set(v.pqx + (v.qx * s - v.pqx) * alpha, v.pqy + (v.qy * s - v.pqy) * alpha, v.pqz + (v.qz * s - v.pqz) * alpha, v.pqw + (v.qw * s - v.pqw) * alpha).normalize();
@@ -68,7 +70,7 @@ export class TrafficView {
       const braking = v.dive < -1.3 || v.v < 0.2;
       const lit = dark || v.type === MOTORBIKE || v.type === MOTOCAR_NPC;
       const lamps = (lit ? LAMP.on : 0) | (braking ? LAMP.brake : 0) | (v.signal > 0 ? LAMP.left : v.signal < 0 ? LAMP.right : 0);
-      this.fleet.batch(v.type, d < this.detail)!.add(m, v.look, shownParts(v), v.spin, v.steer, lamps, v.speed);
+      this.fleet.add(v.type, d < this.detail, d < SHADOW_RANGE, m, v.look, shownParts(v), v.spin, v.steer, lamps, v.speed);
       if (ctx.night > 0.02) this.lights.add(m, MODELS[v.type].lamps, eye, ctx.night, v.type === BICYCLE || v.type === TRICYCLE ? 0.4 : 1, braking);
       if (v.driver.on) this.person(v.driver, v.look, v.look.mask);
       if (v.passenger.on) this.person(v.passenger, this.companion(v.look), bit(PART.headB));
@@ -94,6 +96,6 @@ export class TrafficView {
   private person(b: Bystander, look: Look, mask: number) {
     q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, b.heading);
     m.compose(p.set(b.x, b.y, b.z), q, one);
-    this.people.add(m, look, mask & ~(bit(PART.x1) | bit(PART.x2)), 0, 0, 0, 0);
+    this.people.add(true, m, look, mask, 0, 0, 0, 0);
   }
 }

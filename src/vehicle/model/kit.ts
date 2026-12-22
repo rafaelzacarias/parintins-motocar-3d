@@ -103,6 +103,8 @@ export interface Frame {
 /** A bolt-on assembly: rebuilt only when its key changes. */
 export interface Part {
   id: string;
+  /** Too small or too hidden to matter in the shadow map. */
+  noShadow?: boolean;
   key(l: Loadout): string;
   build(k: Kit, l: Loadout): void;
 }
@@ -160,7 +162,7 @@ function inset(r: readonly P2[], d: number): P2[] {
 }
 
 /** Segments worth spending on a curve of radius r (metres): nobody counts the facets of a bolt. */
-const cap = (n: number, r: number) => Math.min(n, r < 0.004 ? 5 : r < 0.009 ? 6 : r < 0.016 ? 8 : r < 0.03 ? 10 : r < 0.05 ? 14 : r < 0.08 ? 18 : r < 0.13 ? 24 : 48);
+const cap = (n: number, r: number) => Math.min(n, r < 0.004 ? 4 : r < 0.008 ? 5 : r < 0.013 ? 6 : r < 0.024 ? 8 : r < 0.04 ? 11 : r < 0.06 ? 14 : r < 0.09 ? 18 : r < 0.14 ? 22 : 40);
 
 export const rrect = (w: number, h: number, r: number, seg = 3, cx = 0, cy = 0): P2[] => {
   const out: P2[] = [];
@@ -201,7 +203,7 @@ export function hull(discs: readonly (readonly [number, number, number])[], seg 
 export const vec = (p: V3) => new THREE.Vector3(p[0], p[1], p[2]);
 
 /** Straight runs joined by bends, the way real tubes are formed. */
-export function fillet(pts: readonly V3[], radius: number, loop = false): THREE.Vector3[] {
+export function fillet(pts: readonly V3[], radius: number, loop = false, step = 0.42): THREE.Vector3[] {
   const v = pts.map(vec), n = v.length, out: THREE.Vector3[] = [];
   for (let i = 0; i < n; i++) {
     if (!loop && (i === 0 || i === n - 1)) {
@@ -219,7 +221,7 @@ export function fillet(pts: readonly V3[], radius: number, loop = false): THREE.
     }
     const t = Math.min(radius * Math.tan(Math.min(turn, 2.6) / 2), l0 * 0.48, l1 * 0.48);
     const a = p.clone().addScaledVector(d0, t), b = p.clone().addScaledVector(d1, t);
-    const k = Math.max(2, Math.ceil(turn / 0.32));
+    const k = Math.max(2, Math.ceil(turn / step));
     for (let j = 0; j <= k; j++) {
       const s = j / k;
       out.push(new THREE.Vector3().addScaledVector(a, (1 - s) * (1 - s)).addScaledVector(p, 2 * s * (1 - s)).addScaledVector(b, s * s));
@@ -563,7 +565,7 @@ export class Kit {
 
   /** Bent steel tube: straight runs with rounded corners. */
   pipe(pts: readonly V3[], r: number, o: { bend?: number; sides?: number; loop?: boolean; caps?: boolean } = {}): this {
-    return this.path(fillet(pts, o.bend ?? 0.045, o.loop), r, o);
+    return this.path(fillet(pts, o.bend ?? 0.045, o.loop, r < 0.01 ? 0.75 : 0.42), r, o);
   }
 
   /** Free-flowing tube through control points: cables, hoses, handlebars. */
@@ -590,7 +592,8 @@ export class Kit {
 
   /** Flat plate in the local XY plane, centred on z = 0, with chamfered edges and optional holes. */
   plate(outline: readonly P2[], t: number, o: { b?: number; holes?: readonly (readonly P2[])[]; crease?: number } = {}): this {
-    const b = Math.min(o.b ?? 0.003, t * 0.45);
+    // Sheet metal needs no visible chamfer.
+    const b = Math.min(o.b ?? (t < 0.0065 ? 0 : 0.003), t * 0.45);
     const orient = (r: readonly P2[], ccw: boolean) => (area2(r) > 0 === ccw ? r.slice() : r.slice().reverse());
     const rings = [orient(outline, true), ...(o.holes ?? []).map((h) => orient(h, false))];
     const ins = rings.map((r) => inset(r, b));
@@ -614,17 +617,17 @@ export class Kit {
         const j = (i + 1) % n;
         if (Math.hypot(r[j][0] - r[i][0], r[j][1] - r[i][1]) <= 1e-6) continue;
         const g = segs[e++];
-        const col = (p: P2, q: P2, m: P2, u: number) => [
+        const col = (p: P2, q: P2, m: P2, u: number) => b === 0 ? [this.vert(p[0], p[1], -t / 2, m[0], m[1], 0, u, 0), this.vert(p[0], p[1], t / 2, m[0], m[1], 0, u, t)] : [
           this.vert(q[0], q[1], -t / 2, 0, 0, -1, u, 0), this.vert(p[0], p[1], -t / 2 + b, m[0], m[1], 0, u, b),
           this.vert(p[0], p[1], t / 2 - b, m[0], m[1], 0, u, t - b), this.vert(q[0], q[1], t / 2, 0, 0, 1, u, t)];
         const A = col(r[i], I[i], g.na, g.l0), B = col(r[j], I[j], g.nb, g.l1);
-        for (let k = 0; k < 3; k++) this.face(A[k], B[k], B[k + 1], A[k + 1]);
+        for (let k = 0; k < A.length - 1; k++) this.face(A[k], B[k], B[k + 1], A[k + 1]);
       }
     });
     return this;
   }
 
-  /** Smooth skin over a stack of rings. Orientation is worked out from the first rings. */
+  /** Smooth skin over a stack of rings. Closed rings face outwards as seen at the first step; later ones may fold in. */
   loft(rings: readonly (readonly THREE.Vector3[])[], o: { open?: boolean; cap0?: boolean; cap1?: boolean; flip?: boolean; /** Halves meeting on x = 0 share a normal there. */ sym?: boolean } = {}): this {
     const R = rings.length, C = rings[0].length, cols = o.open ? C : C + 1;
     const du = new THREE.Vector3(), dv = new THREE.Vector3(), n = new THREE.Vector3(), c = new THREE.Vector3();
@@ -639,7 +642,7 @@ export class Kit {
     let cw = !!o.flip;
     if (!o.open) {
       let vote = 0;
-      const mid = Math.floor(R / 2);
+      const mid = Math.min(1, R - 1);
       c.set(0, 0, 0);
       for (const p of rings[mid]) c.addScaledVector(p, 1 / C);
       for (let j = 0; j < C; j++) vote += Math.sign(normal(mid, j).dot(this.p.subVectors(P(mid, j), c)));
@@ -765,9 +768,9 @@ export class Kit {
 
   /** Curved sheet with rolled edges wrapped around the X axis (mudguards). Angle 0 is up, positive leans towards +z. */
   fender(c: V3, R: number, a0: number, a1: number, halfW: number, o: { crown?: number; t?: number; seg?: number; lip?: number } = {}): this {
-    const crown = o.crown ?? 0.014, t = o.t ?? 0.003, lip = o.lip ?? 0.008, seg = o.seg ?? 20;
+    const crown = o.crown ?? 0.014, t = o.t ?? 0.003, lip = o.lip ?? 0.008, seg = o.seg ?? 18;
     const outer: P2[] = [];
-    const k = 6;
+    const k = 4;
     outer.push([-lip - crown, -halfW]);
     for (let i = 0; i <= k; i++) {
       const s = (i / k) * 2 - 1;

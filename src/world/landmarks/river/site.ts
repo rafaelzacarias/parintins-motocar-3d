@@ -12,9 +12,9 @@ import type { Signs } from './signs';
 /** The Batcher only knows registry materials: painted signs travel under this alias and get the atlas on build. */
 export const SIGN: MatName = 'cardboard';
 
-const NO_SHADOW = new Set<MatName>(['calcadao', 'sidewalk', 'grass', 'lampGlow', 'windowLit', 'windowDark', 'glass', 'rope', SIGN]);
-/** Small clutter only throws shadows when it is chunky enough to be missed. */
-const FINE_SHADOW = new Set<MatName>(['metalPaint', 'woodPainted', 'woodPlank', 'fabric', 'plastic']);
+const NO_SHADOW = new Set<MatName>(['calcadao', 'grass', 'dirt', 'tileWall', 'woodDeck', 'plastic', 'flag', 'lampGlow', 'windowDark', SIGN]);
+/** Of the small things only lamp posts, benches, awnings and cloth are missed when they throw no shadow. */
+const FINE_SHADOW = new Set<MatName>(['metalPaint', 'woodPainted', 'fabric']);
 
 /** Brick courses are baked 20 cm tall; stretched like this they read as slim facing bricks. */
 const BRICK_V = 2.5;

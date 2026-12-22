@@ -21,7 +21,8 @@ export class Input {
   /** Camera orbit from mouse drag or right stick, radians per second-ish units. */
   lookX = 0;
   lookY = 0;
-  onAction: (a: Action) => void = () => {};
+  /** `inMenu` tells whether a menu was open when the button went down: the interface may have closed it since. */
+  onAction: (a: Action, inMenu: boolean) => void = () => {};
   onNav: (d: NavDir) => void = () => {};
   /** Menus are open: keys go to the interface instead of the motocar. */
   menu = false;
@@ -42,7 +43,7 @@ export class Input {
       this.usingPad = false;
       this.keys.add(e.code);
       const a = KEY_ACTIONS[e.code];
-      if (a && (!this.menu || a === 'phone' || a === 'pause')) this.onAction(a);
+      if (a && (!this.menu || a === 'phone' || a === 'pause')) this.onAction(a, this.menu);
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());
@@ -95,7 +96,7 @@ export class Input {
           this.stickNav = 0.22;
           this.onNav(Math.abs(sy) > Math.abs(sx) ? (sy > 0 ? 'down' : 'up') : sx > 0 ? 'right' : 'left');
         }
-        for (const i of [8, 9]) if (b[i] && !this.padPrev[i]) this.onAction(i === 8 ? 'phone' : 'pause');
+        for (const i of [8, 9]) if (b[i] && !this.padPrev[i]) this.onAction(i === 8 ? 'phone' : 'pause', true);
       } else {
         if (sx) steer = -Math.sign(sx) * Math.abs(sx) ** 1.4;
         thr = Math.max(thr, pad.buttons[7]?.value ?? 0);
@@ -107,7 +108,7 @@ export class Input {
         held ||= b[2];
         this.lookX += dz(pad.axes[2] ?? 0) * dt * 2.6;
         this.lookY += dz(pad.axes[3] ?? 0) * dt * 1.6;
-        for (const [i, a] of PAD_ACTIONS) if (b[i] && !this.padPrev[i]) this.onAction(a);
+        for (const [i, a] of PAD_ACTIONS) if (b[i] && !this.padPrev[i]) this.onAction(a, false);
       }
       this.padPrev = b;
     }
@@ -122,11 +123,11 @@ export class Input {
         boost ||= t.boost;
         horn ||= t.horn;
         held ||= t.action;
-        if (t.action) this.onAction('interact');
-        if (t.camera) this.onAction('camera');
+        if (t.action) this.onAction('interact', false);
+        if (t.camera) this.onAction('camera', false);
       }
-      if (t.phone) this.onAction('phone');
-      if (t.pause) this.onAction('pause');
+      if (t.phone) this.onAction('phone', this.menu);
+      if (t.pause) this.onAction('pause', this.menu);
       t.action = t.phone = t.pause = t.camera = false;
     }
 

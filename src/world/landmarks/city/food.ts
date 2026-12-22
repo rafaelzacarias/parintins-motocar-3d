@@ -48,7 +48,7 @@ export function buildPeixaria(s: Site) {
     lay(0.5, 0.88, 0x1f6fc0);
     lay(0.88, 1, 0xfaf6ea);
   }
-  a.poly('woodPainted', sheer, deckY, { color: 0xb98a5a });
+  a.poly('woodPainted', plan(0.93, -0.3), deckY, { color: 0xb98a5a });
   s.solid(-1.8, y0, zc, 9.2, deckY - y0, hw * 2);
   s.solid(4.4, y0, zc, 3.4, deckY - y0, 3.4);
   pipe(d, 'woodPainted', sheer.concat([sheer[0]]).map(([x, z]) => [x, deckY + 0.3 + 0.55 * Math.max(0, (x - 1) / 6) ** 2, z] as V3), 0.07, 6, { color: PAL.red });
@@ -94,9 +94,17 @@ export function buildPeixaria(s: Site) {
   d.tube('metalPaint', [3.4, up + 2.4, zc], [3.4, up + 4.2, zc], 0.04, 6, { color: 0xffffff });
   d.sphere('lampGlow', 3.4, up + 4.25, zc, 0.09, 0.1, 0.09, 7, { color: 0xfff0c8 });
   s.halo(3.4, up + 4.25, zc, 1.0, 0x9a7a4a);
-  for (const q of [1, -1]) s.signQuad('peix.boat', q > 0
-    ? [[2.6, deckY - 0.28, zc + hw * 0.985 + 0.03], [5.3, deckY - 0.2, zc + hw * 0.62 + 0.06], [5.42, deckY + 0.3, zc + hw * 0.66 + 0.09], [2.6, deckY + 0.22, zc + hw + 0.05]]
-    : [[5.3, deckY - 0.2, zc - hw * 0.62 - 0.06], [2.6, deckY - 0.28, zc - hw * 0.985 - 0.03], [2.6, deckY + 0.22, zc - hw - 0.05], [5.42, deckY + 0.3, zc - hw * 0.66 - 0.09]]);
+  // The name bends with the bow: sample the ruled surface between keel line and sheer.
+  const skin = (q: number, u: number, h: number): V3 => {
+    const t = lerp(0.04, 0.78, u), c = Math.cos(t) ** 1.15, x0 = lerp(2.2, 6.2, Math.sin(t)), x1 = lerp(2.2, 7.1, Math.sin(t));
+    const rise = 0.55 * Math.max(0, (x1 - 1) / 6) ** 2;
+    return [lerp(x0, x1, h) + 0.02, y0 + (deckY + 0.28 - y0 + rise) * h, zc + q * (lerp(hw * 0.8 * c, hw * c, h) + 0.045)];
+  };
+  for (const q of [1, -1]) for (let i = 0; i < 6; i++) {
+    const u0 = i / 6, u1 = (i + 1) / 6, slice: [number, number] = q > 0 ? [u0, u1] : [1 - u1, 1 - u0];
+    const L0 = skin(q, q > 0 ? u0 : u1, 0.53), R0 = skin(q, q > 0 ? u1 : u0, 0.53), R1 = skin(q, q > 0 ? u1 : u0, 0.86), L1 = skin(q, q > 0 ? u0 : u1, 0.86);
+    s.signQuad('peix.boat', [L0, R0, R1, L1], { slice });
+  }
 
   // Name board along the upper deck and the enormous catch above it.
   s.sign('peix.main', -2.1, up + 0.42, zc + hw + 0.22, 7.6, 1.42, { glow: 0.6 });
@@ -349,17 +357,18 @@ export function buildAcaiteria(s: Site) {
   d.box('metalPaint', cx, F + H - 0.18, z1 + 0.28, 5.55, 1.62, 0.12, { color: LIME, bottom: true });
 
   // The giant bowl with everything on top.
-  const by = F + H + 0.85, bz = cz + 0.5;
-  bowl(d, cx, by, bz, 2.15);
-  s.solid(cx, by, bz, 3, 2, 3);
+  const by = F + H + 1.75, bz = cz + 0.9;
+  turn(d, 'metalPaint', cx, F + H + 0.8, bz, [[1.5, 0], [1.5, 0.14], [1.0, 0.3], [0.86, 0.8], [1.0, 1.0]], 20, { color: LIME });
+  bowl(d, cx, by, bz, 2.3);
+  s.solid(cx, F + H + 0.8, bz, 3, 3, 3);
   for (const q of [-1, 1]) {
-    d.push(cx + q * 3.6, by, z1 - 0.5, -q * 0.3, -0.6);
+    d.push(cx + q * 3.6, F + H + 0.85, z1 - 0.5, -q * 0.3, -0.6);
     rbox(d, 'metalPaint', 0, 0, 0, 0.44, 0.28, 0.2, 0.03, { color: 0x2b3238, under: true });
     d.quad('lampGlow', [-0.17, 0.04, 0.103], [0.17, 0.04, 0.103], [0.17, 0.23, 0.103], [-0.17, 0.23, 0.103], { color: 0xf4e0ff });
     d.pop();
-    s.halo(cx + q * 3.6, by + 0.2, z1 - 0.4, 1, 0x7a5a90);
+    s.halo(cx + q * 3.6, F + H + 1.05, z1 - 0.4, 1, 0x7a5a90);
   }
-  s.halo(cx, by + 1.6, bz + 1, 4.4, 0x2c1a3a);
+  s.halo(cx, by + 1.4, bz + 1, 4.4, 0x2c1a3a);
 
   // Palm-fibre baskets of fruit by the door, tables outside, the palms it all came from.
   for (const [x, z, r] of [[3.0, 1.5, 0.34], [3.55, 1.15, 0.3], [3.45, 1.85, 0.32]] as const) basket(d, x, F, z, r);
@@ -384,7 +393,7 @@ export function buildAcaiteria(s: Site) {
     s.pillar(x, s.g(x, 6.6), 6.6, 0.08, 3.2, 'metal');
   }
   s.pool(cx, F + 0.03, 2, 5.6, 1.6, 0x4a2c5a);
-  s.pool(0, s.g(0, 5) + 0.05, 5, 7, 2.6, 0x3a2a40);
+  s.groundPool(0, 5, 7, 2.6, 0x3a2a40);
   litterBin(s, 5.4, 3.4, LIME);
 }
 
@@ -509,11 +518,11 @@ export function buildKikao(s: Site) {
 
   // The sign, and the reason people cross town.
   const ry = F + H + 0.32;
-  for (const x of [-1.7, 1.7]) d.tube('metalPaint', [x, ry - 0.1, z + 0.2], [x, ry + 0.75, z + 0.2], 0.05, 6, { color: 0x3a4148 });
+  for (const x of [-1.7, 1.7]) d.tube('metalPaint', [x, ry - 0.1, z + 0.2], [x, ry + 1.5, z + 0.2], 0.05, 6, { color: 0x3a4148 });
   s.sign('kikao.main', 0, ry + 0.52, zf - 0.32, 4.7, 1.32, { glow: 0.7 });
   d.box('metalPaint', 0, ry - 0.2, zf - 0.4, 4.85, 1.44, 0.1, { color: 0xb01016, bottom: true });
-  hotDog(d, 0, ry + 1.75, z + 0.1, 5.4);
-  s.halo(0, ry + 1.9, z + 1.4, 3.6, 0x33200e);
+  hotDog(d, 0, ry + 2.0, z + 0.1, 5.6);
+  s.halo(0, ry + 2.1, z + 1.4, 3.6, 0x33200e);
   for (const q of [-1, 1]) {
     d.push(q * 2.9, ry + 0.08, zf - 0.3, -q * 0.5, -0.75);
     rbox(d, 'metalPaint', 0, 0, 0, 0.36, 0.24, 0.18, 0.03, { color: 0x2b3238, under: true });
@@ -550,7 +559,7 @@ export function buildKikao(s: Site) {
   tree(s, -4.9, -5.4, 0.95);
   banana(s, 5.4, -5.8, 0.9);
   bush(s, -0.6, -5.9, 0.75);
-  s.pool(hx, s.g(0, 2) + 0.06, 2.4, 6.4, 3.8, 0x6a3c18);
+  s.groundPool(hx, 2.4, 6.4, 3.8, 0x6a3c18);
 }
 
 /** Sausage in a bun with zig-zag sauces, lying along x. */

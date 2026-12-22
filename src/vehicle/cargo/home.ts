@@ -351,7 +351,7 @@ export function fogao(v: number): Model {
 export function tambor(v: number): Model {
   const s = new Sculpt();
   const red = v % 2 === 0;
-  const R = 0.252, H = 0.5, main = red ? 0xd0101a : 0x0f4fc4, deep = red ? 0x6f0710 : 0x08246b, pale = red ? 0xfff2e2 : 0xe8f2ff;
+  const R = 0.252, main = red ? 0xd0101a : 0x0f4fc4, deep = red ? 0x6f0710 : 0x08246b, pale = red ? 0xfff2e2 : 0xe8f2ff;
   const lacquer: Skin = { color: main, tint: 0xe8d9c4, rough: 0.14, det: D.scuff, amt: 0.1, paint: (p) => p.mix(deep, 0.75 * (1 - smoothstep(0.02, 0.13, Math.min(p.y - 0.05, 0.45 - p.y)))) };
   s.lathe([[R, 0.05], [R + 0.004, 0.12], [R + 0.006, 0.25], [R + 0.004, 0.38], [R, 0.45]], 56, lacquer);
   s.decalCyl(red ? 'batucada' : 'marujada', R + 0.0085, 0.092, 0.142, 0, 0.311, { alpha: 0, rough: 0.3, ink: 1 }, 20);

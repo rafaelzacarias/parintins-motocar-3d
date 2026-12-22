@@ -1,4 +1,5 @@
 /** Cargo beds: worn planks, pressed steel, wide stake rack, festival chrome. Nothing here enters the inner volume. */
+import { Vector3 } from 'three';
 import { Rng } from '../../core/rng';
 import type { Loadout } from '../contracts';
 import { MOTOCAR as M } from '../spec';
@@ -38,7 +39,7 @@ function wooden(k: Kit) {
   }
   // Nail heads and a flattened tin patch over the worst gap.
   k.use(S.steel, 0x6b5a4c, { wear: 0.6 });
-  for (let i = 0; i < n; i++) for (const z of [-0.09, -0.5, -1.36, -1.6]) k.lathe([-W - 0.01 + pw * (i + 0.3 + 0.4 * r.next()), Y0 - 0.0016, z + r.range(-0.008, 0.008)], [0, 1, 0], [[0.004, 0], [0.003, 0.0012], [0, 0.0014]], { seg: 6 });
+  for (let i = 0; i < n; i++) for (const z of [-0.09, -0.5, -1.36, -1.6]) k.lathe([-W - 0.01 + pw * (i + 0.3 + 0.4 * r.next()), Y0 - 0.0016, z + r.range(-0.008, 0.008)], [0, 1, 0], [[0.004, 0], [0, 0.0014]], { seg: 5 });
   k.use(S.steel, 0x9a5b36, { wear: 0.4 }).box(0.3, Y0 - 0.001, -1.22, 0.19, 0.0016, 0.15, { b: 0.0004, ry: 0.06 });
 
   for (const s of SIDES) {
@@ -122,16 +123,16 @@ function steelTail(k: Kit, l: Loadout) {
   for (const s of SIDES) {
     k.push(s * (W + 0.006), Y0 + 0.25, z - 0.026).box(0, 0, 0, 0.075, 0.026, 0.014).box(s * -0.022, 0, -0.012, 0.024, 0.05, 0.01, { rz: s * 0.4 }).cyl([s * 0.02, 0, -0.006], [s * 0.02, 0, -0.018], 0.011, undefined, { seg: 10 }).pop();
     const a: V3 = [s * (W - 0.05), Y0 + 0.315, z - 0.014], b: V3 = [s * (W + 0.03), Y0 + 0.13, z - 0.028];
-    for (let i = 0; i < 9; i++) {
-      const t = i / 8, dip = Math.sin(t * Math.PI) * 0.018;
-      k.push(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - dip, a[2] + (b[2] - a[2]) * t - dip * 0.3, 0, i % 2 ? 1.3 : 0.15, s * 0.42).tube(circle(1, 8).map(([x, y]) => [x * 0.0075, y * 0.0135, 0] as V3), 0.0023, { loop: true, seg: 10, sides: 5 }).pop();
+    for (let i = 0; i < 7; i++) {
+      const t = i / 6, dip = Math.sin(t * Math.PI) * 0.018;
+      k.push(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - dip, a[2] + (b[2] - a[2]) * t - dip * 0.3, 0, i % 2 ? 1.3 : 0.15, s * 0.42).path(circle(1, 8).map(([x, y]) => new Vector3(x * 0.0085, y * 0.0165, 0)), 0.0026, { loop: true, sides: 4 }).pop();
     }
   }
   if (chrome) {
     // LED frame round the painted panel.
     k.use(S.lens, 0xffffff, { glow: GLOW.ledB });
-    k.box(0, Y0 + 0.309, z - 0.0115, 2 * W - 0.15, 0.009, 0.007, { b: 0.002, div: 0.06 }).box(0, Y0 + 0.032, z - 0.0115, 2 * W - 0.15, 0.009, 0.007, { b: 0.002, div: 0.06 });
-    for (const s of SIDES) k.box(s * 0.585, Y0 + 0.17, z - 0.0115, 0.009, 0.27, 0.007, { b: 0.002, div: 0.06 });
+    k.box(0, Y0 + 0.309, z - 0.0115, 2 * W - 0.15, 0.009, 0.007, { b: 0.002, div: 0.2 }).box(0, Y0 + 0.032, z - 0.0115, 2 * W - 0.15, 0.009, 0.007, { b: 0.002, div: 0.2 });
+    for (const s of SIDES) k.box(s * 0.585, Y0 + 0.17, z - 0.0115, 0.009, 0.27, 0.007, { b: 0.002 });
   }
   // Stickers every motocarreiro collects.
   k.push(0, 0, z - 0.0098, 0, Math.PI).use(S.decal);
@@ -247,7 +248,7 @@ export const BED_PARTS: readonly Part[] = [
     },
   },
   { id: 'rack', key: (l) => `${l.bed === 2}|${l.canopy > 0}`, build: (k, l) => { if (l.bed === 2) rack(k.on(B.body), l); } },
-  { id: 'rearLights', key: (l) => `${l.bed}`, build: (k, l) => lights(k.on(B.body), l) },
+  { id: 'rearLights', noShadow: true, key: (l) => `${l.bed}`, build: (k, l) => lights(k.on(B.body), l) },
   { id: 'bumper', key: (l) => `${l.bed}`, build: (k, l) => bumper(k.on(B.body), l) },
 ];
 

@@ -74,14 +74,14 @@ const light = { add: 1, wrap: -1, soften: 1 } satisfies Partial<Style>;
 
 const TABLE = {
   // clouds
-  dust: { ...puff, life: [1.2, 2.3], size: [0.3, 0.5], grow: 3.4, curve: 2.2, spin: 0.55, gravity: -0.16, drag: 2.1, wind: 0.7, sway: [0.22, 1.7], fadeIn: 0.05, fadeOut: 0.2, erode: 0.95, soft: 0.45 },
+  dust: { ...puff, life: [1.1, 2.1], size: [0.28, 0.46], grow: 2.9, curve: 2.2, spin: 0.55, gravity: -0.16, drag: 2.1, wind: 0.7, sway: [0.22, 1.7], fadeIn: 0.05, fadeOut: 0.2, erode: 0.95, soft: 0.45 },
   smoke: { ...puff, life: [1.7, 2.9], size: [0.2, 0.32], grow: 5.2, curve: 1.7, spin: 0.7, gravity: -1.5, drag: 1.1, wind: 0.8, sway: [0.28, 1.5], fadeIn: 0.05, fadeOut: 0.25, erode: 0.95, soft: 0.2, shade: [0.4, 0.4, 0.44] },
   exhaust: { ...puff, life: [0.45, 0.85], size: [0.05, 0.08], grow: 5.5, curve: 1.8, spin: 1.4, gravity: -0.7, drag: 2.6, wind: 0.5, sway: [0.08, 3], fadeIn: 0.05, fadeOut: 0.1, erode: 0.8, soft: 0.1, shade: [0.6, 0.62, 0.7] },
   mist: { ...puff, life: [0.5, 1], size: [0.16, 0.3], grow: 3.6, curve: 2, spin: 0.8, gravity: 1.1, drag: 2.4, wind: 0.6, fadeIn: 0.04, fadeOut: 0.12, erode: 0.9, soft: 0.25, wrap: 0.8, shade: [0.74, 0.78, 0.84] },
   steam: { ...puff, life: [0.3, 0.62], size: [0.035, 0.06], grow: 9, curve: 1.5, spin: 2.6, gravity: -0.5, drag: 3.2, sway: [0.09, 7], fadeIn: 0.02, fadeOut: 0.1, erode: 0.85, soft: 0.1, wrap: 0.9, glow: 0.12, shade: [0.78, 0.84, 0.92] },
   chill: { ...puff, life: [0.9, 1.5], size: [0.16, 0.26], grow: 3.4, curve: 2, spin: 0.5, gravity: 0.5, drag: 2.4, wind: 0.4, fadeIn: 0.08, fadeOut: 0.15, erode: 0.9, soft: 0.3, wrap: 0.9, shade: [0.8, 0.9, 1] },
-  fireball: { ...puff, life: [0.85, 1.5], size: [0.5, 0.85], grow: 2.7, curve: 3.2, spin: 1.1, gravity: -2.4, drag: 3.6, wind: 0.5, sway: [0.2, 2.4], fadeIn: 0.01, fadeOut: 0.4, erode: 0.9, heat: 1, soft: 0.3, shade: [0.34, 0.31, 0.32] },
-  roller: { ...puff, life: [1.1, 1.8], size: [0.5, 0.75], grow: 2.6, curve: 3, spin: 1.2, gravity: -0.3, drag: 3, wind: 0.5, sway: [0.1, 2], fadeIn: 0.03, fadeOut: 0.18, erode: 0.95, heat: 0.34, soft: 0.5, shade: [0.42, 0.38, 0.38] },
+  fireball: { ...puff, life: [0.85, 1.5], size: [0.5, 0.85], grow: 2.7, curve: 3.2, spin: 1.1, gravity: -2.4, drag: 3.6, wind: 0.5, sway: [0.2, 2.4], fadeIn: 0.01, fadeOut: 0.4, erode: 0.9, heat: 1, soft: 0.7, shade: [0.34, 0.31, 0.32] },
+  roller: { ...puff, life: [1.1, 1.8], size: [0.5, 0.75], grow: 2.6, curve: 3, spin: 1.2, gravity: -0.3, drag: 3, wind: 0.5, sway: [0.1, 2], fadeIn: 0.03, fadeOut: 0.18, erode: 0.95, heat: 0.34, soft: 0.65, shade: [0.42, 0.38, 0.38] },
   // light
   spark: { ...light, add: 0.7, tile: TILE.streak, orient: 'streak', hit: 'bounce', life: [0.4, 1], size: [0.018, 0.03], grow: 0.5, curve: 1, gravity: 13, bounce: 0.42, stretch: 0.045, fadeOut: 0.45, glow: 2.6, gloss: 2.4, shade: [1, 0.2, 0.012] },
   ember: { ...light, add: 0.7, tile: TILE.glow, life: [0.8, 1.7], size: [0.035, 0.075], grow: 0.4, gravity: -1.6, drag: 1.5, wind: 0.8, sway: [0.35, 3.5], fadeOut: 0.5, glow: 2.6, gloss: 1.6, twinkle: 0.7, shade: [1, 0.16, 0.01] },
@@ -89,7 +89,7 @@ const TABLE = {
   pool: { ...light, tile: TILE.glow, orient: 'ground', life: [0.4, 0.55], size: [1, 1.1], grow: 1.3, fadeOut: 0.05, glow: 0.8, relative: true, shade: [1, 0.5, 0.25] },
   glint: { ...light, add: 0.8, tile: TILE.flare, life: [0.3, 0.6], size: [0.13, 0.26], grow: 1, spin: 1.5, drag: 1.5, gravity: 2, pop: 1, fadeOut: 0.5, glow: 1.5, gloss: 1.8, twinkle: 0.5, relative: true, shade: [1, 1, 1] },
   spangle: { ...light, add: 0.8, tile: TILE.flare, hit: 'bounce', life: [1, 1.7], size: [0.12, 0.22], grow: 1, spin: 2, gravity: 9.8, bounce: 0.5, fadeOut: 0.6, glow: 1.5, gloss: 1.8, twinkle: 1, relative: true, shade: [1, 1, 1] },
-  flame: { ...light, add: 0.6, tile: TILE.flame, orient: 'streak', life: [0.18, 0.36], size: [0.085, 0.14], grow: 0.4, curve: 1, drag: 1.2, stretch: 0.036, fadeIn: 0.05, fadeOut: 0.25, glow: 1.7, gloss: 0.7, shade: [0.1, 0.92, 0.03] },
+  flame: { ...light, add: 0.22, tile: TILE.flame, orient: 'streak', life: [0.16, 0.34], size: [0.085, 0.14], grow: 0.4, curve: 1, drag: 1.2, stretch: 0.03, fadeIn: 0.05, fadeOut: 0.25, glow: 1.25, gloss: 0.3, shade: [0.07, 0.86, 0.02] },
   boom: { ...light, add: 0, soften: 0, tile: TILE.boom, life: [0.2, 0.24], size: [0.5, 0.56], grow: 3.2, curve: 5, spin: 1.2, fadeOut: 0.6, glow: 1.9, gloss: 1.2, shade: [1, 0.2, 0.01] },
   shock: { ...light, add: 0.45, tile: TILE.ring, orient: 'ground', life: [0.45, 0.5], size: [0.5, 0.55], grow: 7, curve: 3, fadeOut: 0.1, glow: 1.2, relative: true, shade: [1, 0.72, 0.5] },
   fizz: { ...light, add: 0.6, tile: TILE.bubble, life: [0.4, 0.8], size: [0.018, 0.045], grow: 1.5, gravity: -1.6, drag: 3.4, sway: [0.06, 9], pop: 1, fadeOut: 0.8, glow: 1.2, gloss: 0.8, relative: true, shade: [0.7, 0.9, 0.5] },

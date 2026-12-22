@@ -30,7 +30,7 @@ const EAST: Pavilion = { x: 19.75, w: 18.5, eave: 5.2, ridge: 10 };
 
 /** Quarter-round iron bracket with a ring, in the plane of the current frame. `sd` is the side it springs from. */
 function bracket(s: Site, x: number, y: number, z: number, r: number, sd: number, color = IRON) {
-  const b = s.main;
+  const b = s.fine;
   pipe(b, 'metalPaint', Array.from({ length: 6 }, (_, i): V3 => {
     const a = (i / 5) * (Math.PI / 2);
     return [x + sd * (r - Math.cos(a) * r), y - r + Math.sin(a) * r, z];
@@ -84,14 +84,14 @@ function ironFront(s: Site, p: Pavilion, z: number, flip: boolean, entry = 4.6) 
     // Transom, rosettes, name band.
     b.box('metalPaint', 0, y0 - 0.2, 0, p.w, 0.36, 0.34, { color: IRON, bottom: true });
     b.box('metalPaint', 0, y0 - 0.05, 0, p.w + 0.04, 0.07, 0.4, { color: GOLD, bottom: true });
-    arcature(b, 'metalPaint', -h + 0.2, h - 0.2, y0 - 0.52, Math.round(p.w / 0.5), { h: 0.32, depth: 0.04, color: CREAM, seg: 3, z: 0.05, back: true });
+    arcature(s.fine, 'metalPaint', -h + 0.2, h - 0.2, y0 - 0.52, Math.round(p.w / 0.5), { h: 0.32, depth: 0.04, color: CREAM, seg: 3, z: 0.05, back: true });
     // Rakes with lace and a finial.
     const over = 0.55;
     for (const [k, w, d, col, zz] of [[-0.3, 0.3, 0.16, IRON, 0.1], [0.02, 0.1, 0.42, RED, -0.1]] as const)
       trim(b, 'metalPaint', [[-h - over, p.eave - slope * over + k], [0, p.ridge + k], [h + over, p.eave - slope * over + k]], w, d, { color: col, z: zz });
     const n = Math.round(h / 0.42);
-    arcature(b, 'metalPaint', -h - over, 0, p.eave - slope * over - 0.62, n, { h: 0.34, depth: 0.03, slope, color: CREAM, seg: 3, z: 0.2, back: true });
-    arcature(b, 'metalPaint', 0, h + over, p.ridge - 0.62, n, { h: 0.34, depth: 0.03, slope: -slope, color: CREAM, seg: 3, z: 0.2, back: true });
+    arcature(s.fine, 'metalPaint', -h - over, 0, p.eave - slope * over - 0.62, n, { h: 0.34, depth: 0.03, slope, color: CREAM, seg: 3, z: 0.2, back: true });
+    arcature(s.fine, 'metalPaint', 0, h + over, p.ridge - 0.62, n, { h: 0.34, depth: 0.03, slope: -slope, color: CREAM, seg: 3, z: 0.2, back: true });
     b.lathe('metalPaint', 0, p.ridge + 0.1, 0.1, [[0.12, 0], [0.12, 0.25], [0.2, 0.32], [0.08, 0.42], [0.18, 0.62], [0.1, 0.86], [0.02, 1.3], [0, 1.5]], 8, { color: GOLD });
     trim(b, 'metalPaint', circlePath(0.32, 14, 0, p.ridge - 0.86).reverse(), 0.1, 0.1, { color: GOLD, closed: true, z: 0.1 });
 
@@ -109,7 +109,7 @@ function ironFront(s: Site, p: Pavilion, z: number, flip: boolean, entry = 4.6) 
       b.box('plaster', c, F, 0, w + 0.02, 0.18, 0.38, { color: PALE });
       s.solid(c, F, 0, w, 1.2, 0.36);
       const bars = Math.round(w / 0.24);
-      for (let i = 1; i < bars; i++) b.tube('metalPaint', [c - w / 2 + (i * w) / bars, F + 1.17, 0], [c - w / 2 + (i * w) / bars, F + 2.05 + (i % 2) * 0.16, 0], 0.016, 3, { color: IRON });
+      for (let i = 1; i < bars; i++) s.fine.tube('metalPaint', [c - w / 2 + (i * w) / bars, F + 1.17, 0], [c - w / 2 + (i * w) / bars, F + 2.05 + (i % 2) * 0.16, 0], 0.016, 3, { color: IRON });
       b.tube('metalPaint', [c - w / 2, F + 1.95, 0], [c + w / 2, F + 1.95, 0], 0.024, 4, { color: IRON });
     }
   });
@@ -129,11 +129,11 @@ function flank(s: Site, sd: number) {
       louvres(s, h - 1.4, h - 0.3, 0, () => [c - w / 2 - 0.1, c + w / 2 + 0.1]);
       b.box('metalPaint', c, h - 1.5, 0, BAY, 0.1, 0.16, { color: IRON, bottom: true });
       for (const q of [-1, 1]) bracket(s, c + q * (BAY / 2 - 0.13), h - 1.5, 0, 0.8, -q);
-      for (let k = 1; k < 12; k++) b.tube('metalPaint', [c - w / 2 + (k * w) / 12, F + 1.17, 0], [c - w / 2 + (k * w) / 12, F + 2.05 + (k % 2) * 0.16, 0], 0.016, 3, { color: IRON });
+      for (let k = 1; k < 12; k++) s.fine.tube('metalPaint', [c - w / 2 + (k * w) / 12, F + 1.17, 0], [c - w / 2 + (k * w) / 12, F + 2.05 + (k % 2) * 0.16, 0], 0.016, 3, { color: IRON });
       b.tube('metalPaint', [c - w / 2, F + 1.95, 0], [c + w / 2, F + 1.95, 0], 0.024, 4, { color: IRON });
     }
     s.solid(0, F, 0, L, 1.2, 0.36);
-    arcature(b, 'metalPaint', -L / 2, L / 2, h - 0.42, 56, { h: 0.3, depth: 0.03, color: CREAM, seg: 3, z: 0.52, back: true });
+    arcature(s.fine, 'metalPaint', -L / 2, L / 2, h - 0.42, 56, { h: 0.3, depth: 0.03, color: CREAM, seg: 3, z: 0.52, back: true });
   });
 }
 

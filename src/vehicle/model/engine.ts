@@ -1,7 +1,7 @@
 /** Single-cylinder engine, induction and exhaust: five stages from a tired 125 to the turbocharged Boiúna. */
 import type { Loadout } from '../contracts';
 import { decalRect } from './atlas';
-import { GLOW, type Kit, type P2, type Part, S, type Surf, type V3, circle, hull, rrect } from './kit';
+import { GLOW, type Kit, type P2, type Part, S, type Surf, type V3, hull, rrect } from './kit';
 import { B } from './rig';
 
 const SIDES = [1, -1] as const;
@@ -11,11 +11,11 @@ const TIP: V3 = [0, 0.685, 0.522];
 
 /** Outlets in model space, first one is the main pipe. */
 export const OUTLETS: readonly (readonly V3[])[] = [
-  [[-0.255, 0.372, -1.63]],
-  [[-0.255, 0.372, -1.71]],
-  [[-0.255, 0.385, -1.72]],
-  [[-0.27, 0.41, -1.75]],
-  [[-0.255, 0.385, -1.78], [0.255, 0.385, -1.78]],
+  [[-0.43, 0.385, -1.7]],
+  [[-0.44, 0.385, -1.76]],
+  [[-0.445, 0.39, -1.78]],
+  [[-0.45, 0.415, -1.8]],
+  [[-0.455, 0.385, -1.85], [0.455, 0.385, -1.85]],
 ];
 
 interface Stage {
@@ -31,7 +31,7 @@ interface Stage {
 }
 
 const STAGES: readonly Stage[] = [
-  { block: S.alu, blockColor: 0x7c766c, fins: S.alu, finColor: 0x6f685e, cover: S.alu, coverColor: 0x7f7a71, head: S.alu, headColor: 0x7c766c, wear: 0.5 },
+  { block: S.alu, blockColor: 0x7c766c, fins: S.alu, finColor: 0x6f685e, cover: S.alu, coverColor: 0x7f7a71, head: S.alu, headColor: 0x7c766c, wear: 0.4 },
   { block: S.alu, fins: S.alu, cover: S.polished, head: S.alu, wear: 0 },
   { block: S.alu, blockColor: 0x33363b, fins: S.alu, finColor: 0x2b2d31, cover: S.polished, head: S.coat, headColor: 0xcf1a20, wear: 0 },
   { block: S.alu, blockColor: 0x303338, fins: S.alu, finColor: 0x3a3d43, cover: S.gold, head: S.gold, wear: 0 },
@@ -70,7 +70,7 @@ function engine(k: Kit, l: Loadout) {
 
   // Cylinder and head in their own leaning frame, height up the bore.
   k.aim(FOOT, TIP);
-  const plate = (y: number, w: number, d: number, t: number, r = 0.022) => k.push(0, y, 0, Math.PI / 2).plate(rrect(w, d, r, 3), t, { b: Math.min(0.0016, t * 0.4) }).pop();
+  const plate = (y: number, w: number, d: number, t: number, r = 0.022) => k.push(0, y, 0, Math.PI / 2).plate(rrect(w, d, r, 2), t, { b: t < 0.007 ? 0 : 0.0016 }).pop();
   k.use(st.fins, st.finColor, { wear: st.wear });
   k.cyl([0, -0.03, 0], [0, 0.23, 0], 0.05, undefined, { seg: 18 });
   for (let i = 0; i < 8; i++) plate(0.012 + i * 0.0142, 0.15 - Math.abs(i - 4) * 0.0015, 0.142, 0.0052);
@@ -172,7 +172,7 @@ function turbocharger(k: Kit, hose: (p: readonly V3[], r: number, c: number) => 
       const a = (i / 18) * 5.6 + (dir > 0 ? 0 : Math.PI), q = R * (0.62 + 0.38 * (i / 18));
       pts.push([Math.cos(a) * q, Math.sin(a) * q * dir, 0]);
     }
-    k.tube(pts, (t) => R * (0.24 + t * 0.24), { sides: 12, seg: 30, caps: true });
+    k.tube(pts, (t) => R * (0.24 + t * 0.24), { sides: 10, seg: 20, caps: true });
     k.lathe([0, 0, -R * 0.4], [0, 0, 1], [[R * 0.6, 0], [R * 0.72, R * 0.2], [R * 0.72, R * 0.6], [R * 0.6, R * 0.8]], { seg: 20, crease: 1 }).pop();
   };
   volute(0.035, 1, S.darkSteel, 0x6b4a38, 0.052, GLOW.heat);
@@ -191,7 +191,7 @@ function turbocharger(k: Kit, hose: (p: readonly V3[], r: number, c: number) => 
     const t = i / 26, a = t * 8.2, r = 0.043 * (1 - t * 0.72);
     snake.push([0.1385 - (1 - t) * 0.004, 0.355 + Math.sin(a) * r, 0.46 + Math.cos(a) * r]);
   }
-  k.tube(snake, (t) => 0.0032 + Math.sin(Math.min(1, t * 1.05) * Math.PI) * 0.0032, { sides: 8, seg: 52 });
+  k.tube(snake, (t) => 0.0032 + Math.sin(Math.min(1, t * 1.05) * Math.PI) * 0.0032, { sides: 5, seg: 38 });
   k.ball(0.137, 0.355 + Math.sin(8.2) * 0.012, 0.46 + Math.cos(8.2) * 0.012, 0.006, 0.0075, 0.009, { seg: 8 });
 }
 
@@ -260,6 +260,6 @@ function silencer(k: Kit, e: number, s: number, out: V3, wear: number) {
 }
 
 export const ENGINE_PARTS: readonly Part[] = [
-  { id: 'engine', key: (l) => `${l.engine}`, build: engine },
-  { id: 'exhaust', key: (l) => `${l.engine}`, build: exhaust },
+  { id: 'engine', noShadow: true, key: (l) => `${l.engine}`, build: engine },
+  { id: 'exhaust', noShadow: true, key: (l) => `${l.engine}`, build: exhaust },
 ];

@@ -9,16 +9,55 @@ import { acaiPalm, coconutPalm, imperialPalm } from '../src/world/nature/palms';
 import { banana, bigLeaf, fern, grassTuft, heliconia, lilyRaft, meadowTuft, shrub } from '../src/world/nature/understory';
 import { canopyPatch, farGeometries } from '../src/world/nature/farTrees';
 import { createTerrain } from '../src/world/nature/ground';
+import { groundTextures } from '../src/world/nature/groundTextures';
 import { createVegetation } from '../src/world/nature/vegetation';
 import { terrainHeight } from '../src/world/terrain';
 import { Animals } from '../src/world/nature/animals';
 import { Birds } from '../src/world/nature/birds';
 import { Botos } from '../src/world/nature/botos';
 import { createButterflies, createFireflies } from '../src/world/nature/insects';
-import { standIns } from './nature-world';
+import { Batcher } from '../src/gfx/batcher';
+import { lotCorners, type Layout } from '../src/world/layout';
 
 const mode = new URLSearchParams(location.search).get('mode') ?? 'world';
 const w = window as unknown as Record<string, unknown>;
+
+const COLORS = [0xe8b04a, 0xd9734e, 0x6fb7a8, 0xf2e3c6, 0x7fa9d6, 0xe69aa6, 0xb7cf7a];
+
+/** Stand-ins for what other modules build: roads, blocks, houses and water. */
+function standIns(layout: Layout): THREE.Group {
+  const out = new THREE.Group();
+  const b = new Batcher();
+  for (const e of layout.edges) {
+    if (e.surface === 'wood') continue;
+    const name = e.surface === 'dirt' ? 'dirt' : 'asphalt';
+    for (let i = 1; i < e.pts.length; i++) {
+      const [ax, az] = e.pts[i - 1], [bx, bz] = e.pts[i];
+      const l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(l / 3));
+      const nx = (-(bz - az) / l) * (e.width / 2), nz = ((bx - ax) / l) * (e.width / 2);
+      for (let k = 0; k < n; k++) {
+        const p = [k / n, (k + 1) / n].map((t) => [ax + (bx - ax) * t, az + (bz - az) * t]);
+        const v = (q: number[], s: number): [number, number, number] => [q[0] + nx * s, terrainHeight(q[0] + nx * s, q[1] + nz * s) + 0.01, q[1] + nz * s];
+        b.at(p[0][0], 0, p[0][1]);
+        b.setMatrix(new THREE.Matrix4());
+        b.quad(name, v(p[0], 1), v(p[1], 1), v(p[1], 0), v(p[0], 0)).quad(name, v(p[0], 0), v(p[1], 0), v(p[1], -1), v(p[0], -1));
+      }
+    }
+  }
+  for (const k of layout.blocks) b.poly('sidewalk', k.curb, (x, z) => terrainHeight(x, z) + 0.14);
+  for (const l of layout.lots) {
+    if (l.kind === 'vacant') continue;
+    const h = l.kind === 'sobrado' ? 6.6 : 3.4;
+    const y = Math.min(...lotCorners(l).map(([x, z]) => terrainHeight(x, z)));
+    b.at(l.x, y, l.z, l.heading).box('plaster', 0, 0, -l.depth / 2, l.width, h, l.depth, { color: COLORS[l.id % COLORS.length], top: 'roofTile' });
+  }
+  out.add(b.build());
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshStandardMaterial({ color: 0x4a3a22, roughness: 0.16, metalness: 0 }));
+  water.rotation.x = -Math.PI / 2;
+  water.receiveShadow = true;
+  out.add(water);
+  return out;
+}
 
 function gallery(h: Harness) {
   const mats = foliageMaterials(h.ctx.quality);
@@ -107,6 +146,7 @@ if (mode === 'atlas') {
       return r;
     };
     h.scene.add(standIns(h.layout));
+    timed('ground textures', groundTextures);
     h.add(timed('terrain', () => createTerrain(h.layout, h.ctx.quality)));
     h.add(timed('vegetation', () => createVegetation(h.layout, h.ctx.quality)));
     const animals = new Animals(h.layout, h.ctx.quality), birds = new Birds(h.layout, h.ctx.quality), botos = new Botos();
@@ -136,6 +176,25 @@ if (mode === 'atlas') {
       h.renderer.shadowMap.autoUpdate = true;
       h.scene.children.forEach((c, i) => (c.visible = keep[i]));
       return { calls: all.calls, tris: all.triangles, colorCalls: color.calls, colorTris: color.triangles };
+    };
+    /** Follows a flying animal: reads its instance matrix after a short run. */
+    w.__chase = (name: string, i: number, dist: number, ang: number, up: number) => {
+      (w.__advance as (s: number) => void)(0.4);
+      const e = (h.scene.getObjectByName(name) as THREE.InstancedMesh).instanceMatrix.array.subarray(i * 16, i * 16 + 16);
+      const t = Math.atan2(e[8], e[10]) + ang;
+      return (w.__view as (p: number[], l: number[], q: object) => unknown)([e[12] + Math.sin(t) * dist, e[13] + up, e[14] + Math.cos(t) * dist], [e[12], e[13], e[14]], { night: 0, fov: 45 });
+    };
+    /** Runs until a dolphin is at the top of a full leap near the port. */
+    w.__boto = () => {
+      h.camera.position.set(-170, 3, -40);
+      const pods = (botos as unknown as { pods: { mesh: THREE.Mesh; leap: THREE.Vector4 }[] }).pods;
+      for (let k = 0; k < 4000; k++) {
+        (w.__advance as (s: number) => void)(0.03);
+        const p = pods.find((q) => q.mesh.visible && q.leap.y > 0.9 && Math.abs(q.leap.x) < 0.25);
+        if (!p) continue;
+        const { x, z } = p.mesh.position, t = p.mesh.rotation.y + 1.35;
+        return (w.__view as (p: number[], l: number[], q: object) => unknown)([x + Math.sin(t) * 5, 1.5, z + Math.cos(t) * 5], [x, 0.55, z], { night: 0, fov: 45, shadow: 25 });
+      }
     };
     w.__time = time;
     const y = (x: number, z: number, up: number) => terrainHeight(x, z) + up;

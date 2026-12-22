@@ -36,7 +36,7 @@ export function bulbs(s: Site, a: V3, c: V3, sag = 0.4, gap = 0.6, colors = [0xf
   pipe(s.d, 'metalPaint', P, 0.009, 3, { color: 0x222222 });
   for (let i = 1; i < n; i++) {
     const [x, y, z] = P[i];
-    s.d.sphere('lampGlow', x, y - 0.07, z, 0.045, 0.06, 0.045, 5, { color: colors[i % colors.length] });
+    s.d.sphere('lampGlow', x, y - 0.07, z, 0.045, 0.06, 0.045, 4, { color: colors[i % colors.length] });
     if (i % 2) s.halo(x, y - 0.07, z, 0.3, mix(0x000000, colors[i % colors.length], 0.5));
   }
 }
@@ -46,10 +46,10 @@ export function chair(b: B, x: number, y: number, z: number, rot: number, color:
   b.push(x, y, z, rot);
   const c = { color }, k = { color: shade(color, 0.82) };
   for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) b.tube('metalPaint', [sx * 0.25, 0, sz * 0.24], [sx * 0.2, 0.43, sz * 0.18], 0.026, 4, k);
-  rbox(b, 'metalPaint', 0, 0.42, 0.02, 0.48, 0.04, 0.46, 0.015, c);
+  b.box('metalPaint', 0, 0.42, 0.02, 0.48, 0.04, 0.46, c);
   b.push(0, 0.46, -0.2, 0, -0.2);
   for (const sx of [-0.17, 0, 0.17]) b.box('metalPaint', sx, 0, 0, 0.09, 0.38, 0.02, c);
-  rbox(b, 'metalPaint', 0, 0.34, 0, 0.48, 0.1, 0.03, 0.012, c);
+  b.box('metalPaint', 0, 0.34, 0, 0.48, 0.1, 0.03, c);
   b.pop();
   for (const sx of [1, -1]) {
     b.box('metalPaint', sx * 0.25, 0.63, -0.02, 0.05, 0.03, 0.42, c);
@@ -83,7 +83,7 @@ export function tableSet(s: Site, x: number, z: number, rng: Rng, color: number,
 }
 
 export function bottle(b: B, x: number, y: number, z: number, color: number, h = 0.27) {
-  turn(b, 'metalPaint', x, y, z, [[0, 0], [0.036, 0], [0.036, h * 0.55], [0.014, h * 0.8], [0.014, h], [0, h]], 7, { color });
+  turn(b, 'metalPaint', x, y, z, [[0, 0], [0.036, 0], [0.036, h * 0.55], [0.014, h * 0.8], [0.014, h], [0, h]], 6, { color });
 }
 
 /** Market parasol with alternating gores. */
@@ -143,7 +143,7 @@ export function lampPost(s: Site, x: number, z: number, o: { globes?: number; h?
     pipe(b, 'metalPaint', [[x, y + h - 0.5, z], [x + cx * r * 0.6, y + h - 0.62, z + cz * r * 0.6], [x + cx * r, y + h - 0.4, z + cz * r], [x + cx * r, y + h - 0.2, z + cz * r]], 0.025, 5, { color });
     globe(x + cx * r, y + h - 0.22, z + cz * r);
   }
-  s.pool(x, y + 0.07, z, o.pool ?? 5.5, o.pool ?? 5.5);
+  s.groundPool(x, z, o.pool ?? 5.5);
   s.pillar(x, y, z, 0.17, h, 'metal');
 }
 

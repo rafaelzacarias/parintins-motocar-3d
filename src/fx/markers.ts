@@ -237,7 +237,7 @@ function zoneGeometry(): THREE.InstancedBufferGeometry {
     p.push(part, part, part, part);
     idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
   }
-  const N = 56, b = v.length / 3;
+  const N = 48, b = v.length / 3;
   for (let i = 0; i <= N; i++) {
     const a = (i / N) * Math.PI * 2;
     v.push(Math.sin(a), 0, Math.cos(a), Math.sin(a), 1, Math.cos(a));
@@ -250,7 +250,7 @@ function zoneGeometry(): THREE.InstancedBufferGeometry {
 /** Chunky coin with a raised lip and a map-pin point. Parts: 0 face, 1 lip, 2 body, 3 point. */
 function badgeGeometry(): THREE.InstancedBufferGeometry {
   const v: number[] = [], n: number[] = [], p: number[] = [], idx: number[] = [];
-  const N = 44;
+  const N = 36;
   const profile: [r0: number, z0: number, r1: number, z1: number, part: number][] = [
     [0, 0.1, 0.8, 0.1, 0], [0.8, 0.1, 0.845, 0.175, 1], [0.845, 0.175, 0.945, 0.185, 1], [0.945, 0.185, 1, 0.12, 1],
     [1, 0.12, 1, -0.12, 2], [1, -0.12, 0.93, -0.18, 2], [0.93, -0.18, 0, -0.18, 2],
@@ -399,7 +399,7 @@ const float TAU = 6.2831853;
 
 void main() {
   vec3 tint = vColor.rgb;
-  vec3 hot = mix(tint, vec3(1.0), 0.2);
+  vec3 hot = mix(tint, vec3(1.0), 0.06);
   float part = vState.x, progress = vState.y;
   vec3 color;
   float cover, add;
@@ -408,10 +408,11 @@ void main() {
     float R = vColor.w, r = length(vAt.xy);
     float aa = max(fwidth(r), 0.004) * 1.2;
     float turn = atan(vAt.x, vAt.y) / TAU + 0.5;
-    float inside = smoothstep(R + aa, R - aa, r);
+    float inside = fxBelow(r, R, aa);
 
-    float line = smoothstep(0.075 + aa, 0.075 - aa, abs(r - R + 0.05)) * min(1.0, 0.06 / aa + 0.4);
-    float haze = exp(-abs(r - R) * 3.4) * 0.34;
+    float line = fxBelow(abs(r - R + 0.05), 0.075, aa) * min(1.0, 0.06 / aa + 0.4);
+    // The card ends one metre outside the ring: be fully dark before that.
+    float haze = exp(-abs(r - R) * 3.4) * 0.34 * (1.0 - smoothstep(0.35, 0.95, r - R));
     float floor_ = inside * (0.05 + 0.2 * pow(r / max(R, 0.1), 5.0));
 
     // Dashes turning just inside the line, rounded ends.
@@ -419,45 +420,45 @@ void main() {
     float dashes = max(5.0, floor(TAU * lane / 1.25));
     float cell = (fract((turn + uClock * 0.021) * dashes) - 0.5) * TAU * lane / dashes;
     float dash = length(vec2(max(abs(cell) - 0.27, 0.0), r - lane)) - 0.055;
-    dash = smoothstep(aa, -aa, dash) * (1.0 - smoothstep(0.0, 0.12, progress));
+    dash = fxBelow(dash, 0.0, aa) * (1.0 - smoothstep(0.0, 0.12, progress));
 
     // Ripples running inwards say "stop here".
-    float wave = fract(r / max(R, 0.1) + uClock * 0.42);
-    float ripple = inside * exp(-pow((wave - 0.5) * 7.0, 2.0)) * 0.17 * smoothstep(0.15, 0.8, r / max(R, 0.1));
+    float wave = (fract(r / max(R, 0.1) + uClock * 0.42) - 0.5) * 7.0;
+    float ripple = inside * exp(-wave * wave) * 0.17 * smoothstep(0.15, 0.8, r / max(R, 0.1));
 
     // Loading: a thick arc over a faint track.
     float busy = smoothstep(0.0, 0.04, progress);
-    float band = smoothstep(0.15 + aa, 0.15 - aa, abs(r - lane));
+    float band = fxBelow(abs(r - lane), 0.15, aa);
     float edge = (progress * 1.004 - turn) * TAU * lane;
     float filled = smoothstep(-aa, aa, edge) * band * busy;
     float headGlow = exp(-(edge * edge + (r - lane) * (r - lane)) * 7.0) * busy * step(progress, 0.995);
 
     float glow = haze + floor_ + ripple + band * busy * 0.2;
     float solid = max(max(line, dash * 0.85), filled);
-    color = mix(tint * 1.15, hot * 1.4, solid) + vec3(1.0, 0.96, 0.85) * (headGlow * 0.9 + line * 0.12);
+    color = mix(tint * 1.1, hot * 1.35 * FX_POWER, solid) + vec3(1.0, 0.96, 0.85) * (headGlow * 0.9 + line * 0.08);
     cover = max(glow, solid * 0.95) + headGlow * 0.6;
     add = mix(0.4, 0.0, solid) * mix(0.6, 1.0, uNight);
   } else if (part < 1.5) {
     float r = length(vAt.xy);
     float g = max(0.0, 1.0 - r);
     color = tint * mix(1.0, 1.2, uNight);
-    cover = g * g * mix(0.4, 0.7, uNight);
+    cover = g * g * g * mix(0.5, 0.9, uNight);
     add = mix(0.25, 1.0, uNight);
   } else if (part < 2.5) {
     float x = vAt.x * vAt.x, h = vAt.y;
     float core = exp(-x * 26.0), soft = exp(-x * 5.0) * (1.0 - x);
     float flow = 0.86 + 0.14 * sin(h * 90.0 - uClock * 3.0) * sin(h * 37.0 - uClock * 1.7);
-    float fall = pow(1.0 - h, 1.5) * smoothstep(0.0, 0.012, h);
-    color = mix(tint * 1.2, hot * 1.5, core);
+    float fall = pow(fxSat(1.0 - h), 1.5) * smoothstep(0.0, 0.012, h);
+    color = tint * mix(1.1, 1.4 * FX_POWER, core);
     cover = (core * 0.55 + soft * 0.34) * fall * flow;
     add = mix(0.12, 0.7, uNight);
   } else {
     float h = vAt.y;
     float turn = atan(vAt.x, vAt.z) / TAU + 0.5;
-    float lit = smoothstep(0.03, -0.03, turn - progress) * smoothstep(0.0, 0.04, turn) * smoothstep(0.0, 0.04, progress);
+    float lit = fxBelow(turn, progress, 0.03) * smoothstep(0.0, 0.04, turn) * smoothstep(0.0, 0.04, progress);
     float streaks = 0.7 + 0.3 * fxNoise(vec2(turn * 46.0, uClock * 0.7)) + 0.25 * fxNoise(vec2(turn * 110.0 + 9.0, h * 2.0 - uClock * 1.4));
-    float fall = pow(1.0 - h, 2.3);
-    color = mix(tint * 1.15, hot * 1.4, fall * 0.3 + lit * 0.4);
+    float fall = pow(fxSat(1.0 - h), 2.3);
+    color = mix(tint * 1.1, hot * 1.35 * FX_POWER, fall * 0.3 + lit * 0.4);
     cover = fall * streaks * (0.4 + 0.25 * lit);
     add = mix(0.2, 0.85, uNight);
   }
@@ -525,7 +526,7 @@ void main() {
     // Festival sunburst under a glossy top half.
     float rays = smoothstep(-0.25, 0.25, sin(atan(p.x, p.y) * 9.0 + uClock * 0.35)) * smoothstep(0.1, 0.55, r);
     vec3 face = mix(tint * 1.12, tint * 0.62, smoothstep(0.15, 1.05, r)) * (0.93 + 0.17 * rays);
-    face += 0.05 + 0.16 * smoothstep(0.05, 0.0, length(vec2(p.x * 0.72, p.y - 0.75)) - 0.62) * smoothstep(0.95, 0.35, p.y * 0.3 + r * 0.7);
+    face += 0.05 + 0.16 * fxBelow(length(vec2(p.x * 0.72, p.y - 0.75)), 0.645, 0.025) * fxBelow(p.y * 0.3 + r * 0.7, 0.65, 0.3);
     face *= 1.0 - 0.45 * smoothstep(0.86, 1.0, length(p + vec2(-0.05, 0.08)));
     vec2 g = p / 0.86;
     float shadow = texture(uIcons, iconUv(g + vec2(-0.05, 0.07))).a;
@@ -602,7 +603,7 @@ void main() {
     float r = length(vUv), g = max(0.0, 1.0 - r);
     // Slow sunburst behind the feather.
     float rays = 0.5 + 0.5 * sin(atan(vUv.x, vUv.y) * 10.0 + uClock * 0.6);
-    color = mix(vColor, vec3(1.0, 0.72, 0.2), 0.6 - 0.4 * r) * 1.25;
+    color = mix(vColor, vec3(1.0, 0.72, 0.2), 0.6 - 0.4 * r) * 1.2 * mix(1.0, FX_POWER, 0.5);
     cover = (g * g * 0.75 + g * rays * 0.22) * vPower;
     add = mix(0.35, 1.0, uNight);
   } else if (vPart < 1.5) {
@@ -615,11 +616,11 @@ void main() {
     float relief = 0.8 + 0.5 * (tx.r - 0.5) + 0.3 * up;
     color = mix(gold, vColor, tx.b) * barb * relief * mix(1.5, 1.35, uNight);
     // Backlit outline.
-    color += mix(gold, vec3(1.0), 0.4) * smoothstep(0.66, 0.5, tx.a) * 0.9;
+    color += mix(gold, vec3(1.0), 0.4) * fxBelow(tx.a, 0.58, 0.08) * 0.9;
     add = 0.0;
   } else {
     vec4 tx = texture(uAtlas, vec3(vUv * 0.5 + 0.5, FLARE_LAYER));
-    color = mix(vec3(1.0, 0.7, 0.2), vec3(1.6, 1.5, 1.2), tx.b) * 1.3;
+    color = mix(vec3(1.0, 0.7, 0.2), vec3(1.6, 1.5, 1.2), tx.b) * 1.3 * FX_POWER;
     cover = tx.a * vPower;
     add = 0.7;
   }

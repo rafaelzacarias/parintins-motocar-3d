@@ -123,7 +123,7 @@ void main() {
   vec2 p = gl_PointCoord * 2.0 - 1.0;
   float r = length( p );
   float a = max( 0.0, 1.0 - r );
-  gl_FragColor = vec4( vTint * ( a * a * 0.34 + pow( a, 7.0 ) * 0.7 ), 1.0 );
+  gl_FragColor = vec4( vTint * ( a * a * a * 0.3 + pow( a, 8.0 ) * 0.75 ), 1.0 );
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`,

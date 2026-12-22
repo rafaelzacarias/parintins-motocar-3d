@@ -3,12 +3,14 @@
  * "how far is the nearest road edge": querying the road graph for each would take seconds.
  */
 import { clamp, lerp, smoothstep } from '../../core/math';
-import { pointInPoly, type Layout } from '../layout';
+import type { Layout, P2 } from '../layout';
 import { LAKE, bankZ, orlaZ, terrainHeight } from '../terrain';
 
 const X0 = -768, Z0 = -80, STEP = 2;
 const NX = 740, NZ = 552;
 const FAR = 60;
+const HSTEP = 4, HX = 370, HZ = 276;
+const BX = Math.ceil(NX / 8), BZ = Math.ceil(NZ / 8);
 
 export const EXTENT = { minX: -760, maxX: 700, minZ: -75, maxZ: 1010 };
 
@@ -31,35 +33,79 @@ export class SiteMap {
     return m;
   }
 
+  /** Coarse ground height for shading and density decisions; placement uses the exact function. */
+  private height = new Float32Array(HX * HZ);
+  /** 1 where a 16 m block has any ground left for plants. */
+  private wild = new Uint8Array(BX * BZ);
+
   private constructor(layout: Layout) {
+    for (let j = 0; j < HZ; j++) for (let i = 0; i < HX; i++) this.height[j * HX + i] = terrainHeight(X0 + i * HSTEP, Z0 + j * HSTEP);
+    for (const b of layout.blocks) this.fill(b.curb);
+    for (let i = 0; i < NX; i++) {
+      const x = X0 + i * STEP;
+      if (Math.abs(x) > 460) continue;
+      const j1 = Math.floor((orlaZ(x) - Z0) / STEP);
+      for (let j = Math.max(0, Math.ceil((bankZ(x) - 0.5 - Z0) / STEP)); j <= j1; j++) this.built[j * NX + i] = 1;
+    }
     for (const e of layout.edges) {
-      if (e.surface === 'wood') continue;
-      const reach = e.city ? 34 : 50;
       const half = e.width / 2;
       const rural = !e.city && e.surface === 'dirt';
-      for (let i = 1; i < e.pts.length; i++) {
-        const [ax, az] = e.pts[i - 1], [bx, bz] = e.pts[i];
-        const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
-        this.each(Math.min(ax, bx) - reach, Math.min(az, bz) - reach, Math.max(ax, bx) + reach, Math.max(az, bz) + reach, (x, z, k) => {
-          const t = clamp(((x - ax) * dx + (z - az) * dz) / l2);
-          const d = Math.hypot(x - ax - dx * t, z - az - dz * t) - half;
-          if (d < this.road[k]) this.road[k] = d;
-          if (rural && d < this.track[k]) this.track[k] = d;
-        });
-      }
+      const m = e.pts.length >> 1;
+      const [ax, az] = e.pts[m - 1], [bx, bz] = e.pts[m];
+      const l = Math.hypot(bx - ax, bz - az) || 1, off = half + 5;
+      const nx = ((bz - az) / l) * off, nz = (-(bx - ax) / l) * off, mx = (ax + bx) / 2, mz = (az + bz) / 2;
+      // Streets with blocks on both sides matter only up to their kerbs.
+      const inner = e.city && !!layout.blockAt(mx + nx, mz + nz) && !!layout.blockAt(mx - nx, mz - nz);
+      for (let i = 1; i < e.pts.length; i++) this.stroke(e.pts[i - 1], e.pts[i], half, inner ? 5 : e.city || e.surface === 'wood' ? 34 : 50, rural);
     }
-    for (const b of layout.blocks) this.each(b.bb[0], b.bb[1], b.bb[2], b.bb[3], (x, z, k) => {
-      if (pointInPoly(x, z, b.curb)) this.built[k] = 1;
-    });
-    this.each(-460, -45, 460, 45, (x, z, k) => {
-      if (z > bankZ(x) - 0.5 && z < orlaZ(x)) this.built[k] = 1;
-    });
+    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+      const k = j * NX + i;
+      if (this.built[k] || this.road[k] <= 0.3) continue;
+      // Mark the neighbours too: callers ask with blocks that do not line up with these.
+      const bi = i >> 3, bj = j >> 3;
+      for (let q = Math.max(0, bj - 1); q <= Math.min(BZ - 1, bj + 1); q++) for (let p = Math.max(0, bi - 1); p <= Math.min(BX - 1, bi + 1); p++) this.wild[q * BX + p] = 1;
+      i |= 7;
+    }
   }
 
-  private each(x0: number, z0: number, x1: number, z1: number, fn: (x: number, z: number, k: number) => void) {
-    const i0 = Math.max(0, Math.floor((x0 - X0) / STEP)), i1 = Math.min(NX - 1, Math.ceil((x1 - X0) / STEP));
-    const j0 = Math.max(0, Math.floor((z0 - Z0) / STEP)), j1 = Math.min(NZ - 1, Math.ceil((z1 - Z0) / STEP));
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) fn(X0 + i * STEP, Z0 + j * STEP, j * NX + i);
+  /** Distance field of one road segment. */
+  private stroke([ax, az]: P2, [bx, bz]: P2, half: number, reach: number, rural: boolean) {
+    const r = reach + half;
+    const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - r - X0) / STEP)), i1 = Math.min(NX - 1, Math.ceil((Math.max(ax, bx) + r - X0) / STEP));
+    const j0 = Math.max(0, Math.floor((Math.min(az, bz) - r - Z0) / STEP)), j1 = Math.min(NZ - 1, Math.ceil((Math.max(az, bz) + r - Z0) / STEP));
+    const dx = bx - ax, dz = bz - az, inv = 1 / (dx * dx + dz * dz || 1);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const px = X0 + i * STEP - ax, pz = Z0 + j * STEP - az;
+      let t = (px * dx + pz * dz) * inv;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const qx = px - dx * t, qz = pz - dz * t;
+      const d = Math.sqrt(qx * qx + qz * qz) - half;
+      const k = j * NX + i;
+      if (d < this.road[k]) this.road[k] = d;
+      if (rural && d < this.track[k]) this.track[k] = d;
+    }
+  }
+
+  /** Scanline fill of a block outline. */
+  private fill(ring: P2[]) {
+    let z0 = Infinity, z1 = -Infinity;
+    for (const [, z] of ring) {
+      z0 = Math.min(z0, z);
+      z1 = Math.max(z1, z);
+    }
+    const xs: number[] = [];
+    for (let j = Math.max(0, Math.ceil((z0 - Z0) / STEP)); j <= Math.min(NZ - 1, (z1 - Z0) / STEP); j++) {
+      const z = Z0 + j * STEP;
+      xs.length = 0;
+      for (let i = 0, k = ring.length - 1; i < ring.length; k = i++) {
+        const [xa, za] = ring[i], [xb, zb] = ring[k];
+        if (za > z !== zb > z) xs.push(((xb - xa) * (z - za)) / (zb - za) + xa);
+      }
+      xs.sort((a, b) => a - b);
+      for (let q = 0; q + 1 < xs.length; q += 2) {
+        for (let i = Math.max(0, Math.ceil((xs[q] - X0) / STEP)); i <= Math.min(NX - 1, (xs[q + 1] - X0) / STEP); i++) this.built[j * NX + i] = 1;
+      }
+    }
   }
 
   private sample(f: ArrayLike<number>, x: number, z: number): number {
@@ -75,8 +121,26 @@ export class SiteMap {
   /** 0..1, how much of the spot is covered by blocks or promenade. */
   builtAt = (x: number, z: number) => this.sample(this.built, x, z);
 
+  /** Approximate ground height. */
+  heightAt(x: number, z: number): number {
+    const u = clamp((x - X0) / HSTEP, 0, HX - 1.001), v = clamp((z - Z0) / HSTEP, 0, HZ - 1.001);
+    const i = Math.floor(u), j = Math.floor(v), k = j * HX + i, h = this.height;
+    return lerp(lerp(h[k], h[k + 1], u - i), lerp(h[k + HX], h[k + HX + 1], u - i), v - j);
+  }
+
+  /** False when everything within about 16 m of a point is paved or built up. */
+  isOpen(x: number, z: number): boolean {
+    return this.wild[clamp(Math.floor((z - Z0) / 16), 0, BZ - 1) * BX + clamp(Math.floor((x - X0) / 16), 0, BX - 1)] === 1;
+  }
+
+  /** Streets enclosed by the outer ring road: nothing of the bare terrain is visible there. */
+  downtown(x: number, z: number): boolean {
+    return Math.abs(x) < 418 && z > orlaZ(x) + 9 && z < 556;
+  }
+
   /** Mown or trodden ground kept free of trees: airfield, terminal, bathing beach. */
   clearing(x: number, z: number): number {
+    if (z < 580 || x < -490 || x > 400) return 0;
     const strip = 1 - smoothstep(18, 36, boxDist(x, z, -446, 36, 678, 702));
     const terminal = 1 - smoothstep(4, 16, boxDist(x, z, -302, -178, 600, 680));
     const beach = 1 - smoothstep(3, 14, boxDist(x, z, 290, 375, 692, 737));
@@ -88,7 +152,7 @@ export class SiteMap {
     if (this.builtAt(x, z) > 0.02) return 0;
     const edge = smoothstep(8, 16, this.roadDist(x, z));
     if (edge <= 0) return 0;
-    return edge * (1 - this.clearing(x, z)) * smoothstep(0.5, 1.7, terrainHeight(x, z));
+    return edge * (1 - this.clearing(x, z)) * smoothstep(0.5, 1.7, this.heightAt(x, z));
   }
 }
 

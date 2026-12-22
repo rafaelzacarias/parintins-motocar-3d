@@ -83,7 +83,7 @@ function mudguard(k: Kit, l: Loadout) {
   const a0 = long ? -1.8 : -1.25, a1 = long ? 0.62 : 0.5;
   const w = l.tires === 3 ? 0.062 : 0.057;
   k.on(B.guard).into('paint').use(S.coat).map((p, u) => paintUv('gen', 0.04 + u / 1.5, 0.5 + p.x / 0.8));
-  k.fender(c, R, a0, a1, w, { crown: 0.017, seg: 26 });
+  k.fender(c, R, a0, a1, w, { crown: 0.017, seg: 20 });
   k.map(null).into('solid');
   // Wire stays and the rubber flap.
   k.use(S.steel, undefined, { wear: l.engine === 0 ? 0.5 : 0 });
@@ -170,8 +170,8 @@ function mirror(k: Kit, s: 1 | -1, chrome: boolean) {
   k.lathe([s * mx, my, mz], [0, 1, 0], [[0.0105, 0], [0.0105, 0.012], [0.006, 0.016]], { seg: 6 });
   k.tube([[s * mx, my, mz], [s * (mx + 0.012), my + 0.07, mz - 0.002], [s * (mx + 0.05), my + 0.14, mz - 0.012], [s * (mx + 0.092), my + 0.176, mz - 0.02]], 0.0052, { sides: 7, seg: 12 });
   k.push(s * (mx + 0.122), my + 0.19, mz - 0.024, RAKE - 0.06, s * 0.16, s * -0.05);
-  const shell = [[1, 0], [1, 0.008], [0.94, 0.02], [0.74, 0.032], [0.35, 0.039], [0.05, 0.04]].map(([f, d]) => {
-    const r = rrect(0.128 * f, 0.082 * f, 0.034 * f, 4);
+  const shell = [[1, 0], [1, 0.01], [0.86, 0.027], [0.45, 0.038], [0.05, 0.04]].map(([f, d]) => {
+    const r = rrect(0.128 * f, 0.082 * f, 0.034 * f, 3);
     return r.map(([x, y]) => new Vector3(x, y, d));
   });
   k.loft(shell);
@@ -320,7 +320,7 @@ export const FRONT_PARTS: readonly Part[] = [
   { id: 'mudguard', key: (l) => `${l.engine}|${l.tires === 3}`, build: mudguard },
   { id: 'headlight', key: (l) => `${l.lights}|${l.engine === 0}`, build: headlight },
   { id: 'handlebar', key: (l) => `${l.engine}|${l.brakes}|${l.team}`, build: handlebar },
-  { id: 'cables', key: (l) => `${l.brakes}`, build: cables },
-  { id: 'trinkets', key: (l) => l.team, build: trinkets },
-  { id: 'horn', key: (l) => l.horn, build: horn },
+  { id: 'cables', noShadow: true, key: (l) => `${l.brakes}`, build: cables },
+  { id: 'trinkets', noShadow: true, key: (l) => l.team, build: trinkets },
+  { id: 'horn', noShadow: true, key: (l) => l.horn, build: horn },
 ];

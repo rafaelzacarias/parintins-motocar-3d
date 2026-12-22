@@ -16,6 +16,8 @@ export interface Parts {
   b: Batcher;
   /** Rigid sculpted pieces: emblems, letters, trims. */
   art: Sculpt;
+  /** Palm crowns: the only planting that throws shadows. */
+  leaf: Sculpt;
   led: Sculpt;
   sign: Sculpt;
   screen: Sculpt;
@@ -254,7 +256,7 @@ function upperTier(p: Parts, side: Side, seats: Seat[]) {
   const st = stations(UPPER.thN, UPPER.thS);
   const b = p.b.at(0, 0, 0);
   sweep(b, 'plaster', side, st, [[UPPER.wall, LOWER.top], [UPPER.wall, 9.2]], c.main);
-  sweep(b, 'concrete', side, st, [[UPPER.wall, 9.2], [18.5, 9.2]].map((q) => q as [number, number]), 0x8d867b);
+  sweep(b, 'concrete', side, st, [[UPPER.wall, 9.2], [18.5, 9.2]], 0x8d867b);
   sweep(b, 'metalPaint', side, st, [[18.5, 9.2], [18.5, UPPER.y0 + 0.1], [UPPER.wall + 0.1, UPPER.y0 + 0.1]], 0x1a1c22);
   sweep(b, 'concrete', side, st, [[UPPER.wall, UPPER.y0], [UPPER.d0, UPPER.y0]], 0xc9c1b4);
   rows(p, side, UPPER, st, UPPER_AISLES, seats, upperSeat);
@@ -332,7 +334,7 @@ function roof(p: Parts, side: Side) {
   const c = LIVERY[side];
   const st = stations(UPPER.thN, UPPER.thS);
   const b = p.b.at(0, 0, 0);
-  sweep(b, 'metalPaint', side, st, ROOF.slice(0, 2), 0xe9e4da);
+  sweep(b, 'zinc', side, st, ROOF.slice(0, 2), 0xe9e4da);
   sweep(b, 'metalPaint', side, st, ROOF.slice(1, 3), c.main);
   sweep(b, 'zinc', side, st, ROOF.slice(2, 4), (_k, i) => (i % 3 === 1 ? 0xfff6e6 : c.main));
   sweep(b, 'metalPaint', side, st, ROOF.slice(3, 5), HUE.gold);
@@ -554,10 +556,8 @@ export function seatGeometry(): THREE.BufferGeometry {
   };
   const w = 0.24;
   q([-w, 0.4, 0.22], [w, 0.4, 0.22], [w, 0.38, -0.2], [-w, 0.38, -0.2]);
-  q([-w, 0.12, 0.17], [w, 0.12, 0.17], [w, 0.4, 0.22], [-w, 0.4, 0.22]);
-  q([-w, 0.38, -0.2], [w, 0.38, -0.2], [w * 0.92, 0.84, -0.3], [-w * 0.92, 0.84, -0.3]);
-  q([-w * 0.92, 0.84, -0.3], [w * 0.92, 0.84, -0.3], [w * 0.92, 0.82, -0.37], [-w * 0.92, 0.82, -0.37]);
-  q([w, 0.2, -0.27], [-w, 0.2, -0.27], [-w * 0.92, 0.82, -0.37], [w * 0.92, 0.82, -0.37]);
+  q([-w, 0.38, -0.2], [w, 0.38, -0.2], [w * 0.92, 0.84, -0.33], [-w * 0.92, 0.84, -0.33]);
+  q([w, 0.2, -0.27], [-w, 0.2, -0.27], [-w * 0.92, 0.84, -0.33], [w * 0.92, 0.84, -0.33]);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));

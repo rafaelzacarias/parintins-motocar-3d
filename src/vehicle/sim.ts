@@ -274,7 +274,7 @@ export class MotocarSim {
     const target = (this.locked ? 0 : clamp(input.steer, -1, 1)) * steerLimit;
     this.steer = damp(this.steer, target, Math.abs(target) > Math.abs(this.steer) ? 8 : 12, dt);
 
-    const reversing = brk > 0.1 && thr < 0.1 && this.speed < 0.8;
+    const reversing = !this.locked && brk > 0.1 && thr < 0.1 && this.speed < 0.8;
     this.boosting = !this.locked && input.boost && this.power > 0.5;
     const top = Math.min(this.speedCap, this.tune.topSpeed * topMul * lerp(0.4, 1, this.power) * (this.boosting ? this.tune.boostTop : 1) * (1 - Math.min(0.14, this.cargoMass * 0.0006)));
     const loadPenalty = BASE_MASS / (BASE_MASS + this.cargoMass * 0.75);
@@ -306,7 +306,7 @@ export class MotocarSim {
       const coast = thr < 0.05 && brk < 0.05 ? 1.1 : 0;
       aLong -= Math.sign(vLong) * Math.min(Math.abs(vLong) / dt * 0.3, roll + coast + 0.0016 * vLong * vLong);
       // Parked: hold against slopes.
-      if (v < 0.6 && thr < 0.05 && !reversing) aLong -= vLong * 6;
+      if (v < 0.6 && (this.locked || (thr < 0.05 && !reversing))) aLong -= vLong * (this.locked ? 20 : 6);
 
       // Lateral: rear breaks away under handbrake or excess slip.
       this.slipAngle = planar > 2 ? Math.atan2(vLat, Math.abs(vLong)) : 0;

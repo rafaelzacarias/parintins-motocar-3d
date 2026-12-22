@@ -141,6 +141,8 @@ export class Touch {
       const k = (e.target as HTMLElement).closest<HTMLElement>('[data-tap]')?.dataset.tap as Tap | undefined;
       if (k) this.pad[k] = true;
     });
+    // The advice is given once, not after every menu.
+    $(r, '.rotate').addEventListener('animationend', (e) => (e.currentTarget as HTMLElement).classList.add('hide'));
     r.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 }

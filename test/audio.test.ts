@@ -3,9 +3,11 @@ import { measure } from '../src/audio/analysis';
 import { bake } from '../src/audio/bake';
 import { compose, parseChords, parseLine } from '../src/audio/compose';
 import { ENGINE_PARAMS, engineKernel, engineWorkletSource, type EngineFrame } from '../src/audio/engine';
-import { createAudio } from '../src/audio/index';
+import { Bank } from '../src/audio/bank';
+import { createAudio, SoundStage } from '../src/audio/index';
 import { instrumentRecipe } from '../src/audio/instruments';
 import { LOOPS } from '../src/audio/loops';
+import { tuneOf } from '../src/audio/player';
 import { SFX } from '../src/audio/sfx';
 import { SONGS } from '../src/audio/songs';
 import type { SfxName } from '../src/core/contracts';
@@ -36,6 +38,48 @@ function pulseRate(x: Float32Array, lo: number, hi: number) {
     }
   }
   return rate;
+}
+
+/** Just enough of an audio context to run the desk: remembers what was started, when, and every parameter write. */
+function fakeContext() {
+  const log = { now: 0, bad: 0, started: [] as { id: string; t: number; stop: number }[] };
+  const param = () => {
+    const p = { value: 1 }, note = (...a: number[]) => {
+      if (!a.every(Number.isFinite)) log.bad++;
+      return p;
+    };
+    return Object.assign(p, { setValueAtTime: note, setTargetAtTime: (v: number, t: number, k: number) => note((p.value = v), t, k), linearRampToValueAtTime: note, cancelScheduledValues: note });
+  };
+  const node = () => {
+    const params = new Map<string, unknown>();
+    return new Proxy({} as Record<string, unknown>, {
+      get(o, k: string) {
+        if (k in o) return o[k];
+        if (k === 'connect') return (to: unknown) => to;
+        if (k === 'disconnect') return () => undefined;
+        if (k === 'buffer' || k === 'then') return null;
+        if (!params.has(k)) params.set(k, param());
+        return params.get(k);
+      },
+    });
+  };
+  const ctx = {
+    get currentTime() { return log.now; },
+    sampleRate: 48000, destination: node(), listener: node(),
+    createBuffer: (c: number, n: number, rate: number) => ({ duration: n / rate, id: '', copyToChannel() {} }),
+    createBufferSource() {
+      const n = node() as Record<string, unknown>, entry = { id: '', t: 0, stop: Infinity };
+      n.start = (t = log.now) => {
+        entry.t = t;
+        entry.id = (n.buffer as { duration: number }).duration.toFixed(5);
+        log.started.push(entry);
+      };
+      n.stop = (t = log.now) => (entry.stop = t);
+      return n;
+    },
+  };
+  const make = new Proxy(ctx, { get: (o, k: string) => (k in o ? o[k as keyof typeof o] : k.startsWith('create') ? node : undefined) });
+  return { ctx: make as unknown as BaseAudioContext, log };
 }
 
 describe('audio', () => {
@@ -115,4 +159,53 @@ describe('audio', () => {
       }
     }
   }, 60000);
+
+  it('schedules every note once, ahead of time, across the repeat', () => {
+    const { ctx, log } = fakeContext(), stage = new SoundStage(ctx, new Bank(() => ({ rate: 1000, ch: [new Float32Array(500)] }))), tune = tuneOf('garage');
+    stage.music.set('garage', 1);
+    let late = 0;
+    for (; log.now < tune.length + 4; log.now += 0.05) {
+      const from = log.started.length;
+      stage.tick(0.4);
+      late += log.started.slice(from).filter((n) => n.t < log.now).length;
+    }
+    const wrapped = tune.events.filter((e) => e.t < 4 + 0.4 - 0.06 - 0.05).length;
+    expect(late).toBe(0);
+    expect(log.bad).toBe(0);
+    expect(Math.abs(log.started.length - tune.events.length - wrapped)).toBeLessThan(12);
+  });
+
+  it('runs the whole desk, with looped engine where worklets are missing', async () => {
+    const { ctx, log } = fakeContext(), asked = new Set<string>();
+    const stage = new SoundStage(ctx, new Bank((id) => {
+      asked.add(id);
+      return { rate: 1000, ch: [new Float32Array(500)] };
+    }));
+    await stage.engine.start();
+    const horns = ['bibi', 'boi', 'barco', 'toada'] as const, floors = ['asphalt', 'dirt', 'wood', 'water'] as const, tracks = ['menu', 'city', 'festival', 'none', 'city'] as const;
+    for (let i = 0; i < 1200; i++, log.now += 1 / 60) {
+      const k = Math.floor(i / 300);
+      stage.engine.set({ rpm: (i % 90) / 90, load: i % 2, speed: 12, boost: 1, level: k });
+      stage.tyres.set((i % 60) / 60, floors[k], 14);
+      stage.horn.set(i % 100 < 50, horns[k]);
+      stage.ambience.set({ river: 1, forest: 1, city: 1, crowd: 1, night: k / 3, rain: 0.5, wind: 1 });
+      stage.gasTruck(k === 2);
+      stage.music.set(tracks[Math.floor(i / 240)], i / 1200);
+      if (i % 7 === 0) stage.shots.play((Object.keys(SFX) as SfxName[])[i % 43], i % 2 ? { x: i % 90, y: 0, z: 3 } : undefined);
+      if (i % 3 === 0) stage.tick(0.4);
+    }
+    expect(log.bad).toBe(0);
+    expect([...asked].filter((id) => id.startsWith('engine:3:')).length).toBeGreaterThan(3);
+    expect(Math.max(...log.started.filter((n) => n.stop < Infinity).map((n) => n.stop - n.t))).toBeLessThan(60);
+  });
+
+  it('fallback engine loops are seamless', () => {
+    for (const id of ['engine:0:0:8', 'engine:2:45:100', 'engine:4:100:100']) {
+      const c = bake(id)!.ch[0], m = measure([c], SR);
+      let step = 0;
+      for (let i = 1; i < c.length; i++) step = Math.max(step, Math.abs(c[i] - c[i - 1]));
+      expect(m.finite && m.momentary > -40, id).toBe(true);
+      expect(Math.abs(c[0] - c[c.length - 1]), id).toBeLessThanOrEqual(step);
+    }
+  });
 });

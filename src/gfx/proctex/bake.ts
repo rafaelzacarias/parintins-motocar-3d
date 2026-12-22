@@ -160,6 +160,7 @@ export class Baker {
         u.uMetal.value = recipe.metal ? 1 : 0;
         const out = this.target(px, true, THREE.UnsignedByteType);
         this.draw(this.finish, out);
+        for (const old of [a.value, b.value]) (old?.renderTarget ?? old)?.dispose();
         a.value = out.textures[0];
         b.value = out.textures[1];
       });

@@ -38,6 +38,14 @@ export function snap(f: Field, p: THREE.Vector3, lift = 0): THREE.Vector3 {
   return lift ? p.addScaledVector(fieldNormal(f, p, probe), lift) : p;
 }
 
+const heads = new Map<number, THREE.BufferGeometry>();
+/** Polygonised once per resolution: four of these stand around town. */
+function headMesh(cell: number) {
+  let g = heads.get(cell);
+  if (!g) heads.set(cell, (g = meshSdf(oxField, [-0.62, -0.66, -0.46], [0.62, 0.74, 0.86], cell)));
+  return g;
+}
+
 export interface OxLook {
   /** Which ox a point of the head belongs to; the gate is half and half. */
   team(x: number): Team;
@@ -49,7 +57,7 @@ export interface OxLook {
   flowers?: boolean;
 }
 
-const SKIN = { garantido: 0xfbf6ea, caprichoso: 0x171a26 } as const;
+const SKIN = { garantido: 0xfbf6ea, caprichoso: 0x1c2133 } as const;
 const MUZZLE = { garantido: 0xd99c8c, caprichoso: 0x3d4660 } as const;
 const EYE = { garantido: 0xff5a1c, caprichoso: 0x35c8ff } as const;
 
@@ -88,7 +96,7 @@ const HORN: V3[] = [[0.25, 0.42, -0.05], [0.42, 0.53, -0.08], [0.68, 0.555, -0.0
 export function oxHead(s: Sculpt, o: OxLook) {
   const T = (x: number) => o.team(x);
   const det = o.detail ?? 1;
-  s.add(meshSdf(oxField, [-0.62, -0.66, -0.46], [0.62, 0.74, 0.86], o.cell), (x, y, z, _nx, ny): Paint => {
+  s.add(headMesh(o.cell), (x, y, z, _nx, ny): Paint => {
     const t = T(x), a = Math.abs(x);
     const m = Math.min(ell(a, y, z, 0, -0.31, 0.56, 0.3, 0.155, 0.19), ell(a, y, z, 0, -0.47, 0.46, 0.19, 0.09, 0.17));
     let c: number = SKIN[t];

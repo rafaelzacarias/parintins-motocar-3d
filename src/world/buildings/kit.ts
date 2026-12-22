@@ -6,7 +6,7 @@ import { Batcher, type V3 } from '../../gfx/batcher';
 import type { MatName } from '../../gfx/materials';
 import type { Cell } from './art';
 
-export const CHUNK = 96;
+export const CHUNK = 160;
 /** Bare metal bits share the painted-metal material to save draw calls. */
 export const STEEL = 0xb4babf;
 
@@ -108,18 +108,18 @@ export function bx(b: Batcher, m: MatName, x0: number, x1: number, y0: number, y
 
 /** Bevelled bar lying on a vertical plane: two facets that catch the light differently. r = half width, q = how far it stands out. */
 export function rod(b: Batcher, m: MatName, x0: number, y0: number, x1: number, y1: number, z: number, r: number, q: number, color: number) {
-  const l = Math.hypot(x1 - x0, y1 - y0) || 1;
+  const l = Math.sqrt((x1 - x0) ** 2 + (y1 - y0) ** 2) || 1;
   const nx = (-(y1 - y0) / l) * r, ny = ((x1 - x0) / l) * r;
-  const o = { color };
+  const o = { color, uv: [0, 0, r, l] as [number, number, number, number] };
   b.quad(m, [x0 + nx, y0 + ny, z], [x0, y0, z + q], [x1, y1, z + q], [x1 + nx, y1 + ny, z], o);
   b.quad(m, [x0, y0, z + q], [x0 - nx, y0 - ny, z], [x1 - nx, y1 - ny, z], [x1, y1, z + q], o);
 }
 
 /** Flat bar for thin ironwork: half the cost of a rod. */
 export function strip(b: Batcher, m: MatName, x0: number, y0: number, x1: number, y1: number, z: number, r: number, color: number) {
-  const l = Math.hypot(x1 - x0, y1 - y0) || 1;
+  const l = Math.sqrt((x1 - x0) ** 2 + (y1 - y0) ** 2) || 1;
   const nx = (-(y1 - y0) / l) * r, ny = ((x1 - x0) / l) * r;
-  b.quad(m, [x0 + nx, y0 + ny, z], [x0 - nx, y0 - ny, z], [x1 - nx, y1 - ny, z], [x1 + nx, y1 + ny, z], { color });
+  b.quad(m, [x0 + nx, y0 + ny, z], [x0 - nx, y0 - ny, z], [x1 - nx, y1 - ny, z], [x1 + nx, y1 + ny, z], { color, uv: [0, 0, r * 2, l] });
 }
 
 export function stripPath(b: Batcher, m: MatName, pts: [number, number][], z: number, r: number, color: number, close = false) {
@@ -168,7 +168,7 @@ export function wall(b: Batcher, m: MatName, x0: number, x1: number, y0: number,
     face(b, m, a, c, y, t, z, color);
   };
   const d = o.depth ?? 0.14;
-  const j = { color: o.jamb ?? color };
+  const j = { color: o.jamb ?? color, uv: [0, 0, d, 1] as [number, number, number, number] };
   let cur = x0;
   for (const h of [...holes].sort((p, q) => p.x - q.x)) {
     const l = h.x - h.w / 2, r = h.x + h.w / 2, t = h.y + h.h;
@@ -199,8 +199,8 @@ export function wall(b: Batcher, m: MatName, x0: number, x1: number, y0: number,
 export function surround(b: Batcher, m: MatName, h: Hole, z: number, color: number, r = 0.07, q = 0.045, sill = true, jambs = true) {
   const l = h.x - h.w / 2 - r * 0.8, rr = h.x + h.w / 2 + r * 0.8, t = h.y + h.h;
   if (jambs) for (const x of [l, rr]) strip(b, m, x, h.y - (sill ? 0 : 0.02), x, t, z + q * 0.8, r, color);
-  if (h.arch) rodPath(b, m, arc(h.x, t, h.w / 2 + r * 0.8, h.arch + r * 0.8, Math.PI, 0, 6), z, r, q, color);
-  else rod(b, m, l - r, t + r * 0.8, rr + r, t + r * 0.8, z, r, q, color);
+  if (h.arch) stripPath(b, m, arc(h.x, t, h.w / 2 + r * 0.8, h.arch + r * 0.8, Math.PI, 0, 6), z + q * 0.8, r, color);
+  else strip(b, m, l - r, t + r * 0.8, rr + r, t + r * 0.8, z + q * 0.8, r, color);
   if (sill) bx(b, m, l - r, rr + r, h.y - 0.09, h.y, z, z + 0.1, color, 'ft');
 }
 
@@ -270,7 +270,7 @@ const lathe = (p: [number, number][], n: number) => new THREE.LatheGeometry(p.ma
 
 /** Unit-height turned pieces; the radius is relative and gets scaled separately. */
 const TURNED = {
-  post: lathe([[1, 0], [1, 0.11], [0.62, 0.16], [0.88, 0.36], [0.58, 0.8], [1.05, 0.9], [1.05, 1]], 5),
+  post: lathe([[1, 0], [1, 0.11], [0.62, 0.16], [0.88, 0.36], [0.58, 0.8], [1.05, 0.9], [1.05, 1]], 4),
   column: lathe([[1.25, 0], [1.25, 0.06], [0.95, 0.09], [0.8, 0.9], [1.2, 1]], 7),
 };
 export type TurnedName = keyof typeof TURNED;
@@ -281,7 +281,7 @@ export function turned(b: Batcher, m: MatName, kind: TurnedName, x: number, y: n
 
 /** Front-only baluster: three facets with a turned silhouette. */
 const BALUSTER = (() => {
-  const prof: [number, number][] = [[0.8, 0], [0.45, 0.16], [1, 0.42], [0.42, 0.78], [0.8, 1]];
+  const prof: [number, number][] = [[0.75, 0], [1, 0.36], [0.42, 0.74], [0.8, 1]];
   const pos: number[] = [], uv: number[] = [], idx: number[] = [];
   for (const [r, y] of prof) for (const s of [-1, 0, 1]) { pos.push(s * r, y, s === 0 ? r : 0); uv.push(s * 0.1, y); }
   for (let i = 0; i < prof.length - 1; i++) for (const c of [0, 1]) { const a = i * 3 + c; idx.push(a, a + 1, a + 4, a, a + 4, a + 3); }
@@ -295,9 +295,9 @@ const BALUSTER = (() => {
 
 export function balustrade(k: Kit, x0: number, x1: number, y: number, h: number, z: number, color: number, cap = color) {
   bx(k.base, 'plaster', x0, x1, y, y + 0.12, z - 0.09, z + 0.09, color, 'fkt');
-  bx(k.base, 'plaster', x0 - 0.03, x1 + 0.03, y + h - 0.12, y + h, z - 0.12, z + 0.12, cap, 'fktblr');
-  const n = Math.max(2, Math.round((x1 - x0) / 0.4));
-  for (let i = 0; i < n; i++) k.det.add('plaster', BALUSTER, M.makeScale(0.095, h - 0.24, 0.085).setPosition(x0 + ((i + 0.5) * (x1 - x0)) / n, y + 0.12, z - 0.03), { color });
+  bx(k.base, 'plaster', x0 - 0.03, x1 + 0.03, y + h - 0.12, y + h, z - 0.12, z + 0.12, cap, 'fkt');
+  const n = Math.max(2, Math.round((x1 - x0) / 0.5));
+  for (let i = 0; i < n; i++) k.det.add('plaster', BALUSTER, M.makeScale(0.11, h - 0.24, 0.09).setPosition(x0 + ((i + 0.5) * (x1 - x0)) / n, y + 0.12, z - 0.03), { color });
 }
 
 export function scaled(b: Batcher, m: MatName, g: THREE.BufferGeometry, x: number, y: number, z: number, sx: number, sy: number, sz: number, color: number, rx = 0, ry = 0, rz = 0) {
@@ -412,8 +412,8 @@ export function profile(kind: Profile, w: number, h: number): [number, number][]
     case 'flat': return [[-e, h * 0.55], [e, h * 0.55]];
     case 'step': return [[-e, 0], [-w * 0.36 - s, 0], [-w * 0.36, h * 0.45], [-w * 0.2 - s, h * 0.45], [-w * 0.2, h], [w * 0.2, h], [w * 0.2 + s, h * 0.45], [w * 0.36, h * 0.45], [w * 0.36 + s, 0], [e, 0]];
     case 'gable': return [[-e, 0.05], [-w * 0.34, 0.05], [0, h], [w * 0.34, 0.05], [e, 0.05]];
-    case 'curve': return [[-e, 0], [-w * 0.27 - s, 0], ...arc(0, h * 0.35, w * 0.27, h * 0.65, Math.PI, 0, 8), [w * 0.27 + s, 0], [e, 0]];
-    case 'bell': return [[-e, h * 0.3], ...Array.from({ length: 11 }, (_, i) => { const t = -0.8 + i * 0.16; return [t * e, h * (0.12 + 0.88 * (0.5 + 0.5 * Math.cos(t * Math.PI * 1.25)) ** 1.2)] as [number, number]; }), [e, h * 0.3]];
+    case 'curve': return [[-e, 0], [-w * 0.27 - s, 0], ...arc(0, h * 0.35, w * 0.27, h * 0.65, Math.PI, 0, 7), [w * 0.27 + s, 0], [e, 0]];
+    case 'bell': return [[-e, h * 0.3], ...Array.from({ length: 9 }, (_, i) => { const t = -0.8 + i * 0.2; return [t * e, h * (0.12 + 0.88 * (0.5 + 0.5 * Math.cos(t * Math.PI * 1.25)) ** 1.2)] as [number, number]; }), [e, h * 0.3]];
     case 'crest': {
       const n = Math.max(3, Math.round(w / 2.2)), out: [number, number][] = [];
       for (let i = 0; i < n; i++) {
@@ -443,6 +443,5 @@ export function parapet(b: Batcher, m: MatName, pts: [number, number][], y: numb
     const f = z + over, k = z - t - 0.03, o = { color: coping };
     b.quad(m, [xa - nx, ya - ny, f], [xb - nx, yb - ny, f], [xb, yb, f], [xa, ya, f], o);
     b.quad(m, [xa, ya, f], [xb, yb, f], [xb, yb, k], [xa, ya, k], o);
-    if (ny > 0.05) b.quad(m, [xa - nx, ya - ny, z], [xb - nx, yb - ny, z], [xb - nx, yb - ny, f], [xa - nx, ya - ny, f], o);
   }
 }

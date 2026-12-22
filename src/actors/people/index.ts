@@ -23,8 +23,10 @@ import { buildGeometry, type Sculpt } from './sculpt';
 const FLOATS = 40;
 const POOL = 256;
 
-const NEAR: Record<Quality, number> = { low: 16, medium: 30, high: 45, ultra: 70 };
-const FAR: Record<Quality, number> = { low: 95, medium: 130, high: 170, ultra: 220 };
+/** Radius of the detailed model, of shadows, and of everything. */
+const NEAR: Record<Quality, number> = { low: 12, medium: 18, high: 25, ultra: 45 };
+const SHADOW: Record<Quality, number> = { low: 22, medium: 38, high: 55, ultra: 85 };
+const FAR: Record<Quality, number> = { low: 95, medium: 125, high: 160, ultra: 220 };
 
 const hiBit = (p: number) => 1 << (p - 24);
 const PROPS = hiBit(P.pompoms) | hiBit(P.flag) | hiBit(P.cane);
@@ -66,14 +68,15 @@ class Person implements PersonHandle {
   constructor(readonly id: number) {}
 }
 
-/** One level of detail: a shared model plus the list of data rows to draw it with. */
+/** One instanced draw: a model plus the list of data rows to draw it with. */
 class Batch {
   readonly mesh: THREE.Mesh;
   private rows = new THREE.InstancedBufferAttribute(new Float32Array(POOL), 1);
   private geo = new THREE.InstancedBufferGeometry();
-  n = 0;
+  private n = 0;
 
-  constructor(base: THREE.InstancedBufferGeometry, mats: ReturnType<typeof peopleMaterials>, shadow: boolean, name: string) {
+  /** @param caster exists only for the shadow pass, so close-ups can cast the cheap model's shadow. */
+  constructor(base: THREE.InstancedBufferGeometry, mats: ReturnType<typeof peopleMaterials>, caster: boolean, name: string) {
     const g = this.geo;
     g.setIndex(base.getIndex());
     for (const k of Object.keys(base.attributes)) g.setAttribute(k, base.getAttribute(k));
@@ -82,11 +85,19 @@ class Batch {
     const m = (this.mesh = new THREE.Mesh(g, mats.main));
     m.name = name;
     m.customDepthMaterial = mats.depth;
-    m.castShadow = shadow;
+    m.castShadow = caster;
     m.receiveShadow = true;
     m.frustumCulled = false;
     m.matrixAutoUpdate = false;
     m.raycast = () => {};
+    if (caster) {
+      m.onBeforeShadow = () => { g.instanceCount = this.n; };
+      m.onBeforeRender = () => { g.instanceCount = 0; };
+    }
+  }
+
+  clear() {
+    this.n = 0;
   }
 
   add(row: number) {
@@ -118,6 +129,7 @@ class People implements PeopleSystem {
   private crowds: Crowd[] = [];
   private near: Batch;
   private far: Batch;
+  private caster: Batch;
   /** One row per drawn person, rewritten every frame. */
   private data = new Float32Array(POOL * FLOATS);
   private tex = new THREE.DataTexture(this.data, FLOATS / 4, POOL, THREE.RGBAFormat, THREE.FloatType);
@@ -126,11 +138,12 @@ class People implements PeopleSystem {
 
   constructor(private quality: Quality) {
     this.group.name = 'people';
-    models ??= [buildGeometry(everyone, 1), buildGeometry(everyone, 0.5)];
+    models ??= [buildGeometry(everyone, 0.82, true), buildGeometry(everyone, 0.34, false)];
     const mats = peopleMaterials(this.tex);
-    this.near = new Batch(models[0], mats, true, 'people-near');
-    this.far = new Batch(models[1], mats, quality === 'high' || quality === 'ultra', 'people-far');
-    this.group.add(this.near.mesh, this.far.mesh);
+    this.near = new Batch(models[0], mats, false, 'people-near');
+    this.far = new Batch(models[1], mats, false, 'people-far');
+    this.caster = new Batch(models[1], mats, true, 'people-shadow');
+    this.group.add(this.near.mesh, this.far.mesh, this.caster.mesh);
   }
 
   spawn(look: PersonLook): PersonHandle {
@@ -202,8 +215,11 @@ class People implements PeopleSystem {
     const { camera, dt, time } = ctx;
     camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    this.near.n = this.far.n = this.rows = 0;
-    const nearD = NEAR[this.quality], farD = FAR[this.quality];
+    this.near.clear();
+    this.far.clear();
+    this.caster.clear();
+    this.rows = 0;
+    const nearD = NEAR[this.quality], farD = FAR[this.quality], shadowD = SHADOW[this.quality];
     for (const p of this.list) {
       this.animate(p, dt, time, ctx.player);
       if (!p.visible) continue;
@@ -217,11 +233,13 @@ class People implements PeopleSystem {
       p.near = dist < nearD * (p.near ? 1.08 : 1);
       if (this.rows >= POOL) continue;
       (p.near ? this.near : this.far).add(this.rows);
+      if (dist < shadowD) this.caster.add(this.rows);
       this.write(p, this.rows++, time);
     }
     this.tex.needsUpdate = this.rows > 0;
     this.near.flush();
     this.far.flush();
+    this.caster.flush();
     for (const c of this.crowds) c.update(ctx);
   }
 

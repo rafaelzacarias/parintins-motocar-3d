@@ -8,9 +8,9 @@ import { oxHead } from './oxhead';
 import { cap, ell, meshSdf, smin } from './sdf';
 
 /** Adds an ox about 3.6 units long at the current frame, facing +Z. `sign` receives the embroidered band (same frame). */
-export function festivalOx(s: Sculpt, sign: Sculpt, team: Team, cell = 0.036) {
+export function festivalOx(s: Sculpt, sign: Sculpt, team: Team, cell = 0.04) {
   const red = team === 'garantido';
-  const skin = red ? 0xfbf6ea : 0x171a26;
+  const skin = red ? 0xfbf6ea : 0x1c2133;
   const main = red ? HUE.red : 0x1f6bff;
   const body = (x: number, y: number, z: number) => {
     const a = Math.abs(x);
@@ -20,10 +20,10 @@ export function festivalOx(s: Sculpt, sign: Sculpt, team: Team, cell = 0.036) {
     d = smin(d, ell(a, y, z, 0, 1.4, 1.3, 0.13, 0.4, 0.3), 0.16);
     return smin(d, ell(a, y, z, 0.2, 1.5, -1.3, 0.34, 0.42, 0.36), 0.2);
   };
-  s.add(meshSdf(body, [-0.8, 0.86, -1.95], [0.8, 2.4, 1.95], 0.085), { c: skin, pat: PAT.velvet });
+  s.add(meshSdf(body, [-0.8, 0.86, -1.95], [0.8, 2.4, 1.95], 0.11), { c: skin, pat: PAT.velvet });
 
   // Skirt: a flaring curtain with folds all the way round.
-  const COLS = 168, FOLDS = 28;
+  const COLS = 132, FOLDS = 22;
   const at = (u: number, v: number, lift: number, out: THREE.Vector3) => {
     const a = u * Math.PI * 2;
     const c = Math.cos(a), k = Math.sin(a);
@@ -52,14 +52,14 @@ export function festivalOx(s: Sculpt, sign: Sculpt, team: Team, cell = 0.036) {
     to.add(g, () => paint(U[i], V[i++]));
   };
   const fold = (u: number) => Math.max(0, -Math.sin(u * Math.PI * 2 * FOLDS));
-  const dark = red ? 0xd3c2ac : 0x070913;
+  const dark = red ? 0xd3c2ac : 0x0a0d1a;
   grid(s, 0, 0.62, 5, 0, (u, t) => [u, t], (u) => ({ c: mix(skin, dark, fold(u) * 0.8), pat: PAT.velvet }));
   const [u0, v0, u1, v1] = artUv(red ? 'bandG' : 'bandC');
   grid(sign, 0.62, 0.93, 3, 0.012, (u, t) => [u0 + (u1 - u0) * ((u * 2) % 1.0001), v1 + (v0 - v1) * t], () => ({ c: 0xffffff, glow: 0.35 }));
   grid(s, 0.93, 1, 1, 0.012, (u, t) => [u, t], (u) => ({ c: Math.floor(u * COLS) % 2 ? HUE.gold : 0xd98f12, metal: 0.7, glow: 0.15 }));
   for (const [v, r] of [[0.0, 0.05], [0.62, 0.028], [0.93, 0.028]]) {
-    const pts = Array.from({ length: 85 }, (_, i) => at(i / 84, v, 0.03, new THREE.Vector3()));
-    s.tube(pts, () => r, 5, (t) => ({ c: v ? HUE.gold : Math.floor(t * 84) % 2 ? main : HUE.gold, metal: v ? 1 : 0.3, glow: 0.35 }));
+    const pts = Array.from({ length: 53 }, (_, i) => at(i / 52, v, 0.03, new THREE.Vector3()));
+    s.tube(pts, () => r, 4, (t) => ({ c: v ? HUE.gold : Math.floor(t * 52) % 2 ? main : HUE.gold, metal: v ? 1 : 0.3, glow: 0.35 }));
   }
 
   // Emblems: one big on each flank, small ones along the skirt.
@@ -69,7 +69,7 @@ export function festivalOx(s: Sculpt, sign: Sculpt, team: Team, cell = 0.036) {
       const u = (Math.round((0.055 + i * 0.078) * FOLDS) + 0.25) / FOLDS;
       at(k > 0 ? (u + 0.75) % 1 : (0.75 - u + 1 + 0.5 / FOLDS) % 1, 0.33, 0.05, q);
       if (Math.abs(q.x) < 0.45) continue;
-      s.push(q.x, q.y, q.z, (k * Math.PI) / 2, -0.12).emblem(teamShape(team, 0.28), 0.02, 0.012, { c: main, glow: 0.6, pat: PAT.sequin }, { c: HUE.gold, metal: 1 }, 5).pop();
+      s.push(q.x, q.y, q.z, (k * Math.PI) / 2, -0.12).emblem(teamShape(team, 0.28), 0.02, 0.012, { c: main, glow: 0.6, pat: PAT.sequin }, { c: HUE.gold, metal: 1 }, 3).pop();
     }
   }
   // Tail with a tuft.
@@ -85,7 +85,7 @@ export function festivalOx(s: Sculpt, sign: Sculpt, team: Team, cell = 0.036) {
   }
 
   s.push(0, 2.13, 1.62, 0, 0.1, 0, 0.98);
-  oxHead(s, { team: () => team, cell, eyeGlow: 0.9, flowers: true });
+  oxHead(s, { team: () => team, cell, detail: 0.8, eyeGlow: 1.6, flowers: true });
   const w = teamShape(team, 0.27);
   s.push(0, 0.345, 0.335, 0, -0.42).emblem(w, 0.02, 0.012, { c: HUE.gold, metal: 1, glow: 0.3 }, { c: HUE.gold, metal: 1 }, 8).push(0, 0, 0.03).emblem(teamShape(team, 0.215), 0.022, 0.014, { c: main, glow: 1.1 }, { c: mix(main, 0xffffff, 0.35) }, 8).pop().pop();
   // Satin ribbons tied to the horns.

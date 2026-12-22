@@ -1,7 +1,7 @@
 /** Alegoria "Arara Vermelha": scarlet macaw with spread, beating wings on a jungle float. */
 import { clamp, lerp, smoothstep, TAU } from '../../core/math';
 import { Rng } from '../../core/rng';
-import { blink, floatBase, flower, goldSequins, jewel, leaf, plume, streamer } from './festival';
+import { blink, floatBase, flower, goldSequins, jewel, leaf, plume } from './festival';
 import { GOLD, wood, type Model, type Rig } from './model';
 import { bone, ellipsoid, hit, smin, type Field } from './sdf';
 import { D, scaled, Sculpt, star, steps, type Skin, type V3 } from './sculpt';
@@ -36,7 +36,7 @@ function buildBody(): Sculpt {
   floatBase(s, 1.3, 1.36, DECK, 'pArara', 0x0f4fc4, 0xffb81c, 23);
 
   // Plumage: scalloped feathers wrap the body; the seam of the pattern hides under the back plumes.
-  s.field(bodyF, [-0.34, 0.32, -0.42], [0.34, 1.68, 0.36], 0.0265, {
+  s.field(bodyF, [-0.34, 0.32, -0.42], [0.34, 1.68, 0.36], 0.032, {
     color: RED, tint: DEEP, rough: 0.55, sheen: 0.3, det: D.scales, amt: 0.75, cell: 0.05,
     paint: (p) => {
       p.dx = (Math.atan2(p.x, p.z) / TAU) * 26;
@@ -110,7 +110,7 @@ function buildBody(): Sculpt {
   // Back plumes running into the long tail.
   for (let r = 0; r < 6; r++) for (const x of r % 2 ? [-0.05, 0.05] : [-0.09, 0, 0.09]) {
     const y = 1.3 - r * 0.125, d = hit(bodyF, [x, y, 0], 0, 0, -1, 0.5);
-    s.push(x, y, -d + 0.012, 0, Math.PI).push(0, 0, 0, Math.PI - 0.14, 0, x * -1.2);
+    s.push(x, y, -d - 0.004, 0, Math.PI).push(0, 0, 0, Math.PI - 0.14, 0, x * -1.2);
     plume(s, 0.2, 0.1, r > 3 ? NAVY : DEEP, r > 3 ? 0x35a0ff : r > 2 ? YELLOW : 0xf0241c, { bend: -0.2, nv: 5, cut: 0.4 });
     s.pop().pop();
   }
@@ -147,7 +147,6 @@ function buildBody(): Sculpt {
     jewel(s, 0.04, 0x2f8dff, 0.4, 12);
     s.pop().pop();
   }
-  for (let i = 0; i < 7; i++) streamer(s, [(i - 3) * 0.12, DECK + 0.1, -0.05], [0, 0, -1], 0.0001 + 0.12, 0.034, [RED, YELLOW, BLUE, 0xffffff][i % 4], i * 0.21);
   return s;
 }
 
@@ -207,10 +206,10 @@ function flap(rig: Rig, time: number): void {
 }
 
 export function alegoriaArara(): Model {
-  const wing = { ao: 0.7, reach: 0.045 };
+  const wing = { ao: 0.7, reach: 0.045, shadow: 0.24 };
   return {
     parts: [
-      { geo: buildBody().build({ reach: 0.05, ao: 0.85 }) },
+      { geo: buildBody().build({ reach: 0.05, ao: 0.85, shadow: 0.18 }) },
       { geo: buildWing(1).build(wing), name: 'wingL', pos: SHOULDER },
       { geo: buildWing(-1).build(wing), name: 'wingR', pos: [-SHOULDER[0], SHOULDER[1], SHOULDER[2]] },
       { geo: buildLids().build({ ao: 0 }), name: 'lids', pos: [0, EYE[1], EYE[2]] },

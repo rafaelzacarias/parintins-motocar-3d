@@ -294,7 +294,7 @@ const DEFS = {
     c.lineWidth = 4;
     c.stroke();
   }],
-  cima: [160, 200, (c, w, h) => {
+  cima: [160, 200, (c, w) => {
     c.fillStyle = '#4a2c17';
     for (const x of [0.3, 0.7]) {
       c.beginPath();

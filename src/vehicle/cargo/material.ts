@@ -300,11 +300,10 @@ varying vec3 vN;
 varying vec3 vV;
 varying vec3 vW;
 void main() {
-  vec4 w = modelMatrix * vec4(position, 1.);
-  vec4 v = viewMatrix * w;
+  vec4 v = modelViewMatrix * vec4(position, 1.);
   vN = normalMatrix * normal;
   vV = -v.xyz;
-  vW = w.xyz;
+  vW = (modelMatrix * vec4(position, 1.)).xyz;
   gl_Position = projectionMatrix * v;
 }`;
 const GHOST_FRAG = /* glsl */ `
@@ -316,9 +315,10 @@ uniform float cgNight;
 void main() {
   float rim = pow(1. - abs(dot(normalize(vN), normalize(vV))), 1.5);
   float scan = smoothstep(.55, 1., sin(vW.y * 46. - cgTime * 5.));
-  float beat = .78 + .22 * sin(cgTime * 4.2);
-  vec3 c = mix(vec3(1., .5, .04), vec3(1., .93, .55), clamp(rim + scan * .35, 0., 1.));
-  gl_FragColor = vec4(c * mix(1.25, 1.9, cgNight), clamp((.26 + .7 * rim + .22 * scan) * beat, 0., 1.));
+  float beat = .86 + .14 * sin(cgTime * 4.2);
+  // Deep orange in, gold out: filmic tone mapping washes anything paler to cream.
+  vec3 c = mix(vec3(1., .1, .0), vec3(1., .46, .01), clamp(rim + scan * .4, 0., 1.));
+  gl_FragColor = vec4(c * mix(1.5, 1.125, cgNight), clamp((.76 + .22 * rim + .12 * scan) * beat, 0., 1.));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -327,11 +327,9 @@ let ghost: [THREE.Material, THREE.Material] | null = null;
 /** [depth pre-pass, glow]: the pre-pass hides inner surfaces so only the outer silhouette glows. */
 export function ghostMats(): [THREE.Material, THREE.Material] {
   if (!ghost) {
-    const glow = new THREE.ShaderMaterial({ vertexShader: GHOST_VERT, fragmentShader: GHOST_FRAG, uniforms: { cgTime: G.uTime, cgNight: G.uNight }, transparent: true, depthWrite: false });
-    glow.name = 'cargoGhost';
-    const depth = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true });
-    depth.name = 'cargoGhostDepth';
-    ghost = [depth, glow];
+    // Both passes run the same program: identical depths, so the glow never fights with the pre-pass.
+    const pass = (glow: boolean) => new THREE.ShaderMaterial({ name: 'cargoGhost', vertexShader: GHOST_VERT, fragmentShader: GHOST_FRAG, uniforms: { cgTime: G.uTime, cgNight: G.uNight }, transparent: true, depthWrite: !glow, colorWrite: glow });
+    ghost = [pass(false), pass(true)];
   }
   return ghost;
 }

@@ -67,7 +67,7 @@ function fang(s: Sculpt, root: V3, len: number, r: number, down: 1 | -1, skin: S
 function buildHead(): Sculpt {
   const s = new Sculpt();
   floatBase(s, 1.5, 1.82, DECK, 'pOnca', 0xb3370f, 0x0d6b4a, 11);
-  s.field(headF, [-0.62, 0.12, -0.52], [0.62, 1.62, 0.96], 0.031, {
+  s.field(headF, [-0.62, 0.12, -0.52], [0.62, 1.62, 0.96], 0.036, {
     ...FUR,
     paint: (p) => {
       p.dx = 8.2;
@@ -103,13 +103,11 @@ function buildHead(): Sculpt {
   s.twin((side) => {
     s.eye(EYE, EYE_R, [0.3, 0.06, 0.95], { iris: 0xf2d21c, rim: 0x3c5a08, white: 0x2a1608, pupil: 0.32, size: 1.08, glow: 1, slit: 0.72, hot: 1 });
     // Fangs (one of them gold: every star has a story), molars and incisors.
-    s.push(0, 0, 0);
     s.push(0.137, 0.752, 0.762);
     fang(s, [0, 0, 0], 0.215, 0.036, 1, side > 0 ? { ...GOLD, rough: 0.15 } : IVORY);
     s.pop();
     for (let i = 0; i < 3; i++) s.push(0.028 + i * 0.03, 0.748, 0.815 - i * 0.008).ell(0, -0.016, 0, 0.0135, 0.026, 0.0115, IVORY, { seg: 8 }).pop();
     for (let i = 0; i < 4; i++) s.push(0.208 - i * 0.004, 0.742 + i * 0.006, 0.6 - i * 0.085, 0, 0, 0.1).ell(0, -0.02, 0, 0.018, 0.035 - i * 0.003, 0.034, IVORY, { seg: 9 }).pop();
-    s.pop();
     // Tear line from the eye to the corner of the lip, plus two cheek stripes.
     for (const [w, line] of [[0.0125, [[0.155, 1.05], [0.16, 0.98], [0.195, 0.9], [0.235, 0.83]]], [0.0085, [[0.3, 1.0], [0.335, 0.94], [0.36, 0.87]]], [0.007, [[0.34, 1.07], [0.385, 1.02], [0.415, 0.95]]]] as [number, [number, number][]][]) {
       const c: V3 = [0.12, 0.93, 0.1], pts = line.map(([a, b]): V3 => {
@@ -219,8 +217,8 @@ function buildJaw(): Sculpt {
   });
   // Tongue lolling over the front teeth.
   s.grid(steps(18), [...steps(12, 0, 0.92), 0.95, 0.975, 0.99, 1], (u, v, p) => {
-    const a = u * TAU, w = 0.088 * (0.55 + 0.6 * Math.sin(Math.PI * (0.12 + 0.72 * v))) * (v > 0.93 ? Math.sqrt(1 - ((v - 0.93) / 0.07) ** 2 * 0.98) : 1), th = v === 0 || v === 1 ? 0.002 : 0.022;
-    const z = lerp(0.08, 0.8, v), y = 0.47 + 0.03 * Math.sin(v * 3) - 0.13 * smoothstep(0.76, 1, v) ** 1.5;
+    const a = u * TAU, w = 0.088 * (0.55 + 0.6 * Math.sin(Math.PI * (0.12 + 0.72 * v))) * (v > 0.93 ? Math.sqrt(Math.max(0, 1 - ((v - 0.93) / 0.07) ** 2)) : 1), th = v === 0 || v === 1 ? 0 : 0.022;
+    const z = lerp(0.08, 0.862, v), y = 0.482 + 0.03 * Math.sin(v * 3) - 0.13 * smoothstep(0.76, 1, v) ** 1.5;
     p.set(Math.cos(a) * w, y + Math.sin(a) * th - (Math.sin(a) > 0 ? 0.013 * Math.exp(-((Math.cos(a) * 3.5) ** 2)) : 0), z + 0.012 * Math.sin(a) * smoothstep(0.8, 1, v));
   }, { color: 0xf0607a, tint: 0xb52f4a, rough: 0.2, det: D.grain, amt: 0.5, paint: (p) => p.mul(0.45 + 0.6 * smoothstep(0, 0.6, p.v)) });
   s.twin(() => {
@@ -254,8 +252,8 @@ function roar(rig: Rig, time: number): void {
 export function alegoriaOnca(): Model {
   return {
     parts: [
-      { geo: buildHead().build({ reach: 0.06, ao: 0.85 }) },
-      { geo: buildJaw().build({ reach: 0.045, ao: 0.7 }), name: 'jaw', pos: JAW },
+      { geo: buildHead().build({ reach: 0.06, ao: 0.85, shadow: 0.2 }) },
+      { geo: buildJaw().build({ reach: 0.045, ao: 0.7, shadow: 0.12 }), name: 'jaw', pos: JAW },
       { geo: buildLids().build({ ao: 0 }), name: 'lids', pos: [0, EYE[1], EYE[2]] },
     ],
     animate: roar,

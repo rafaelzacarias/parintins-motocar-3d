@@ -24,7 +24,6 @@ export const RIG = {
   shZ: -0.01,
   upper: 0.25,
   fore: 0.225,
-  palm: 0.088,
   headY: 1.575,
   /** Hip joint above the surface somebody sits on. */
   seat: 0.1,

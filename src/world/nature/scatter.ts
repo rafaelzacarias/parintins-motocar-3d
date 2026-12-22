@@ -136,34 +136,59 @@ function streetTrees(layout: Layout, plants: PlantList, colliders: ColliderSpec[
 
 // ------------------------------------------------------------ forest
 
-/** Jittered grid over the map; `fn` receives points in stable order. */
-function grid(step: number, seed: number, fn: (x: number, z: number, rng: Rng) => void, jitter = 0.85) {
-  const rng = new Rng(seed);
-  for (let z = EXTENT.minZ + step / 2; z < EXTENT.maxZ; z += step) {
-    for (let x = EXTENT.minX + step / 2; x < EXTENT.maxX; x += step) {
-      fn(x + rng.range(-0.5, 0.5) * step * jitter, z + rng.range(-0.5, 0.5) * step * jitter, rng);
+const BLOCK = 16;
+
+/**
+ * Jittered grid over the map, walked in 16 m blocks so that whole blocks can be skipped: most fine grids only matter
+ * along a road or a shore. Every block has its own seed, which keeps the result independent of the filter.
+ */
+function grid(step: number, seed: number, fn: (x: number, z: number, rng: Rng) => void, where?: (cx: number, cz: number) => boolean, jitter = 0.85) {
+  const n = Math.max(1, Math.round(BLOCK / step));
+  const span = n * step, j = step * jitter;
+  let id = 0;
+  for (let bz = EXTENT.minZ; bz < EXTENT.maxZ; bz += span) {
+    for (let bx = EXTENT.minX; bx < EXTENT.maxX; bx += span) {
+      id++;
+      if (where && !where(bx + span / 2, bz + span / 2)) continue;
+      const rng = new Rng(seed * 100003 + id);
+      for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) {
+        const x = bx + (a + 0.5) * step + (rng.next() - 0.5) * j, z = bz + (b + 0.5) * step + (rng.next() - 0.5) * j;
+        if (x < EXTENT.maxX && z < EXTENT.maxZ) fn(x, z, rng);
+      }
     }
   }
 }
 
+/** Lowest and highest ground around a block. */
+const relief = (site: SiteMap, x: number, z: number): [number, number] => {
+  const h = [site.heightAt(x, z), site.heightAt(x - 9, z - 9), site.heightAt(x + 9, z - 9), site.heightAt(x - 9, z + 9), site.heightAt(x + 9, z + 9)];
+  return [Math.min(...h), Math.max(...h)];
+};
+const land = (site: SiteMap) => (x: number, z: number) => site.isOpen(x, z) && relief(site, x, z)[1] > 0.4;
+
 /** Trunks the player can reach: within this distance of a road. */
 const REACH = 48;
+/** Lowest ground a forest tree accepts. */
+const DRY = 0.8;
 
 function rainforest(site: SiteMap, plants: PlantList, colliders: ColliderSpec[], density: number) {
   const giants: [number, number][] = [];
+  const open = land(site);
   grid(47, 21, (x, z, rng) => {
     if (site.forest(x, z) < 0.97 || site.roadDist(x, z) < 20 || !rng.chance(0.8)) return;
     const s = rng.range(0.72, 1.12);
     const y = terrainHeight(x, z);
+    if (y < DRY) return;
     plants.add(rng.pick(['samauma0', 'samauma1', 'samauma2'] as const), x, y, z, s, rng.range(0, TAU), green(rng, 0.08), rng.next(), s * rng.range(0.9, 1.08));
     giants.push([x, z]);
     if (site.roadDist(x, z) < REACH) trunk(colliders, x, y, z, 1.7 * s, 3);
-  });
+  }, open);
   grid(6.8 / Math.sqrt(density), 22, (x, z, rng) => {
     const f = site.forest(x, z);
     if (f < 0.55 || rng.next() > 0.55 + f * 0.45) return;
     if (giants.some(([a, b]) => Math.abs(a - x) < 4 && Math.abs(b - z) < 4)) return;
     const y = terrainHeight(x, z);
+    if (y < DRY) return;
     const road = site.roadDist(x, z);
     const edge = f < 0.98 || road < 22;
     const wet = clamp((5.2 - y) / 3);
@@ -186,7 +211,7 @@ function rainforest(site: SiteMap, plants: PlantList, colliders: ColliderSpec[],
       plants.add(rng.chance(0.7) ? kind : rng.pick(['canopy0', 'canopy1', 'canopy2'] as const), x, y, z, s, head, green(rng), phase, s * rng.range(0.84, 1.14));
     }
     if (road < REACH) trunk(colliders, x, y, z, r, 2.4);
-  });
+  }, open);
   // Small trees: crowded along every edge, scattered inside.
   grid(4.1 / Math.sqrt(density), 23, (x, z, rng) => {
     const f = site.forest(x, z);
@@ -196,9 +221,10 @@ function rainforest(site: SiteMap, plants: PlantList, colliders: ColliderSpec[],
     if (!rng.chance(near ? 0.62 : 0.17)) return;
     const s = rng.range(0.62, 1.24) * lerp(0.62, 1, f);
     const y = terrainHeight(x, z);
+    if (y < DRY) return;
     plants.add(rng.pick(['bush0', 'bush1', 'bush2'] as const), x, y - 0.1, z, s, rng.range(0, TAU), green(rng, 0.16), rng.next(), s * rng.range(0.85, 1.25));
     if (road < 22 && s > 0.8) trunk(colliders, x, y, z, 0.22, 1.2);
-  });
+  }, open);
 }
 
 // ------------------------------------------------------------ ground layer
@@ -221,27 +247,26 @@ function groundLayer(site: SiteMap, plants: PlantList, density: number) {
     else if (shade > 0.5 && c < 0.45) plants.add(rng.pick(['fern0', 'fern1'] as const), x, y, z, s * 1.25, head, tint, phase);
     else if (c < 0.72) plants.add(rng.pick(['bigLeaf0', 'bigLeaf1'] as const), x, y, z, s * 1.1, head, tint, phase);
     else plants.add(rng.pick(['shrub0', 'shrub1'] as const), x, y - 0.08, z, s * 1.2, head, tint, phase);
-  });
+  }, land(site));
   // Tall grass and flowers on the verges, shorter grass over the clearings.
-  grid(0.92 / Math.sqrt(density), 33, (x, z, rng) => {
+  const grass = (verge: boolean) => (x: number, z: number, rng: Rng) => {
     const road = site.roadDist(x, z);
-    if (road < 0.35) return;
-    const verge = road < 9;
-    if (!verge && !rng.chance(0.1)) return;
-    if (site.builtAt(x, z) > 0.02) return;
-    const open = 1 - site.forest(x, z);
-    if (open < 0.3) return;
+    if (road < 0.35 || road < 9 !== verge || site.builtAt(x, z) > 0.02) return;
     const mown = site.clearing(x, z);
     if (!rng.chance((verge ? smoothstep(0.35, 2.2, road) * 0.92 : 0.8) * (1 - mown * 0.72))) return;
+    if (site.heightAt(x, z) < 1 || site.forest(x, z) > 0.7 || lakeRing(x, z) < 1.45) return;
     const y = terrainHeight(x, z);
-    if (y < 1.1 || lakeRing(x, z) < 1.45 || terrainNormal(x, z)[1] < 0.8) return;
+    if (terrainNormal(x, z)[1] < 0.8) return;
     const dry = patch(x, z, 60, 11);
     const k = rng.range(0.85, 1.15);
     const tint = packTint(k * lerp(0.92, 1.22, dry), k * lerp(0.98, 1.06, dry), k * lerp(0.86, 0.78, dry));
     const s = rng.range(0.7, 1.25) * (mown > 0.3 ? 0.55 : lerp(0.72, 1.18, smoothstep(0.4, 4.5, road)));
     const flowers = patch(x, z, 9, 13) > 0.72 && rng.chance(0.55);
     plants.add(flowers ? 'meadow' : 'grass', x, y, z, s, rng.range(0, TAU), tint, rng.next(), s * rng.range(0.85, 1.25));
-  });
+  };
+  const dry = land(site);
+  grid(1 / Math.sqrt(density), 33, grass(true), (x, z) => dry(x, z) && site.roadDist(x, z) < 22);
+  grid(2.9 / Math.sqrt(density), 34, grass(false), dry);
 }
 
 // ------------------------------------------------------------ water's edge
@@ -251,6 +276,11 @@ const harbour = (x: number, z: number) =>
   (x > 436 && z > 84 && z < 206) || (z < 40 && ((x > -262 && x < -78) || (x > 24 && x < 146)));
 
 function shores(site: SiteMap, plants: PlantList, density: number) {
+  /** The block may touch the water line. */
+  const beach = (x: number, z: number) => {
+    const [lo, hi] = relief(site, x, z);
+    return lo < 1.6 && hi > -1.8;
+  };
   grid(6.4 / Math.sqrt(density), 41, (x, z, rng) => {
     const y = terrainHeight(x, z);
     if (y > 0.75 || y < -1.7 || z < 40 || harbour(x, z) || site.clearing(x, z) > 0.1) return;
@@ -258,7 +288,7 @@ function shores(site: SiteMap, plants: PlantList, density: number) {
     const s = rng.range(0.72, 1.2);
     // Roots reach 2.2 m below the origin; deeper trees simply stand lower.
     plants.add(rng.pick(['igapo0', 'igapo1'] as const), x, Math.max(-0.7, y * 0.4), z, s, rng.range(0, TAU), green(rng), rng.next(), s * rng.range(0.9, 1.15));
-  });
+  }, beach);
   grid(1.45 / Math.sqrt(density), 42, (x, z, rng) => {
     const y = terrainHeight(x, z);
     if (y > 1.5 || y < -0.75 || harbour(x, z) || site.clearing(x, z) > 0.15 || site.builtAt(x, z) > 0) return;
@@ -267,7 +297,7 @@ function shores(site: SiteMap, plants: PlantList, density: number) {
     const tint = green(rng, 0.12);
     if (y > 0.35 && rng.chance(0.16)) plants.add(rng.pick(['bigLeaf0', 'bigLeaf1'] as const), x, y, z, s * 1.35, rng.range(0, TAU), tint, rng.next());
     else plants.add('reed', x, Math.max(y, -0.1), z, s, rng.range(0, TAU), tint, rng.next(), s * rng.range(0.85, 1.3));
-  });
+  }, beach);
   // The steep river bank below the promenade.
   grid(2.1 / Math.sqrt(density), 43, (x, z, rng) => {
     const b = bankZ(x);
@@ -276,7 +306,7 @@ function shores(site: SiteMap, plants: PlantList, density: number) {
     if (y < 0.6 || y > 4.4) return;
     const s = rng.range(0.7, 1.15);
     plants.add(rng.pick(['shrub0', 'bigLeaf0', 'heliconia0', 'shrub1'] as const), x, y - 0.1, z, s, rng.range(0, TAU), green(rng, 0.14), rng.next());
-  });
+  }, (x, z) => Math.abs(z - bankZ(x)) < 30);
   grid(3.9, 44, (x, z, rng) => {
     const y = terrainHeight(x, z);
     if (y > -1.2 || z < 60 || harbour(x, z)) return;
@@ -286,7 +316,7 @@ function shores(site: SiteMap, plants: PlantList, density: number) {
     if (inLake && (shore > 0.42 || z < 752)) return;
     if (patch(x, z, 26, 19) < 0.5 + (inLake ? -0.08 : shore * 0.28) || !rng.chance(0.8)) return;
     plants.add(rng.pick(['lily0', 'lily1'] as const), x, 0.03, z, rng.range(0.85, 1.3), rng.range(0, TAU), packTint(rng.range(0.9, 1.15), rng.range(0.95, 1.08), 0.95), rng.next(), 1);
-  });
+  }, (x, z) => x > 200 && site.heightAt(x, z) < 1);
 }
 
 /** Rows of merged canopy past the edges of the ground mesh, sinking towards the water, and the far shore of the lagoon. */
@@ -317,11 +347,11 @@ function outerForest(plants: PlantList) {
 export function canopyTiles(layout: Layout): PlantList {
   const site = SiteMap.of(layout);
   const out = new PlantList();
-  grid(19.5, 61, (x, z, rng) => {
+  grid(21, 61, (x, z, rng) => {
     const f = Math.min(site.forest(x, z), site.forest(x + 8, z), site.forest(x - 8, z), site.forest(x, z + 8), site.forest(x, z - 8));
     if (f < 0.75) return;
     const s = rng.range(0.82, 1.02);
     out.add(rng.pick(['patch0', 'patch1'] as const), x, terrainHeight(x, z) - 0.8, z, s, rng.range(0, TAU), green(rng, 0.1), rng.next(), s * rng.range(0.95, 1.35));
-  }, 0.5);
+  }, undefined, 0.5);
   return out;
 }

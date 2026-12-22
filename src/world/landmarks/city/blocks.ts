@@ -52,7 +52,7 @@ function simplify(p: P2[]): P2[] {
   for (let i = 1; i < p.length - 1; i++) {
     const a = out[out.length - 1], b = p[i], c = p[i + 1];
     const cross = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
-    if (Math.abs(cross) > 0.02 * Math.hypot(c[0] - a[0], c[1] - a[1]) * Math.hypot(b[0] - a[0], b[1] - a[1])) out.push(b);
+    if (Math.abs(cross) > 0.03 * Math.hypot(c[0] - b[0], c[1] - b[1]) * Math.hypot(b[0] - a[0], b[1] - a[1])) out.push(b);
   }
   out.push(p[p.length - 1]);
   return out;

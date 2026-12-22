@@ -19,6 +19,9 @@
 .mbtn:hover .mb-ic, .mpui.kb .mbtn:focus .mb-ic { background: #2b160024; }
 .mbtn:hover small, .mpui.kb .mbtn:focus small { color: #5b3200; }
 .mpui .mbtn:active { transform: translateX(.6rem) scale(.99); }
+.mpui .mbtn[aria-disabled='true'] { opacity: .62; }
+.mpui .mbtn[aria-disabled='true']:hover, .mpui.kb .mbtn[aria-disabled='true']:focus { background: #2c3b33; color: var(--paper); --ia: var(--paper); --ib: var(--night); box-shadow: inset 0 0 0 .1rem #fff3dc55; opacity: .85; }
+.mpui .mbtn[aria-disabled='true'] small { color: #ffdf8a; }
 
 /* ---------------------------------------------------------------- loading */
 .loading { background: linear-gradient(0deg, #e0862e99 3rem, #b0582a55 9rem, transparent 19rem), var(--weave), radial-gradient(120% 90% at 50% 20%, #236648, #12331f 60%, #0b1f16); display: flex; flex-direction: column; align-items: center; justify-content: center; }

@@ -44,7 +44,8 @@ export interface Course {
   offset: number;
 }
 
-const CAST = new Set<MatName>(['metalPaint', 'fabric']);
+const SOUTH = 330;
+const STILL = 380;
 
 const m = new THREE.Matrix4(), e = new THREE.Euler(0, 0, 0, 'YXZ'), q = new THREE.Quaternion(), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
 
@@ -71,23 +72,19 @@ export class Fleet {
     const names = new Set<MatName>();
     for (const parts of this.models.values()) for (const k of parts.keys()) names.add(k);
     for (const name of names) {
-      let nv = 0, ni = 0, count = 0;
+      const count = this.items.filter((it) => this.models.get(it.model)!.has(name)).length;
+      if (!count) continue;
+      let nv = 0, ni = 0;
       for (const parts of this.models.values()) {
         const g = parts.get(name);
         if (g) { nv += g.getAttribute('position').count; ni += g.index!.count; }
-      }
-      for (const it of this.items) if (this.models.get(it.model)!.has(name)) count++;
-      if (!count) {
-        for (const it of this.items) it.ids.push(-1);
-        this.batches.push(null as never);
-        continue;
       }
       const mesh = new THREE.BatchedMesh(count, nv, ni, name === SIGN ? signs.material : night.material(name));
       mesh.name = `fleet|${name}`;
       mesh.sortObjects = false;
       // Instances are culled one by one; the shared bounds would go stale as boats move.
       mesh.frustumCulled = false;
-      mesh.castShadow = CAST.has(name);
+      mesh.castShadow = name === 'metalPaint';
       mesh.receiveShadow = true;
       const gid = new Map<string, number>();
       for (const [model, parts] of this.models) {
@@ -98,12 +95,6 @@ export class Fleet {
       this.batches.push(mesh);
       this.group.add(mesh);
     }
-    this.batches = this.batches.filter((b, i) => {
-      if (b) return true;
-      for (const it of this.items) it.ids[i] = -2;
-      return false;
-    });
-    for (const it of this.items) it.ids = it.ids.filter((i) => i !== -2);
     for (const parts of this.models.values()) for (const g of parts.values()) g.dispose();
 
     const sailing = this.items.filter((i) => i.course).length;
@@ -118,7 +109,9 @@ export class Fleet {
   }
 
   update(ctx: FrameCtx) {
-    this.place(ctx.time, ctx.camera.position);
+    // The city hides the river from its southern half.
+    this.group.visible = ctx.camera.position.z < SOUTH;
+    if (this.group.visible) this.place(ctx.time, ctx.camera.position);
   }
 
   private place(time: number, eye: THREE.Vector3 | null) {
@@ -130,12 +123,13 @@ export class Fleet {
         ({ x, z, h: heading } = this.pose);
       }
       if (eye) {
-        const near = Math.hypot(eye.x - x, eye.z - z) < it.range;
+        const d = Math.hypot(eye.x - x, eye.z - z), near = d < it.range;
         if (near !== it.shown) {
           it.shown = near;
           for (let k = 0; k < this.batches.length; k++) if (it.ids[k] >= 0) this.batches[k].setVisibleAt(it.ids[k], near);
         }
-        if (!near) continue;
+        // Far moored hulls keep their last pose; nobody can tell from there.
+        if (!near || (!it.course && d > STILL)) continue;
       }
       const a = it.phase, r = it.roll;
       const y = it.y + it.heave * (Math.sin(time * 1.05 + a) * 0.65 + Math.sin(time * 1.73 + a * 2.1) * 0.35);

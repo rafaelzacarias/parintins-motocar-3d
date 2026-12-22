@@ -7,7 +7,7 @@ import type { Ground } from './ground';
 import { groundY } from './ground';
 import { rgb } from './meshbuf';
 import { Painter } from './painter';
-import { clearOfStops, frontage, junctionInset, side, stations } from './util';
+import { clearOfStops, frontage, junctionInset, side } from './util';
 
 const YELLOW = 0xf0b429;
 const WHITE = 0xf3efe2;
@@ -41,13 +41,12 @@ function laneLines(layout: Layout, g: Ground, e: RoadEdge) {
   if (e.median) return;
   const wide = e.width >= 11;
   if (wide) {
-    for (let s = s0; s < s1; s += 3) for (const o of [-0.14, 0.14]) bar(s, Math.min(s1, s + 3), o, 0.1, YELLOW);
+    for (let s = s0; s < s1; s += 6) for (const o of [-0.14, 0.14]) bar(s, Math.min(s1, s + 6), o, 0.1, YELLOW);
     // Parking lanes with tick marks.
     for (const sd of [-1, 1]) for (let s = s0 + 3; s < s1 - 3; s += 5.6) {
       bar(s, s + 0.12, sd * (e.width / 2 - 1.15), 2.1, WHITE);
-      bar(s, s + 1.1, sd * (e.width / 2 - 2.2), 0.1, WHITE);
-      bar(s + 2.2, s + 3.3, sd * (e.width / 2 - 2.2), 0.1, WHITE);
-      bar(s + 4.4, s + 5.5, sd * (e.width / 2 - 2.2), 0.1, WHITE);
+      bar(s, s + 1.3, sd * (e.width / 2 - 2.2), 0.1, WHITE);
+      bar(s + 2.8, s + 4.1, sd * (e.width / 2 - 2.2), 0.1, WHITE);
     }
   } else if (Math.abs(teamBias((layout.nodes[e.a].x + layout.nodes[e.b].x) / 2)) < 1 || hash(e.id, 2) < 0.7) {
     for (let s = s0; s < s1 - 1; s += 4.4) bar(s, s + 1.9, 0, 0.12, YELLOW);

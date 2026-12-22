@@ -209,7 +209,7 @@ export class Phone {
     const kinds = ['garage', 'fuel', 'gasDepot', 'arena', 'market', 'port', 'food', 'hospital', 'ice'];
     const legend = el(html`<div class="legend">${kinds.map((k) => {
       const p = this.layout.places.find((x) => x.kind === k)!;
-      return html`<button data-a="lg" data-k="${k}"><i></i>${k === 'fuel' ? t('fuel') : k === 'food' ? 'Rango' : p.name.replace(/ (do|da|de) .*/, '')}</button>`;
+      return html`<button data-a="lg" data-k="${k}"><i></i>${k === 'fuel' ? t('fuel') : k === 'food' ? t('foodSpots') : p.name.replace(/ (do|da|de) .*/, '')}</button>`;
     })}</div>`);
     legend.querySelectorAll<HTMLElement>('button').forEach((x) => {
       const k = x.dataset.k!;
@@ -237,5 +237,6 @@ export class Phone {
     this.ro.observe(box);
     const hot = this.s!.offers.find((o) => o.id === this.hot);
     if (hot) m.focusOn(hot.x, hot.z, 1.5);
+    else if (h) m.focusOn(h.map.x, h.map.z);
   }
 }

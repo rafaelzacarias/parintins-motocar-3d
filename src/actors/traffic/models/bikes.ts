@@ -12,7 +12,7 @@ export function moto(k: Kit, x: number, y: number, z: number, r: number, w: numb
   const at: V3 = [x, y, z];
   k.use(S.rubber).lathe('x', at, [[r - 0.074, -h * 0.72], [r - 0.046, -h], [r - 0.012, -h * 0.72], [r, 0], [r - 0.012, h * 0.72], [r - 0.046, h], [r - 0.074, h * 0.72]], 30, { crease: 1 });
   k.use(o.rim ?? S.alloy).lathe('x', at, [[r - 0.098, -h * 0.55], [r - 0.068, -h * 0.76], [r - 0.068, h * 0.76], [r - 0.098, h * 0.55], [r - 0.098, -h * 0.55]], 30, { crease: 0.8 });
-  k.cyl('x', at, 0.042, w * 1.05, 11);
+  if (k.near) k.cyl('x', at, 0.042, w * 1.05, 11);
   const n = o.spokes ?? 5;
   for (let i = 0; i < n; i++) {
     k.push(x, y, z, (i / n) * Math.PI * 2);
@@ -20,7 +20,7 @@ export function moto(k: Kit, x: number, y: number, z: number, r: number, w: numb
     for (const s of k.near ? [-1, 1] : [0]) k.box(0, (r - 0.06) / 2, s * 0.022, 0.02, r - 0.13, k.near ? 0.022 : 0.045, 0, { rx: s * 0.13 });
     k.pop();
   }
-  if (o.disc) {
+  if (o.disc && k.near) {
     const d = o.disc;
     k.use(S.steel).lathe('x', [x + d, y, z], [[0.118, -0.003], [0.118, 0.003], [0.07, 0.003]], 22, { crease: 0.3 });
   }
@@ -79,17 +79,17 @@ export function motoFront(k: Kit, o: number) {
       k.use(S.rubber).sweep(g.map((i) => up(0.335 + i * 0.02, 0.087)), g.map((i) => (i % 2 ? 0.0245 : 0.032)), { seg: 9, cap0: 'flat', cap1: 'flat' });
       k.use(S.dark).box(...up(0.13, 0.095, -0.03), 0.02, 0.07, 0.03);
     }
-    // Grip, lever, switch block, mirror, indicator.
-    k.use(S.rubber).sweep([[0.245, 1.032, z0 - 0.408], [0.365, 1.016, z0 - 0.446]], 0.0185, { seg: 9 });
-    k.use(S.plastic).box(0.225, 1.035, z0 - 0.4, 0.045, 0.036, 0.042, 0.008);
+    // Mirror, then grip, lever, switch block, indicator.
+    k.use(S.plastic).ball(0.315, 1.195, z0 - 0.37, 0.058, 0.038, 0.018, 9);
     if (k.near) {
+      k.use(S.rubber).sweep([[0.245, 1.032, z0 - 0.408], [0.365, 1.016, z0 - 0.446]], 0.0185, { seg: 9 });
+      k.use(S.plastic).box(0.225, 1.035, z0 - 0.4, 0.045, 0.036, 0.042, 0.008);
       k.use(S.steel).tube([[0.215, 1.03, z0 - 0.372], [0.28, 1.024, z0 - 0.372], [0.36, 1.008, z0 - 0.398]], 0.0055, { seg: 5, steps: 5 });
       k.use(S.plastic).tube([[0.2, 1.04, z0 - 0.395], [0.23, 1.12, z0 - 0.385], [0.295, 1.18, z0 - 0.375]], 0.0055, { seg: 5, steps: 6 });
+      k.use(S.chrome).ball(0.315, 1.195, z0 - 0.38, 0.049, 0.03, 0.011, 8);
+      k.use(S.plastic).tube([[0.08, 0.83, z0 - 0.2], [0.135, 0.835, z0 - 0.19]], 0.008, { seg: 5 });
+      k.use(s > 0 ? S.blinkL : S.blinkR).ball(0.15, 0.835, z0 - 0.185, 0.026, 0.021, 0.027, 8);
     }
-    k.use(S.plastic).ball(0.315, 1.195, z0 - 0.37, 0.058, 0.038, 0.018, 9);
-    k.use(S.chrome).ball(0.315, 1.195, z0 - 0.38, 0.049, 0.03, 0.011, 8);
-    k.use(S.plastic).tube([[0.08, 0.83, z0 - 0.2], [0.135, 0.835, z0 - 0.19]], 0.008, { seg: 5 });
-    k.use(s > 0 ? S.blinkL : S.blinkR).ball(0.15, 0.835, z0 - 0.185, 0.026, 0.021, 0.027, 8);
   });
   if (k.near) k.use(S.dark).box(0.078, 0.36, z0 - 0.07, 0.035, 0.075, 0.05, 0.01);
   for (const d of [0.55, 0.69]) k.use(S.dark).box(...up(d), 0.225, 0.034, 0.075, 0.012, { rx: -RAKE });
@@ -130,8 +130,7 @@ export function motoFront(k: Kit, o: number) {
   k.use(S.engine).box(0, 0.335, 0.03 + o, 0.19, 0.19, 0.33, 0.045);
   k.sides((s) => {
     k.use(s > 0 ? S.alloy : S.engine).cyl('x', [0.112, 0.33, 0.05 + o], 0.086, 0.05, 18);
-    k.cyl('x', [0.106, 0.345, -0.085 + o], 0.058, 0.045, 14);
-    if (k.near) k.use(S.dark).cyl('x', [0.141, 0.33, 0.05 + o], 0.03, 0.012, 10);
+    if (k.near) k.cyl('x', [0.106, 0.345, -0.085 + o], 0.058, 0.045, 14).use(S.dark).cyl('x', [0.141, 0.33, 0.05 + o], 0.03, 0.012, 10);
   });
   k.push(0, 0.43, 0.105 + o, 0.34);
   k.use(S.dark).box(0, 0.1, 0, 0.105, 0.24, 0.105, 0.02);
@@ -142,25 +141,25 @@ export function motoFront(k: Kit, o: number) {
   k.use(S.plastic).box(0, 0.6, -0.06 + o, 0.12, 0.11, 0.14, 0.02);
   // Frame: down tube, cradle, spine.
   k.use(S.dark).tube([[0, 0.8, 0.375 + o], [0, 0.52, 0.32 + o], [0, 0.29, 0.21 + o]], 0.019, { seg: 7 });
-  k.sides(() => k.tube([[0.03, 0.27, 0.2 + o], [0.09, 0.225, 0.1 + o], [0.095, 0.225, -0.1 + o], [0.085, 0.36, -0.19 + o], [0.075, 0.72, -0.2 + o]], 0.013, { seg: 6 }));
+  if (k.near) k.sides(() => k.tube([[0.03, 0.27, 0.2 + o], [0.09, 0.225, 0.1 + o], [0.095, 0.225, -0.1 + o], [0.085, 0.36, -0.19 + o], [0.075, 0.72, -0.2 + o]], 0.013, { seg: 6 }));
 }
 
 function motorbikeBack(k: Kit) {
   moto(k, 0, 0.3, -0.66, 0.3, 0.108, RIG.wheel, {});
-  k.rig(RIG.wheel, 0, 0.3, -0.66).use(S.steel).lathe('x', [0.07, 0.3, -0.66], [[0.05, -0.004], [0.084, -0.004], [0.084, 0.004], [0.05, 0.004], [0.05, -0.004]], 22, { crease: 0.3 }).rig(RIG.none);
+  if (k.near) k.rig(RIG.wheel, 0, 0.3, -0.66).use(S.steel).lathe('x', [0.07, 0.3, -0.66], [[0.05, -0.004], [0.084, -0.004], [0.084, 0.004], [0.05, 0.004], [0.05, -0.004]], 22, { crease: 0.3 }).rig(RIG.none);
   k.sides(() => {
     k.use(S.dark).box(0.092, 0.325, -0.41, 0.028, 0.046, 0.54, 0.01, { rx: -0.09 });
     // Shock absorber with a visible spring.
     const n = k.near ? 11 : 3;
     const a: V3 = [0.122, 0.34, -0.6], b: V3 = [0.108, 0.69, -0.45];
     const pt = (t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-    k.use(S.steel).sweep([pt(0), pt(1)], 0.013, { seg: 7 });
+    if (k.near) k.use(S.steel).sweep([pt(0), pt(1)], 0.013, { seg: 7 });
     k.use(S.paint2).sweep(Array.from({ length: n }, (_, i) => pt(0.2 + (0.66 * i) / (n - 1))), Array.from({ length: n }, (_, i) => (i % 2 ? 0.019 : 0.031)), { seg: 8, cap0: 'flat', cap1: 'flat' });
     k.use(S.dark).tube([[0.045, 0.785, 0.28], [0.075, 0.755, -0.05], [0.085, 0.725, -0.35], [0.08, 0.76, -0.68]], 0.013, { seg: 6 });
-    k.use(S.rubber).cyl('x', [0.165, 0.3, -0.03], 0.014, 0.13, 8).cyl('x', [0.15, 0.345, -0.37], 0.012, 0.09, 8);
+    if (k.near) k.use(S.rubber).cyl('x', [0.165, 0.3, -0.03], 0.014, 0.13, 8).cyl('x', [0.15, 0.345, -0.37], 0.012, 0.09, 8);
     k.use(S.paint);
     sidePlate(k, 0.112, [[-0.09, 0.755], [-0.36, 0.755], [-0.43, 0.69], [-0.2, 0.505], [-0.1, 0.52]], 0.028, 0.01);
-    k.use(S.plastic).tube([[0.06, 0.73, -0.79], [0.115, 0.735, -0.8]], 0.007, { seg: 5 });
+    if (k.near) k.use(S.plastic).tube([[0.06, 0.73, -0.79], [0.115, 0.735, -0.8]], 0.007, { seg: 5 });
   });
   k.sides((s) => k.use(s > 0 ? S.blinkL : S.blinkR).ball(0.128, 0.735, -0.8, 0.022, 0.018, 0.023, 8));
 

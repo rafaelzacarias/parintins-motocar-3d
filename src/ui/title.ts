@@ -85,7 +85,7 @@ export class Title {
   private o: TitleOpts | null = null;
   private team = false;
 
-  constructor(private stage: Stage, private openSettings: () => void, private openControls: () => void, private onTeam: (t: Team | null) => void) {}
+  constructor(private stage: Stage, private openSettings: () => void, private openControls: () => void) {}
 
   show(o: TitleOpts) {
     this.o = o;
@@ -186,7 +186,6 @@ export class Title {
     });
     if (!ok) return;
     this.hide();
-    this.onTeam(team);
     this.stage.cb.onNewGame(team);
   }
 }

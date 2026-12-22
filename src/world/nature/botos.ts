@@ -1,6 +1,6 @@
 /** Pink river dolphins: every few seconds one rolls or leaps out of the river, bending along its arc, with splashes. */
 import * as THREE from 'three';
-import { TAU, smoothstep } from '../../core/math';
+import { TAU } from '../../core/math';
 import type { FrameCtx } from '../../core/contracts';
 import { WATER_Y } from '../terrain';
 import { CritterBuilder } from './critterKit';
@@ -41,11 +41,38 @@ vec3 arcPoint(vec3 p, out vec2 tangent) {
 
 const DROPS = 56;
 
+/** Lacy foam that spreads from the splash and dissolves; `uAge` runs 0..1. */
+const foamMaterial = () => new THREE.ShaderMaterial({
+  uniforms: { uAge: { value: 0 }, uLight: { value: 1 } },
+  vertexShader: 'varying vec2 vP;\nvoid main() { vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: /* glsl */ `
+uniform float uAge, uLight;
+varying vec2 vP;
+float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float n(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0)), f.x), f.y);
+}
+void main() {
+  float r = length(vP);
+  float lace = n(vP * 6.0 + uAge) * 0.55 + n(vP * 15.0) * 0.45;
+  float ring = smoothstep(0.45, 0.76, r) * smoothstep(1.0, 0.8, r + (lace - 0.5) * 0.18);
+  float wash = smoothstep(0.8, 0.0, r) * (1.0 - uAge);
+  float a = (ring + wash) * smoothstep(0.3, 0.66, lace + 0.15 * ring) * (1.0 - uAge) * (1.0 - uAge);
+  if (a < 0.01) discard;
+  gl_FragColor = vec4(vec3(0.84, 0.81, 0.74) * uLight, a * 0.8);
+  #include <colorspace_fragment>
+}`,
+  transparent: true,
+  depthWrite: false,
+});
+
 interface Splash {
   points: THREE.Points;
   pos: Float32Array;
   vel: Float32Array;
-  ring: THREE.Mesh;
+  ring: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   t: number;
 }
 
@@ -89,7 +116,7 @@ export class Botos {
     const points = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xf2efe6, size: 0.085, sizeAttenuation: true, transparent: true, opacity: 0.85, depthWrite: false }));
     points.frustumCulled = false;
     points.visible = false;
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.62, 1, 28, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xe9e2d2, transparent: true, opacity: 0, depthWrite: false }));
+    const ring = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), foamMaterial());
     ring.visible = false;
     this.group.add(points, ring);
     return { points, pos, vel: new Float32Array(DROPS * 3), ring, t: -1 };
@@ -149,10 +176,11 @@ export class Botos {
         s.pos[o + 2] += s.vel[o + 2] * dt;
       }
       s.points.geometry.attributes.position.needsUpdate = true;
-      const r = 0.4 + s.t * 1.5;
+      const r = 0.6 + Math.sqrt(s.t) * 1.25;
       s.ring.scale.set(r, 1, r);
-      (s.ring.material as THREE.MeshBasicMaterial).opacity = 0.42 * smoothstep(1.7, 0.1, s.t) * (1 - ctx.night * 0.7);
-      if (s.t > 1.8) {
+      s.ring.material.uniforms.uAge.value = s.t / 1.9;
+      s.ring.material.uniforms.uLight.value = 1 - ctx.night * 0.92;
+      if (s.t > 1.9) {
         s.t = -1;
         s.points.visible = s.ring.visible = false;
       }

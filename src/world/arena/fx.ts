@@ -119,7 +119,7 @@ export interface BeamSpec {
 
 /** Volumetric light cones that sweep on their own. One draw call for all of them. */
 export function beams(list: BeamSpec[], rig: LightRig, show: ShowUniforms): THREE.Mesh {
-  const cone = new THREE.CylinderGeometry(1, 0, 1, 20, 6, true).translate(0, 0.5, 0);
+  const cone = new THREE.CylinderGeometry(1, 0, 1, 16, 3, true).translate(0, 0.5, 0);
   const g = new THREE.InstancedBufferGeometry();
   g.setIndex(cone.getIndex());
   g.setAttribute('position', cone.getAttribute('position'));
@@ -154,7 +154,11 @@ export function beams(list: BeamSpec[], rig: LightRig, show: ShowUniforms): THRE
         vec3 n = r * position.x / max(position.y, .001) + u * position.z / max(position.y, .001);
         if (position.y < .001) n = r;
         vec3 wp = aBase.xyz + d * position.y * aBase.w + n * rad;
-        vN = n; vP = wp; vAx = d; vY = position.y; vCol = aCol.rgb;
+        // A camera standing inside the cone would see the whole screen tinted: fade that beam out.
+        vec3 c = cameraPosition - aBase.xyz;
+        float along = clamp(dot(c, d), 0., aBase.w), rc = .32 + along * ${spread};
+        float inside = 1. - smoothstep(rc, rc * 2. + 3., length(c - d * along));
+        vN = n; vP = wp; vAx = d; vY = position.y; vCol = aCol.rgb * (1. - .9 * inside);
         gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.);
       }`,
     fragmentShader: /* glsl */ `
@@ -167,7 +171,7 @@ export function beams(list: BeamSpec[], rig: LightRig, show: ShowUniforms): THRE
         float edge = pow(abs(dot(normalize(vN), W)), 3.2);
         float fall = pow(1. - vY, 1.6) * .9 + .9 * exp(-vY * 34.);
         float haze = .55 + .75 * n3(vP * .16 + vec3(uBeat * .4, -uBeat * .2, 0.));
-        gl_FragColor = vec4(vCol * edge * fall * haze * uBeam * .5, 1.);
+        gl_FragColor = vec4(vCol * edge * fall * haze * uBeam * .38 * smoothstep(1., 12., distance(cameraPosition, vP)), 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,

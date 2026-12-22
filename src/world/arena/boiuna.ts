@@ -56,7 +56,7 @@ export function boiuna(rig: LightRig): FloatPart {
   };
 
   const s = new Sculpt();
-  s.tube(path, (t) => RAD(t) * 0.97, 16, (t, a) => {
+  s.tube(path, (t) => RAD(t) * 0.97, 16, (_t, a) => {
     const w = a > Math.PI ? a - Math.PI * 2 : a;
     return Math.abs(w) > 1.7 ? { c: mix(0xd98a1e, 0xffe2a0, 0.5 + 0.5 * Math.cos(w)), pat: PAT.scales } : { c: 0x06301f };
   }, { frame: fr, sway: BEND });
@@ -210,7 +210,7 @@ export function featherSun(rig: LightRig): FloatPart {
       const a = -0.72 + ((Math.PI + 1.44) * i) / (n - 1);
       s.push(Math.cos(a) * r0, Math.sin(a) * r0, (i % 2) * 0.16, 0, 0, a - Math.PI / 2).feather(len * (i % 2 ? 1 : 0.93), w, colors(i), { bend, seg: 7, tipGlow: 1, glow: 0.12 }).pop();
     }
-    const g = s.mesh(rig.sculpt());
+    const g = s.mesh(rig.sculpt(), false);
     g.position.z = z;
     root.add(g);
     rings.push({ g, speed, tilt: rings.length });
@@ -240,7 +240,7 @@ export function featherSun(rig: LightRig): FloatPart {
   s.push(0, -1.6, 1.62).box(0, 0, 0, 1.9, 0.62, 0.26, ink);
   for (let i = 0; i < 5; i++) s.box(-0.68 + i * 0.34, 0.12, 0.12, 0.22, 0.38, 0.12, { c: HUE.white, glow: 0.4 });
   s.pop();
-  root.add(s.mesh(rig.sculpt()));
+  root.add(s.mesh(rig.sculpt(), false));
 
   return {
     root,

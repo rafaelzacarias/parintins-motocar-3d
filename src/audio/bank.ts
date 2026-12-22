@@ -10,9 +10,9 @@ export class Bank {
   private slow: string[] = [];
   private slowBusy = false;
 
-  /** `inline` bakes synchronously on request (bench and offline rendering). */
   private inline: ((id: string) => Baked | null) | null;
 
+  /** Pass `inline` to bake synchronously on request (bench, tests, offline rendering). */
   constructor(inline: ((id: string) => Baked | null) | null = null) {
     this.inline = inline;
     if (inline || typeof Worker === 'undefined') return;
@@ -41,14 +41,14 @@ export class Bank {
   private crawl() {
     if (this.slowBusy || !this.slow.length) return;
     this.slowBusy = true;
-    void import('./bake').then(({ bake }) => {
+    void import('./bake').then(({ bakeSafely }) => {
       const step = () => {
         const id = this.slow.shift();
         if (id === undefined) {
           this.slowBusy = false;
           return;
         }
-        if (!this.ready(id)) this.store(id, bake(id));
+        if (!this.ready(id)) this.store(id, bakeSafely(id));
         setTimeout(step, 8);
       };
       step();

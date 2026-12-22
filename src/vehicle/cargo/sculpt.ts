@@ -179,18 +179,36 @@ export interface TubeOpts {
 const q = new THREE.Vector3();
 const nm = new THREE.Matrix3();
 
+/** Segments that keep facets of a circle of radius r near `facet` metres; small parts need very few. */
+const facets = (r: number, want: number, least: number, facet = 0.0075) => Math.min(want, Math.max(least, Math.ceil((TAU * r) / facet)));
+
+class Grow {
+  n = 0;
+  a = new Float32Array(1 << 14);
+  add(count: number): number {
+    const at = this.n;
+    this.n += count;
+    if (this.n > this.a.length) {
+      const b = new Float32Array(Math.max(this.a.length * 2, this.n));
+      b.set(this.a);
+      this.a = b;
+    }
+    return at;
+  }
+}
+
 export class Sculpt {
-  private pos: number[] = [];
-  private nor: number[] = [];
-  private lab: number[] = [];
-  private col: number[] = [];
-  private tin: number[] = [];
-  private sur: number[] = [];
-  private det: number[] = [];
-  private aux: number[] = [];
+  private pos = new Grow();
+  private nor = new Grow();
+  private lab = new Grow();
+  private col = new Grow();
+  private tin = new Grow();
+  private sur = new Grow();
+  private det = new Grow();
+  private aux = new Grow();
   private idx: number[] = [];
-  /** Occlusion weight per triangle range: [first index, weight]. */
-  private runs: V2[] = [];
+  /** One entry per part: first index, occlusion weight, size. */
+  private runs: { at: number; weight: number; size: number }[] = [];
   private m = new THREE.Matrix4();
   private stack: THREE.Matrix4[] = [];
   private vtx = new Vtx();
@@ -271,6 +289,7 @@ export class Sculpt {
    */
   lathe(rows: Row[], seg: number, s: Skin = {}, o: { a0?: number; a1?: number; side?: Side } = {}): this {
     const a0 = o.a0 ?? 0, a1 = o.a1 ?? TAU;
+    if (!s.flat) seg = facets(Math.max(...rows.map((r) => r[0])), seg, 8, 0.013);
     const len = [0];
     for (let i = 1; i < rows.length; i++) len.push(len[i - 1] + Math.hypot(rows[i][0] - rows[i - 1][0], rows[i][1] - rows[i - 1][1]));
     const L = len[len.length - 1] || 1;
@@ -291,7 +310,7 @@ export class Sculpt {
 
   /** Ellipsoid, optionally reshaped by `warp`. v runs from the bottom pole to the top pole. */
   ell(x: number, y: number, z: number, rx: number, ry: number, rz: number, s: Skin = {}, o: { seg?: number; rows?: number; warp?: (p: THREE.Vector3, u: number, v: number) => void; v0?: number; v1?: number } = {}): this {
-    const seg = o.seg ?? 14;
+    const seg = facets(Math.max(rx, rz), o.seg ?? 14, 6, 0.0105);
     return this.grid(steps(seg), steps(o.rows ?? Math.max(4, Math.round(seg * 0.6)), o.v0 ?? 0, o.v1 ?? 1), (u, v, p) => {
       const a = u * TAU, h = v * Math.PI, k = Math.sin(h);
       p.set(Math.sin(a) * k * rx, -Math.cos(h) * ry, Math.cos(a) * k * rz);
@@ -341,9 +360,13 @@ export class Sculpt {
 
   /** Round (or flattened) section swept along a smooth curve through `path`. */
   tube(path: V3[], r: number | ((t: number) => number), s: Skin = {}, o: TubeOpts = {}): this {
-    const seg = o.seg ?? 8;
+    const rad = typeof r === 'number' ? () => r : r;
+    const thick = Math.max(rad(0), rad(0.5));
+    const seg = facets(thick, o.seg ?? 8, 5, 0.0065);
     const pts = path.map((p) => new THREE.Vector3(...p));
-    const n = o.n ?? (path.length === 2 ? 1 : (path.length - (o.closed ? 0 : 1)) * 5);
+    let long = o.closed ? pts[0].distanceTo(pts[pts.length - 1]) : 0;
+    for (let i = 1; i < pts.length; i++) long += pts[i].distanceTo(pts[i - 1]);
+    const n = Math.min(o.n ?? (path.length === 2 ? 1 : (path.length - (o.closed ? 0 : 1)) * 5), Math.max(o.closed ? 10 : path.length - 1, Math.ceil(long / Math.max(0.011, thick * 0.9))));
     const c = path.length > 2 ? new THREE.CatmullRomCurve3(pts, !!o.closed, 'centripetal') : null;
     const C = steps(n).map((t) => (c ? c.getPoint(t) : pts[0].clone().lerp(pts[1], t)));
     const T = C.map((_, i) => {
@@ -359,7 +382,6 @@ export class Sculpt {
       const twist = Math.atan2(N[n].clone().cross(N[0]).dot(T[0]), N[n].dot(N[0]));
       N.forEach((v, i) => v.applyAxisAngle(T[i], (twist * i) / n));
     }
-    const rad = typeof r === 'number' ? () => r : r;
     const rows: { i: number; k: number; back: number }[] = C.map((_, i) => ({ i, k: 1, back: 0 }));
     if (!o.closed && o.caps !== false) {
       rows.unshift({ i: 0, k: 0, back: -0.62 }, { i: 0, k: 0.72, back: -0.44 });
@@ -415,7 +437,7 @@ export class Sculpt {
   /** Small dome looking along `dir`: berries, pearls, studs, dew. */
   bead(c: V3, dir: V3, r: number, s: Skin = {}, o: { seg?: number; reach?: number; rows?: number } = {}): this {
     this.aim(c, dir, Math.abs(dir[1]) > 0.95 * Math.hypot(...dir) ? [0, 0, 1] : [0, 1, 0]);
-    this.grid(steps(o.seg ?? 7), steps(o.rows ?? 3, 0, o.reach ?? 1.75), (u, v, p) => p.set(Math.sin(v) * Math.sin(u * TAU) * r, Math.sin(v) * Math.cos(u * TAU) * r, Math.cos(v) * r), s, 'keep');
+    this.grid(steps(facets(r, o.seg ?? 7, 6, 0.007)), steps(o.rows ?? 3, 0, o.reach ?? 1.75), (u, v, p) => p.set(Math.sin(v) * Math.sin(u * TAU) * r, Math.sin(v) * Math.cos(u * TAU) * r, Math.cos(v) * r), s, 'keep');
     return this.pop();
   }
 
@@ -527,23 +549,30 @@ export class Sculpt {
     }
     const wind = given ? agree < 0 : side === 'keep' ? this.m.determinant() < 0 : side === 'both' ? false : outward < 0 !== (side === 'in');
     const rect = label ? labelRect(label) : null;
-    this.runs.push([this.idx.length, side === 'both' ? 0.5 : 1]);
+    let far = 0;
+    for (let i = 0; i < n * 3; i += 3) far = Math.max(far, (W[i] - cx) ** 2 + (W[i + 1] - cy) ** 2 + (W[i + 2] - cz) ** 2);
+    this.runs.push({ at: this.idx.length, weight: side === 'both' ? 0.5 : 1, size: 2 * Math.sqrt(far) });
     const eu = s.rep ? s.rep[0] : raw.ext[0], ev = s.rep ? s.rep[1] : raw.ext[1];
     const base = rgb(s.color ?? 0xffffff), tint = rgb(s.tint ?? 0x000000);
     const P = this.vtx;
     for (let pass = 0; pass < (side === 'both' ? 2 : 1); pass++) {
       const flip = wind !== (pass === 1);
       const sg = !given && flip ? -1 : 1;
-      const first = this.pos.length / 3;
-      for (let i = 0; i < n; i++) {
+      const first = this.pos.n / 3;
+      let i3 = this.pos.add(n * 3), i2 = this.lab.add(n * 2), i4 = this.col.add(n * 4);
+      this.nor.add(n * 3);
+      for (const g of [this.tin, this.sur, this.det, this.aux]) g.add(n * 4);
+      const pos = this.pos.a, nor = this.nor.a, lab = this.lab.a, col = this.col.a, tin = this.tin.a, sur = this.sur.a, det = this.det.a, aux = this.aux.a;
+      const cell = clamp((s.cell ?? 0.03) / 0.2), ink = s.ink ?? 0;
+      for (let i = 0; i < n; i++, i3 += 3, i2 += 2, i4 += 4) {
         const k = i * 3, u = uv[i * 2], v = uv[i * 2 + 1];
         P.x = W[k]; P.y = W[k + 1]; P.z = W[k + 2];
         P.nx = N[k] * sg; P.ny = N[k + 1] * sg; P.nz = N[k + 2] * sg;
         P.lx = p[k]; P.ly = p[k + 1]; P.lz = p[k + 2];
         P.u = u; P.v = v;
-        [P.r, P.g, P.b] = base;
+        P.r = base[0]; P.g = base[1]; P.b = base[2];
         P.a = s.alpha ?? 1;
-        [P.tr, P.tg, P.tb] = tint;
+        P.tr = tint[0]; P.tg = tint[1]; P.tb = tint[2];
         P.rough = s.rough ?? 0.6; P.metal = s.metal ?? 0; P.glow = s.glow ?? 0; P.sheen = s.sheen ?? 0;
         P.dx = s.turn ? v * ev : u * eu;
         P.dy = s.turn ? u * eu : v * ev;
@@ -552,15 +581,17 @@ export class Sculpt {
         P.sway = typeof s.sway === 'number' ? s.sway : 0;
         if (typeof s.sway === 'function') P.sway = s.sway(P);
         s.paint?.(P);
-        this.pos.push(P.x, P.y, P.z);
-        this.nor.push(P.nx, P.ny, P.nz);
-        if (rect) this.lab.push(lerp(rect.u0, rect.u1, u), lerp(rect.v0, rect.v1, v));
-        else this.lab.push(0, 0);
-        this.col.push(P.r, P.g, P.b, P.a);
-        this.tin.push(P.tr, P.tg, P.tb, clamp((s.cell ?? 0.03) / 0.2));
-        this.sur.push(P.rough, P.metal, P.glow, P.sheen);
-        this.det.push(P.dx, P.dy, P.det, P.amt);
-        this.aux.push(P.sway, P.phase, P.pulse, s.ink ?? 0);
+        pos[i3] = P.x; pos[i3 + 1] = P.y; pos[i3 + 2] = P.z;
+        nor[i3] = P.nx; nor[i3 + 1] = P.ny; nor[i3 + 2] = P.nz;
+        if (rect) {
+          lab[i2] = lerp(rect.u0, rect.u1, u);
+          lab[i2 + 1] = lerp(rect.v0, rect.v1, v);
+        }
+        col[i4] = P.r; col[i4 + 1] = P.g; col[i4 + 2] = P.b; col[i4 + 3] = P.a;
+        tin[i4] = P.tr; tin[i4 + 1] = P.tg; tin[i4 + 2] = P.tb; tin[i4 + 3] = cell;
+        sur[i4] = P.rough; sur[i4 + 1] = P.metal; sur[i4 + 2] = P.glow; sur[i4 + 3] = P.sheen;
+        det[i4] = P.dx; det[i4 + 1] = P.dy; det[i4 + 2] = P.det; det[i4 + 3] = P.amt;
+        aux[i4] = P.sway; aux[i4 + 1] = P.phase; aux[i4 + 2] = P.pulse; aux[i4 + 3] = ink;
       }
       for (let t = 0; t < idx.length; t += 3) {
         if (flip) this.idx.push(first + idx[t], first + idx[t + 2], first + idx[t + 1]);
@@ -575,11 +606,12 @@ export class Sculpt {
    * density, which is then sampled one radius away from each vertex: crevices and overlaps go dark, open skin stays clean.
    */
   private occlude(strength: number, R: number) {
-    const { pos, nor, idx, col, tin } = this;
+    const { idx } = this, pos = this.pos.a, nor = this.nor.a, col = this.col.a, tin = this.tin.a, count = this.pos.n / 3;
     const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
-    for (let i = 0; i < pos.length; i++) {
-      lo[i % 3] = Math.min(lo[i % 3], pos[i]);
-      hi[i % 3] = Math.max(hi[i % 3], pos[i]);
+    for (let i = 0; i < count; i++) for (let c = 0; c < 3; c++) {
+      const v = pos[i * 3 + c];
+      if (v < lo[c]) lo[c] = v;
+      if (v > hi[c]) hi[c] = v;
     }
     const g = R / 2;
     const dim = lo.map((v, i) => Math.ceil((hi[i] - v) / g) + 7);
@@ -589,12 +621,12 @@ export class Sculpt {
       A[Math.round((x - lo[0]) / g) + 3 + nx * (Math.round((y - lo[1]) / g) + 3 + ny * (Math.round((z - lo[2]) / g) + 3))] += w;
     };
     for (let r = 0; r < this.runs.length; r++) {
-      const w = this.runs[r][1];
-      for (let t = this.runs[r][0]; t < (this.runs[r + 1]?.[0] ?? idx.length); t += 3) {
+      const w = this.runs[r].weight;
+      for (let t = this.runs[r].at; t < (this.runs[r + 1]?.at ?? idx.length); t += 3) {
         const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
         const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2];
         const vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2];
-        const area = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2;
+        const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, area = Math.sqrt(nx * nx + ny * ny + nz * nz) / 2;
         const k = clamp(Math.ceil(area / (g * g * 0.4)), 1, 400);
         for (let i = 0; i < k; i++) {
           let s = (i + 0.5) / k, l = (i * 0.618034 + 0.31) % 1;
@@ -620,7 +652,7 @@ export class Sculpt {
       const l = (p: number) => lerp(lerp(A[p], A[p + 1], a), lerp(A[p + nx], A[p + nx + 1], a), b);
       return lerp(l(o), l(o + nx * ny), c);
     };
-    for (let i = 0; i < pos.length / 3; i++) {
+    for (let i = 0; i < count; i++) {
       const k = i * 3;
       const d = sample(pos[k] + nor[k] * R, pos[k + 1] + nor[k + 1] * R, pos[k + 2] + nor[k + 2] * R);
       // An isolated plane reads about 0.07 at this distance.
@@ -632,26 +664,43 @@ export class Sculpt {
     }
   }
 
-  get empty(): boolean {
-    return this.idx.length === 0;
-  }
-
-  /** `ao` 0..1 bakes occlusion with a reach of `reach` metres. */
-  build(o: { ao?: number; reach?: number } = {}): THREE.BufferGeometry {
+  /**
+   * `ao` 0..1 bakes occlusion with a reach of `reach` metres. Parts smaller than `shadow` metres go to the end of the
+   * index buffer and are left out of the shadow pass (see `userData.shadowCount`).
+   */
+  build(o: { ao?: number; reach?: number; shadow?: number } = {}): THREE.BufferGeometry {
     if ((o.ao ?? 1) > 0) this.occlude(o.ao ?? 1, o.reach ?? 0.05);
     const g = new THREE.BufferGeometry();
-    const n = this.pos.length / 3;
-    const bytes = (a: number[], f = (v: number) => v) => Uint8Array.from(a, (v) => Math.round(clamp(f(v)) * 255));
-    g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(this.pos), 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(this.nor), 3));
-    g.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(this.lab), 2));
-    g.setAttribute('color', new THREE.BufferAttribute(Uint16Array.from(this.col, (v) => Math.round(clamp(v) * 65535)), 4, true));
+    const n = this.pos.n / 3;
+    const pack = (src: Grow, out: Uint8Array | Uint16Array, max: number, root = false) => {
+      const a = src.a;
+      for (let i = 0; i < out.length; i++) {
+        const v = a[i] <= 0 ? 0 : a[i] >= 1 ? 1 : a[i];
+        out[i] = (root ? Math.sqrt(v) : v) * max + 0.5;
+      }
+      return new THREE.BufferAttribute(out, 4, true);
+    };
+    g.setAttribute('position', new THREE.BufferAttribute(this.pos.a.slice(0, n * 3), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(this.nor.a.slice(0, n * 3), 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(this.lab.a.slice(0, n * 2), 2));
+    g.setAttribute('color', pack(this.col, new Uint16Array(n * 4), 65535));
     // Square-root encoding keeps dark pattern colours precise in 8 bits.
-    g.setAttribute('aTint', new THREE.BufferAttribute(bytes(this.tin, Math.sqrt), 4, true));
-    g.setAttribute('aSurf', new THREE.BufferAttribute(bytes(this.sur), 4, true));
-    g.setAttribute('aDet', new THREE.BufferAttribute(Float32Array.from(this.det), 4));
-    g.setAttribute('aAux', new THREE.BufferAttribute(bytes(this.aux), 4, true));
-    g.setIndex(new THREE.BufferAttribute(n < 65536 ? Uint16Array.from(this.idx) : Uint32Array.from(this.idx), 1));
+    g.setAttribute('aTint', pack(this.tin, new Uint8Array(n * 4), 255, true));
+    g.setAttribute('aSurf', pack(this.sur, new Uint8Array(n * 4), 255));
+    g.setAttribute('aDet', new THREE.BufferAttribute(this.det.a.slice(0, n * 4), 4));
+    g.setAttribute('aAux', pack(this.aux, new Uint8Array(n * 4), 255));
+
+    const index = n < 65536 ? new Uint16Array(this.idx.length) : new Uint32Array(this.idx.length);
+    const least = o.shadow ?? 0.09;
+    let at = 0;
+    for (const big of [true, false]) {
+      this.runs.forEach((r, i) => {
+        if (r.size >= least !== big) return;
+        for (let t = r.at, end = this.runs[i + 1]?.at ?? this.idx.length; t < end; t++) index[at++] = this.idx[t];
+      });
+      if (big) g.userData.shadowCount = at;
+    }
+    g.setIndex(new THREE.BufferAttribute(index, 1));
     g.computeBoundingBox();
     g.computeBoundingSphere();
     return g;

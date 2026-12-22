@@ -61,7 +61,7 @@ function asphaltRoad(layout: Layout, g: Ground, plants: ChunkSet, e: RoadEdge, d
   }
 
   const runway = e.width > 20;
-  const st = stations(e.pts, 0, e.length, 4);
+  const st = stations(e.pts, 0, e.length, 5);
   const mid = st[st.length >> 1];
   for (const sd of [-1, 1]) {
     if (riverside(e, sd) || (e.city && flanked(layout, e, mid, sd))) continue;
@@ -83,7 +83,7 @@ function asphaltRoad(layout: Layout, g: Ground, plants: ChunkSet, e: RoadEdge, d
     const lx = trench ? e.width / 2 : rng.range(0.7, 1.9), ls = trench ? 0.45 : rng.range(0.8, 2.6);
     blotch(g, 'asphalt', e, s, trench ? 0 : o, ls, lx, 0.005, rng, trench ? 0xe9e4dc : 0x9a9aa0, trench ? 0.04 : 0.12);
   }
-  for (let i = 0; i < 2; i++) stain(g, e, rng.range(10, e.length - 10), rng.sign() * lane + rng.range(-0.5, 0.5), rng.range(0.4, 0.95), 0x15120f, 0.62, rng);
+  for (let i = rng.int(0, 1); i < 2; i++) stain(g, e, rng.range(10, e.length - 10), rng.sign() * lane + rng.range(-0.5, 0.5), rng.range(0.4, 0.95), 0x15120f, 0.62, rng);
   // Sand washes out of the gutters at every corner.
   if (e.city) for (const s0 of [6.5, e.length - 6.5]) stain(g, e, s0 + rng.range(-1, 1), rng.sign() * (e.width / 2 - 0.5), rng.range(1.1, 1.9), 0xa58560, 0.75, rng);
 }
@@ -102,7 +102,7 @@ function blotch(g: Ground, key: 'asphalt' | 'dirt' | 'grass', e: RoadEdge, s: nu
 /** Soft translucent spot. */
 export function stain(g: Ground, e: RoadEdge, s: number, o: number, r: number, color: number, alpha: number, rng: Rng, stretch = 1.6) {
   const q = { s, ...alongPoly(e.pts, clamp(s, 0, e.length)) };
-  const N = 7;
+  const N = 6;
   const ring = Array.from({ length: N }, (_, i): P2 => {
     const a = (i / N) * Math.PI * 2;
     const k = r * rng.range(0.75, 1.2);
@@ -127,7 +127,7 @@ function shoulder(layout: Layout, g: Ground, plants: ChunkSet, e: RoadEdge, st: 
     g.drape('dirt', [mid[i], mid[i + 1], outer[i + 1], outer[i]], [0.035, 0.035, -0.14, -0.14], { color: 0xd8c3a6 });
     if (dense || hash(e.id, i) < 0.5) for (let k = 0; k < 2; k++) {
       const r = hash(e.id + 0.31, i + k * 0.37, sd);
-      const p = side({ ...q, x: q.x + q.dx * r * 4, z: q.z + q.dz * r * 4 }, sd * (w + 0.5 + width * hash(i, e.id, k + sd)));
+      const p = side({ ...q, x: q.x + q.dx * r * 5, z: q.z + q.dz * r * 5 }, sd * (w + 0.5 + width * hash(i, e.id, k + sd)));
       tuft(plants, p[0], groundY(p[0], p[1]) + 0.01, p[1], 0.16 + 0.3 * hash(p[0], p[1]), hash(p[1], p[0]));
     }
   }
@@ -136,7 +136,7 @@ function shoulder(layout: Layout, g: Ground, plants: ChunkSet, e: RoadEdge, st: 
 function dirtRoad(layout: Layout, g: Ground, plants: ChunkSet, e: RoadEdge, dense: boolean) {
   const A = layout.nodes[e.a], B = layout.nodes[e.b];
   // Where clay meets asphalt the ribbon starts at the asphalt's edge instead of running under it.
-  const cut = (n: RoadNode) => Math.max(0, ...n.edges.map((id) => layout.edges[id]).filter((o) => o.surface === 'asphalt').map((o) => (sameLine(layout, e, o, n) ? 0.2 : o.width / 2 - 0.15)));
+  const cut = (n: RoadNode) => Math.max(0, ...n.edges.map((id) => layout.edges[id]).filter((o) => o.surface === 'asphalt').map((o) => (sameLine(e, o, n) ? 0.2 : o.width / 2 - 0.15)));
   const s0 = cut(A), s1 = e.length - cut(B);
   const st = stations(e.pts, s0, s1, 4);
   const w = e.width / 2;
@@ -156,7 +156,7 @@ function dirtRoad(layout: Layout, g: Ground, plants: ChunkSet, e: RoadEdge, dens
     }
   }
 
-  wear(layout, g, e, 0xa5623a, 1, e.city ? 17 : 6);
+  wear(layout, g, e, 0xa5623a, 1, e.city ? 17 : 8);
   const rng = new Rng(e.id * 31 + 7);
   for (let i = 0; i < e.length / 22; i++) stain(g, e, rng.range(s0 + 5, s1 - 5), rng.sign() * w * rng.range(0.3, 0.55), rng.range(0.4, 0.95), 0x33190c, 0.9, rng, 2);
 
@@ -171,7 +171,7 @@ function dirtRoad(layout: Layout, g: Ground, plants: ChunkSet, e: RoadEdge, dens
         const at = (u: number, v: number): P2 => [q.x + q.dx * u - q.dz * sd * v, q.z + q.dz * u + q.dx * sd * v];
         g.drape('grass', [at(0, w + 0.1), at(len, w + 0.1), at(len * 0.8, w - reach * 0.8), at(len * 0.45, w - reach), at(len * 0.15, w - reach * 0.6)], DIRT_Y + 0.008, { color: 0xc9cf9a });
       }
-      const n = dense ? (e.city ? 4 : 2) : 1;
+      const n = dense && e.city ? 3 : 1;
       for (let k = 0; k < n; k++) {
         const r = hash(i * 1.7, k + e.id, sd);
         const v = e.city ? w - 0.05 - 0.55 * hash(k, i, e.id) ** 2 : w + 0.1 + 1.3 * hash(k, i, e.id);

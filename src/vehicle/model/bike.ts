@@ -70,7 +70,7 @@ function tank(k: Kit, l: Loadout) {
     const a = p(i - 1), b = p(i), c = p(i + 1), d = p(i + 2);
     return 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u * u * u);
   };
-  const N = 26, C = 13;
+  const N = 22, C = 12;
   const z0 = sec[0].z, z1 = sec[sec.length - 1].z;
   k.on(B.body).into('paint').use(S.coat);
   for (const s of SIDES) {
@@ -154,13 +154,13 @@ function reserves(k: Kit, l: Loadout) {
 function saddle(k: Kit, l: Loadout) {
   const T = TEAM_PAINT[l.team];
   k.on(B.body).use(S.leather, l.engine === 0 ? 0x2b2320 : undefined, { wear: l.engine === 0 ? 0.22 : 0 });
-  const N = 34, seg = 20, rings: Vector3[][] = [];
+  const N = 28, seg = 16, rings: Vector3[][] = [];
   const top: P2[] = [];
   for (let i = 0; i <= N; i++) {
     const t = i / N, z = 0.395 - t * 0.418;
     const end = Math.min(1, Math.min(t, 1 - t) * 9), e = Math.sqrt(1 - (1 - end) ** 2) * 0.97 + 0.03;
     const w = (0.074 + 0.068 * Math.min(1, t * 1.9) ** 0.8) * (0.8 + 0.2 * e);
-    const rib = t > 0.16 && t < 0.9 ? Math.abs(Math.sin((t - 0.16) * Math.PI * 9.45)) ** 0.6 * 0.005 : 0;
+    const rib = t > 0.16 && t < 0.9 ? Math.abs(Math.sin((t - 0.16) * Math.PI * 7.45)) ** 0.6 * 0.005 : 0;
     const y1 = 0.778 + 0.012 * Math.cos(t * 5.2) + 0.03 * Math.max(0, t - 0.72) * 3 + rib - (1 - e) * 0.035, y0 = 0.715 + (1 - e) * 0.015;
     top.push([z, w]);
     const cy = (y0 + y1) / 2, hy = (y1 - y0) / 2;
@@ -172,10 +172,10 @@ function saddle(k: Kit, l: Loadout) {
   k.loft(rings, { cap0: true, cap1: true });
   // Piping in team colour and a chrome trim rail with studs.
   k.use(S.coat, T.hex);
-  for (const s of SIDES) k.tube(top.filter((_, i) => i % 4 === 1).map(([z, w]) => [s * w * 0.985, 0.752, z] as V3), 0.0034, { sides: 5, seg: 18 });
+  for (const s of SIDES) k.tube(top.filter((_, i) => i % 4 === 1).map(([z, w]) => [s * w * 0.985, 0.752, z] as V3), 0.0034, { sides: 4, seg: 12 });
   k.use(S.chrome, undefined, { wear: l.engine === 0 ? 0.45 : 0 });
   for (const s of SIDES) {
-    k.tube(top.filter((_, i) => i % 4 === 1).map(([z, w]) => [s * w * 0.965, 0.722, z] as V3), 0.0048, { sides: 6, seg: 18 });
+    k.tube(top.filter((_, i) => i % 4 === 1).map(([z, w]) => [s * w * 0.965, 0.722, z] as V3), 0.0048, { sides: 5, seg: 12 });
     for (let i = 5; i < N - 3; i += 5) k.lathe([s * top[i][1] * 0.985, 0.737, top[i][0]], [s, 0, 0], [[0.005, 0], [0.004, 0.0025], [0, 0.003]], { seg: 7, crease: 1.2 });
   }
 }

@@ -303,7 +303,7 @@ void main() {
     a *= vLight.w;
     // Hue lives near 1; energy beyond that goes to bloom and to a paler heart.
     color = color * (1.5 + 0.9 * core) + vec3(1.0, 0.95, 0.85) * core * 0.9;
-    color *= max(a, 1.0);
+    color *= max(a, 1.0) * FX_POWER;
   }
   if (a < 0.004) discard;
   gl_FragColor = fxOut(color, a, 1.0, vDist * 0.35);

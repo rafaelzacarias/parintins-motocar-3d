@@ -6,7 +6,7 @@ import { mat, type MatName } from '../../gfx/materials';
 import type { Layout } from '../layout';
 import { buildStreetArt } from './art';
 import { buildBunting } from './bunting';
-import { buildClutter } from './clutter';
+import { buildClutter, reserveStacks } from './clutter';
 import { buildFurniture } from './furniture';
 import { Ground } from './ground';
 import type { Kit } from './kit';
@@ -14,7 +14,7 @@ import { LightField } from './lights';
 import { buildMarkings } from './markings';
 import { ChunkSet } from './meshbuf';
 import { buildOrla } from './orla';
-import { buildPoles, lightAvenue, reserveTrees } from './poles';
+import { buildPoles, lightAvenue, reserveSpots } from './poles';
 import { type Ramp, buildRamps } from './ramps';
 import { buildRoads } from './roads';
 import { buildMedian, buildSidewalks } from './sidewalks';
@@ -43,7 +43,7 @@ export function createStreets(layout: Layout, quality: Quality): WorldModule & {
   const k: Kit = {
     layout, colliders, dense,
     tall: new Batcher(144),
-    small: new Batcher(96),
+    small: new Batcher(108),
     fine: new ChunkSet(120),
     signs: new Signs([...new Set(layout.edges.filter((e) => e.city).map((e) => e.name))]),
     lights: new LightField(),
@@ -57,10 +57,11 @@ export function createStreets(layout: Layout, quality: Quality): WorldModule & {
   buildMedian(layout, ground, k.fine, colliders, dense);
   const bumps = buildMarkings(layout, ground, colliders);
   buildStreetArt(layout, ground);
-  reserveTrees(k);
+  reserveSpots(k);
   buildPoles(k);
   lightAvenue(k);
   const ramps = buildRamps(k);
+  reserveStacks(k);
   buildOrla(k, ground);
   buildBunting(k);
   buildFurniture(k, bumps);
@@ -76,8 +77,9 @@ export function createStreets(layout: Layout, quality: Quality): WorldModule & {
     }
   };
   layer(ground.build(), Infinity);
-  layer(k.tall.build().children, 330);
-  layer(k.small.build().children, 130);
+  const casts = (m: MatName) => m !== 'matte' && m !== 'lampGlow';
+  layer(k.tall.build({ cast: casts }).children, 330);
+  layer(k.small.build({ cast: casts }).children, 125);
   layer(k.signs.build(), 150);
   const fine = k.fine.build((key) => mat(key as MatName));
   for (const m of fine) m.castShadow = m.name === 'flag';

@@ -8,9 +8,7 @@ const CAPACITY = 12;
 const REACH = 4.5, CROWN = 5.3, CORNER = 1.55, TUBE = 0.46;
 const SIDES = 14;
 const BAYS = 19;
-const RINGS_PER_BAY = 6;
-/** Gate radius the model is built for. */
-const NOMINAL = 4;
+const RINGS_PER_BAY = 5;
 
 export class Gates {
   readonly mesh: THREE.InstancedMesh;
@@ -51,7 +49,8 @@ export class Gates {
   /** `scale` 0..1+ inflates it from flat. */
   add(x: number, y: number, z: number, heading: number, scale: number, radius: number, color: THREE.Color): void {
     if (this.count >= CAPACITY || scale < 0.01) return;
-    const size = Math.min(1.7, Math.max(0.9, radius / NOMINAL));
+    // Built for a radius of 4; larger zones widen it only a little so the legs stay on the sidewalk.
+    const size = Math.min(1.25, Math.max(1, 0.6 + radius * 0.1));
     this.pose.position.set(x, y, z);
     this.pose.rotation.y = heading;
     this.pose.scale.set(size * (0.55 + 0.45 * scale), size * scale, size * (0.3 + 0.7 * scale));
@@ -196,7 +195,8 @@ function archGeometry(icons: IconAtlas): THREE.BufferGeometry {
       const f = k / 6;
       return [x + side * f * 1.05, tip - 0.05 - edge * 0.62 + (k === 6 ? 0 : 0.05 * Math.sin(f * 5)), 0.13 * f * Math.sin(f * 7)];
     };
-    const hex = side < 0 ? 0xd7141a : 0x0f4fc4;
+    // Travelling along +z, +x is on the left: same order as the banner.
+    const hex = side > 0 ? 0xd7141a : 0x0f4fc4;
     for (let k = 0; k < 6; k++) {
       // The fly end is notched.
       const half = k === 5 ? [[0, 0.5], [0.5, 1]] : [[0, 1]];

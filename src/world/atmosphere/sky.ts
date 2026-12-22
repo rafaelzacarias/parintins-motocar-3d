@@ -12,7 +12,7 @@ export const skyGlsl = /* glsl */ `
 ${fogGlsl}
 ${cloudMapGlsl}
 uniform vec3 uLow, uLowSun, uMid, uZenith, uCloudSun, uCloudShade, uCirrus;
-uniform float uDrift, uStorm, uTime;
+uniform float uDrift, uStorm, uClean, uTime;
 uniform vec4 uBolt;
 uniform sampler2D uNoise, uCloudA, uCloudB;
 
@@ -23,8 +23,7 @@ vec3 skyGradient( vec3 d ) {
 	c = mix( c, mix( uLow, uLowSun, side ), 1.0 - exp( - h * 13.0 ) );
 	// With the sun up, red leaves the sky first and blue arrives last: gold turns to pale jade before it turns to blue.
 	// At sunset all channels move together, and the crossing is pink.
-	float clean = smoothstep( 0.05, 0.2, fogSun[ 0 ].y );
-	c = mix( c, uMid, smoothstep( vec3( 0.04 ), mix( vec3( 0.46 ), vec3( 0.32, 0.47, 0.54 ), clean ), vec3( h ) ) );
+	c = mix( c, uMid, smoothstep( vec3( 0.04 ), mix( vec3( 0.46 ), vec3( 0.36, 0.47, 0.52 ), uClean ), vec3( h ) ) );
 	return mix( c, uZenith, smoothstep( 0.22, 0.95, h ) );
 }
 

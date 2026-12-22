@@ -2,27 +2,16 @@
 import * as THREE from 'three';
 import type { Quality } from '../../core/contracts';
 import { G } from '../../gfx/globals';
-import { type Rgb, rgb } from './meshbuf';
+import { MeshBuf, type Rgb, rgb } from './meshbuf';
 
 const enum Kind { Pool, Cone, Halo }
 
+/** Vertex layout: normal = (kind, seed, size), colour alpha = gain / 2. */
 export class LightField {
-  private pos: number[] = [];
-  private uv: number[] = [];
-  private col: number[] = [];
-  private data: number[] = [];
-  private idx: number[] = [];
+  private buf = new MeshBuf();
 
   private v(x: number, y: number, z: number, u: number, w: number, c: Rgb, kind: Kind, seed: number, size: number, gain: number): number {
-    this.pos.push(x, y, z);
-    this.uv.push(u, w);
-    this.col.push(c[0], c[1], c[2]);
-    this.data.push(kind, seed, size, gain);
-    return this.pos.length / 3 - 1;
-  }
-
-  private quad(a: number, b: number, c: number, d: number) {
-    this.idx.push(a, b, c, a, c, d);
+    return this.buf.v(x, y, z, kind, seed, size, u, w, c, gain / 2);
   }
 
   /**
@@ -32,16 +21,16 @@ export class LightField {
   pool(x: number, z: number, heading: number, rows: { z: number; y: (x: number, z: number) => number; cut?: boolean }[], cz: number, rx: number, rz: number, color: number, seed: number, gain = 1) {
     const c = rgb(color);
     const fx = Math.sin(heading), fz = Math.cos(heading);
-    const N = 4;
+    const N = 3;
     let prev = -1;
     for (const r of rows) {
-      const first = this.pos.length / 3;
+      const first = this.buf.nv;
       for (let i = 0; i <= N; i++) {
         const u = (i / N) * 2 - 1;
         const wx = x + fz * u * rx + fx * r.z, wz = z - fx * u * rx + fz * r.z;
         this.v(wx, r.y(wx, wz), wz, u, (r.z - cz) / rz, c, Kind.Pool, seed, 0, gain);
       }
-      if (prev >= 0 && !r.cut) for (let i = 0; i < N; i++) this.quad(prev + i, first + i, first + i + 1, prev + i + 1);
+      if (prev >= 0 && !r.cut) for (let i = 0; i < N; i++) this.buf.q(prev + i, first + i, first + i + 1, prev + i + 1);
       prev = first;
     }
   }
@@ -49,13 +38,13 @@ export class LightField {
   cone(x: number, y: number, z: number, h: number, r0: number, r1: number, color: number, seed: number, gain = 1) {
     const c = rgb(color);
     const N = 8;
-    const first = this.pos.length / 3;
+    const first = this.buf.nv;
     for (let i = 0; i <= N; i++) {
       const a = (i / N) * Math.PI * 2;
       this.v(x + Math.cos(a) * r0, y, z + Math.sin(a) * r0, a, 0, c, Kind.Cone, seed, 0, gain);
       this.v(x + Math.cos(a) * r1, y - h, z + Math.sin(a) * r1, a, 1, c, Kind.Cone, seed, 0, gain);
     }
-    for (let i = 0; i < N; i++) this.quad(first + i * 2, first + i * 2 + 1, first + i * 2 + 3, first + i * 2 + 2);
+    for (let i = 0; i < N; i++) this.buf.q(first + i * 2, first + i * 2 + 1, first + i * 2 + 3, first + i * 2 + 2);
   }
 
   halo(x: number, y: number, z: number, size: number, color: number, seed: number, gain = 1) {
@@ -64,18 +53,11 @@ export class LightField {
     this.v(x, y, z, 1, -1, c, Kind.Halo, seed, size, gain);
     this.v(x, y, z, 1, 1, c, Kind.Halo, seed, size, gain);
     this.v(x, y, z, -1, 1, c, Kind.Halo, seed, size, gain);
-    this.quad(a, a + 1, a + 2, a + 3);
+    this.buf.q(a, a + 1, a + 2, a + 3);
   }
 
   build(quality: Quality): THREE.Mesh {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute('aUv', new THREE.Float32BufferAttribute(this.uv, 2));
-    g.setAttribute('aCol', new THREE.Float32BufferAttribute(this.col, 3));
-    g.setAttribute('aData', new THREE.Float32BufferAttribute(this.data, 4));
-    g.setIndex(this.idx);
-    g.computeBoundingSphere();
-    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    const m = new THREE.Mesh(this.buf.geometry(), new THREE.ShaderMaterial({
       name: 'streetLights',
       uniforms: { uTime: G.uTime, uNight: G.uNight, uRain: G.uRain, uCone: { value: quality === 'low' ? 0 : 1 } },
       transparent: true,
@@ -83,31 +65,29 @@ export class LightField {
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
       vertexShader: /* glsl */ `
-attribute vec2 aUv;
-attribute vec3 aCol;
-attribute vec4 aData;
+attribute vec4 color;
 uniform float uTime, uNight, uCone;
 varying vec2 vUv;
 varying vec3 vCol;
 varying vec2 vKind;
 varying float vDist;
 void main() {
-  float kind = aData.x, seed = aData.y;
-  vUv = aUv;
+  float kind = normal.x, seed = normal.y;
+  vUv = uv;
   // Lamps come on one after the other at dusk; a few tubes are dying.
   float on = smoothstep(0.12 + 0.4 * seed, 0.2 + 0.4 * seed, uNight);
   if (seed > 0.975) on *= 0.35 + 0.65 * step(0.3, fract(sin(floor(uTime * 11.0) * 12.9898 + seed * 78.0) * 43758.5));
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   float facing = 1.0;
   if (kind > 1.5) {
-    mv.xy += aUv * aData.z * (0.85 + 0.15 * uNight);
+    mv.xy += uv * normal.z * (0.85 + 0.15 * uNight);
     mv.z += 0.35;
   } else if (kind > 0.5) {
-    vec3 n = normalize(mat3(modelViewMatrix) * vec3(cos(aUv.x), 0.0, sin(aUv.x)));
+    vec3 n = normalize(mat3(modelViewMatrix) * vec3(cos(uv.x), 0.0, sin(uv.x)));
     facing = abs(dot(n, normalize(mv.xyz)));
     on *= uCone;
   }
-  vCol = aCol * aData.w * on;
+  vCol = color.rgb * color.a * 2.0 * on;
   vKind = vec2(kind, facing);
   vDist = -mv.z;
   gl_Position = projectionMatrix * mv;
@@ -139,7 +119,7 @@ void main() {
     m.frustumCulled = false;
     m.matrixAutoUpdate = false;
     m.renderOrder = 5;
-    this.pos = this.uv = this.col = this.data = this.idx = [];
+    this.buf = new MeshBuf();
     return m;
   }
 }

@@ -1,6 +1,5 @@
 /** Festival street painting: Av. Amazonas is red on the west carriageway and blue on the east one. */
 import type { Team } from '../../core/contracts';
-import { Rng } from '../../core/rng';
 import { type Layout, MEDIAN_GAP, MEDIAN_W, type P2, alongPoly } from '../layout';
 import type { Ground } from './ground';
 import { Painter, heartShape, starShape } from './painter';
@@ -19,7 +18,7 @@ export const RED: Palette = { team: 'garantido', base: 0xc4141c, deep: 0x7c0b12,
 export const BLUE: Palette = { team: 'caprichoso', base: 0x0f4bbd, deep: 0x0a2768, hi: 0xf2f7ff, gold: 0xffc21c, accent: 0x33b1e6, dark: 0x0a0c16 };
 
 /** Paints a module `len` metres long starting at v = 0, within |u| < w. */
-type Motif = (p: Painter, c: Palette, w: number, len: number, rng: Rng) => void;
+type Motif = (p: Painter, c: Palette, w: number, len: number) => void;
 
 const emblemShape = (c: Palette, size: number): P2[] => (c.team === 'garantido' ? heartShape(size) : starShape(size * 0.56));
 
@@ -194,14 +193,14 @@ function borders(p: Painter, c: Palette, w: number, v0: number, v1: number) {
 }
 
 /** Lays a run of motifs of roughly 8 m each from v0 to v1. */
-function carpet(p: Painter, c: Palette, w: number, v0: number, v1: number, first: number, rng: Rng) {
+function carpet(p: Painter, c: Palette, w: number, v0: number, v1: number, first: number) {
   const n = Math.max(1, Math.round((v1 - v0) / 8.6));
   const bandL = 1.05;
   const len = (v1 - v0 - bandL * (n + 1)) / n;
   for (let i = 0; i < n; i++) {
     const v = v0 + i * (len + bandL);
     band(p.moved(0, v), c, w, bandL);
-    RUN[(first + i) % RUN.length](p.moved(0, v + bandL), c, w, len, rng);
+    RUN[(first + i) % RUN.length](p.moved(0, v + bandL), c, w, len);
   }
   band(p.moved(0, v1 - bandL), c, w, bandL);
   borders(p, c, w, v0, v1);
@@ -226,7 +225,6 @@ function medallion(g: Ground, x: number, z: number, r: number) {
 }
 
 export function buildStreetArt(layout: Layout, g: Ground) {
-  const rng = new Rng(layout.seed + 77);
   const avenue = layout.edges.filter((e) => e.median);
   const inner = MEDIAN_W / 2 + 0.18;
   avenue.forEach((e, k) => {
@@ -237,8 +235,8 @@ export function buildStreetArt(layout: Layout, g: Ground) {
     const len = e.length;
     const v0 = MEDIAN_GAP + 1.6, v1 = len - MEDIAN_GAP - 1.6;
     // Southbound traffic keeps west, northbound keeps east; each side reads its own mural upright.
-    carpet(new Painter(g, ax - o, az, 0), RED, w, v0, v1, k * 2, rng);
-    carpet(new Painter(g, ax + o, az + len, Math.PI), BLUE, w, v0, v1, k * 2 + (k === 1 ? 5 : 0), rng);
+    carpet(new Painter(g, ax - o, az, 0), RED, w, v0, v1, k * 2);
+    carpet(new Painter(g, ax + o, az + len, Math.PI), BLUE, w, v0, v1, k * 2 + (k === 1 ? 5 : 0));
     if (k > 0) medallion(g, ax, az, 6.6);
   });
 
@@ -256,7 +254,7 @@ export function buildStreetArt(layout: Layout, g: Ground) {
       const w = e.width / 2 - 0.75;
       const m = new Painter(g, q.x, q.z, heading).moved(0, -4.2);
       band(m.moved(0, -1), c, w, 1);
-      motifs[i % motifs.length](m, c, w, 8.4, rng);
+      motifs[i % motifs.length](m, c, w, 8.4);
       band(m.moved(0, 8.4), c, w, 1);
       borders(m, c, w, -1, 9.4);
     });

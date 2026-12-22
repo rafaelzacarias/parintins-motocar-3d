@@ -1,8 +1,10 @@
 /**
  * FX bench. Set up a scene with window.__fx.<name>(), then draw it with __view().
  *   grid() / row(0..3) / solo(kind, seconds) particles at mid-life · markers() every icon · street() / curve() GPS ribbon · skids() · fireworks() · icons() the atlas
+ *   hdr() redraws the current view through the game's pipeline (HDR target, bloom, AgX); __view() alone is plain ACES.
  */
 import '@fontsource/bungee';
+import { BloomEffect, EffectComposer, EffectPass, RenderPass, ToneMappingEffect, ToneMappingMode } from 'postprocessing';
 import * as THREE from 'three';
 import type { FxKind, FxOpts, MarkerSpec } from '../src/core/contracts';
 import { hash } from '../src/core/rng';
@@ -122,7 +124,9 @@ function proxy(): THREE.Group {
 }
 
 harness((h) => {
+  const t0 = performance.now();
   const fx = createFx(h.ctx.quality);
+  const buildMs = Math.round(performance.now() - t0);
   const w = window as unknown as Record<string, unknown>;
   const advance = (s: number) => (w.__advance as (s: number) => void)(s);
   const car = proxy();
@@ -131,6 +135,7 @@ harness((h) => {
   const patches = new Map<string, THREE.Group>();
   h.scene.add(pad, car, icons);
   icons.visible = car.visible = false;
+  let composer: EffectComposer | null = null;
   let director: ((time: number) => void) | null = null;
   h.onTick((c) => director?.(c.time));
   h.scene.add(fx.group);
@@ -277,12 +282,27 @@ harness((h) => {
     },
     icons: () => {
       reset('none');
-      const a = createIconAtlas(256);
+      const t = performance.now();
+      const a = createIconAtlas(192);
+      const ms = Math.round(performance.now() - t);
       (icons.material as THREE.MeshBasicMaterial).map = a.texture;
       icons.scale.set(a.cols, a.rows, 1);
       icons.position.set(0, 500, 0);
       icons.visible = true;
+      return ms;
     },
+    hdr: () => {
+      const r = h.renderer, { toneMapping, autoClear } = r;
+      if (!composer) {
+        composer = new EffectComposer(r, { frameBufferType: THREE.HalfFloatType });
+        composer.addPass(new RenderPass(h.scene, h.camera));
+        composer.addPass(new EffectPass(h.camera, new BloomEffect({ mipmapBlur: true, luminanceThreshold: 1.05, luminanceSmoothing: 0.25, intensity: 0.9, radius: 0.72 }), new ToneMappingEffect({ mode: ToneMappingMode.AGX })));
+      }
+      r.toneMapping = THREE.NoToneMapping;
+      composer.render(1 / 60);
+      Object.assign(r, { toneMapping, autoClear });
+    },
+    buildMs,
     fx,
   };
   w.__fx = bench;

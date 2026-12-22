@@ -42,7 +42,7 @@ function gridN(i: number, j: number): number {
 
 /** 0 unknown, 1 needs the fine grid, 2 flat enough to be drawn as one 6 m cell. */
 const flatness = new Uint8Array((NX / 2) * (NZ / 2));
-const FLAT = 0.012;
+const FLAT = 0.014;
 
 function isFlat(i2: number, j2: number): boolean {
   const k = j2 * (NX / 2) + i2;
@@ -99,7 +99,7 @@ export function gridCuts(ax: number, az: number, bx: number, bz: number, keep: r
   for (const [t, must] of all) {
     if (t < from + min || (t > 1 - min && t < 1)) continue;
     const yt = y(t);
-    const miss = skipped.some(([s, h]) => Math.abs(y0 + ((yt - y0) * (s - from)) / (t - from) - h) > 0.005);
+    const miss = skipped.some(([s, h]) => Math.abs(y0 + ((yt - y0) * (s - from)) / (t - from) - h) > 0.008);
     if (miss) {
       const [s, h] = skipped[skipped.length - 1];
       out.push(s);

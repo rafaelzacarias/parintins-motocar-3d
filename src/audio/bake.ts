@@ -7,6 +7,15 @@ import { LOOPS } from './loops';
 import { SFX, toadaRiff } from './sfx';
 import { bird, frog, macaw, moo } from './voices';
 
+/** Null for unknown ids and for a recipe that fails: one missing sound must not hold up the queue. */
+export function bakeSafely(id: string): Baked | null {
+  try {
+    return bake(id);
+  } catch {
+    return null;
+  }
+}
+
 /**
  *   sfx:<name>:<variant>   bird:<n>  macaw:<n>  frog:<n>   horn:boi  horn:toada
  *   engine:<tier>:<rpm %>:<load %>     steady engine loops, only used without AudioWorklet

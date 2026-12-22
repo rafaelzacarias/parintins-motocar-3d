@@ -32,7 +32,7 @@ const STAND: [number, number, number, number][] = [
 
 function showroom(h: Harness) {
   const rng = new Rng(12);
-  const fleet = new Fleet(KINDS.map(() => 40), true);
+  const fleet = new Fleet(KINDS.map(() => 40));
   const lights = new NightLights(80);
   h.scene.add(fleet.group, lights.group);
   const items = STAND.map(([type, mask, x, z]) => ({ type, mask, x, z, look: makeLook(type, x * 30, rng) }));
@@ -42,7 +42,7 @@ function showroom(h: Harness) {
     lights.begin();
     for (const it of items) for (const near of [true, false]) {
       m.makeRotationY(near ? 0.35 : -0.5).setPosition(it.x, 0, it.z - (near ? 0 : 24));
-      fleet.batch(it.type, near)!.add(m, it.look, it.mask, c.time * 9, Math.sin(c.time) * 0.25, LAMP.on | (it.x > 0 ? LAMP.brake : LAMP.left), 7);
+      fleet.add(it.type, near, near, m, it.look, it.mask, c.time * 9, Math.sin(c.time) * 0.25, LAMP.on | (it.x > 0 ? LAMP.brake : LAMP.left), 7);
       if (c.night > 0) lights.add(m, MODELS[it.type].lamps, h.camera.position, c.night, 1, it.x > 0);
     }
     fleet.end();
@@ -91,6 +91,27 @@ async function city(h: Harness) {
     if (!v) return 'none';
     const fx = Math.sin(v.heading), fz = Math.cos(v.heading), y = terrainHeight(v.x, v.z);
     return w.__view([v.x - fx * back + fz * side, y + up, v.z - fz * back - fx * side], [v.x, y + 0.8, v.z], o);
+  };
+  /** Knocks over the nearest bike with a pillion and waits for everybody to land on their feet. */
+  w.__crash = (o: object = {}) => {
+    type Internals = { active: (ReturnType<Traffic['list']>[number] & { state: number; y: number; look: { mask: number }; driver: { x: number; z: number } })[]; knock(v: unknown, closing: number, nx: number, nz: number): void };
+    const t = traffic as unknown as Internals;
+    const v = t.active.filter((q) => q.kind === 'motorbike' && !q.state && q.look.mask & P && q.speed > 3).sort((p, q) => Math.hypot(p.x - probe.pos.x, p.z - probe.pos.z) - Math.hypot(q.x - probe.pos.x, q.z - probe.pos.z))[0];
+    const fx = Math.sin(v.heading), fz = Math.cos(v.heading);
+    t.knock(v, 9, fz * 0.8 + fx * 0.6, -fx * 0.8 + fz * 0.6);
+    (w.__advance as (s: number) => void)(2.2);
+    // Over the riders' shoulders, the bike beyond them.
+    const dx = v.driver.x - v.x, dz = v.driver.z - v.z, l = Math.hypot(dx, dz) || 1;
+    probe.pos.set(v.driver.x + (dx / l) * 4.2 + (dz / l) * 1.3, v.y, v.driver.z + (dz / l) * 4.2 - (dx / l) * 1.3);
+    (w.__advance as (s: number) => void)(0.8);
+    return w.__view([probe.pos.x, v.y + 1.8, probe.pos.z], [v.driver.x - (dx / l) * 0.8, v.y + 0.95, v.driver.z - (dz / l) * 0.8], o);
+  };
+  /** Draw calls and triangles added by moving and parked traffic in a view. */
+  w.__cost = (p: number[], l: number[], o?: object) => {
+    traffic.group.visible = parked.group.visible = false;
+    const without = w.__view(p, l, o);
+    traffic.group.visible = parked.group.visible = true;
+    return { without, with: w.__view(p, l, o) };
   };
   w.__stats = () => ({ n: traffic.list().length, mean: traffic.list().reduce((a, v) => a + v.speed, 0) / traffic.list().length });
 }

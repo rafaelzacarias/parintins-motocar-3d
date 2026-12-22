@@ -21,12 +21,12 @@ export function botijao(v: number): Model {
   const seal = [0xffd21f, 0x2f7fe8, 0xe2231a, 0xffffff][v % 4];
   const offset = v * 3.71;
   const paint: Skin = {
-    color, tint: v % 4 === 2 ? 0x6b4a33 : 0x7d7068, rough: 0.34, metal: v % 4 === 2 ? 0.55 : 0.12, det: D.scuff, amt: 0.2,
+    color, tint: v % 4 === 2 ? 0x8a6a50 : 0xa1978c, rough: 0.34, metal: v % 4 === 2 ? 0.55 : 0.12, det: D.scuff, amt: 0.2,
     paint: (p) => {
       p.dx += offset;
       p.dy += offset * 0.7;
       const base = 1 - smoothstep(0.03, 0.12, p.y), belly = 1 - smoothstep(0.004, 0.035, Math.abs(p.y - 0.168));
-      p.amt = 0.24 + 0.3 * base + 0.24 * belly + 0.22 * noise(p.x * 9 + offset, p.y * 9, p.z * 9);
+      p.amt = 0.22 + 0.2 * base + 0.15 * belly + 0.22 * noise(p.x * 9 + offset, p.y * 9, p.z * 9);
       p.mix(0x4a2f1f, 0.34 * base).mul(1 - 0.1 * belly);
     },
   };
@@ -86,7 +86,7 @@ export function galao(): Model {
   };
   const shell: V2[] = [
     [0, 0.012], [0.09, 0.006], ...arc(0.112, 0.002, 0.138, 0.03, 4, 0),
-    ...steps(40, 0.04, 0.355).map((y): V2 => [0.138 - rib(y), y]),
+    ...steps(24, 0.04, 0.355).map((y): V2 => [0.138 - rib(y), y]),
     ...arc(0.138, 0.36, 0.036, 0.448, 9), [0.03, 0.458], [0.03, 0.478],
   ];
   const level = 0.402;
@@ -94,11 +94,11 @@ export function galao(): Model {
   const skin: Skin = { color: 0x5fb4f7, rough: 0.09, alpha: 0.2, sheen: 0.3, tint: 0xd8f0ff };
   const deep: Skin = { color: 0x1d78dc, rough: 0.12, alpha: 0.44, glow: 0.12, paint: (p) => p.mix(0x7fd0ff, smoothstep(0.1, 0.4, p.y) * 0.6) };
   // Painter's order inside one draw call: far shell, water, near shell.
-  c.lathe(shell, 36, skin, { side: 'in' }).lathe(water, 32, deep, { side: 'in' }).lathe(water, 32, deep).lathe(shell, 36, skin);
+  c.lathe(shell, 24, skin, { side: 'in' }).lathe(water, 20, deep).lathe(shell, 24, skin);
 
   s.lathe([[0.0375, 0.462], [0.039, 0.466], [0.039, 0.488], [0.035, 0.496], [0.02, 0.499], [0, 0.4995]], 24, plastic(0xf4f8fb, 0.3));
-  for (let i = 0; i < 24; i++) {
-    const a = (i / 24) * TAU;
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * TAU;
     s.tube([[Math.sin(a) * 0.0393, 0.467, Math.cos(a) * 0.0393], [Math.sin(a) * 0.0393, 0.486, Math.cos(a) * 0.0393]], 0.0016, plastic(0xffffff), { seg: 4 });
   }
   s.lathe([[0.034, 0.446], [0.0405, 0.45], [0.0405, 0.459], [0.036, 0.462]], 24, plastic(0x0f4fc4));
@@ -272,7 +272,7 @@ export function mala(v: number): Model {
   const hard: Skin = { color, tint: 0xeee6da, rough: 0.27, metal: 0.05, det: D.scuff, amt: 0.17, paint: (p) => { p.dx += v * 2.3; p.mul(0.84 + 0.16 * smoothstep(0.03, 0.16, p.y)); } };
   // Two ribbed shells and the zip between them.
   s.rbox(0, y0, 0, W, H, Z, 0.055, hard, {
-    round: 4, div: [44, 6, 2],
+    round: 3, div: [34, 4, 1],
     warp: (p) => {
       const rib = Math.abs(p.x) < 0.158 ? 0.5 + 0.5 * Math.cos(p.x * (TAU / 0.0395)) : 0;
       const face = smoothstep(0.075, 0.1, Math.abs(p.z)) * smoothstep(0.272, 0.225, Math.abs(p.y));

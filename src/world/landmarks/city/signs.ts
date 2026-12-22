@@ -172,7 +172,7 @@ const defs = {
   },
   'zeca.services': {
     w: 320, h: 256,
-    draw(c, w, h) {
+    draw(c, w) {
       txt(c, 'TROCA DE ÓLEO', w / 2, 30, 34, { color: RED, max: w * 0.96 });
       txt(c, 'BORRACHARIA', w / 2, 78, 36, { color: BLUE, max: w * 0.96 });
       txt(c, 'SOLDA · FREIO', w / 2, 126, 34, { color: FOREST, max: w * 0.96 });
@@ -445,7 +445,7 @@ const defs = {
   },
   'aero.livery': {
     w: 512, h: 96,
-    draw(c, w, h) {
+    draw(c, _, h) {
       txt(c, 'GARÇA', 150, h * 0.5, 82, { color: '#0a3d7c', max: 280 });
       txt(c, 'linhas aéreas da ilha', 306, h * 0.56, 30, { font: TEXT, color: '#d7141a', align: 'left', max: 200 });
     },
@@ -728,7 +728,7 @@ const defs = {
   'peix.boat': {
     w: 320, h: 64,
     draw(c, w, h) {
-      txt(c, 'N/M DONA SOCORRO', w / 2, h * 0.52, 36, { color: '#0a3d7c', max: w * 0.96 });
+      txt(c, 'N/M DONA SOCORRO', w / 2, h * 0.52, 36, { color: '#fff6e6', stroke: '#0a2f6a', sw: 2, max: w * 0.94 });
     },
   },
   'peix.menu': {

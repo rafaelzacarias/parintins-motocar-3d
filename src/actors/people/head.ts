@@ -39,7 +39,7 @@ const deg = (phi: number) => { const d = phi / RAD; return d > 180 ? d - 360 : d
 
 function face(s: Sculpt) {
   // More columns across the face, more rows between brows and chin.
-  s.use(P.head, S.face, SKIN.head).grid(s.n(30, 13), s.n(22, 10), (u, v) => {
+  s.use(P.head, S.face, SKIN.head).grid(s.n(32, 11), s.n(23, 8), (u, v) => {
     const phi = u * TAU - 0.45 * Math.sin(u * TAU);
     const th = v * Math.PI + 0.25 * Math.sin(v * TAU);
     return at(phi, th, skull(phi, th));
@@ -48,14 +48,14 @@ function face(s: Sculpt) {
   s.mirror(() => {
     const c = Math.cos(32 * RAD), n = Math.sin(32 * RAD);
     // Rings from the hollow, over the rim, to the back of the shell.
-    const ring: [number, number][] = s.q >= 1 ? [[0, -0.008], [0.42, -0.009], [0.78, 0.0025], [0.97, 0.004], [1, -0.004], [0.6, -0.018]] : [[0, -0.004], [0.8, 0.003], [1, -0.004], [0.6, -0.018]];
+    const ring: [number, number][] = s.fine ? [[0, -0.008], [0.42, -0.009], [0.78, 0.0025], [0.97, 0.004], [1, -0.004], [0.6, -0.018]] : [[0.8, 0.002], [0.8, -0.018]];
     const nv = ring.length - 1;
-    s.use(P.ears, S.skin, SKIN.head).grid(s.n(10, 6), nv, (u, v) => {
+    s.use(P.ears, S.skin, SKIN.head).grid(s.n(10, 5), nv, (u, v) => {
       const a = u * TAU;
       const [r, d] = ring[Math.round(v * nv)];
       const up = Math.sin(a) * 0.0315 * r, back = Math.cos(a) * 0.0195 * r * (1 + 0.28 * Math.sin(a));
       return h(0.097 + back * n + d * c, -0.007 + up, -0.012 - back * c + d * n);
-    }, { wrap: true, uv: (u, v) => [u, 4 + v], ao: (_u, v) => (v < 0.3 ? 0.42 : v < 0.45 ? 0.7 : 1) });
+    }, { wrap: true, caps: s.fine ? 0 : 1, uv: (u, v) => [u, 4 + v], ao: (_u, v) => (!s.fine ? 1 : v < 0.3 ? 0.42 : v < 0.45 ? 0.7 : 1) });
   });
 }
 
@@ -85,8 +85,8 @@ interface Shell {
 }
 
 function shell(s: Sculpt, o: Shell) {
-  const nv = s.n(o.rows, 4);
-  s.use(o.part, o.slot ?? S.hair, SKIN.head).grid(s.n(o.segs, 11), nv + 1, (u, v) => {
+  const nv = s.n(o.rows, 3);
+  s.use(o.part, o.slot ?? S.hair, SKIN.head).grid(s.n(o.segs, 9), nv + 1, (u, v) => {
     const phi = u * TAU, p = deg(phi), j = Math.round(v * (nv + 1));
     const w = Math.min(1, j / nv);
     const th = (key(Math.abs(p), o.line) * Math.pow(w, 0.92) + (j > nv ? 0.8 : 0)) * RAD;
@@ -130,7 +130,7 @@ function hair(s: Sculpt) {
   });
 
   // Bald crown with a horseshoe of hair.
-  s.use(P.hairSides, S.hair, SKIN.head).grid(s.n(26, 12), 5, (u, v) => {
+  s.use(P.hairSides, S.hair, SKIN.head).grid(s.n(26, 11), 5, (u, v) => {
     const phi = u * TAU, a = Math.abs(deg(phi)), j = Math.round(v * 5);
     const top = key(a, [[60, 78], [90, 66], [130, 66], [180, 76]]);
     const th = lerp(top, key(a, LINE_SHORT), v);
@@ -150,7 +150,7 @@ function hair(s: Sculpt) {
     [0.045, 0.1, 0.112, -0.006, 0.02], [0.0, 0.112, 0.124, -0.01, 0.03], [-0.05, 0.119, 0.13, -0.013, 0.036], [-0.1, 0.12, 0.128, -0.016, 0.034],
     [-0.15, 0.119, 0.118, -0.022, 0.03], [-0.2, 0.116, 0.11, -0.03, 0.02], [-0.25, 0.108, 0.1, -0.036, 0.012], [-0.3, 0.09, 0.084, -0.042, 0.01], [-0.325, 0.055, 0.056, -0.05, 0.008],
   ];
-  const mane = s.q >= 1 ? M : M.filter((_, i) => i % 2 === 0);
+  const mane = s.fine ? M : M.filter((_, i) => i % 2 === 0);
   s.use(P.hairLong, S.hair, SKIN.mane).grid(s.n(18, 9), mane.length - 1, (u, v) => {
     const [y, w, b, z, f] = mane[Math.round(v * (mane.length - 1))];
     const a = u * TAU, c = Math.cos(a), n = Math.sin(a);
@@ -160,7 +160,7 @@ function hair(s: Sculpt) {
 
   s.mirror(() => {
     const path: V3[] = [], rad: number[] = [];
-    const n = s.q >= 1 ? 15 : 7;
+    const n = s.fine ? 15 : 4;
     for (let i = 0; i <= n; i++) {
       const t = i / n;
       path.push(h(key(t, [[0, 0.09], [0.25, 0.106], [0.55, 0.099], [1, 0.082]]), lerp(-0.045, -0.35, t), key(t, [[0, -0.03], [0.25, 0.012], [0.5, 0.062], [0.75, 0.094], [1, 0.104]])));
@@ -198,8 +198,8 @@ function hats(s: Sculpt) {
 
   // Straw hat: crown and rippled brim in one surface. [radius factor, height]
   const crown: [number, number][] = [[0.0, 0.158], [0.45, 0.166], [0.78, 0.158], [0.93, 0.13], [0.985, 0.09], [1.02, 0.058], [1.3, 0.05], [1.62, 0.043], [1.92, 0.04], [1.93, 0.036], [1.5, 0.038], [1.0, 0.048]];
-  const rows = s.q >= 1 ? crown : crown.filter((_, i) => i % 2 === 0 || i === 5 || i === 9);
-  s.use(P.straw, S.straw, SKIN.head).grid(s.n(24, 12), rows.length - 1, (u, v) => {
+  const rows = s.fine ? crown : [crown[0], crown[2], crown[5], crown[8], crown[11]];
+  s.use(P.straw, S.straw, SKIN.head).grid(s.n(24, 10), rows.length - 1, (u, v) => {
     const a = u * TAU;
     const [r, y] = rows[Math.round(v * (rows.length - 1))];
     const out = Math.max(0, r - 1.02);
@@ -212,7 +212,7 @@ function hats(s: Sculpt) {
     part: P.helmet, slot: S.plastic, line: [[0, 60], [90, 70], [180, 80]], segs: 24, rows: 6, dive: 0.012, strands: 1,
     t: (p, w) => 0.027 + 0.008 * ss(0.8, 0.2, w) + 0.006 * Math.exp(-((Math.abs(Math.sin(p * RAD)) / 0.12) ** 2)) * ss(0.9, 0.6, w),
   });
-  s.use(P.helmet, S.plastic, SKIN.head).grid(s.n(24, 11), 2, (u, v) => {
+  s.use(P.helmet, S.plastic, SKIN.head).grid(s.n(24, 9), s.fine ? 2 : 1, (u, v) => {
     const phi = u * TAU, a = Math.abs(deg(phi));
     const th = key(a, [[0, 60], [90, 70], [180, 80]]) * RAD;
     const b = at(phi, th, skull(phi, th) + 0.026);
@@ -227,15 +227,15 @@ function hats(s: Sculpt) {
     const th = (bandTh(deg(phi)) + [-6, -5, 5, 6][j]) * RAD;
     return at(phi, th, skull(phi, th) + [0.008, 0.024, 0.0225, 0.004][j]);
   }, { wrap: true, uv: (u, v) => [u, v] });
-  const nf = s.q >= 1 ? 9 : 5;
+  const nf = s.fine ? 9 : 5;
   for (let i = 0; i < nf; i++) {
     const k = (i / (nf - 1)) * 2 - 1;
     const phi = k * 96 * RAD, th = (bandTh(k * 96) - 3) * RAD;
     const b = at(phi, th, skull(phi, th) + 0.016 - (i % 2) * 0.004);
     const out: V3 = [Math.sin(phi) * 0.6, 1, Math.cos(phi) * 0.2 - 0.24];
-    const len = (0.215 - 0.06 * k * k) * (i % 2 ? 0.86 : 1), wide = s.q >= 1 ? 0.029 : 0.042;
+    const len = (0.215 - 0.06 * k * k) * (i % 2 ? 0.86 : 1), wide = s.fine ? 0.029 : 0.042;
     const l = Math.hypot(...out);
-    s.use(P.feathers, S.feather, SKIN.head).grid(2, s.q >= 1 ? 4 : 2, (u, v) => {
+    s.use(P.feathers, S.feather, SKIN.head).grid(2, s.fine ? 3 : 2, (u, v) => {
       const c = (u * 2 - 1) * wide * Math.pow(Math.sin(Math.PI * Math.min(0.96, 0.07 + 0.89 * v)), 0.8);
       const bend = v * v * 0.022;
       return [
@@ -246,6 +246,7 @@ function hats(s: Sculpt) {
     }, { two: true, uv: (u, v) => [u * 2 - 1 + (i % 2) * 4, v] });
   }
 
+  if (!s.fine) return;
   // Hibiscus tucked behind the ear.
   const c0 = h(0.107, 0.036, 0.034);
   const nrm: V3 = [0.86, 0.22, 0.46], tx: V3 = [-0.47, 0, 0.88], ty: V3 = [-0.194, 0.975, -0.104];
@@ -256,23 +257,23 @@ function hats(s: Sculpt) {
   s.use(P.flower, S.petal, SKIN.head);
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * TAU + 0.3;
-    s.grid(2, 2, (u, v) => petal(a, 0.004 + v * 0.031, 0.004 + v * 0.012 * (1 - v * 0.6), (u * 2 - 1) * [0.004, 0.0165, 0.012][Math.round(v * 2)]), { two: true, uv: (u, v) => [u, v] });
+    s.grid(1, 2, (u, v) => petal(a, 0.004 + v * 0.031, 0.004 + v * 0.012 * (1 - v * 0.6), (u * 2 - 1) * [0.004, 0.0165, 0.012][Math.round(v * 2)]), { two: true, uv: (u, v) => [u, v] });
   }
   s.use(P.flower, S.fruit, SKIN.head).tube([petal(0, 0, 0.004, 0), petal(0.5, 0.004, 0.03, 0)], [0.003, 0.0055], 5);
 }
 
 function eyewear(s: Sculpt) {
-  if (s.q >= 1) {
+  if (s.fine) {
     s.mirror(() => {
       const ring: V3[] = [];
-      for (let i = 0; i <= 12; i++) {
-        const a = (i / 12) * TAU;
+      for (let i = 0; i <= 11; i++) {
+        const a = (i / 11) * TAU;
         const x = Math.cos(a) * 0.0275, y = Math.sin(a) * 0.0235;
         ring.push(h(0.0445 + x, -0.003 + y - x * 0.05, 0.1145 - (0.0445 + x) * 0.14));
       }
-      s.use(P.glasses, S.dark, SKIN.head).tube(ring, ring.map(() => 0.0023), 4, { caps: 0, up: [0, 0, 1] });
-      s.tube([h(0.0715, 0.002, 0.1035), h(0.1, 0.003, 0.06), h(0.106, 0, 0.0), h(0.105, -0.012, -0.024)], [0.0022, 0.0022, 0.0022, 0.0018], 4);
-      s.tube([h(0.0175, 0.003, 0.112), h(0.008, 0.007, 0.1165), h(-0.0005, 0.008, 0.1175)], [0.002, 0.002, 0.002], 4);
+      s.use(P.glasses, S.dark, SKIN.head).tube(ring, ring.map(() => 0.0024), 3, { caps: 0, up: [0, 0, 1] });
+      s.tube([h(0.0715, 0.002, 0.1035), h(0.1, 0.003, 0.06), h(0.106, 0, 0.0), h(0.105, -0.012, -0.024)], [0.0022, 0.0022, 0.0022, 0.0018], 3);
+      s.tube([h(0.0175, 0.003, 0.112), h(0.008, 0.007, 0.1165), h(-0.0005, 0.008, 0.1175)], [0.002, 0.002, 0.002], 3);
     });
   }
   s.mirror(() => s.use(P.shades, S.glass, SKIN.head).grid(s.n(12, 7), 2, (u, v) => {
@@ -280,7 +281,7 @@ function eyewear(s: Sculpt) {
     const x = Math.cos(a) * 0.0275 * r, y = Math.sin(a) * 0.0235 * r;
     return h(0.0445 + x, -0.003 + y - x * 0.05, 0.1145 - (0.0445 + x) * 0.14 + 0.004 * (1 - r * r));
   }, { two: true, uv: (u, v) => [u, v] }));
-  s.mirror(() => {
+  if (s.fine) s.mirror(() => {
     s.use(P.earrings, S.metal, SKIN.head).ball(h(0.1035, -0.042, -0.006), 0.0045, 0.0045, 0.0045, 5, 3);
     s.use(P.earrings, S.petal, SKIN.head).ball(h(0.1045, -0.06, -0.006), 0.0065, 0.013, 0.0065, s.n(6, 4), 4);
   });

@@ -1,7 +1,7 @@
 /** Surface materials that belong to the landmarks only: lit signs and painted floors. */
 import * as THREE from 'three';
 import { matClone } from '../../gfx/materials';
-import { artAspect, artAtlas, artUv, type ArtName, FLOOR_ART } from './art';
+import { artAtlas, artUv, type ArtName, FLOOR_ART } from './art';
 import { screenMaterial } from './fx';
 import { type LightRig, patch } from './lit';
 
@@ -41,4 +41,3 @@ export function videoMaterial(rig: LightRig): THREE.Material {
   const v = (n: ArtName) => new THREE.Vector4(...artUv(n));
   return screenMaterial(rig, artAtlas(), { text: [v('ledG'), v('ledC'), v('ledN')], face: [v('faceG'), v('faceC'), v('faceN')] });
 }
-export { artAspect };

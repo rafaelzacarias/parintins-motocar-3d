@@ -30,10 +30,13 @@ export class Focus {
   private lastDir: Dir | null = null;
   private lastAt = 0;
   private lastSrc = '';
+  /** Keys first pressed inside a menu; auto-repeat of a throttle key held since driving is ignored. */
+  private own = new Set<string>();
 
   constructor(private host: HTMLElement, private sfx: (n: SfxName) => void) {
     // Capture phase: while a menu is open the game must not see the keys the menu consumed.
     addEventListener('keydown', this.onKey, true);
+    addEventListener('keyup', (e) => this.own.delete(e.code), true);
     host.addEventListener('pointermove', () => this.byPointer(), { passive: true });
     host.addEventListener('pointerdown', () => this.byPointer(), { passive: true });
   }
@@ -99,7 +102,8 @@ export class Focus {
       return;
     }
     e.preventDefault();
-    if (e.repeat && (d === 'ok' || d === 'back')) return;
+    if (!e.repeat) this.own.add(e.code);
+    else if (d === 'ok' || d === 'back' || !this.own.has(e.code)) return;
     this.dispatch(d, 'key');
   };
 

@@ -15,12 +15,13 @@
  *   --timeout  seconds (default 180)
  *   --settle   ms to wait before each screenshot (default 400)
  *   --eval     JS expression evaluated once after ready; the result is printed as JSON
+ *              (in --eval and --shot, "@file.js" evaluates the contents of a file)
  *   --touch    emulate a touch device
  *
  * A lock file serialises Chrome instances: software rendering is heavy on CPU and memory.
  */
 import { spawnSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { chromium } from 'playwright-core';
 
@@ -53,6 +54,7 @@ for (let i = 0; i < args.length; i++) {
 }
 if (opt.out) shots.push({ js: '', out: opt.out });
 
+const code = (js) => (js.startsWith('@') ? readFileSync(js.slice(1), 'utf8') : js);
 const [width, height] = opt.size.split('x').map(Number);
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome',
@@ -78,11 +80,11 @@ try {
   await page.goto(new URL(opt.url, opt.base).href, { waitUntil: 'load', timeout: 60000 });
   await page.waitForFunction(opt.wait, null, { timeout: Number(opt.timeout) * 1000, polling: 250 });
   console.log(`ready in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
-  if (opt.eval) console.log('eval:', JSON.stringify(await page.evaluate(opt.eval), null, 1));
+  if (opt.eval) console.log('eval:', JSON.stringify(await page.evaluate(code(opt.eval)), null, 1));
   for (const s of shots) {
     if (s.js) {
-      const r = await page.evaluate(s.js);
-      if (r !== undefined && r !== null && typeof r !== 'function') console.log('->', JSON.stringify(r)?.slice(0, 1500));
+      const r = await page.evaluate(code(s.js));
+      if (r !== undefined && r !== null && typeof r !== 'function') console.log('->', JSON.stringify(r)?.slice(0, Number(process.env.SHOT_CHARS || 1500)));
     }
     await page.waitForTimeout(Number(opt.settle));
     mkdirSync(dirname(s.out), { recursive: true });

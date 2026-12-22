@@ -125,7 +125,8 @@ const SKID: Record<Surface, [screech: number, slide: number, rate: number]> = {
 };
 
 export class TyreVoice {
-  private roll = new Map<string, LoopVoice>();
+  private rollIds: string[] = [];
+  private rolls: LoopVoice[] = [];
   private screech: LoopVoice;
   private slide: LoopVoice;
   private wind: LoopVoice;
@@ -142,7 +143,7 @@ export class TyreVoice {
 
   tick() {
     if (this.rig.ctx.currentTime - this.seen <= STALE) return;
-    for (const voice of this.roll.values()) voice.set(0);
+    for (const voice of this.rolls) voice.set(0);
     this.screech.set(0);
     this.slide.set(0);
     this.wind.set(0);
@@ -151,9 +152,15 @@ export class TyreVoice {
   set(slip: number, surface: Surface, speed: number) {
     this.seen = this.rig.ctx.currentTime;
     const v = Math.abs(speed), [id, level, rate] = ROLL[surface] ?? ROLL.asphalt, [sq, sl, sr] = SKID[surface] ?? SKID.asphalt;
-    if (!this.roll.has(id)) this.roll.set(id, new LoopVoice(this.rig, `tyre:${id}`, this.rig.world));
+    if (!this.rollIds.includes(id)) {
+      this.rollIds.push(id);
+      this.rolls.push(new LoopVoice(this.rig, `tyre:${id}`, this.rig.world));
+    }
     const pace = id === 'wood' ? clamp(v / 8.5, 0.3, 2.1) : clamp(0.62 + v / 26, 0.6, 1.6);
-    for (const [k, voice] of this.roll) voice.set(k === id ? level * clamp(v / 15) ** 0.9 : 0, k === id ? pace * rate : undefined, 0.07);
+    for (let i = 0; i < this.rolls.length; i++) {
+      const here = this.rollIds[i] === id;
+      this.rolls[i].set(here ? level * clamp(v / 15) ** 0.9 : 0, here ? pace * rate : undefined, 0.07);
+    }
     this.slip += (clamp(slip) - this.slip) * 0.4;
     const bite = ramp(0.16, 0.8, this.slip) * clamp(v / 4);
     this.screech.set(sq * bite, sr * (0.84 + 0.24 * this.slip + 0.05 * clamp(v / 25)), 0.045);

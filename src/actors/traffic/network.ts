@@ -189,9 +189,10 @@ export class Network {
     const y = new Float32Array(n + 1), grade = new Float32Array(n + 1), bank = new Float32Array(n + 1), vlim = new Float32Array(n + 1);
     for (let i = 0; i <= n; i++) {
       y[i] = terrainHeight(x[i], z[i]);
-      const rx = -Math.cos(h[i]), rz = Math.sin(h[i]);
-      bank[i] = (terrainHeight(x[i] + rx, z[i] + rz) - terrainHeight(x[i] - rx, z[i] - rz)) / 2;
+      // The camber changes slowly: sample it every fourth point and hold.
+      bank[i] = i % 4 ? bank[i - 1] : terrainHeight(x[i] - Math.cos(h[i]), z[i] + Math.sin(h[i])) - y[i];
     }
+    for (let i = n; i > 0; i--) bank[i] = (bank[i] + bank[Math.max(0, i - 2)] + bank[Math.max(0, i - 4)]) / 3;
     for (let i = n; i >= 0; i--) {
       const a = Math.max(0, i - 1), b = Math.min(n, i + 1);
       grade[i] = (y[b] - y[a]) / ((b - a) * ds);
@@ -321,6 +322,6 @@ function resample(p: P2[]) {
 
 /** Two paths come close enough for their vehicles to touch. */
 function touch(a: Seg, b: Seg): boolean {
-  for (let i = 0; i <= a.n; i++) for (let j = 0; j <= b.n; j++) if (Math.hypot(a.x[i] - b.x[j], a.z[i] - b.z[j]) < 2.3) return true;
+  for (let i = 0; i <= a.n; i++) for (let j = 0; j <= b.n; j++) if ((a.x[i] - b.x[j]) ** 2 + (a.z[i] - b.z[j]) ** 2 < 5.3) return true;
   return false;
 }

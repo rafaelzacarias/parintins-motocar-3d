@@ -42,4 +42,4 @@ export const sequins = (color: number, metal = 0.75): Skin => ({ color, rough: 0
 /** Twisted rope of radius r; `len` is its length in metres. */
 export const rope = (r: number, len: number, color = 0xe0c58e, tint = 0x7d5c2c): Skin => ({ color, tint, rough: 0.92, det: D.rope, amt: 1, rep: [1, Math.round(len / (r * 5))], cell: r * 0.35 });
 
-export const solidOnly = (s: Sculpt, o?: { ao?: number; reach?: number }): Model => ({ parts: [{ geo: s.build(o) }] });
+export const solidOnly = (s: Sculpt, o?: { ao?: number; reach?: number; shadow?: number }): Model => ({ parts: [{ geo: s.build(o) }] });

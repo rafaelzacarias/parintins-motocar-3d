@@ -1,9 +1,9 @@
 /** Terrain mesh: an adaptive grid, two metres near roads and shores and eight metres where nothing happens. */
 import * as THREE from 'three';
-import { clamp, lerp, smoothstep } from '../../core/math';
+import { clamp, smoothstep } from '../../core/math';
 import type { Quality, WorldModule } from '../../core/contracts';
 import type { Layout } from '../layout';
-import { terrainHeight, terrainNormal } from '../terrain';
+import { terrainHeight } from '../terrain';
 import { groundMaterial } from './groundMaterial';
 import { EXTENT, SiteMap, lakeRing } from './siteMap';
 
@@ -26,9 +26,9 @@ export function createTerrain(layout: Layout, quality: Quality): WorldModule {
 
   /** The mesh dives below roads, pavements and floors that other modules drape at terrainHeight. */
   const surface = (x: number, z: number): number => {
-    const built = site.builtAt(x, z);
-    const road = site.roadDist(x, z);
-    let y = terrainHeight(x, z) - Math.max(0.35 * smoothstep(0.02, 0.4, built), 0.14 * (1 - smoothstep(0.6, 3.4, road)));
+    const town = site.downtown(x, z);
+    const built = town ? 1 : site.builtAt(x, z);
+    let y = terrainHeight(x, z) - Math.max(0.35 * smoothstep(0.02, 0.4, built), 0.14 * (1 - smoothstep(0.6, 3.4, site.roadDist(x, z))));
     if (built > 0) for (const p of pads) {
       const dx = x - p.x, dz = z - p.z;
       if (Math.abs(dx * p.c - dz * p.s) < p.hw && Math.abs(dx * p.s + dz * p.c) < p.hd) y = Math.min(y, p.y);
@@ -63,15 +63,18 @@ function subdivision(site: SiteMap, surface: (x: number, z: number) => number, q
     const lo = Math.min(a, b, c, d), hi = Math.max(a, b, c, d);
     const x = EXTENT.minX + (i + 0.5) * DX, z = EXTENT.minZ + (j + 0.5) * DZ;
     let l = 1;
-    if (hi > -2.4) {
+    if (site.downtown(x, z)) {
+      // Hidden under streets and yards: only steep pads need more than one quad.
+      if (Math.abs(surface(x, z) - (a + b + c + d) / 4) > 0.2) l = 2;
+    } else if (hi > -2.4) {
       const err = Math.max(
         Math.abs(surface(x, z) - (a + b + c + d) / 4), Math.abs(surface(x, z - DZ / 2) - (a + b) / 2), Math.abs(surface(x, z + DZ / 2) - (c + d) / 2),
         Math.abs(surface(x - DX / 2, z) - (a + c) / 2), Math.abs(surface(x + DX / 2, z) - (b + d) / 2),
       );
       const open = site.builtAt(x, z) < 0.5;
       const road = site.roadDist(x, z);
-      if (err > 0.16 || (lo < 1.7 && hi > -0.9) || (open && road > -9 && road < 7)) l = 4;
-      else if (err > 0.04) l = 2;
+      if (err > 0.2 || (lo < 1.7 && hi > -0.9) || (open && road > -6 && road < 6)) l = 4;
+      else if (err > 0.06) l = 2;
     }
     out[j * NX + i] = Math.min(l, max);
   }
@@ -87,8 +90,9 @@ function chunk(x0: number, z0: number, x1: number, z1: number, level: Uint8Array
     if (ids[k] >= 0) return ids[k];
     const x = EXTENT.minX + (x0 + i / Q) * DX, z = EXTENT.minZ + (z0 + j / Q) * DZ;
     pos.push(x, surface(x, z), z);
-    const n = terrainNormal(x, z);
-    nor.push(n[0] * 127, n[1] * 127, n[2] * 127, 0);
+    const nx = site.heightAt(x - 3, z) - site.heightAt(x + 3, z), nz = site.heightAt(x, z - 3) - site.heightAt(x, z + 3);
+    const il = 127 / Math.hypot(nx, 6, nz);
+    nor.push(nx * il, 6 * il, nz * il, 0);
     const track = site.trackDist(x, z);
     const ring = lakeRing(x, z);
     const beach = ring < 1.7 ? (1 - smoothstep(1.32, 1.62, ring)) * smoothstep(60, 34, Math.abs(x - 330)) * smoothstep(772, 745, z) : 0;
@@ -124,7 +128,7 @@ function chunk(x0: number, z0: number, x1: number, z1: number, level: Uint8Array
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
   g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(nor, Math.round), 4, true));
-  g.setAttribute('aSplat', new THREE.BufferAttribute(Uint8Array.from(splat, (v) => Math.round(lerp(0, 255, clamp(v / 255)))), 4, true));
+  g.setAttribute('aSplat', new THREE.BufferAttribute(Uint8Array.from(splat, Math.round), 4, true));
   g.setIndex(new THREE.BufferAttribute(new Uint16Array(idx), 1));
   g.computeBoundingSphere();
   return g;

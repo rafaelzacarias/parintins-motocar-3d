@@ -17,20 +17,31 @@ const table = (rows: [number, number][], t: number) => {
   return rows[rows.length - 1][1];
 };
 
+/** The same lookup baked to a dense array over [0, end], for fields sampled a hundred thousand times. */
+const baked = (rows: [number, number][], end: number) => {
+  const n = 96, v = Float32Array.from({ length: n + 2 }, (_, i) => table(rows, (Math.min(i, n) / n) * end));
+  return (t: number) => {
+    const u = t <= 0 ? 0 : t >= end ? n : (t / end) * n, i = u | 0;
+    return v[i] + (v[i + 1] - v[i]) * (u - i);
+  };
+};
+
 /** Christ with open arms, 11.7 m tall, facing +z, feet on the origin. */
 export function christ(b: B, m: MatName, x: number, y: number, z: number) {
   const stone = 0xf3efe4, robe = 0xeeeae0, mantle = 0xe6e0d2;
-  const rx: [number, number][] = [[0, 1.72], [0.8, 1.5], [3, 1.28], [5.4, 1.12], [6.8, 1.14], [8.2, 1.38], [9.0, 1.42], [9.7, 0.62]];
-  const rz: [number, number][] = [[0, 1.42], [0.8, 1.22], [3, 1.05], [5.4, 0.88], [6.8, 0.84], [8.2, 0.9], [9.0, 0.76], [9.7, 0.5]];
+  const rx = baked([[0, 1.72], [0.8, 1.5], [3, 1.28], [5.4, 1.12], [6.8, 1.14], [8.2, 1.38], [9.0, 1.42], [9.7, 0.62]], 9.7);
+  const rz = baked([[0, 1.42], [0.8, 1.22], [3, 1.05], [5.4, 0.88], [6.8, 0.84], [8.2, 0.9], [9.0, 0.76], [9.7, 0.5]], 9.7);
   const body = new Clay().blend(0.12).paint(robe);
   body.shape((px, py, pz) => {
-    const a = table(rx, clamp(py, 0, 9.7)), c = table(rz, clamp(py, 0, 9.7));
+    const a = rx(py), c = rz(py);
+    const q = Math.sqrt((px / a) ** 2 + (pz / c) ** 2);
+    // Folds are only worth computing close to the cloth.
+    if (q > 1.6 || py < -0.4 || py > 10.2) return Math.max((q - 1) * Math.min(a, c) * 0.92, -py, py - 9.72);
     const th = Math.atan2(pz / c, px / a);
     const depth = 0.05 + 0.075 * smoothstep(7.5, 1, py);
     // Long vertical folds, sharper in the valleys, drifting sideways with height.
     const w = Math.sin(th * 7.5 + Math.sin(py * 0.55) * 0.9);
     const fold = depth * (Math.abs(w) - 0.55) * (1 - smoothstep(8.2, 9.2, py));
-    const q = Math.hypot(px / a, pz / c);
     return Math.max((q - 1) * Math.min(a, c) * 0.92 - fold, -py, py - 9.72);
   }, [-1.9, 0, -1.6], [1.9, 9.75, 1.6]);
   // Wide hanging sleeves along both arms.
@@ -40,7 +51,7 @@ export function christ(b: B, m: MatName, x: number, y: number, z: number) {
     const a = arm(px), ry = lerp(0.6, 0.98, t), rzz = lerp(0.52, 0.4, t);
     const drop = lerp(0.05, 0.6, t * t);
     const fold = 0.055 * (Math.abs(Math.sin(px * 3.1 + py * 0.9)) - 0.5) * smoothstep(0, 0.35, t);
-    const q = Math.hypot((py - a.y + drop) / ry, (pz - a.z) / rzz);
+    const q = Math.sqrt(((py - a.y + drop) / ry) ** 2 + ((pz - a.z) / rzz) ** 2);
     return Math.max((q - 1) * rzz * 0.85 - fold, 0.4 - px, px - 4.55);
   }, [0.4, 7.2, -0.6], [4.6, 10, 1.2]);
   body.blend(0.1).carve().ball(4.75, 8.95, 0.48, 0.45, 0.72, 0.26).carve(false);
@@ -50,7 +61,7 @@ export function christ(b: B, m: MatName, x: number, y: number, z: number) {
   body.blend(0.2).limb([0, 9.4, 0.02], [0, 10.35, 0.12], 0.42, 0.36);
   // Bare feet under the hem.
   body.mirror().blend(0.08).paint(stone).ball(0.42, 0.14, 1.45, 0.26, 0.2, 0.52);
-  b.add(m, body.mesh(0.185, { ao: 0.62 }), at(x, y, z));
+  b.add(m, body.mesh(0.2, { ao: 0.62 }), at(x, y, z));
 
   const head = new Clay().paint(stone).blend(0.1).ball(0, 10.72, 0.14, 0.47, 0.68, 0.54).limb([0, 9.7, 0.02], [0, 10.4, 0.1], 0.38, 0.34);
   head.blend(0.05).limb([0, 10.93, 0.62], [0, 10.67, 0.75], 0.055, 0.085).ball(0, 10.45, 0.62, 0.17, 0.05, 0.08);
@@ -64,7 +75,7 @@ export function christ(b: B, m: MatName, x: number, y: number, z: number) {
     return Math.max(e - wave, -face);
   }, [-0.72, 10.1, -0.85], [0.72, 11.75, 0.6]);
   head.mirror().blend(0.1).chain([[0.5, 10.9, 0.1, 0.2], [0.6, 10.2, 0.08, 0.22], [0.66, 9.55, 0.14, 0.2], [0.58, 9.05, 0.3, 0.12]]).chain([[0.3, 10.7, -0.45, 0.32], [0.34, 9.6, -0.42, 0.34], [0.26, 8.7, -0.55, 0.2]]);
-  b.add(m, head.mesh(0.092, { ao: 0.6 }), at(x, y, z));
+  b.add(m, head.mesh(0.1, { ao: 0.6 }), at(x, y, z));
 
   const hand = new Clay().paint(stone).blend(0.06).limb([4.2, 9.2, 0.43], [4.95, 9.3, 0.5], 0.2, 0.15).ball(5.18, 9.33, 0.53, 0.3, 0.21, 0.09);
   for (let i = 0; i < 4; i++) hand.limb([5.35, 9.47 - i * 0.095, 0.54], [5.78 - Math.abs(i - 1.3) * 0.06, 9.52 - i * 0.12, 0.62], 0.056, 0.042);
@@ -74,40 +85,48 @@ export function christ(b: B, m: MatName, x: number, y: number, z: number) {
   b.add(m, g, at(x, y, z).multiply(new THREE.Matrix4().makeScale(-1, 1, 1)));
 }
 
-/** Monumental festival ox facing +z. Real proportions times `k`. */
-export function ox(b: B, d: B, team: Team, x: number, y: number, z: number, k: number, rotY: number) {
-  const red = team === 'garantido';
-  const hide = red ? 0xf6f2e8 : 0x15161c, under = red ? 0xe4dac6 : 0x20222c, hoof = red ? 0x3a2c22 : 0x0b0b0e, nose = red ? 0xd99a8c : 0x2b2d38;
-  const main = red ? PAL.red : PAL.blue;
-  const c = new Clay().blend(0.17).paint(hide);
-  c.ball(0, 1.04, -0.12, 0.38, 0.4, 0.84).ball(0, 1.08, 0.5, 0.41, 0.48, 0.43).ball(0, 1.13, -0.74, 0.38, 0.41, 0.43);
+/** One casting serves both oxen: Garantido in the main colours, Caprichoso in the alternative set. */
+export function oxCast(): THREE.BufferGeometry {
+  const c = new Clay().blend(0.17);
+  const hide = () => c.paint(0xf6f2e8, 0x15161c), under = () => c.paint(0xe4dac6, 0x20222c), hoof = () => c.paint(0x3a2c22, 0x0b0b0e);
+  hide().ball(0, 1.04, -0.12, 0.38, 0.4, 0.84).ball(0, 1.08, 0.5, 0.41, 0.48, 0.43).ball(0, 1.13, -0.74, 0.38, 0.41, 0.43);
   c.blend(0.1).ball(0, 1.57, 0.4, 0.17, 0.22, 0.27, [-0.25, 0, 0]);
   c.blend(0.13).limb([0, 1.26, 0.62], [0, 1.68, 1.1], 0.32, 0.2);
-  c.blend(0.07).paint(under).ball(0, 1.05, 0.95, 0.05, 0.4, 0.27, [0.55, 0, 0]);
-  c.paint(hide).blend(0.09).ball(0, 1.8, 1.24, 0.18, 0.175, 0.21).limb([0, 1.75, 1.34], [0, 1.52, 1.64], 0.145, 0.105);
-  c.blend(0.04).paint(nose).ball(0, 1.5, 1.69, 0.12, 0.088, 0.075).paint(hide);
+  under().blend(0.07).ball(0, 1.05, 0.95, 0.05, 0.4, 0.27, [0.55, 0, 0]);
+  hide().blend(0.09).ball(0, 1.8, 1.24, 0.18, 0.175, 0.21).limb([0, 1.75, 1.34], [0, 1.52, 1.64], 0.145, 0.105);
+  c.blend(0.04).paint(0xd99a8c, 0x2b2d38).ball(0, 1.5, 1.69, 0.12, 0.088, 0.075);
   // Proud front leg raised, the other three planted.
-  c.blend(0.1).limb([0.2, 0.95, 0.5], [0.21, 0.66, 0.84], 0.18, 0.1).blend(0.06).limb([0.21, 0.66, 0.84], [0.21, 0.34, 0.7], 0.09, 0.062);
+  hide().blend(0.1).limb([0.2, 0.95, 0.5], [0.21, 0.66, 0.84], 0.18, 0.1).blend(0.06).limb([0.21, 0.66, 0.84], [0.21, 0.34, 0.7], 0.09, 0.062);
   c.blend(0.1).limb([-0.2, 0.95, 0.48], [-0.22, 0.54, 0.54], 0.18, 0.095).blend(0.06).limb([-0.22, 0.54, 0.54], [-0.22, 0.12, 0.52], 0.085, 0.065);
   c.mirror().blend(0.1).limb([0.2, 1.02, -0.76], [0.23, 0.64, -0.7], 0.23, 0.13).blend(0.07).limb([0.23, 0.64, -0.7], [0.23, 0.46, -0.98], 0.115, 0.082).limb([0.23, 0.46, -0.98], [0.23, 0.12, -0.9], 0.078, 0.064);
   c.blend(0.05).ball(0.3, 1.77, 1.13, 0.16, 0.05, 0.085, [0.3, -0.2, -0.3]).ball(0.1, 1.88, 1.35, 0.055, 0.035, 0.07);
-  c.paint(hoof).blend(0.025).ball(0.23, 0.055, -0.87, 0.085, 0.085, 0.11).mirror(false).ball(-0.22, 0.055, 0.55, 0.085, 0.085, 0.11).ball(0.21, 0.27, 0.71, 0.075, 0.085, 0.09, [-0.5, 0, 0]);
-  c.paint(hide).blend(0.05).chain([[0, 1.42, -1.12, 0.06], [0.05, 1.2, -1.27, 0.04], [0.08, 0.8, -1.3, 0.032]]).paint(red ? 0xb98a5a : 0x0b0b0e).ball(0.08, 0.64, -1.3, 0.07, 0.17, 0.07);
+  hoof().blend(0.025).ball(0.23, 0.055, -0.87, 0.085, 0.085, 0.11).mirror(false).ball(-0.22, 0.055, 0.55, 0.085, 0.085, 0.11).ball(0.21, 0.27, 0.71, 0.075, 0.085, 0.09, [-0.5, 0, 0]);
+  hide().blend(0.05).chain([[0, 1.42, -1.12, 0.06], [0.05, 1.2, -1.27, 0.04], [0.08, 0.8, -1.3, 0.032]]).paint(0xb98a5a, 0x0b0b0e).ball(0.08, 0.64, -1.3, 0.07, 0.17, 0.07);
   // Festival blanket: a shell over the back.
   const t1 = ellipsoid(0, 1.04, -0.12, 0.38, 0.4, 0.84), t2 = ellipsoid(0, 1.13, -0.74, 0.38, 0.41, 0.43), t3 = ellipsoid(0, 1.08, 0.5, 0.41, 0.48, 0.43);
   const torso = (px: number, py: number, pz: number) => Math.min(t1(px, py, pz), t2(px, py, pz), t3(px, py, pz));
   const hem = (pz: number) => 0.86 + 0.035 * Math.abs(Math.sin(pz * 11));
-  c.paint(main).blend(0.02).shape((px, py, pz) => Math.max(torso(px, py, pz) - 0.045, hem(pz) - py, Math.abs(pz + 0.22) - 0.46), [-0.5, 0.84, -0.7], [0.5, 1.62, 0.26]);
+  c.paint(PAL.red, PAL.blue).blend(0.02).shape((px, py, pz) => Math.max(torso(px, py, pz) - 0.045, hem(pz) - py, Math.abs(pz + 0.22) - 0.46), [-0.5, 0.84, -0.7], [0.5, 1.62, 0.26]);
   const gold = new THREE.Color(PAL.gold), white = new THREE.Color(0xffffff);
-  const g = c.mesh(0.052, {
+  return c.mesh(0.056, {
     ao: 0.5,
-    tint: (px, py, pz, col) => {
+    tint: (px, py, pz, col, alt) => {
       if (Math.abs(pz + 0.22) > 0.475 || py < hem(pz) - 0.01 || torso(px, py, pz) < 0.02) return;
       const edge = Math.min(0.46 - Math.abs(pz + 0.22), py - hem(pz));
-      if (edge < 0.05) col.copy(gold);
-      else if (edge > 0.085 && edge < 0.11) col.copy(white);
+      const trim = edge < 0.05 ? gold : edge > 0.085 && edge < 0.11 ? white : null;
+      if (trim) {
+        col.copy(trim);
+        alt.copy(trim);
+      }
     },
   });
+}
+
+/** Monumental festival ox facing +z. Real proportions times `k`. */
+export function ox(b: B, d: B, cast: THREE.BufferGeometry, team: Team, x: number, y: number, z: number, k: number, rotY: number) {
+  const red = team === 'garantido', main = red ? PAL.red : PAL.blue;
+  const g = cast.clone();
+  if (!red) g.setAttribute('color', g.getAttribute('colorAlt'));
   b.add('metalPaint', g, at(x, y, z, k, rotY));
 
   // Ornaments share the statue's frame at full scale.
@@ -145,7 +164,7 @@ export function boto(b: B, props: B, m: MatName, x: number, y: number, z: number
   c.mirror().ball(0.42, 0.28, -1.5, 0.44, 0.07, 0.24, [0, 0.45, 0]);
   c.blend(0.1).chain([[0.46, 1.78, 0.1, 0.17], [0.66, 1.5, 0.45, 0.14], [0.55, 1.3, 0.95, 0.11], [0.2, 1.24, 1.28, 0.1]]);
   c.paint(0xff5f98).blend(0.06).ball(0.34, 2.5, 0.44, 0.1, 0.07, 0.08);
-  b.add(m, c.mesh(0.07, { ao: 0.45 }), at(x, y, z, k, rotY));
+  b.add(m, c.mesh(0.085, { ao: 0.45 }), at(x, y, z, k, rotY));
   b.push(x, y, z, rotY);
   for (const s of [1, -1]) {
     b.sphere(m, s * 0.33 * k, 2.72 * k, 0.5 * k, 0.085 * k, 0.1 * k, 0.07 * k, 10, { color: 0xffffff });

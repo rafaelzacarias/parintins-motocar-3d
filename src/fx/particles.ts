@@ -1,6 +1,6 @@
 /** One pooled, instanced draw call for every particle. Motion is solved in closed form in the vertex shader. */
 import * as THREE from 'three';
-import { CLOCK, type FxUniforms, InstanceRing, fxMaterial, fxMesh, quadGeometry, trackViewport } from './shared';
+import { CLOCK, type FxUniforms, InstanceRing, fxMaterial, fxMesh, spriteGeometry, trackViewport } from './shared';
 import { SPAWN, STYLE, type StyleName, createStyleTexture } from './styles';
 
 const STRIDE = 20;
@@ -22,7 +22,7 @@ export class Particles {
 
   constructor(capacity: number, atlas: THREE.DataArrayTexture, u: FxUniforms) {
     this.ring = new InstanceRing(capacity, STRIDE);
-    const g = quadGeometry();
+    const g = spriteGeometry();
     g.setAttribute('aPos', this.ring.attribute(4, 0));
     g.setAttribute('aVel', this.ring.attribute(4, 4));
     g.setAttribute('aTint', this.ring.attribute(4, 8));
@@ -182,6 +182,8 @@ void main() {
   vec3 camUp = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
   float roll = aForm.z + aForm.w * turn;
   float cr = cos(roll), sr = sin(roll);
+  // Clouds may drift through the chase camera: cap what one can cover on screen, and drop it before the lens.
+  if (body.z > 0.5 && orient == 0) size = min(size, dist * 0.27);
   float layer = kind.x + floor(seed * kind.y);
   float opacity = aTint.a * smoothstep(0.0, max(env.x, 1e-4), t);
   vec2 extent = vec2(size);
@@ -235,6 +237,8 @@ void main() {
   } else {
     right = camRight * cr + camUp * sr;
     up = camUp * cr - camRight * sr;
+    // Flashes shine over what they touch instead of being sliced by the ground.
+    if (look.w < 0.0) bias = size;
   }
 
   // Pop styles overshoot in and shrink away; the rest fade.
@@ -243,8 +247,8 @@ void main() {
   float shrink = 1.0 - smoothstep(env.y, 1.0, t);
   extent *= mix(1.0, bounceIn * (env.z > 0.9 ? shrink : 1.0), min(env.z * 2.0, 1.0));
   opacity *= env.z > 0.9 ? min(shrink * 4.0, 1.0) : shrink;
-  // Never let a cloud slap the lens.
-  opacity *= smoothstep(0.25, 1.1, dist - size * 0.6);
+  opacity *= smoothstep(0.35, 1.9, dist - size * 0.6);
+  if (opacity < 0.01) return;
 
   vec3 world = p + right * (position.x * extent.x) + up * (position.y * extent.y);
   gl_Position = fxProject(world, bias);
@@ -328,7 +332,7 @@ void main() {
   float add = vLook.x;
   if (vLook.w < 0.0) {
     // Light: white-hot core falling to the edge colour. Kept near 1 so the hue survives tone mapping.
-    color = albedo * vLook.y + vec3(1.0, 0.95, 0.85) * vLook.z * tx.b * tx.b * tx.b;
+    color = fxVivid(albedo * vLook.y + vec3(1.0, 0.95, 0.85) * vLook.z * tx.b * tx.b * tx.b, 1.35);
   } else {
     FxLamp sun = fxSun();
     float facing = dot(n, sun.direction);
@@ -338,7 +342,7 @@ void main() {
     vec3 light = (sun.color * (diffuse + behind) + fxSky(n)) * 0.3183;
     color = albedo * light;
     if (vLook.z > 0.0) {
-      float shine = pow(fxSat(dot(n, normalize(sun.direction + eye))), 48.0);
+      float shine = pow(fxSat(dot(n, normalize(sun.direction + eye + 1e-4))), 48.0);
       vec3 mirror = fxSky(reflect(-eye, n)) * 0.3183;
       float rim = pow(1.0 - fxSat(dot(n, eye)), 3.0);
       color += mix(vec3(1.0), albedo * 2.2, vCoin.x) * vLook.z * (sun.color * shine * 0.35 + mirror * (0.05 + 0.3 * rim + 0.22 * vCoin.x));
@@ -347,7 +351,7 @@ void main() {
     if (vBody.y > 0.0) {
       float k = vBody.y * (0.3 + 1.05 * tx.b) + 0.25 * vBody.y * n.z;
       float burn = smoothstep(0.1, 0.34, k);
-      color = mix(color, fire(k), burn);
+      color = mix(color, fxVivid(fire(k), 0.8), burn);
       add = burn * 0.35;
     }
     cover *= mix(1.0, 0.3 + 0.7 * pow(1.0 - fxSat(dot(n, eye)), 1.4), vBody.w);

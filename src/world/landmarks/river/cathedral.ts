@@ -327,16 +327,15 @@ function portal(s: Site) {
   for (let k = orders - 1; k >= 0; k--) {
     const z = deep - (orders - k) * 0.45;
     const m = k % 2 ? 'plaster' : 'brick', col = k % 2 ? PALE : shade(BRICK, 0.92);
-    // Each order is a flat ring between two arches, one step further back.
-    const outer = arch(k + 1), inner = arch(k);
-    trim(b, m, inner, step + 0.02, 0.45, { color: col, z: z - 0.45 });
+    // Each order is a flat ring around the previous arch, one step further back.
+    trim(b, m, arch(k), step + 0.02, 0.45, { color: col, z: z - 0.45 });
     for (const sd of [-1, 1]) {
       const X = sd * (w / 2 + step * k + step * 0.52);
       column(b, 'plaster', X, y, z + 0.17, 0.125, spring, { color: k === 1 ? 0xd9a27a : STONE, cap: PALE, seg: 8 });
     }
     // Zigzag bosses on the middle order.
     if (k === 1) for (let i = 1; i < 16; i++) {
-      const a = (i / 16) * Math.PI, r = (outer[1][0] - inner[1][0]) * 0 + w / 2 + step * 1.5;
+      const a = (i / 16) * Math.PI, r = w / 2 + step * 1.5;
       ball(b, 'plaster', Math.cos(a) * r, y + spring + Math.sin(a) * r, z + 0.02, 0.1, GOLD);
     }
   }
@@ -382,7 +381,6 @@ function tower(s: Site) {
     b.box('plaster', 0, Y.plinth, 0, w + 0.5, 0.22, w + 0.5, { color: PALE });
     for (let f = 0; f < 4; f++) {
       b.push(Math.sin((f * Math.PI) / 2) * h, 0, Math.cos((f * Math.PI) / 2) * h, (f * Math.PI) / 2);
-      const inner = 1.25;
       // Shaft with slit windows; the corner lesenes stand proud of the recessed field.
       const slits: P2[][] = [];
       for (const y of [4.6, 7.6]) slits.push(hole(0, y, 0.5, 1.7, 6));

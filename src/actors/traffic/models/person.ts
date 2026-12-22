@@ -55,12 +55,13 @@ export function body(k: Kit, p: Pose) {
   const r = (a: number, b: number): [number, number] => [a * c, b * c];
 
   k.use(shirt).sweep(
-    [spine(-0.075), spine(0.0), spine(0.14), spine(0.3), spine(0.41), spine(0.475), spine(0.515)],
-    [r(0.158, 0.128), r(0.17, 0.137), r(0.152, 0.116), r(0.176, 0.127), r(0.18, 0.112), r(0.128, 0.09), r(0.066, 0.064)],
+    [spine(-0.09), spine(0.0), spine(0.14), spine(0.3), spine(0.41), spine(0.475), spine(0.515)],
+    [r(0.188, 0.15), r(0.186, 0.148), r(0.16, 0.121), r(0.176, 0.127), r(0.18, 0.112), r(0.128, 0.09), r(0.066, 0.064)],
     { seg: 13, up: [0, 0, 1], cap0: 'flat', cap1: 'flat', pow: 2.35 },
   );
   k.use(skin).sweep([spine(0.48), spine(0.6)], [0.052 * c, 0.05 * c], { seg: 8, cap0: 'open', cap1: 'open' });
-  k.use(pants).ball(p.hip[0], p.hip[1] - 0.05 * c, p.hip[2], 0.16 * c, 0.105 * c, 0.15 * c, 12);
+  // Hips and thighs stay inside the shirt so its hem is a clean line.
+  k.use(pants).ball(p.hip[0], p.hip[1] - 0.055 * c, p.hip[2], 0.15 * c, 0.1 * c, 0.122 * c, 12);
 
   [1, -1].forEach((side, i) => {
     if (side > 0 || !p.oneArm) {
@@ -70,7 +71,7 @@ export function body(k: Kit, p: Pose) {
       k.use(skin).sweep([mix3(sh, el, 0.35), mix3(sh, el, 0.75), el, mix3(el, hand, 0.4), hand], [0.047 * c, 0.045 * c, 0.041 * c, 0.041 * c, 0.029 * c], { seg: 8, cap0: 'open' });
       k.use(shirt).sweep([add(sh, [-side * 0.03 * c, -0.01 * c, 0]), mix3(sh, el, 0.3), mix3(sh, el, 0.62)], [0.07 * c, 0.066 * c, 0.061 * c], { seg: 9, cap1: 'flat' });
       const d = add(hand, el, -1), dl = len(d) || 1;
-      k.use(skin).ball(hand[0] + (d[0] / dl) * 0.035, hand[1] + (d[1] / dl) * 0.035, hand[2] + (d[2] / dl) * 0.035, 0.037 * c, 0.034 * c, 0.045 * c, 8);
+      if (k.near) k.use(skin).ball(hand[0] + (d[0] / dl) * 0.035, hand[1] + (d[1] / dl) * 0.035, hand[2] + (d[2] / dl) * 0.035, 0.037 * c, 0.034 * c, 0.045 * c, 8);
     }
 
     const lower = p.shorts ? skin : pants;
@@ -84,10 +85,10 @@ export function body(k: Kit, p: Pose) {
       k.rig(RIG.none);
       return;
     }
-    const hj: V3 = [p.hip[0] + side * 0.088 * c, p.hip[1] - 0.045 * c, p.hip[2] + 0.01];
+    const hj: V3 = [p.hip[0] + side * 0.081 * c, p.hip[1] - 0.05 * c, p.hip[2] + 0.005];
     const foot = p.feet[i];
     const kn = joint(hj, foot, 0.42 * c, 0.42 * c, [side * 0.28, 0.6, 1]);
-    k.use(pants).sweep([hj, mix3(hj, kn, 0.5), mix3(hj, kn, 0.9), ...(p.shorts ? [] : [kn])], [0.09 * c, 0.082 * c, 0.068 * c, ...(p.shorts ? [] : [0.065 * c])], { seg: 10, cap1: p.shorts ? 'flat' : 'round' });
+    k.use(pants).sweep([hj, mix3(hj, kn, 0.5), mix3(hj, kn, 0.9), ...(p.shorts ? [] : [kn])], [0.084 * c, 0.081 * c, 0.068 * c, ...(p.shorts ? [] : [0.065 * c])], { seg: 10, cap1: p.shorts ? 'flat' : 'round' });
     k.use(lower).sweep([mix3(hj, kn, 0.86), kn, mix3(kn, foot, 0.35), foot], [0.058 * c, 0.061 * c, 0.057 * c, 0.038 * c], { seg: 9 });
     shoe(k, foot, p.shorts ? skin : null, c);
   });
@@ -100,7 +101,7 @@ function shoe(k: Kit, a: V3, skin: Surf | null, c: number) {
     k.use(S.shirt).box(a[0], a[1] - 0.066 * c, a[2] + 0.055 * c, 0.092 * c, 0.016 * c, 0.27 * c, 0.006);
   } else {
     k.use({ color: 0x2a2c31, rough: 0.7 }).sweep([[a[0], a[1] - 0.015 * c, a[2] - 0.045 * c], [a[0], a[1] - 0.025 * c, a[2] + 0.05 * c], [a[0], a[1] - 0.04 * c, a[2] + 0.155 * c]], [[0.043 * c, 0.05 * c], [0.047 * c, 0.042 * c], [0.043 * c, 0.024 * c]], { seg: 8, up: [0, 1, 0], pow: 2.6 });
-    k.use({ color: 0xe8e6e0, rough: 0.75 }).box(a[0], a[1] - 0.066 * c, a[2] + 0.055 * c, 0.096 * c, 0.022 * c, 0.285 * c, 0.009);
+    if (k.near) k.use({ color: 0xe8e6e0, rough: 0.75 }).box(a[0], a[1] - 0.066 * c, a[2] + 0.055 * c, 0.096 * c, 0.022 * c, 0.285 * c, 0.009);
   }
 }
 

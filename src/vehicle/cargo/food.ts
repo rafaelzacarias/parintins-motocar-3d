@@ -6,10 +6,10 @@ import { plastic, rope, solidOnly, wood, type Model } from './model';
 import { curve, D, noise, Sculpt, steps, type Skin, type V3, type Vtx } from './sculpt';
 
 /** Fin membrane between a base line and a tip line, with alternating rays. */
-function fin(s: Sculpt, base: V3[], tip: V3[], skin: Skin, rays = 8, edge?: number) {
+function fin(s: Sculpt, base: V3[], tip: V3[], skin: Skin, rays = 8, edge?: number, rows = edge === undefined ? 1 : 2) {
   const A = new THREE.CatmullRomCurve3(base.map((p) => new THREE.Vector3(...p))), B = new THREE.CatmullRomCurve3(tip.map((p) => new THREE.Vector3(...p)));
   const a = new THREE.Vector3();
-  s.grid(steps(rays * 2), steps(3), (u, v, p, i) => p.copy(A.getPoint(u, a)).lerp(B.getPoint(u, a.clone()), v * (i % 2 ? 0.93 : 1)), {
+  s.grid(steps(rays * 2), steps(rows), (u, v, p, i) => p.copy(A.getPoint(u, a)).lerp(B.getPoint(u, a.clone()), v * (i % 2 ? 0.93 : 1)), {
     rough: 0.4, ...skin,
     paint: (p) => {
       p.mul(Math.round(p.u * rays * 2) % 2 ? 0.72 : 1.12);
@@ -67,7 +67,7 @@ const JARAQUI: Species = {
 /** Fish of body length L, head at +x, back at +y, centred on its middle. */
 function fish(s: Sculpt, sp: Species, L: number) {
   const X = (t: number) => (0.5 - t) * L;
-  const seg = 18, rows = [0, 0.02, 0.05, 0.09, 0.14, 0.2, 0.235, 0.25, 0.3, 0.33, 0.355, 0.42, 0.5, 0.54, 0.62, 0.68, 0.72, 0.8, 0.87, 0.91, 0.95, 1];
+  const seg = 12, rows = [0, 0.03, 0.09, 0.16, 0.235, 0.25, 0.3, 0.33, 0.36, 0.42, 0.5, 0.54, 0.62, 0.69, 0.8, 0.9, 0.95, 1];
   s.grid(steps(seg), rows, (u, t, p) => {
     const a = u * TAU, c = Math.cos(a), h = Math.sin(a);
     const gill = t > 0.2 && t < 0.24 ? 1.035 : 1;
@@ -90,11 +90,11 @@ function fish(s: Sculpt, sp: Species, L: number) {
     fin(s, [[X(0.27), -0.02 * L, k * sp.w(0.27) * L * 0.96], [X(0.27), -0.05 * L, k * sp.w(0.27) * L * 0.95]], [[X(0.44), 0.03 * L, k * (sp.w(0.4) + 0.05) * L], [X(0.46), -0.05 * L, k * (sp.w(0.4) + 0.06) * L], [X(0.4), -0.1 * L, k * (sp.w(0.4) + 0.04) * L]], sp.fins, 5);
   }
   const u = sp.up, l = sp.lo;
-  fin(s, [[X(0.34), u(0.34) * L * 0.97, 0], [X(0.55), u(0.55) * L * 0.97, 0], [X(0.8), u(0.8) * L * 0.95, 0]], [[X(0.4), (u(0.34) + 0.09) * L, 0], [X(0.6), (u(0.55) + 0.12) * L, 0.004], [X(0.88), (u(0.8) + 0.05) * L, 0]], sp.fins, 9);
+  fin(s, [[X(0.34), u(0.34) * L * 0.97, 0], [X(0.55), u(0.55) * L * 0.97, 0], [X(0.8), u(0.8) * L * 0.95, 0]], [[X(0.4), (u(0.34) + 0.09) * L, 0], [X(0.6), (u(0.55) + 0.12) * L, 0.004], [X(0.88), (u(0.8) + 0.05) * L, 0]], sp.fins, 6);
   fin(s, [[X(0.66), -l(0.66) * L * 0.97, 0], [X(0.85), -l(0.85) * L * 0.95, 0]], [[X(0.74), -(l(0.66) + 0.11) * L, 0], [X(0.92), -(l(0.85) + 0.05) * L, 0]], sp.fins, 6);
   fin(s, [[X(0.36), -l(0.36) * L * 0.97, 0], [X(0.42), -l(0.42) * L * 0.97, 0]], [[X(0.46), -(l(0.36) + 0.1) * L, 0.01], [X(0.52), -(l(0.42) + 0.06) * L, 0.01]], sp.fins, 4);
   const T = u(0.6) * 0.95 + 0.06;
-  fin(s, [[X(0.985), u(1) * L, 0], [X(0.985), 0, 0], [X(0.985), -l(1) * L, 0]], [[X(1.27), T * L, 0], [X(1.24 - sp.fork * 0.1), T * 0.5 * L, 0], [X(1.24 - sp.fork * 0.3), 0, 0.004], [X(1.24 - sp.fork * 0.1), -T * 0.5 * L, 0], [X(1.27), -T * L, 0]], sp.fins, 12, sp === JARAQUI ? 0x1b1b1b : undefined);
+  fin(s, [[X(0.985), u(1) * L, 0], [X(0.985), 0, 0], [X(0.985), -l(1) * L, 0]], [[X(1.27), T * L, 0], [X(1.24 - sp.fork * 0.1), T * 0.5 * L, 0], [X(1.24 - sp.fork * 0.3), 0, 0.004], [X(1.24 - sp.fork * 0.1), -T * 0.5 * L, 0], [X(1.27), -T * L, 0]], sp.fins, 7, sp === JARAQUI ? 0x1b1b1b : undefined);
 }
 
 /** Broken ice: flat-shaded chips scattered by `where`. */
@@ -113,18 +113,18 @@ export function caixaPeixe(v: number): Model {
   const foam: Skin = { color: 0xf7faf8, tint: 0xc9d4d4, rough: 0.82, det: D.grain, amt: 0.4, paint: (p) => p.mix(0x9fb0ae, 0.35 * (1 - smoothstep(0, 0.05, p.y))) };
   s.rbox(0, 0, 0, W - 0.02, 0.03, Z - 0.02, 0.01, foam);
   for (const k of [1, -1]) {
-    s.rbox(0, 0, k * (Z / 2 - t / 2), W, H, t, 0.011, foam, { round: 2, div: [6, 4, 1] });
-    s.rbox(k * (W / 2 - t / 2), 0, 0, t, H, Z - 0.02, 0.011, foam, { round: 2, div: [1, 4, 4] });
+    s.rbox(0, 0, k * (Z / 2 - t / 2), W, H, t, 0.011, foam, { round: 1, div: [3, 3, 1] });
+    s.rbox(k * (W / 2 - t / 2), 0, 0, t, H, Z - 0.02, 0.011, foam, { round: 1, div: [1, 3, 2] });
     s.rbox(0, H - 0.05, k * (Z / 2 + 0.003), W + 0.012, 0.02, 0.014, 0.006, foam);
     s.rbox(k * (W / 2 + 0.003), H - 0.05, 0, 0.014, 0.02, Z + 0.012, 0.006, foam);
     s.push(0, 0.098, k * (Z / 2 + 0.0015), 0, k > 0 ? 0 : Math.PI).decal('peixe', 0.42, 0.12, foam).pop();
   }
   const top = (x: number, z: number) => 0.2 + 0.055 * (1 - (x / 0.3) ** 2) * (1 - (z / 0.21) ** 2) + 0.024 * noise(x * 42, z * 42, v) + 0.012 * noise(x * 95, z * 95);
-  s.surf(38, 26, (u, w, p) => {
+  s.surf(26, 18, (u, w, p) => {
     const x = (u - 0.5) * (W - 0.055), z = (0.5 - w) * (Z - 0.055);
     p.set(x, top(x, z), z);
   }, { color: 0xdcf1fc, rough: 0.12, sheen: 0.5, tint: 0xffffff, flat: true, paint: (p) => p.mix(0x9fd2ee, 0.5 * noise(p.x * 30, p.z * 30, 4)) }, 'keep');
-  chips(s, rng, 120, 0.007, 0.017, () => {
+  chips(s, rng, 80, 0.008, 0.018, () => {
     const x = rng.range(-0.26, 0.26), z = rng.range(-0.17, 0.17);
     return [x, top(x, z) + 0.004, z];
   });
@@ -287,12 +287,12 @@ export function acai(v: number): Model {
   // Berries: golden-angle spiral over the heap, dusted with bloom.
   const heap = (r: number) => H - 0.004 + 0.086 * Math.cos(clamp(r / 0.19) * 1.42);
   s.surf(24, 6, (u, k, p) => { const r = k * 0.174; p.set(Math.sin(u * TAU) * r, heap(r) - 0.01, Math.cos(u * TAU) * r); }, { color: 0x140614, rough: 0.8 });
-  const n = 300;
+  const n = 270;
   for (let i = 0; i < n; i++) {
     const r = 0.172 * Math.sqrt((i + 0.5) / n), a = i * 2.39996 + rng.range(-0.12, 0.12), y = heap(r) + rng.range(-0.004, 0.004);
     const slope = 0.086 * Math.sin((r / 0.19) * 1.42) * (1.42 / 0.19);
     const rare = rng.next();
-    s.bead([Math.sin(a) * r, y, Math.cos(a) * r], [Math.sin(a) * slope + rng.range(-0.3, 0.3), 1, Math.cos(a) * slope + rng.range(-0.3, 0.3)], rng.range(0.0112, 0.0132), {
+    s.bead([Math.sin(a) * r, y, Math.cos(a) * r], [Math.sin(a) * slope + rng.range(-0.3, 0.3), 1, Math.cos(a) * slope + rng.range(-0.3, 0.3)], rng.range(0.0118, 0.0138), {
       color: rare < 0.03 ? 0x6f7d2a : rare < 0.1 ? 0x641634 : rng.pick([0x2a0d30, 0x321037, 0x220a2c]), tint: 0xb79ad0, sheen: 0.65, rough: 0.3,
       paint: (p) => p.mix(0x7d6a9c, 0.42 * smoothstep(0.35, 0.8, noise(p.x * 160, p.y * 160, p.z * 160))),
     }, { rows: 2, reach: 1.5 });
@@ -314,7 +314,7 @@ export function gelo(v: number): Model {
   const wet = (p: Vtx) => p.mix(0x4a3520, 0.7 * smoothstep(0.42, 0.62, noise(p.x * 9, p.z * 9, 3)));
   for (const [y, k, rot] of [[0.006, 1, 0], [0.022, 0.955, 0.05]] as const) {
     s.push(0, 0, 0, 0, rot).rbox(0, y - 0.004, 0, 0.5 * k, 0.022, 0.355 * k, 0.01, { ...jute, paint: wet }, {
-      round: 2, div: [22, 1, 16],
+      round: 1, div: [14, 1, 10],
       warp: (p) => {
         const e = Math.max(Math.abs(p.x) / 0.25, Math.abs(p.z) / 0.178);
         p.x += 0.008 * noise(p.z * 30, y * 90);
@@ -336,7 +336,7 @@ export function gelo(v: number): Model {
       p.y += p.y > 0 ? m * 1.2 - 0.006 * (Math.abs(p.x) / w) : 0;
       p.z += Math.sign(p.z) * m;
     };
-    const opts = { round: 3, div: [10, 4, 6] as V3, warp: melt };
+    const opts = { round: 2, div: [6, 2, 4] as V3, warp: melt };
     const skin: Skin = { color: 0x8fd4fa, alpha: 0.16, rough: 0.05, sheen: 0.6, tint: 0xe8f8ff };
     // Far faces, frozen heart, cracks, then near faces.
     c.rbox(0, 0, 0, w, h, d, 0.016, { ...skin, color: 0x3fa6e6, alpha: 0.46 }, opts);
@@ -367,12 +367,12 @@ export function gelo(v: number): Model {
 
 function pineapple(s: Sculpt, rng: Rng, r: number, h: number) {
   s.ell(0, h / 2, 0, r, h / 2, r, { color: 0xc8801c, rough: 0.6 }, { seg: 18, rows: 12 });
-  const n = 104;
+  const n = 72;
   for (let i = 0; i < n; i++) {
     const y = 1 - (2 * (i + 0.5)) / n, k = Math.sqrt(1 - y * y), a = i * 2.39996;
     const d: V3 = [Math.cos(a) * k, y * 1.0, Math.sin(a) * k];
     s.aim([d[0] * r * 0.985, h / 2 + (y * h) / 2 * 0.985, d[2] * r * 0.985], [d[0] / r, y / (h / 2), d[2] / r], [0, 1, 0.01]);
-    const w = r * 0.235;
+    const w = r * 0.28;
     s.grid(steps(4), [0, 0.7, 1], (u, t, p) => p.set(Math.cos(u * TAU) * w * (1 - t), Math.sin(u * TAU) * w * 1.15 * (1 - t), 0.011 * t), { color: rng.pick([0xf0a81e, 0xe8971a, 0xd98a1c]), rough: 0.45, flat: true, paint: (p) => p.mix(0x6d4a14, smoothstep(0.6, 1, p.v) * 0.8).mix(0x5c7a22, y * 0.3) }, 'keep').pop();
   }
   for (let i = 0; i < 24; i++) {

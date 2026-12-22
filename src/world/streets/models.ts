@@ -51,7 +51,7 @@ export function bench(b: Batcher, c: Paint, r: number) {
 
 export function litterBin(b: Batcher, c: Paint) {
   b.tube('metalPaint', [0, 0, -0.16], [0, 1.18, -0.16], 0.028, 6, { color: 0x55595c, caps: true });
-  b.lathe('metalPaint', 0, 0.5, 0.03, [[0, 0], [0.15, 0], [0.2, 0.54], [0.17, 0.5], [0, 0.1]], 10, { color: c.main });
+  b.lathe('metalPaint', 0, 0.5, 0.03, [[0.15, 0], [0.2, 0.54], [0.17, 0.5], [0, 0.1]], 9, { color: c.main });
   b.box('metalPaint', 0, 1.12, 0.0, 0.42, 0.03, 0.4, { color: c.dark, bottom: true });
   b.box('metalPaint', 0, 0.72, 0.2, 0.16, 0.13, 0.012, { color: c.pale });
 }
@@ -60,7 +60,7 @@ const PLANTS = [0x2f7030, 0x3d8636, 0x5a9a35, 0x286034];
 
 /** Broad-leaved shrub with blossoms: arching two-triangle leaves round a dark core. */
 export function shrub(b: Batcher, y: number, r: number, bloom: number, rng: Rng) {
-  b.sphere('matte', 0, y + r * 0.3, 0, r * 0.62, r * 0.46, r * 0.62, 6, { color: 0x24522a });
+  b.sphere('matte', 0, y + r * 0.3, 0, r * 0.62, r * 0.46, r * 0.62, 5, { color: 0x24522a });
   const n = 9;
   for (let i = 0; i < n; i++) {
     const a = (i / n) * 6.283 + rng.range(-0.3, 0.3), t = rng.range(0.45, 1.1), l = r * rng.range(0.95, 1.45);
@@ -72,10 +72,10 @@ export function shrub(b: Batcher, y: number, r: number, bloom: number, rng: Rng)
     const c = { color: rng.pick(PLANTS) };
     b.triangle('matte', [0, y, 0], R, L, c).triangle('matte', R, tip, L, c);
   }
-  for (let i = 0; i < 6; i++) {
-    const a = rng.range(0, 6.28), p = rng.range(0.1, 1.2), q = r * rng.range(0.15, 0.24);
-    b.push(Math.cos(a) * Math.sin(p) * r * 0.86, y + r * 0.42 + Math.cos(p) * r * 0.62, Math.sin(a) * Math.sin(p) * r * 0.86, -a + Math.PI / 2, p * 0.8);
-    b.cyl('matte', 0, 0, 0, q * 0.25, q, q * 0.45, 5, { color: bloom });
+  for (let i = 0; i < 8; i++) {
+    const a = rng.range(0, 6.28), p = rng.range(0.1, 1.3), q = r * rng.range(0.13, 0.2);
+    b.push(Math.cos(a) * Math.sin(p) * r * 0.9, y + r * 0.42 + Math.cos(p) * r * 0.66, Math.sin(a) * Math.sin(p) * r * 0.9, -a + Math.PI / 2, p);
+    b.quad('matte', [-q, 0, 0], [0, 0, q], [q, 0, 0], [0, 0, -q], { color: bloom });
     b.pop();
   }
 }
@@ -135,9 +135,9 @@ function horn(b: Batcher, pts: V3[], radii: number[]) {
 /** Spoked cart wheel lying in the local YZ plane. */
 function wheel(b: Batcher, x: number, y: number, z: number, r: number, color: number) {
   b.push(x, y, z, 0, 0, Math.PI / 2);
-  b.lathe('plastic', 0, -0.02, 0, [[r - 0.035, 0], [r, 0.008], [r, 0.032], [r - 0.035, 0.04], [r - 0.035, 0]], 14, { color: 0x1c1c1e });
+  b.lathe('plastic', 0, -0.02, 0, [[r - 0.035, 0], [r, 0.02], [r - 0.035, 0.04], [r - 0.035, 0]], 12, { color: 0x1c1c1e });
   b.cyl('metalPaint', 0, -0.03, 0, 0.035, 0.035, 0.06, 6, { color, bottomCap: true });
-  for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI; b.tube('metalPaint', [Math.cos(a) * r, 0, Math.sin(a) * r], [-Math.cos(a) * r, 0, -Math.sin(a) * r], 0.008, 3, { color }); }
+  for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI; b.tube('metalPaint', [Math.cos(a) * r, 0, Math.sin(a) * r], [-Math.cos(a) * r, 0, -Math.sin(a) * r], 0.008, 3, { color }); }
   b.pop();
 }
 
@@ -152,7 +152,7 @@ export function parasol(b: Batcher, y: number, r: number, c1: number, c2: number
     const p2: V3 = [p[0] * 0.52, h * 0.62, p[2] * 0.52], s2: V3 = [s[0] * 0.52, h * 0.62, s[2] * 0.52];
     b.quad('fabric', s, p, p2, s2, { color }).triangle('fabric', s2, p2, [0, h, 0], { color });
     b.quad('fabric', [s[0], -0.15, s[2]], [p[0], -0.15, p[2]], p, s, { color }).triangle('fabric', [p[0], -0.15, p[2]], [s[0], -0.15, s[2]], [Math.cos(m) * r, -0.23, Math.sin(m) * r], { color });
-    b.tube('metalPaint', [0, h * 0.35, 0], [p[0] * 0.98, 0.01, p[2] * 0.98], 0.008, 3, { color: 0xb8bcc0 });
+    if (i % 2) b.tube('metalPaint', [0, h * 0.35, 0], [p[0] * 0.98, 0.01, p[2] * 0.98], 0.008, 3, { color: 0xb8bcc0 });
   }
   b.cyl('metalPaint', 0, h, 0, 0.025, 0.012, 0.08, 6, { color: 0xffc21c });
   b.pop();
@@ -166,7 +166,7 @@ export function popcornCart(k: Kit, b: Batcher, c: Paint) {
   // Glass case heaped with popcorn.
   for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) b.box('metalPaint', x * 0.42, 0.93, z * 0.25, 0.035, 0.6, 0.035, { color: 0xffc21c });
   const rng = new Rng(77);
-  for (let i = 0; i < 26; i++) b.sphere('matte', rng.range(-0.34, 0.34), 0.97 + rng.range(0, 0.17), rng.range(-0.18, 0.18), 0.075, 0.06, 0.075, 5, { color: rng.pick([0xfff6d8, 0xffe9a8, 0xffffff, 0xfbd77a]) });
+  for (let i = 0; i < 20; i++) b.sphere('matte', rng.range(-0.34, 0.34), 0.96 + rng.range(0, 0.16), rng.range(-0.18, 0.18), 0.085, 0.07, 0.085, 5, { color: rng.pick([0xfff6d8, 0xffe9a8, 0xffffff, 0xfbd77a]) });
   b.lathe('metalPaint', 0.05, 1.3, 0, [[0, 0], [0.13, 0.01], [0.14, 0.13], [0.125, 0.13], [0, 0.03]], 10, { color: 0xb9bfc4 });
   b.box('metalPaint', 0, 1.53, 0, 1.0, 0.05, 0.66, { color: c.main, bottom: true });
   b.hip('metalPaint', 0, 1.58, 0, 0.9, 0.22, 0.56, { color: c.pale, over: 0.06 });
@@ -286,17 +286,17 @@ export function oxPhone(b: Batcher, team: 'garantido' | 'caprichoso') {
   b.push(0, 1.78, 0.02);
   // Hollow neck, open at the back.
   b.push(0, 0, 0.05, 0, -Math.PI / 2);
-  b.lathe('plastic', 0, 0, 0, [[0.3, -0.06], [0.45, 0.02], [0.53, 0.3], [0.56, 0.62], [0.585, 0.66], [0.56, 0.69], [0.52, 0.66], [0.49, 0.32], [0.42, 0.1], [0, 0.06]], 20, { color: hide });
-  b.lathe('plastic', 0, 0.55, 0, [[0.565, 0], [0.605, 0.04], [0.605, 0.12], [0.57, 0.15]], 20, { color: c.main });
+  b.lathe('plastic', 0, 0, 0, [[0.2, -0.06], [0.45, 0.02], [0.53, 0.3], [0.57, 0.68], [0.52, 0.67], [0.49, 0.32], [0.4, 0.08], [0, 0.06]], 18, { color: hide });
+  b.lathe('plastic', 0, 0.54, 0, [[0.56, 0], [0.61, 0.05], [0.61, 0.13], [0.55, 0.17]], 18, { color: c.main });
   b.pop();
-  for (let i = 0; i < 9; i++) { const a = Math.PI * (0.05 + (0.9 * i) / 8); b.sphere('plastic', Math.cos(a) * 0.61, Math.sin(a) * 0.61, -0.57, 0.05, 0.05, 0.05, 5, { color: i % 2 ? 0xffc21c : c.pale }); }
+  for (let i = 0; i < 7; i++) { const a = Math.PI * (0.05 + (0.9 * i) / 6); b.sphere('plastic', Math.cos(a) * 0.61, Math.sin(a) * 0.61, -0.57, 0.055, 0.055, 0.055, 5, { color: i % 2 ? 0xffc21c : c.pale }); }
   // Skull, brow, muzzle.
   b.sphere('plastic', 0, 0.06, 0.2, 0.42, 0.42, 0.44, 14, { color: hide });
   b.sphere('plastic', 0, -0.12, 0.5, 0.31, 0.3, 0.4, 12, { color: hide });
   b.sphere('plastic', 0, -0.24, 0.72, 0.285, 0.23, 0.26, 12, { color: white ? 0xf2b3a4 : 0x3d4256 });
   b.sphere('plastic', 0, -0.4, 0.62, 0.21, 0.13, 0.25, 9, { color: shade });
   // Curly forelock between the horns.
-  for (const [x, z, r] of [[-0.09, 0.2, 0.11], [0.09, 0.2, 0.11], [0, 0.3, 0.1], [0, 0.12, 0.13]]) b.sphere('plastic', x, 0.44, z, r, r * 0.75, r, 7, { color: shade });
+  for (const [x, z, r] of [[-0.09, 0.18, 0.12], [0.09, 0.18, 0.12], [0, 0.28, 0.11]]) b.sphere('plastic', x, 0.44, z, r, r * 0.75, r, 6, { color: shade });
   for (const s of [-1, 1]) {
     b.sphere('plastic', s * 0.12, -0.18, 0.94, 0.05, 0.036, 0.03, 6, { color: 0x2a1212 });
     b.sphere('plastic', s * 0.3, 0.1, 0.47, 0.095, 0.105, 0.08, 9, { color: 0xffffff });

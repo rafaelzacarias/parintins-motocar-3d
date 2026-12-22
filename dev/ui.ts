@@ -4,7 +4,8 @@
  *               |summary|dialogue|outro|ending|result|fail|levelup|chapter|feedback|touch|art
  *   &lang=pt|en &night=1 &save=0 &static=1 (freeze the fake drive) &job=gas|pax|fish|race|none &combo=3 &warn=fuel &prompt=1
  *   window.__go("screen=shop&lang=en", ms) switches scene without reloading and shows it `ms` later.
- *   Add &size=844x390 to that call to render it inside a frame of that viewport (several sizes in one session).
+ *   ?host=1 runs every scene in a disposable frame instead; there &size=844x390 picks the viewport, scaled to fit.
+ *   window.__check() drives menus, dialogue, phone, shop and touch with synthetic input and lists what failed.
  *   With &vt=1 time is virtual: timers, frames and CSS animations are stepped to exactly `ms`, so captures of
  *   short-lived things (stamps, pops, title cards) do not depend on how busy the machine is.
  */
@@ -176,7 +177,7 @@ function scene(search: string) {
   setLang(lang);
   backdrop(night);
 
-  const stats: LifeStats = { jobs: 43, perfect: 17, earned: 8420, distance: 128400, bestCombo: 18250, bestAir: 2.4, topSpeed: 27.3, smashed: 212, gas: 96, pax: 38, playSeconds: 14520 };
+  const stats: LifeStats = { jobs: 43, perfect: 17, earned: 8420, distance: 128400, bestCombo: 18250, bestAir: 2.4, topSpeed: 98, smashed: 212, gas: 96, pax: 38, playSeconds: 14520 };
   const settings: Settings = { lang, quality: 'auto', master: 0.8, music: 0.6, sfx: 0.9, cameraShake: true, invertY: false, units: 'kmh', fov: 64, touch: screen === 'touch' || q.get('touch') === '1' ? 'on' : 'auto' };
 
   const job: JobHud = {
@@ -191,7 +192,7 @@ function scene(search: string) {
     race: { ...job, kind: 'race', title: STORY[3].title[lang], client: 'Tonho Trovão', cargo: null, race: { place: 2, of: 4, gate: 5, gates: 14 }, timeTotal: Infinity, timeLeft: Infinity, stops: [] },
   };
   const objectives: Record<string, HudState['objective']> = {
-    gas: { icon: 'gas', color: 0xff8a1f, title: pt ? 'Entrega o gás' : 'Deliver the gas', detail: 'Rua Cordovil, 88', distance: 340 },
+    gas: { icon: 'gas', color: 0xff8a1f, title: pt ? 'Entregue em Rua Jonathas Pedrosa, 214' : 'Deliver to Rua Jonathas Pedrosa, 214', detail: 'Depósito Boto Gás', distance: 340 },
     pax: { icon: 'pax', color: 0xff4fa0, title: pt ? 'Leva a galera pro curral' : 'Take the crew to rehearsal', detail: 'Curral do Garantido', distance: 1240 },
     fish: { icon: 'fish', color: 0x35c3d6, title: pt ? 'Corre com o pirarucu!' : 'Rush the pirarucu!', detail: 'Peixaria da Dona Socorro', distance: 86 },
     race: { icon: 'race', color: 0xff3b3b, title: pt ? 'Passa o contrário' : 'Beat the other side', detail: pt ? 'Próximo arco' : 'Next gate', distance: 120 },
@@ -205,9 +206,9 @@ function scene(search: string) {
   ];
   const hud: HudState = {
     visible: true, money: 1240, level: 3, title: LEVELS[2].title[lang], fame: 168, fameFrom: 120, fameTo: 220, day: 4, clock: night ? '19:20' : '14:35', dayProgress: night ? 0.93 : 0.56,
-    speed: 15.3, rpm: 0.62, fuel: q.get('warn') === 'fuel' ? 0.1 : 0.64, health: q.get('warn') === 'damage' ? 0.15 : 0.86, boost: Number(q.get('boost') ?? 0.55), boosting: false,
+    speed: 55, rpm: 0.62, fuel: q.get('warn') === 'fuel' ? 0.1 : 0.64, health: q.get('warn') === 'damage' ? 0.15 : 0.86, boost: Number(q.get('boost') ?? 0.55), boosting: false,
     street: 'Rua Sá Peixoto', objective: objectives[kind], job: kind === 'none' ? null : jobs[kind],
-    prompt: q.get('prompt') ? { key: 'E', text: pt ? 'Segura pra abastecer' : 'Hold to refuel', progress: 0.6 } : null,
+    prompt: ({ 1: { key: 'E', text: pt ? 'Segure para abastecer · R$ 6/L' : 'Hold to refuel · R$ 6/L', progress: 0.6 }, 2: { key: '', text: pt ? 'Carregando' : 'Loading', progress: 0.4 }, 3: { key: pt ? 'ESPAÇO' : 'SPACE', text: pt ? 'Segura na curva pra fazer drift e encher o guaraná' : 'Hold in a corner to drift and fill the guaraná' } } as Record<string, HudState['prompt']>)[q.get('prompt') ?? ''] ?? null,
     combo: q.get('combo') ? { points: 2450, mult: Number(q.get('combo')), timeLeft: 2.1, label: pt ? 'Derrapada' : 'Drift' } : null,
     goals: [{ text: pt ? 'Entrega 6 botijões' : 'Deliver 6 canisters', value: 4, target: 6, done: false, reward: 40 }, { text: pt ? 'Faz um combo de 3.000' : 'Land a 3,000 combo', value: 3000, target: 3000, done: true, reward: 30 }, { text: pt ? 'Ganha R$ 300 no dia' : 'Earn R$ 300 today', value: 186, target: 300, done: false, reward: 50 }],
     map: { x: start.x, z: start.z, heading: start.heading, blips, route }, warning: q.get('warn') as HudState['warning'],
@@ -230,10 +231,10 @@ function scene(search: string) {
   };
 
   const log: string[] = [];
-  const t0 = performance.now();
+  const t0 = Date.now();
   const cb = new Proxy({}, { get: (_, k: string) => (...a: unknown[]) => void log.push(k === 'sfx' ? `sfx:${a[0] as SfxName}` : `${k}(${JSON.stringify(a)})`) });
   const ui: GameUi = createUi(document.body, L, cb as never, settings);
-  Object.assign(w, { __ui: ui, __hud: hud, __log: log, __shop: shop, __boot: Math.round(performance.now() - t0) });
+  Object.assign(w, { __ui: ui, __hud: hud, __log: log, __shop: shop, __boot: Date.now() - t0 });
 
   const click = (sel: string) => document.querySelector<HTMLElement>(sel)!.click();
   const show: Record<string, () => void> = {
@@ -290,13 +291,13 @@ function scene(search: string) {
     last = now;
     t += dt;
     if (!frozen) {
-      hud.speed = 12 + 11 * Math.sin(t * 0.5);
+      hud.speed = 43 + 40 * Math.sin(t * 0.5);
       hud.rpm = 0.5 + 0.45 * Math.sin(t * 2.1);
       hud.boost = 0.5 + 0.5 * Math.sin(t * 0.35);
       hud.boosting = hud.boost > 0.9;
       hud.fuel = 0.5 + 0.45 * Math.cos(t * 0.13);
       if (hud.job && Number.isFinite(hud.job.timeLeft)) hud.job.timeLeft = Math.max(0, hud.job.timeLeft - dt);
-      u += (hud.speed * dt) / Math.max(1, Math.hypot(route[i + 1].x - route[i].x, route[i + 1].z - route[i].z));
+      u += ((hud.speed / 3.6) * dt) / Math.max(1, Math.hypot(route[i + 1].x - route[i].x, route[i + 1].z - route[i].z));
       if (u >= 1) {
         u = 0;
         i = (i + 1) % (route.length - 1);
@@ -314,29 +315,117 @@ function scene(search: string) {
   requestAnimationFrame(loop);
 }
 
+/** Behaviour that screenshots cannot show. Returns one line per check. */
+async function check(): Promise<string[]> {
+  const out: string[] = [];
+  const ok = (name: string, v: unknown) => out.push(`${v ? 'ok  ' : 'FAIL'} ${name}`);
+  const ui = () => w.__ui as GameUi;
+  const log = () => w.__log as string[];
+  const at = () => (document.activeElement as HTMLElement | null)?.dataset ?? {};
+  let leaked = 0;
+  const game = () => void leaked++;
+  addEventListener('keydown', game);
+  const key = (code: string, repeat = false) => (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { code, repeat, bubbles: true, cancelable: true }));
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+
+  scene('screen=title');
+  ok('title blocks and focuses Continue', ui().blocking && at().a === 'continue');
+  key('KeyS', true);
+  ok('a key held since driving does not move the menu', at().a === 'continue');
+  key('ArrowDown');
+  ui().nav('down');
+  ok('key plus nav() for one press moves once', at().a === 'new');
+  key('Enter');
+  key('ArrowRight');
+  ok('team pick reaches the right half', at().team === 'caprichoso');
+  key('Enter');
+  key('Escape');
+  await tick();
+  ok('Escape leaves the warning, not the team screen', !document.querySelector('.confirm:not(.out)') && document.querySelector('.team:not(.out)'));
+  key('Enter');
+  key('Enter');
+  await tick();
+  ok('confirming starts the game and unblocks', log().includes('onNewGame(["caprichoso"])') && !ui().blocking);
+  ok('menus kept every key to themselves', leaked === 0);
+
+  scene('screen=hud&static=1');
+  const hit = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+  ok('HUD lets the pointer through to the view', hit === cv);
+  let done = false;
+  void ui().dialogue(STORY[0].brief.slice(0, 2), { boi: '<b>Garantido</b>' }).then(() => (done = true));
+  ok('dialogue blocks', ui().blocking);
+  key('Enter');
+  ok('first press completes the line', document.querySelector('.dlg.ready'));
+  key('Enter');
+  ok('text from the game is never parsed as HTML', !document.querySelector('.dlg-t b'));
+  key('Enter');
+  key('Enter');
+  await tick();
+  ok('dialogue resolves after the last line', done && !ui().blocking);
+
+  scene('screen=shop&static=1');
+  key('ArrowDown');
+  ok('garage list follows the focus', document.querySelector('.det h3')?.textContent === 'Pneus');
+  key('Escape');
+  ok('garage asks to close and waits for the game', log().includes('onCloseShop([])') && ui().blocking);
+  ui().hideShop();
+  ok('hideShop unblocks', !ui().blocking);
+
+  scene('screen=phone&static=1');
+  leaked = 0;
+  key('Tab');
+  ok('Tab reaches the game so it can toggle the phone', leaked === 1);
+  key('Escape');
+  ok('Escape closes the phone', log().includes('onPhone([false])') && !ui().blocking);
+
+  scene('screen=touch&static=1');
+  Element.prototype.setPointerCapture = () => {};
+  const touch = ui().touch;
+  const poke = (sel: string, type: string, id: number, dx = 0) => {
+    const n = document.querySelector(sel)!, r = n.getBoundingClientRect();
+    n.dispatchEvent(new PointerEvent(type, { pointerId: id, bubbles: true, cancelable: true, clientX: r.left + r.width / 2 + dx, clientY: r.top + r.height / 2 }));
+  };
+  poke('.steer', 'pointerdown', 1, -400);
+  poke('.tb.throttle', 'pointerdown', 2);
+  ok('two thumbs: full left lock plus throttle', touch.active && touch.steer === 1 && touch.throttle === 1);
+  ui().showPause({ jobs: 0, perfect: 0, earned: 0, distance: 0, bestCombo: 0, bestAir: 0, topSpeed: 0, smashed: 0, gas: 0, pax: 0, playSeconds: 0 });
+  ok('a menu releases the controls', !touch.active && touch.steer === 0 && touch.throttle === 0);
+  removeEventListener('keydown', game);
+  return out;
+}
+
+/** Runs a scene in its own frame, so each one gets a real viewport and leaves nothing behind. */
+async function framed(search: string, ms: number) {
+  document.querySelectorAll('iframe').forEach((f) => f.remove());
+  const [fw, fh] = (new URLSearchParams(search).get('size') ?? `${innerWidth}x${innerHeight}`).split('x').map(Number);
+  const f = document.createElement('iframe');
+  f.style.cssText = `position:fixed;left:0;top:0;width:${fw}px;height:${fh}px;border:0;transform-origin:0 0;transform:scale(${Math.min(1, innerWidth / fw, innerHeight / fh)})`;
+  f.src = '?screen=blank&vt=1';
+  document.body.append(f);
+  const inner = f.contentWindow as unknown as { __ready?: boolean; __go(q: string, ms: number): Promise<void>; __check(): Promise<string[]>; __boot: number };
+  while (!inner.__ready) await nextFrame();
+  if (search === 'check') return inner.__check();
+  await inner.__go(search.replace(/&?size=[^&]*/, ''), ms);
+  return inner.__boot;
+}
+
 async function main() {
   document.body.style.cssText = 'margin:0;background:#000;overflow:hidden';
+  if (new URLSearchParams(location.search).get('host') === '1') {
+    w.__go = framed;
+    w.__ready = true;
+    return;
+  }
   document.body.append(cv);
+  w.__check = check;
   w.__go = async (search: string, ms = 1500) => {
-    document.querySelectorAll('iframe').forEach((f) => f.remove());
-    const size = new URLSearchParams(search).get('size');
-    if (size) {
-      const [fw, fh] = size.split('x');
-      const f = document.createElement('iframe');
-      f.style.cssText = `position:fixed;left:0;top:0;width:${fw}px;height:${fh}px;border:0;z-index:999;background:#000`;
-      f.src = `?screen=title${vt ? '&vt=1' : ''}`;
-      document.body.append(f);
-      const inner = f.contentWindow as unknown as { __ready?: boolean; __go(q: string, ms: number): Promise<void> };
-      while (!inner.__ready) await nextFrame();
-      return inner.__go(search.replace(/&size=[^&]*/, ''), ms);
-    }
     const virtual = w.__virtual as ((on: boolean) => void) | undefined;
     virtual?.(true);
     scene(search);
     return virtual ? (w.__run as (n: number) => Promise<void>)(ms).finally(() => virtual(false)) : new Promise<void>((r) => setTimeout(r, ms));
   };
-  scene(location.search);
   await Promise.all(['40px Bungee', '600 16px "Baloo 2 Variable"', '700 16px "Baloo 2 Variable"'].map((f) => document.fonts.load(f)));
+  if (!location.search.includes('screen=blank')) scene(location.search);
   if (!location.search) {
     const bar = document.createElement('div');
     bar.style.cssText = 'position:fixed;z-index:99;right:0;top:0;width:96px;display:grid;gap:2px;padding:4px;background:#000c;font:12px sans-serif';

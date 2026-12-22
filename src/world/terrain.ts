@@ -81,6 +81,12 @@ export function terrainHeight(x: number, z: number): number {
     h += (-3 - h) * smoothstep(lx, lx + 15, x);
   }
 
+  // The bank dips under both arms of the boardwalk so planks never sink into it.
+  if (x > 446 && x < 486) {
+    const d = Math.min(Math.abs(z - 107), Math.abs(z - 185.5));
+    if (d < 10) h = Math.min(h, h + (deckHeight(x, z) - 0.35 - h) * (1 - smoothstep(6, 10, d)));
+  }
+
   // Lake with a sandy bowl.
   const r = Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz);
   if (r < 1.55) h += (-2.6 - h) * (1 - smoothstep(0.72, 1.5, r));

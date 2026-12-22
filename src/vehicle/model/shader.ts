@@ -300,17 +300,21 @@ export function createSkins(look: Look): Skins {
   };
 }
 
-/** Light shaft of the headlight. `strength` follows darkness. */
+/** Headlight shaft: a cone along +Z, `BEAM.length` long. */
+export const BEAM = { length: 7.5, near: 0.075, far: 1.75 } as const;
+
+/** Soft-edged additive shaft; the falloff is worked out per pixel from the true cone normal. `strength` follows darkness. */
 export const createBeamMaterial = () =>
   new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     uniforms: { strength: { value: 0 }, tint: { value: new THREE.Color(1, 0.86, 0.62) } },
-    vertexShader: `varying vec3 vN; varying vec3 vV; varying float vT;
-      void main() { vec4 p = modelViewMatrix * vec4( position, 1.0 ); vN = normalMatrix * normal; vV = -p.xyz; vT = uv.y; gl_Position = projectionMatrix * p; }`,
-    fragmentShader: `uniform float strength; uniform vec3 tint; varying vec3 vN; varying vec3 vV; varying float vT;
+    vertexShader: `varying vec3 vP; flat varying vec3 vEye;
+      void main() { vP = position; vEye = ( inverse( modelViewMatrix ) * vec4( 0.0, 0.0, 0.0, 1.0 ) ).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }`,
+    fragmentShader: `uniform float strength; uniform vec3 tint; varying vec3 vP; flat varying vec3 vEye;
       void main() {
-        float edge = pow( abs( dot( normalize( vN ), normalize( vV ) ) ), 2.2 );
-        float a = edge * pow( 1.0 - vT, 2.4 ) * smoothstep( 0.0, 0.03, vT ) * strength * smoothstep( 0.4, 2.0, length( vV ) );
+        vec3 n = normalize( vec3( normalize( vP.xy ), -${((BEAM.far - BEAM.near) / BEAM.length).toFixed(4)} ) ), v = vEye - vP;
+        float t = vP.z / ${BEAM.length.toFixed(1)}, d = length( v );
+        float a = pow( abs( dot( n, v / d ) ), 2.4 ) * pow( max( 0.0, 1.0 - t ), 2.6 ) * smoothstep( 0.0, 0.02, t ) * strength * smoothstep( 0.4, 2.0, d );
         gl_FragColor = vec4( tint * a, 1.0 );
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

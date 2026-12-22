@@ -4,7 +4,9 @@
  */
 import * as THREE from 'three';
 import type { CargoKind } from '../contracts';
+import { alegoriaArara } from './arara';
 import { boiCaprichoso, boiGarantido } from './boi';
+import { alegoriaCobra } from './cobra';
 import { acai, caixaPeixe, frutas, gelo, pirarucu } from './food';
 import { botijao, caixa, farinha, galao, mala, remedio } from './goods';
 import { alegoriaOnca } from './onca';
@@ -13,25 +15,28 @@ import { cargoMat, clearMat, ghostMats, gust } from './material';
 import type { Model, Rig } from './model';
 
 /** [number of distinct variants, builder] */
-const BUILDERS: Partial<Record<CargoKind, [number, (variant: number) => Model]>> = {
+const BUILDERS: Record<CargoKind, [number, (variant: number) => Model]> = {
   botijao: [8, botijao], galao: [1, galao], caixa: [3, caixa], farinha: [2, farinha], remedio: [1, remedio], mala: [4, mala],
   caixaPeixe: [2, caixaPeixe], pirarucu: [1, pirarucu], acai: [2, acai], gelo: [2, gelo], frutas: [2, frutas],
   geladeira: [4, geladeira], sofa: [3, sofa], tv: [2, tv], colchao: [2, colchao], fogao: [3, fogao], tambor: [2, tambor], caixaSom: [2, caixaSom],
-  alegoriaOnca: [1, alegoriaOnca], boiGarantido: [1, boiGarantido], boiCaprichoso: [1, boiCaprichoso],
+  alegoriaOnca: [1, alegoriaOnca], alegoriaArara: [1, alegoriaArara], alegoriaCobra: [1, alegoriaCobra],
+  boiGarantido: [1, boiGarantido], boiCaprichoso: [1, boiCaprichoso],
 };
 
 const cache = new Map<string, Model>();
 
 function model(kind: CargoKind, seed: number): Model {
-  const entry = BUILDERS[kind];
-  if (!entry) throw new Error(`cargo ${kind} missing`);
-  const [n, build] = entry;
+  const [n, build] = BUILDERS[kind];
   const variant = ((Math.floor(seed) % n) + n) % n;
   const key = `${kind}${variant}`;
   let m = cache.get(key);
   if (!m) cache.set(key, (m = build(variant)));
   return m;
 }
+
+/** Small trims are too tiny to matter in the shadow map: draw only the large parts, which come first in the index. */
+const trimShadow: THREE.Object3D['onBeforeShadow'] = (_r, _o, _c, _s, geometry) => geometry.setDrawRange(0, geometry.userData.shadowCount as number);
+const restore: THREE.Object3D['onAfterShadow'] = (_r, _o, _c, _s, geometry) => geometry.setDrawRange(0, Infinity);
 
 /** `seed` picks colours, labels and wear. Shared geometry and materials: never dispose or mutate them. */
 export function createCargo(kind: CargoKind, seed = 0): THREE.Object3D {
@@ -44,6 +49,8 @@ export function createCargo(kind: CargoKind, seed = 0): THREE.Object3D {
     mesh.name = p.name ?? kind;
     if (p.pos) mesh.position.set(...p.pos);
     mesh.castShadow = mesh.receiveShadow = true;
+    mesh.onBeforeShadow = trimShadow;
+    mesh.onAfterShadow = restore;
     if (p.name) parts[p.name] = mesh;
     else {
       mesh.updateMatrix();

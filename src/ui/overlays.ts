@@ -5,7 +5,7 @@ import { hexOf } from './citymap';
 import { rays } from './art';
 import { $, anim, el, html, money, reducedMotion, roll, signed, wait } from './dom';
 import { t } from './i18n';
-import { icon, ICONS } from './icons';
+import { icon } from './icons';
 import { disc } from './phone';
 import type { Stage } from './stage';
 
@@ -72,7 +72,7 @@ export class Overlays {
 
   async levelUp(o: { level: number; title: string; unlocks: string[] }) {
     this.stage.root.querySelectorAll('.lvlup').forEach((n) => n.remove());
-    const n = el(html`<div class="lvlup" role="status"><div class="lu-rays">${rays(14, 'transparent', '#ffc21c')}</div><div class="lu-band"><span class="lu-n"><small>${t('levelUp')}</small><b class="paint">${o.level}</b></span><div><b class="lu-t paint">${o.title}</b>${o.unlocks.length ? html`<ul><li class="lu-l">${icon('lock')}${t('unlocked')}</li>${o.unlocks.slice(0, 4).map((u, i) => html`<li style="--i:${i}">${u}</li>`)}</ul>` : ''}</div></div></div>`);
+    const n = el(html`<div class="lvlup" role="status"><div class="lu-rays">${rays(14, 'transparent', '#ffc21c')}</div><div class="lu-band"><span class="lu-n"><small>${t('levelUp')}</small><b class="paint">${o.level}</b></span><div><b class="lu-t paint">${o.title}</b>${o.unlocks.length ? html`<ul><li class="lu-l">${icon('star')}${t('unlocked')}</li>${o.unlocks.slice(0, 4).map((u, i) => html`<li style="--i:${i}">${u}</li>`)}</ul>` : ''}</div></div></div>`);
     this.stage.root.append(n);
     await wait(4600 + o.unlocks.length * 250);
     n.classList.add('bye');
@@ -92,8 +92,7 @@ export class Overlays {
   // ---- toasts and chatter
 
   toast(text: string, ic = 'star') {
-    const known = ic in ICONS;
-    const n = el(html`<div class="toast"><span>${icon(known ? ic : 'star')}</span><b>${text}</b></div>`);
+    const n = el(html`<div class="toast"><span>${icon(ic)}</span><b>${text}</b></div>`);
     while (this.toasts.childElementCount > 2) this.toasts.firstElementChild!.remove();
     this.toasts.append(n);
     setTimeout(() => {

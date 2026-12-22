@@ -286,10 +286,10 @@ export class MiniMap {
     this.sig = NaN;
   }
 
-  draw(m: MapState, speed: number, now: number, dt: number) {
+  draw(m: MapState, kmh: number, now: number, dt: number) {
     const S = this.size;
     if (!S) return;
-    this.radius += (Math.min(165, 88 + Math.abs(speed) * 2.7) - this.radius) * Math.min(1, dt * 1.6);
+    this.radius += (Math.min(165, 88 + Math.abs(kmh) * 0.75) - this.radius) * Math.min(1, dt * 1.6);
     let major = false;
     for (const b of m.blips) major ||= !!b.major;
     // Skip identical frames; a pulsing objective needs roughly 20 redraws a second.
@@ -407,6 +407,7 @@ export class BigMap {
   private cz = 330;
   private k = 0.7;
   private fit = 0.7;
+  private min = 0.4;
   private w = 0;
   private h = 0;
   private dpr = 1;
@@ -475,7 +476,8 @@ export class BigMap {
     this.canvas.height = Math.round(h * this.dpr);
     const was = this.k <= this.fit * 1.001;
     this.fit = Math.max(w / 1080, h / 850);
-    if (was || this.k < this.fit) this.k = this.fit;
+    this.min = Math.min(w / 1180, h / 930);
+    if (was && this.k > this.min * 1.001) this.k = this.fit;
     this.pan(0, 0);
   }
 
@@ -488,14 +490,15 @@ export class BigMap {
   }
 
   zoom(f: number, px = this.w / 2, py = this.h / 2) {
-    const k = Math.min(3.4, Math.max(this.fit, this.k * f));
+    const k = Math.min(3.4, Math.max(this.min, this.k * f));
     const ox = (px - this.w / 2), oy = (py - this.h / 2);
     const dx = ox / this.k - ox / k, dz = oy / this.k - oy / k;
     this.k = k;
     this.pan(dx, dz);
   }
 
-  focusOn(x: number, z: number, k = 1.5) {
+  /** Default zoom: the city fills the frame. */
+  focusOn(x: number, z: number, k = this.fit) {
     this.k = Math.max(this.fit, k);
     this.cx = x;
     this.cz = z;

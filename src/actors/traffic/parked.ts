@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { ColliderSpec, FrameCtx, WorldModule } from '../../core/contracts';
 import { headingOf } from '../../core/math';
 import { Rng } from '../../core/rng';
-import { alongPoly, type Layout } from '../../world/layout';
+import { alongPoly, type Layout, type Lot } from '../../world/layout';
 import { Fleet } from './fleet';
 import { BICYCLE, HATCHBACK, KINDS, MOTOCAR_NPC, MOTORBIKE } from './kinds';
 import { type Look, makeLook } from './looks';
@@ -29,15 +29,29 @@ export function createParked(layout: Layout): WorldModule {
   const colliders: ColliderSpec[] = [];
   const shops = rng.shuffle(layout.lots.filter((l) => l.kind === 'shop' || (l.kind === 'sobrado' && layout.blocks[l.blockId].kind === 'commerce')));
 
-  const fits = (type: number, x: number, z: number, h: number): boolean => {
-    const k = KINDS[type];
-    if (layout.places.some((p) => Math.hypot(p.stop.x - x, p.stop.z - z) < PLACE_CLEAR + k.hl)) return false;
-    for (const e of [-1, 0, 1]) {
-      const px = x + Math.sin(h) * k.hl * e, pz = z + Math.cos(h) * k.hl * e;
-      if (layout.groundAt(px, pz).zone === 'wild' || layout.lots.some((l) => Math.abs(l.stop.x - px) < LOT_CLEAR && Math.hypot(l.stop.x - px, l.stop.z - pz) < LOT_CLEAR)) return false;
-      if (layout.poles.some((p) => Math.hypot(p.x - px, p.z - pz) < 0.45 + k.hw) || layout.trees.some((t) => Math.hypot(t.x - px, t.z - pz) < 0.6 + k.hw)) return false;
-      if (layout.hails.some((q) => Math.hypot(q.px - px, q.pz - pz) < 2.4)) return false;
+  /** Discs to keep clear of around one shop: x, z, radius. */
+  const around = new Map<number, [number, number, number][]>();
+  const obstacles = (shop: Lot) => {
+    let o = around.get(shop.id);
+    if (!o) {
+      o = [];
+      const take = (x: number, z: number, r: number) => {
+        if (Math.abs(x - shop.stop.x) < 30 && Math.abs(z - shop.stop.z) < 30) o!.push([x, z, r]);
+      };
+      for (const l of layout.lots) take(l.stop.x, l.stop.z, LOT_CLEAR);
+      for (const p of layout.places) take(p.stop.x, p.stop.z, PLACE_CLEAR);
+      for (const p of layout.poles) take(p.x, p.z, 0.85);
+      for (const t of layout.trees) take(t.x, t.z, 1);
+      for (const q of layout.hails) take(q.px, q.pz, 2.4);
+      around.set(shop.id, o);
     }
+    return o;
+  };
+
+  const fits = (type: number, x: number, z: number, h: number, clear: [number, number, number][]): boolean => {
+    const k = KINDS[type];
+    const fx = Math.sin(h) * k.hl, fz = Math.cos(h) * k.hl;
+    for (const [ox, oz, r] of clear) for (let e = -1; e <= 1; e++) if ((ox - x - fx * e) ** 2 + (oz - z - fz * e) ** 2 < r * r) return false;
     return !list.some((o) => Math.hypot(o.x - x, o.z - z) < Math.max(1.15, (KINDS[o.type].hl + k.hl) * (o.type === MOTORBIKE || o.type === BICYCLE ? 0.62 : 1.05)));
   };
 
@@ -69,6 +83,7 @@ export function createParked(layout: Layout): WorldModule {
         const dir = rng.sign();
         let row = type === MOTORBIKE ? rng.int(1, 4) : type === BICYCLE ? rng.int(1, 2) : 1;
         const flip = rng.sign();
+        const clear = obstacles(shop);
         for (let t = 3.6; t < shop.width + 4 && row > 0 && left > 0; t += 0.25) {
           const s = hit.s + dir * t;
           if (s < 14 || s > e.length - 14) break;
@@ -76,7 +91,7 @@ export function createParked(layout: Layout): WorldModule {
           const x = p.x - p.dz * hit.side * inset, z = p.z + p.dx * hit.side * inset;
           // Along the traffic of this side, nose turned towards the road.
           const h = headingOf(p.dx * hit.side, p.dz * hit.side) + slant * (flip > 0 ? 1 : -1) + rng.range(-0.05, 0.05);
-          if (!fits(type, x, z, h)) continue;
+          if (!fits(type, x, z, h, clear)) continue;
           place(type, x, z, h);
           row--;
           left--;
@@ -89,7 +104,7 @@ export function createParked(layout: Layout): WorldModule {
   group.name = 'parked';
   let fleet: Fleet | null = null;
   const open = () => {
-    fleet = new Fleet(KINDS.map((_, type) => list.filter((p) => p.type === type).length), false);
+    fleet = new Fleet(KINDS.map((_, type) => list.filter((p) => p.type === type).length));
     group.add(fleet.group);
     return fleet;
   };
@@ -109,9 +124,9 @@ export function createParked(layout: Layout): WorldModule {
       f.begin();
       for (const p of list) {
         const d = Math.hypot(p.x - ex, p.z - ez);
-        if (d > 200) continue;
+        if (d > 150) continue;
         sphere.center.setFromMatrixPosition(p.matrix);
-        if (frustum.intersectsSphere(sphere)) f.batch(p.type, d < detail)!.add(p.matrix, p.look, p.look.mask, p.look.seed * 6, p.steer, 0, 0);
+        if (frustum.intersectsSphere(sphere)) f.add(p.type, d < detail, d < 40, p.matrix, p.look, p.look.mask, p.look.seed * 6, p.steer, 0, 0);
       }
       f.end();
     },

@@ -1,11 +1,11 @@
 /** Small things: street furniture, plants, market produce, port clutter. Authored on the ground at the local origin. */
 import * as THREE from 'three';
 import { TAU } from '../../../core/math';
-import { hash, type Rng } from '../../../core/rng';
-import type { Batcher, V3 } from '../../../gfx/batcher';
+import { hash, Rng } from '../../../core/rng';
+import { Batcher, type V3 } from '../../../gfx/batcher';
 import type { MatName } from '../../../gfx/materials';
 import { ball, leaf, loft, pipe, sagging, shade } from './kit';
-import { SIGN, type Site } from './site';
+import type { Site } from './site';
 import type { SignKey } from './signs';
 
 export const C = {
@@ -35,7 +35,7 @@ export function lampPost(s: Site, x: number, z: number, o: { y?: number; h?: num
       globe(k * 0.55, h - 0.04, 0.165);
     }
     s.lamp(0, h + 0.1, 0, o.radius ?? 13, 0xffbf73, o.power ?? 1.25);
-    s.post(0, 0, 0, 0.16, h, { surface: 'metal' });
+    s.post(0, 0, 0, 0.16, h, { surface: 'metal', tag: 'pole' });
   });
 }
 
@@ -106,8 +106,8 @@ function blossom(b: Batcher, cx: number, cy: number, cz: number, nx: number, ny:
     const c = Math.cos((i / 5) * TAU) * k, s = Math.sin((i / 5) * TAU) * k;
     return [cx + ux * c + wx * s, cy + wy * s, cz + uz * c + wz * s];
   };
-  const eye: V3 = [cx - nx * k * 0.35, cy - ny * k * 0.35, cz - nz * k * 0.35];
-  for (let i = 0; i < 5; i++) b.triangle('matte', at(i + 1), at(i), eye, { color });
+  const eye: V3 = [cx - nx * k * 0.2, cy - ny * k * 0.2, cz - nz * k * 0.2];
+  for (let i = 0; i < 5; i++) b.triangle('matte', at(i), at(i + 1), eye, { color });
 }
 
 /** Low mound of flowers for pots and accents. */
@@ -120,21 +120,30 @@ export function flowers(b: Batcher, x: number, y: number, z: number, r: number, 
   }
 }
 
-/** Continuous ribbon of bedding plants, the colour changing in waves along it. */
+/** Mixes two sRGB hex colours channel by channel. */
+const mix = (p: number, q: number, t: number) => [16, 8, 0].reduce((c, k) => c | (Math.round(((p >> k) & 255) * (1 - t) + ((q >> k) & 255) * t) << k), 0);
+
+/** Ribbon of bedding plants in waves of colour. The foliage is tinted too, so the bed still reads as flowers from afar. */
 export function flowerBand(b: Batcher, x0: number, z0: number, x1: number, z1: number, y: number, pal: number[], rng: Rng, w = 0.62) {
-  const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(2, Math.round(len / 0.8));
+  const len = Math.hypot(x1 - x0, z1 - z0), waves = Math.max(1, Math.round(len / 2.6)), n = waves * 3;
   const dx = (x1 - x0) / len, dz = (z1 - z0) / len;
   const prof: [number, number][] = [[-0.5, 0], [-0.34, 0.2], [0, 0.29], [0.34, 0.2], [0.5, 0]];
   const top = Array.from({ length: n + 1 }, () => [rng.range(0.82, 1.15), rng.range(-0.07, 0.07)]);
-  const rows = prof.map(([q, h]) => top.map(([k, o], i): V3 => {
-    const t = (len * i) / n, e = (q * k + o) * w;
+  const at = (i: number, q: number, h: number): V3 => {
+    const [k, o] = top[i], t = (len * i) / n, e = (q * k + o) * w;
     return [x0 + dx * t - dz * e, y + h * k, z0 + dz * t + dx * e];
-  }));
-  loft(b, 'matte', rows, { color: (j) => (j === 0 || j === 3 ? 0x2d5a24 : 0x477f34), flip: true });
+  };
+  for (let q = 0; q < waves; q++) {
+    const petal = pal[q % pal.length];
+    loft(b, 'matte', prof.map(([u, h]) => [0, 1, 2, 3].map((i) => at(q * 3 + i, u, h))), { color: (j) => (j === 0 || j === 3 ? 0x2d5a24 : mix(0x477f34, petal, 0.28)), flip: true });
+  }
+  // Blossoms sit on the actual surface, a finger above the leaves.
+  const lift = (u: number) => (Math.abs(u) < 0.34 ? 0.29 - (Math.abs(u) / 0.34) * 0.09 : 0.2 * (1 - (Math.abs(u) - 0.34) / 0.16));
   for (let i = 0; i < len * 7; i++) {
-    const t = rng.next() * len, q = rng.range(-0.42, 0.42), h = 0.3 - q * q * 0.8;
-    const e = q * w, nx = -dz * q * 1.1 + rng.range(-0.25, 0.25), nz = dx * q * 1.1 + rng.range(-0.25, 0.25), l = Math.hypot(nx, 1, nz);
-    blossom(b, x0 + dx * t - dz * e, y + h, z0 + dz * t + dx * e, nx / l, 1 / l, nz / l, rng.range(0.055, 0.085), shade(pal[Math.floor((t + q) / 2.6) % pal.length] ?? pal[0], rng.range(0.88, 1.1)));
+    const f = rng.next() * n, c = Math.min(n - 1, Math.floor(f)), r = f - c, u = rng.range(-0.42, 0.42);
+    const p = at(c, u, lift(u)), q = at(c + 1, u, lift(u));
+    const nx = -dz * u * 1.1 + rng.range(-0.2, 0.2), nz = dx * u * 1.1 + rng.range(-0.2, 0.2), l = Math.hypot(nx, 1, nz), up = 0.045;
+    blossom(b, p[0] + (q[0] - p[0]) * r + (nx / l) * up, p[1] + (q[1] - p[1]) * r + up / l, p[2] + (q[2] - p[2]) * r + (nz / l) * up, nx / l, 1 / l, nz / l, rng.range(0.065, 0.1), shade(pal[Math.floor(c / 3) % pal.length], rng.range(0.88, 1.1)));
   }
 }
 
@@ -219,7 +228,10 @@ export function bulbs(s: Site, a: V3, c: V3, sag: number, step = 0.8) {
 
 /** Fish lying on its side, head towards +x. */
 export function fish(b: Batcher, x: number, y: number, z: number, L: number, rot: number, back: number, belly: number, tail = back, fat = 1) {
-  b.push(x, y, z, rot);
+  stamp(b, `fish${L.toFixed(2)}${back}`, x, y, z, rot, (t) => carcass(t, L, back, belly, tail, fat));
+}
+
+function carcass(b: Batcher, L: number, back: number, belly: number, tail: number, fat: number) {
   const st: [number, number][] = [[0.5, 0.05], [0.4, 0.55], [0.2, 0.95], [-0.05, 1], [-0.28, 0.6], [-0.4, 0.26]];
   const H = L * 0.19 * fat, T = L * 0.075;
   // Rows run around the body: dorsal line on -z, belly on +z.
@@ -229,7 +241,6 @@ export function fish(b: Batcher, x: number, y: number, z: number, L: number, rot
   leaf(b, 'metalPaint', [-0.38 * L, T * 0.6, H * 0.18], [-0.38 * L, T * 0.6, -H * 0.18], [-0.56 * L, T * 0.3, -H * 0.8], [-0.56 * L, T * 0.3, H * 0.8], tail);
   leaf(b, 'metalPaint', [0.12 * L, T * 0.7, -H * 0.86], [-0.2 * L, T * 0.7, -H * 0.72], [-0.2 * L, T * 0.5, -H * 1.25], [0.02 * L, T * 0.5, -H * 1.4], shade(back, 0.8));
   ball(b, 'metalPaint', 0.4 * L, T * 1.25, -H * 0.12, L * 0.022, 0x141414);
-  b.pop();
 }
 
 /** back, belly, tail, length, girth */
@@ -284,10 +295,31 @@ export function fruitPile(b: Batcher, x: number, y: number, z: number, w: number
   }
 }
 
-/** Whole stem of bananas hanging from (x, y, z): tight upturned hands spiralling down the stalk. */
+const stamps = new Map<string, Map<MatName, THREE.BufferGeometry>>();
+const place = new THREE.Matrix4();
+
+/** Draws `make` once at the origin and stamps copies of it afterwards. */
+function stamp(b: Batcher, key: string, x: number, y: number, z: number, rot: number, make: (b: Batcher) => void) {
+  let g = stamps.get(key);
+  if (!g) {
+    const t = new Batcher(0);
+    make(t);
+    stamps.set(key, (g = t.geometries()));
+  }
+  place.makeRotationY(rot).setPosition(x, y, z);
+  for (const [m, geo] of g) b.add(m, geo, place);
+}
+
+/** Whole stem of bananas hanging from (x, y, z). Lengths snap to 10 cm so stems can be shared. */
 export function bananas(b: Batcher, x: number, y: number, z: number, L: number, rng: Rng, ripe = 0.7) {
+  const l = Math.round(L * 10) / 10, green = rng.next() > ripe, v = rng.int(0, 1);
+  stamp(b, `stem${l}${green}${v}`, x, y, z, rng.next() * TAU, (t) => stem(t, 0, 0, 0, l, new Rng(v + 5), green));
+}
+
+/** Tight upturned hands spiralling down the stalk. */
+function stem(b: Batcher, x: number, y: number, z: number, L: number, rng: Rng, green: boolean) {
   pipe(b, 'plastic', [[x, y, z], [x + 0.01, y - L * 0.5, z], [x, y - L, z]], (t) => 0.035 - 0.015 * t, 4, { color: 0x8a8a3c });
-  const tiers = Math.max(4, Math.round((L - 0.2) / 0.115)), green = rng.next() > ripe;
+  const tiers = Math.max(4, Math.round((L - 0.2) / 0.115));
   for (let t = 0; t < tiers; t++) {
     const k = t / (tiers - 1), yy = y - 0.2 - k * (L - 0.3), R = 0.17 - 0.055 * k, n = t < tiers - 2 ? 7 : 6;
     const col = shade(green ? 0x9fb436 : 0xf4c62a, rng.range(0.9, 1.06) * (1 - 0.12 * (t % 2)));
@@ -548,7 +580,3 @@ export function laundry(b: Batcher, a: V3, c: V3, rng: Rng, sag = 0.18) {
     s += w + rng.range(0.06, 0.2);
   }
 }
-
-/** Raw atlas quad helper for walls that already sit in a rotated frame. */
-export const stuck = (s: Site, key: SignKey, x: number, y: number, z: number, w: number, h?: number) => s.signs.quad(s.main, key, x, y, z, w, h);
-export { SIGN };

@@ -794,12 +794,12 @@ export class Game {
 
   // ------------------------------------------------------------ input actions
 
-  action(a: Action) {
+  action(a: Action, inMenu = false) {
     const { ui, audio } = this.w;
     if (a === 'pause') {
       if (this.photo) return this.setPhoto(false);
       if (this.paused) return this.resume();
-      if (this.mode === 'drive' && !ui.blocking) this.pause();
+      if (this.mode === 'drive' && !inMenu && !ui.blocking) this.pause();
       return;
     }
     if (this.mode !== 'drive' || this.busy) return;
@@ -810,7 +810,7 @@ export class Game {
         else if (this.zone?.kind === 'offer') void this.accept(this.zone.job!);
         break;
       case 'phone':
-        if (ui.blocking) ui.hidePhone();
+        if (inMenu || ui.blocking) ui.hidePhone();
         else this.openPhone();
         break;
       case 'camera':
@@ -1169,8 +1169,10 @@ export class Game {
 
   private launch(x: number, y: number, z: number, size: number) {
     const c = this.team === 'garantido' ? [0xff2a2a, 0xff5a5a, 0xffd23c, 0xffffff] : [0x2f7bff, 0x59b0ff, 0xffd23c, 0xffffff];
-    this.w.fx.firework(new THREE.Vector3(x, y, z), this.rng.pick(c), size);
-    this.w.audio.play('firework', { pos: new THREE.Vector3(x, y, z) });
+    const at = new THREE.Vector3(x, y, z);
+    this.w.fx.firework(at, this.rng.pick(c), size);
+    // The shell bursts 0.95 s after launch; the sample opens with half a second of whistle.
+    this.after(0.45, () => this.w.audio.play('firework', { pos: at }));
   }
 
   private stepShow(dt: number) {

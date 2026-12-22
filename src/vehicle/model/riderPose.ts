@@ -94,13 +94,13 @@ export class RiderPose {
     const lift = 0.25 + o.breath * 0.004;
     P[J.armL].copy(P[J.chest]).addScaledVector(this.u2, lift).addScaledVector(this.cx, 0.17);
     P[J.armR].copy(P[J.chest]).addScaledVector(this.u2, lift).addScaledVector(this.cx, -0.17);
-    P[J.head].copy(P[J.chest]).addScaledVector(this.u2, 0.318);
+    P[J.head].copy(P[J.chest]).addScaledVector(this.u2, 0.306);
     // The head stays level while the spine folds, and keeps the eyes on the road.
     const gaze = yaw * 0.55 + o.look + o.back * 1.25;
     RiderPose.up(this.b, pitch * 0.3 + o.nod, roll * 0.35);
     this.basis(J.head, this.b, this.a.set(Math.sin(gaze), 0, Math.cos(gaze)));
 
-    for (const s of [1, -1] as const) {
+    for (let s = 1; s >= -1; s -= 2) {
       const arm = s > 0 ? J.armL : J.armR, hand = arm + 2;
       // Grip axis and knuckle direction in the body frame.
       this.a.set(s * GRIP_DIR[0], GRIP_DIR[1], GRIP_DIR[2]).transformDirection(steer);

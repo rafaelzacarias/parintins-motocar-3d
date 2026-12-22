@@ -8,7 +8,6 @@ import './phone.css';
 import './shop.css';
 import './overlays.css';
 import './touch.css';
-import type { Team } from '../core/contracts';
 import { getLang, setLang } from '../core/lang';
 import type { Settings } from '../game/types';
 import type { Layout } from '../world/layout';
@@ -32,11 +31,13 @@ export function createUi(root: HTMLElement, layout: Layout, cb: UiCallbacks, set
   // Until a pointer moves, show which button Enter or (A) would press.
   const host = el(html`<div class="mpui ${coarse.matches ? '' : 'kb'}"></div>`);
   root.append(host);
+  // A full-screen wrapper would otherwise swallow the mouse drags meant for the 3D view.
+  if (root !== document.body) root.style.pointerEvents = 'none';
   let sawTouch = coarse.matches;
   let cinema = false;
   let hudOn = false;
 
-  const base = new CityBase(layout, coarse.matches ? 1.4 : 2);
+  const base = new CityBase(layout, coarse.matches ? 1.3 : 1.7);
   const hud = new Hud(base, layout);
   const touch = new Touch();
   host.append(hud.root, touch.root);
@@ -60,10 +61,9 @@ export function createUi(root: HTMLElement, layout: Layout, cb: UiCallbacks, set
   const overlays = new Overlays(stage);
   const settingsScreen = new SettingsScreen(stage);
   const controls = new ControlsScreen(stage);
-  const setTeam = (t: Team | null) => (t ? (host.dataset.team = t) : delete host.dataset.team);
   const loading = new Loading(stage);
-  const title = new Title(stage, () => settingsScreen.open(), () => controls.open(), setTeam);
-  const pause = new Pause(stage, () => settingsScreen.open(), () => controls.open());
+  const title = new Title(stage, () => settingsScreen.open(), () => controls.open());
+  const pause = new Pause(stage, () => settingsScreen.open(), () => controls.open(), () => hud.last?.fuel ?? 1);
   const phone = new Phone(stage, base, layout, () => hud.last);
   const shop = new Shop(stage);
   const dialogue = new Dialogue(stage);
@@ -121,7 +121,6 @@ export function createUi(root: HTMLElement, layout: Layout, cb: UiCallbacks, set
       phone.hide();
       shop.hide();
       overlays.clear();
-      setTeam(null);
       title.show(o);
       loading.hide();
     },
@@ -129,12 +128,13 @@ export function createUi(root: HTMLElement, layout: Layout, cb: UiCallbacks, set
     hidePause: () => pause.hide(),
     showPhone: (o) => phone.show(o),
     hidePhone: () => phone.hide(),
-    showShop(s) {
-      setTeam(s.loadout.team);
-      shop.show(s);
-    },
+    showShop: (s) => shop.show(s),
     hideShop: () => shop.hide(),
-    dialogue: (lines, vars) => dialogue.play(lines, vars),
+    dialogue(lines, vars) {
+      // Story jobs are briefed straight from the phone.
+      phone.hide();
+      return dialogue.play(lines, vars);
+    },
     chapter: (k, t, s) => chapterCard(host, k, t, s),
     jobResult: (r) => void overlays.result(r),
     levelUp: (o) => void overlays.levelUp(o),

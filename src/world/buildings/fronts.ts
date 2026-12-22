@@ -2,12 +2,12 @@
 import { clamp } from '../../core/math';
 import type { Rng } from '../../core/rng';
 import type { MatName } from '../../gfx/materials';
-import { BANDS, type Cell, MURALS, SHELVES, type Sign, UNLIT } from './art';
+import { BANDS, type Cell, FAIXAS, FLAGS, MURALS, SHELVES, type Sign, UNLIT } from './art';
 import { acUnit, downpipe, lamp, meter, plant, steps } from './clutter';
 import { counter, goods } from './goods';
-import { balustrade, bx, face, type Hole, type Kit, parapet, plate, type Profile, profile, rod, rodPath, type Seg, stripPath, wall } from './kit';
+import { balustrade, bx, face, type Hole, type Kit, parapet, plate, type Profile, profile, type Seg, strip, stripPath, wall } from './kit';
 import { awning, doorAt, type DoorStyle, gate, glazingAt, railing, shutterAt, windowAt, type WinOpts, type WinStyle } from './openings';
-import { type Look, luma, mix, shade } from './palette';
+import { type Look, luma, mix } from './palette';
 import { groundOf, type Site } from './site';
 
 /** Ground height under a point of a segment. */
@@ -32,9 +32,9 @@ export const teamColor = (lk: Look) => (lk.team === 'garantido' ? 0xd7141a : 0x0
 export function winOpts(rng: Rng): WinOpts {
   const style = rng.pick<WinStyle>(['louver', 'louver', 'casement', 'slide', 'slide', 'grid', 'closed']);
   const o: WinOpts = { style, trim: rng.pick([0.05, 0.07, 0.09]) };
-  if (style !== 'louver' && style !== 'closed' && rng.chance(0.5)) o.grille = rng.int(0, 4);
-  o.hood = rng.chance(0.25);
-  o.flowers = rng.chance(0.14);
+  if (style !== 'louver' && style !== 'closed' && rng.chance(0.32)) o.grille = rng.int(0, 4);
+  o.hood = rng.chance(0.14);
+  o.flowers = rng.chance(0.08);
   return o;
 }
 
@@ -95,7 +95,6 @@ export function homeFront(k: Kit, s: Site, g: Seg, o: HomeOpts, lk = s.look) {
       const side = h.x > 0 ? -1 : 1;
       lamp(k, h.x + side * (h.w / 2 + 0.26), o.y0 + 1.85, 0);
       bx(k.det, 'fabric', h.x - 0.35, h.x + 0.35, o.y0, o.y0 + 0.02, -0.14, 0.24, rng.pick([0x7a3a1c, 0x1f6b50, 0xa3271a]), 'ft');
-      if (rng.chance(0.3)) plant(k, rng, h.x - side * (h.w / 2 + 0.42), gy, 0.24, rng.range(0.9, 1.2));
     }
   });
   return holes;
@@ -120,6 +119,7 @@ export function upperFront(k: Kit, s: Site, g: Seg, y0: number, y1: number, win:
     else windowAt(k, rng, h, 0, lk, win, 0.16);
     if (french) { railing(k.det, h.x - h.w / 2 - 0.1, h.x + h.w / 2 + 0.1, y0, 1, 0.24, lk.iron, 2); bx(k.base, 'plaster', h.x - h.w / 2 - 0.15, h.x + h.w / 2 + 0.15, y0 - 0.12, y0, 0, 0.3, lk.trim, 'flrtb'); }
     else if (o.ac && i !== door && rng.chance(o.ac)) acUnit(k, h.x, y0 + 0.14, 0.02);
+    else if (balcony === 'none' && rng.chance(0.22)) k.art(false, FLAGS[lk.team === 'garantido' ? 0 : 1], h.x - 0.32, h.y - 1.3, 0.14, 0.64, 1.28, UNLIT);
   });
   if (balcony === 'none' || french) return;
   const e = L / 2 - (o.margin ?? 0.12), out = 1;
@@ -133,6 +133,9 @@ export function upperFront(k: Kit, s: Site, g: Seg, y0: number, y1: number, win:
     else railing(k.det, -out / 2, out / 2, y0, 1, 0, lk.iron, 0);
     k.pop();
   }
+  const fest = rng.next(), own = lk.team === 'garantido' ? 0 : 1, fw = Math.min(3.2, e * 1.5);
+  if (fest < 0.25) k.art(false, FAIXAS[rng.chance(0.7) ? own : rng.int(2, 3)], -fw / 2, y0 + 0.2, out + 0.03, fw, fw / FAIXAS[0].aspect, UNLIT);
+  else if (fest < 0.5) for (const x of [-e * 0.55, e * 0.55 - 0.64]) k.art(false, FLAGS[own], x, y0 - 0.32, out + 0.03, 0.64, 1.26, UNLIT);
   if (rng.chance(0.45)) for (let i = 0, m = rng.int(1, 2); i < m; i++) plant(k, rng, -e + 0.4 + rng.next() * (2 * e - 0.8), y0, 0.68, rng.range(0.8, 1.2));
 }
 
@@ -148,7 +151,7 @@ export function flankFront(k: Kit, s: Site, g: Seg, o: HomeOpts, art: boolean) {
   wall(k.base, o.mat ?? 'plaster', -L / 2, L / 2, o.low, o.y1, 0, holes, lk.wall, { band, depth: 0.16, jamb: lk.trim });
   for (const h of holes) {
     windowAt(k, rng, h, 0, lk, o.win, 0.16);
-    if (rng.chance(0.3)) acUnit(k, h.x + rng.sign() * 1.25, o.y0 + 2.25, 0);
+    if (rng.chance(0.3)) acUnit(k, h.x + rng.sign() * 1.25, o.y0 + 2.5, 0);
   }
   if (m >= 0) muralOn(k, rng, lk, xs[m], o.y0 + 0.35, 0.035, Math.min(2.5, o.y1 - o.y0 - 0.8));
   downpipe(k, -L / 2 + 0.25, o.low + 1, o.y1, 0, lk.trim);
@@ -185,29 +188,29 @@ function relief(k: Kit, L: number, y: number, h: number, kind: number, lk: Look,
   const e = L * 0.42;
   switch (kind) {
     case 0: {
-      const n = Math.max(3, Math.floor(e / 0.42) | 1), st = (2 * e) / n, q = Math.min(0.5, h * 0.6);
+      const n = Math.max(3, Math.floor(e / 0.55) | 1), st = (2 * e) / n, q = Math.min(0.5, h * 0.6);
       for (let i = 0; i < n; i++) plate(b, m, 'diamond', -e + (i + 0.5) * st, cy - h * 0.08, 0, st * 0.8, q, 0.05, i % 2 ? a : d);
       break;
     }
     case 1: {
       const r = Math.min(h * 0.8, L * 0.2);
       plate(b, m, 'fan', 0, y + 0.02, 0, r * 0.9, r * 0.9, 0.07, d);
-      for (let i = 1; i < 8; i++) { const t = (i / 8) * Math.PI; rod(b, m, Math.cos(t) * r * 0.58, y + Math.sin(t) * r * 0.58, Math.cos(t) * r * (i % 2 ? 0.95 : 1.1), y + 0.02 + Math.sin(t) * r * (i % 2 ? 0.95 : 1.1), 0, 0.045, 0.05, a); }
-      for (const q of [-1, 1]) for (let i = 0; i < 3; i++) rod(b, m, q * (r * 1.3), y + 0.08 + i * 0.1, q * e * 1.05, y + 0.08 + i * 0.1, 0, 0.025, 0.035, a);
+      for (let i = 1; i < 8; i++) { const t = (i / 8) * Math.PI, q = r * (i % 2 ? 0.95 : 1.1); strip(b, m, Math.cos(t) * r * 0.58, y + Math.sin(t) * r * 0.58, Math.cos(t) * q, y + 0.02 + Math.sin(t) * q, 0.045, 0.045, a); }
+      for (const q of [-1, 1]) for (let i = 0; i < 3; i++) strip(b, m, q * (r * 1.3), y + 0.08 + i * 0.1, q * e * 1.05, y + 0.08 + i * 0.1, 0.035, 0.025, a);
       break;
     }
     case 2:
-      for (let i = -3; i < 4; i++) { const t = h * (0.8 - Math.abs(i) * 0.13); bx(b, m, i * 0.24 - 0.07, i * 0.24 + 0.07, y - 0.1, y + t, 0, 0.06, i % 2 ? a : d, 'flrt'); }
-      for (const q of [-1, 1]) rod(b, m, q * 1.05, y + 0.12, q * e * 1.05, y + 0.12, 0, 0.04, 0.045, a);
+      for (let i = -3; i < 4; i++) { const t = h * (0.8 - Math.abs(i) * 0.13); bx(b, m, i * 0.24 - 0.07, i * 0.24 + 0.07, y - 0.1, y + t, 0, 0.06, i % 2 ? a : d, 'ft'); }
+      for (const q of [-1, 1]) strip(b, m, q * 1.05, y + 0.12, q * e * 1.05, y + 0.12, 0.04, 0.04, a);
       break;
     case 3:
-      for (let i = 0; i < 3; i++) { const w = e * (0.95 - i * 0.27), t = h * (0.62 - i * 0.15); rodPath(b, m, [[-w, y + 0.02], [-w, y + t * 0.55], [-w * 0.5, y + t * 0.55], [-w * 0.5, y + t], [w * 0.5, y + t], [w * 0.5, y + t * 0.55], [w, y + t * 0.55], [w, y + 0.02]], 0, 0.03, 0.045, i % 2 ? d : a); }
+      for (let i = 0; i < 3; i++) { const w = e * (0.95 - i * 0.27), t = h * (0.62 - i * 0.15); stripPath(b, m, [[-w, y + 0.02], [-w, y + t * 0.55], [-w * 0.5, y + t * 0.55], [-w * 0.5, y + t], [w * 0.5, y + t], [w * 0.5, y + t * 0.55], [w, y + t * 0.55], [w, y + 0.02]], 0.045, 0.035, i % 2 ? d : a); }
       break;
     case 4: {
       const q = Math.min(0.75, h * 0.72);
-      plate(b, m, 'disc', 0, y + h * 0.45, 0, q * 1.35, q * 1.35, 0.04, luma(c.color) > 0.75 ? lk.base : 0xfff6e6);
+      plate(b, m, 'dot', 0, y + h * 0.45, 0, q * 1.4, q * 1.4, 0.035, luma(c.color) > 0.75 ? lk.base : 0xfff6e6);
       plate(b, m, emblemOf(lk), 0, y + h * 0.45, 0.04, q, q, 0.05, teamColor(lk));
-      for (const r of [-1, 1]) for (let i = 0; i < 2; i++) rod(b, m, r * q * 0.95, y + 0.1 + i * 0.13, r * e * 1.08, y + 0.1 + i * 0.13, 0, 0.032, 0.04, a);
+      for (const r of [-1, 1]) for (let i = 0; i < 2; i++) strip(b, m, r * q * 0.95, y + 0.1 + i * 0.13, r * e * 1.08, y + 0.1 + i * 0.13, 0.038, 0.032, a);
       break;
     }
     case 5: {
@@ -218,7 +221,7 @@ function relief(k: Kit, L: number, y: number, h: number, kind: number, lk: Look,
     default: {
       const n = Math.max(6, Math.round(L / 0.7)), t = Math.min(0.34, h * 0.4);
       stripPath(b, m, Array.from({ length: n + 1 }, (_, i) => [-e + (i * 2 * e) / n, y - 0.02 + (i % 2 ? t : 0)] as [number, number]), 0.04, 0.04, a);
-      rod(b, m, -e, y + t + 0.12, e, y + t + 0.12, 0, 0.028, 0.04, d);
+      strip(b, m, -e, y + t + 0.12, e, y + t + 0.12, 0.04, 0.03, d);
     }
   }
 }
@@ -226,7 +229,7 @@ function relief(k: Kit, L: number, y: number, h: number, kind: number, lk: Look,
 export function makeCrown(rng: Rng, lk: Look): Crown {
   return {
     kind: rng.pick<Profile>(['step', 'step', 'gable', 'curve', 'bell', 'crest', 'slant', 'deco', 'deco', 'flat']),
-    h: rng.range(0.75, 1.35), relief: rng.int(0, 6),
+    h: rng.range(0.75, 1.35), relief: rng.int(0, 7),
     color: rng.chance(0.55) ? lk.wall : rng.chance(0.5) ? lk.base : lk.trim,
     coping: rng.chance(0.7) ? lk.trim : lk.accent,
   };
@@ -235,10 +238,10 @@ export function makeCrown(rng: Rng, lk: Look): Crown {
 /** Cornice plus shaped parapet above a facade whose wall ends at y. */
 export function crown(k: Kit, g: Seg, y: number, c: Crown, lk: Look, main: boolean) {
   const L = g.len;
-  bx(k.base, 'plaster', -L / 2, L / 2, y - 0.14, y + 0.02, 0, 0.13, c.coping, 'flrtb');
+  bx(k.base, 'plaster', -L / 2, L / 2, y - 0.14, y + 0.02, 0, 0.13, c.coping, 'ftb');
   const h = main ? c.h : c.h * 0.6;
   parapet(k.base, 'plaster', profile(main ? c.kind : 'flat', L, h), y, 0, c.color, c.coping);
-  if (main && L > 3) relief(k, L, y + 0.06, c.kind === 'flat' ? h * 0.5 : h, c.relief, lk, c);
+  if (main && L > 3 && c.relief < 7) relief(k, L, y + 0.06, c.kind === 'flat' ? h * 0.5 : h, c.relief, lk, c);
 }
 
 /** Closes the back and sides of a flush building and lays its flat roof at y, hidden behind low copings. */
@@ -280,11 +283,11 @@ export function signboard(k: Kit, sg: Sign, x0: number, x1: number, y: number, h
 
 /** Square pictogram board sticking out over the pavement. */
 export function bladeSign(k: Kit, sg: Sign, x: number, y: number, s = 0.78) {
-  bx(k.det, 'metalPaint', x - 0.02, x + 0.02, y + s, y + s + 0.05, 0, s + 0.3, 0x2a2a2e, 'flrtb');
+  bx(k.det, 'metalPaint', x - 0.02, x + 0.02, y + s, y + s + 0.05, 0, s + 0.3, 0x2a2a2e, 'flrb');
   for (const q of [-1, 1]) {
     k.push(x, y, 0.25 + s / 2, (q * Math.PI) / 2);
     k.art(false, sg.badge, -s / 2, 0, 0.05, s, s);
-    if (q > 0) bx(k.det, 'metalPaint', -s / 2 - 0.03, s / 2 + 0.03, -0.03, s + 0.03, -0.045, 0.045, sg.accent, 'fklrtb');
+    if (q > 0) bx(k.det, 'metalPaint', -s / 2 - 0.03, s / 2 + 0.03, -0.03, s + 0.03, -0.045, 0.045, sg.accent, 'fklrb');
     k.pop();
   }
 }
@@ -312,9 +315,13 @@ export function shopHeights(L: number, sign: Sign, awn: number) {
 function interior(k: Kit, h: Hole, sg: Sign, depth: number) {
   const a = h.x - h.w / 2 - 0.25, c = h.x + h.w / 2 + 0.25, t = h.y + h.h + 0.02, z1 = -0.16, z0 = -depth;
   k.art(true, SHELVES[sg.shelf], a, h.y, z0, c - a, t - h.y);
-  const b = k.base, o = { color: 0xe6dcc6 };
-  b.quad('plaster', [a, h.y, z1], [a, h.y, z0], [a, t, z0], [a, t, z1], o);
-  b.quad('plaster', [c, h.y, z0], [c, h.y, z1], [c, t, z1], [c, t, z0], o);
+  const b = k.base;
+  const u = SHELVES[sg.shelf], part: [number, number, number, number] = [u.u0, u.v0, u.u0 + (u.u1 - u.u0) * Math.min(1, (depth - 0.16) / (t - h.y)), u.v1];
+  for (const q of [-1, 1]) {
+    k.push(q < 0 ? a : c, 0, (z0 + z1) / 2, (-q * Math.PI) / 2);
+    k.art(true, u, (z0 - z1) / 2, h.y, 0, z1 - z0, t - h.y, 0xe2e2e2, part);
+    k.pop();
+  }
   b.quad('plaster', [a, t, z0], [c, t, z0], [c, t, z1], [a, t, z1], { color: 0xcfc4ae });
   b.quad('tileWall', [a, h.y + 0.01, z1], [c, h.y + 0.01, z1], [c, h.y + 0.01, z0], [a, h.y + 0.01, z0], { color: 0xd8c0a0 });
 }
@@ -358,15 +365,15 @@ export function shopFront(k: Kit, s: Site, g: Seg, o: ShopOpts) {
   }
   if (o.lamps) for (let i = 0, m = Math.max(2, Math.round(L / 3)); i < m; i++) {
     const x = -L / 2 + ((i + 0.5) * L) / m, y = yb + hs;
-    k.det.tube('metalPaint', [x, y + 0.02, 0.05], [x, y + 0.22, 0.5], 0.014, 4, { color: 0x2a2a2e });
+    k.det.tube('metalPaint', [x, y + 0.02, 0.05], [x, y + 0.22, 0.5], 0.016, 3, { color: 0x2a2a2e });
     bx(k.det, 'lampGlow', x - 0.09, x + 0.09, y + 0.12, y + 0.16, 0.42, 0.56, 0xffffff, 'fb');
-    bx(k.det, 'metalPaint', x - 0.11, x + 0.11, y + 0.16, y + 0.23, 0.4, 0.58, 0x2a2a2e, 'flrt');
+    bx(k.det, 'metalPaint', x - 0.11, x + 0.11, y + 0.16, y + 0.23, 0.4, 0.58, 0x2a2a2e, 'ft');
   }
   // Goods stand in front of closed bays and piers, never across an open counter.
   if (o.main && sg.goods !== 'none') {
     const spots = free.length ? free.map((h) => ({ x: h.x, w: Math.min(h.w, 2.2) })) : holes.slice(1).map((h) => ({ x: h.x - h.w / 2 - pier / 2, w: 1.3 }));
     if (!spots.length) spots.push({ x: L / 2 - 0.85, w: 1.3 });
-    for (const q of rng.shuffle(spots).slice(0, 2)) {
+    for (const q of rng.shuffle(spots).slice(0, L > 11 ? 2 : 1)) {
       const y = segGround(s, g, q.x, 0.4), top = goods(k, rng, sg.goods, q.x, y, q.w);
       if (top > 0) k.solid(q.x, y - 0.2, 0.42, q.w, top + 0.2, 0.8);
     }

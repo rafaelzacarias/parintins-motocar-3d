@@ -1,4 +1,5 @@
 /** Driving HUD. `update` runs every frame: it compares values and touches the DOM only when they change. */
+import { getLang } from '../core/lang';
 import type { JobKind } from '../game/types';
 import type { Layout } from '../world/layout';
 import { CityBase, hexOf, lum, MiniMap } from './citymap';
@@ -38,6 +39,7 @@ export class Hud {
   private streetAt = 0;
   private warn: HudState['warning'] = null;
   private promptKey = '';
+  private promptIcon = '';
   private mult = 0;
   private comboPts = 0;
   private lvl = -1;
@@ -77,7 +79,7 @@ export class Hud {
         <div class="goals"><b class="gh"></b><ul></ul></div>
       </div>
       <div class="h-bl"><div class="mm"></div><div class="sign hide"><b></b><small></small></div></div>
-      <div class="h-bc"><button class="prompt hide" tabindex="-1" type="button"><span class="key"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="45"/></svg><b></b><span class="hand"></span></span><span class="pt"></span></button></div>
+      <div class="h-bc"><button class="prompt hide" tabindex="-1" type="button"><span class="key"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="45"/></svg><b></b><span class="ki"></span></span><span class="pt"></span></button></div>
     </div>`));
     r.append(this.gauges.root);
     $(r, '.mm').append(this.map.canvas, el<SVGElement>(html`<svg class="rim" viewBox="0 0 200 200" aria-hidden="true">${rim()}</svg>`));
@@ -109,7 +111,7 @@ export class Hud {
       }),
       combo: bindClass(q('.combo'), 'hide'), cl: bindText<string>(q('.cl')), cp: bindText<number>(q('.cp'), num), cb: w('.cb i', 0.01), cx: bindText<string>(q('.cx')),
       prompt: bindClass(q('.prompt'), 'hide'), pt: bindText<string>(q('.pt')), pk: bindText<string>(q('.key b')),
-      pr: bindNum(0.01, (v) => (pr.style.strokeDashoffset = (RING * (1 - v)).toFixed(1))), prOn: bindClass(q('.key'), 'load'),
+      pr: bindNum(0.01, (v) => (pr.style.strokeDashoffset = (RING * (1 - v)).toFixed(1))), prOn: bindClass(q('.key'), 'load'), prWord: bindClass(q('.key'), 'word'), prBare: bindClass(q('.key'), 'bare'),
       sign: bindClass(q('.sign'), 'hide'),
     };
     this.relabel();
@@ -121,7 +123,6 @@ export class Hud {
     $(r, '.jp small').textContent = t('payNow');
     $(r, '.gh').textContent = t('goals');
     $(r, '.sign small').textContent = t('street');
-    $(r, '.hand').innerHTML = icon('drop').s;
     for (const b of [this.n.dd, this.n.mv, this.n.jp, this.n.cp]) b.reset();
     this.stopsSig = [];
     this.stopsKind = '';
@@ -130,6 +131,7 @@ export class Hud {
     this.freshKind = '';
     this.warn = null;
     $(r, '.warn').classList.add('hide');
+    r.classList.remove('warned');
     this.gauges.relabel();
     this.measure();
   }
@@ -273,7 +275,7 @@ export class Hud {
     }
     n.rc(!j.race);
     if (j.race) {
-      n.pl(`${j.race.place}º`);
+      n.pl(ordinal(j.race.place));
       n.po(`/${j.race.of}`);
       n.gt(`${t('gate')} ${Math.min(j.race.gate, j.race.gates)}/${j.race.gates}`);
       n.gb(j.race.gates ? j.race.gate / j.race.gates : 0);
@@ -333,6 +335,7 @@ export class Hud {
   private warning(w: HudState['warning']) {
     if (w === this.warn) return;
     this.warn = w;
+    this.root.classList.toggle('warned', !!w);
     const e = $(this.root, '.warn');
     e.classList.toggle('hide', !w);
     if (!w) return;
@@ -381,6 +384,13 @@ export class Hud {
     }
     n.pt(p.text);
     n.pk(p.key);
+    // One or two characters sit in a round cap, words in a wide one; no key means "hold still, working on it".
+    n.prWord(p.key.length > 2);
+    n.prBare(p.key === '');
+    if (p.key === '' && this.promptIcon !== this.objIcon) {
+      this.promptIcon = this.objIcon;
+      $(this.root, '.ki').innerHTML = icon(this.objIcon || 'box').s;
+    }
     n.prOn(p.progress !== undefined && p.progress > 0);
     n.pr(p.progress ?? 0);
   }
@@ -399,6 +409,8 @@ export class Hud {
     this.goalsSig = g.map((x) => ({ text: x.text, value: x.value, done: x.done }));
   }
 }
+
+const ordinal = (n: number) => (getLang() === 'pt' ? `${n}º` : `${n}${['th', 'st', 'nd', 'rd'][n] ?? 'th'}`);
 
 /** Woven ring around the minimap: red teeth on the west half, blue on the east half. */
 function rim() {

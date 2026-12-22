@@ -92,9 +92,9 @@ export function tree(s: Site, x: number, z: number, k = 1, o: { y?: number; blos
     const a = (i / lobes) * Math.PI * 2 + rng.range(-0.4, 0.4), r = rng.range(1.0, 1.5) * k;
     const c: V3 = [top[0] + Math.cos(a) * r, top[1] + rng.range(0.5, 1.2) * k, top[2] + Math.sin(a) * r];
     pipe(b, 'woodPainted', [top, [(top[0] + c[0]) / 2, top[1] + 0.25 * k, (top[2] + c[2]) / 2], c], (t) => (0.12 - 0.07 * t) * k, 5, { color: 0x665040 });
-    foliage(b, c[0], c[1], c[2], rng.range(1.1, 1.4) * k, rng.range(0.8, 1.0) * k, rng.range(1.1, 1.4) * k, 62, 0.5 * k, dark, light, rng, o.blossom);
+    foliage(b, c[0], c[1], c[2], rng.range(1.1, 1.4) * k, rng.range(0.8, 1.0) * k, rng.range(1.1, 1.4) * k, 46, 0.57 * k, dark, light, rng, o.blossom);
   }
-  foliage(b, top[0], top[1] + 1.5 * k, top[2], 1.3 * k, 1 * k, 1.3 * k, 70, 0.52 * k, dark, light, rng, o.blossom);
+  foliage(b, top[0], top[1] + 1.5 * k, top[2], 1.3 * k, 1 * k, 1.3 * k, 58, 0.56 * k, dark, light, rng, o.blossom);
   if (o.solid !== false) s.pillar(x, y, z, 0.26 * k, h, 'wood');
 }
 
@@ -111,7 +111,7 @@ export function palm(s: Site, x: number, z: number, h: number, o: { y?: number; 
   const [tx, ty, tz] = trunk[7];
   pipe(b, 'matte', [[tx, ty - 0.05, tz], [tx, ty + (o.slim ? 0.55 : 0.35), tz]], (t) => r0 * (0.95 - 0.5 * t), 7, { color: o.slim ? 0x6d8f35 : 0x7a7038 });
   const cards = new Cards();
-  const n = o.fronds ?? (o.slim ? 8 : 11);
+  const n = o.fronds ?? (o.slim ? 8 : 10);
   const crown = ty + (o.slim ? 0.5 : 0.3);
   const L = (o.slim ? 1.7 : 2.5) * rng.range(0.9, 1.1);
   const q = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
@@ -126,7 +126,7 @@ export function palm(s: Site, x: number, z: number, h: number, o: { y?: number; 
     const rib = Array.from({ length: 5 }, (_, k) => at(k / 4));
     pipe(b, 'matte', rib.map((p) => [p.x, p.y, p.z] as V3), (t) => 0.03 * (1 - 0.8 * t) * (o.slim ? 0.7 : 1), 3, { color: 0x7d8a3c });
     const col = mix(0x2f6d2a, 0x86a83e, rng.next() * 0.7);
-    const m = 9;
+    const m = 8;
     for (let k = 0; k < m; k++) {
       const t = 0.14 + (0.84 * k) / (m - 1);
       const p = at(t), e = at(Math.min(1, t + 0.09));
@@ -175,9 +175,9 @@ export function bush(s: Site, x: number, z: number, r: number, o: { y?: number; 
   foliage(s.d, x, y + h * 0.55, z, r, h * 0.7, r, Math.round(34 + r * 34), 0.3 * Math.min(1.2, 0.6 + r * 0.5), dark, light, s.rng, o.flowers);
 }
 
-/** Clipped hedge along a polyline: solid core with leafy skin. */
-export function hedge(s: Site, pts: P2[], h = 0.9, t = 0.7, o: { solid?: boolean; flowers?: number[] } = {}) {
-  const rng = s.rng, cards = new Cards();
+/** Clipped hedge along a polyline: grass-textured core with leaves and flowers poking out. `core` picks the batch that already draws grass. */
+export function hedge(s: Site, pts: P2[], h = 0.9, t = 0.7, o: { solid?: boolean; flowers?: number[]; core?: B } = {}) {
+  const rng = s.rng, cards = new Cards(), core = o.core ?? s.a;
   const q = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   for (let i = 1; i < pts.length; i++) {
     const [ax, az] = pts[i - 1], [bx, bz] = pts[i];
@@ -188,16 +188,16 @@ export function hedge(s: Site, pts: P2[], h = 0.9, t = 0.7, o: { solid?: boolean
     for (let k = 0; k < parts; k++) {
       const f = (k + 0.5) / parts, cx = ax + (bx - ax) * f, cz = az + (bz - az) * f, l = len / parts;
       const y = s.g(cx, cz) - 0.08;
-      s.d.box('matte', cx, y, cz, t * 0.84, h * 0.96, l + 0.05, { rotY: rot, color: 0x1d4a21, topColor: 0x2f6a2c });
+      core.box('grass', cx, y, cz, t * 0.84, h * 0.96, l + 0.05, { rotY: rot, color: 0x86b07a, topColor: 0xc4e0a8 });
       if (o.solid !== false) s.solid(cx, y, cz, t, h, l, rot, 'grass');
-      const n = Math.round(l * h * 9);
+      const n = Math.round(l * h * 7);
       for (let m = 0; m < n; m++) {
         const u = rng.range(-l / 2, l / 2), face = rng.next();
         const side = face < 0.36 ? 1 : face < 0.72 ? -1 : 0;
         const v = side ? rng.range(0.05, h) : h, w = side ? (side * t) / 2 : rng.range(-t / 2, t / 2);
         const px = cx + dx * u + dz * w, pz = cz + dz * u - dx * w, py = y + v;
         nn.set(dz * side, side ? 0.45 : 1, -dx * side).normalize();
-        const sz = rng.range(0.1, 0.2), a = rng.range(0, 6.28);
+        const sz = rng.range(0.12, 0.23), a = rng.range(0, 6.28);
         t1.set(dx, 0, dz);
         t2.crossVectors(nn, t1).normalize();
         const e1 = t1.clone().multiplyScalar(Math.cos(a)).addScaledVector(t2, Math.sin(a)).multiplyScalar(sz);

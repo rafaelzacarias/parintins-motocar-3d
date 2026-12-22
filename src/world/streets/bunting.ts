@@ -42,16 +42,16 @@ function plan(k: Kit, e: RoadEdge, rng: Rng): Festoon | null {
   const m = alongPoly(e.pts, e.length / 2);
   const slim = k.dense ? 1 : 1.5;
   const whole = { s0: 11, s1: e.length - 11 };
-  if (e.median) return { step: 5.4 * slim, lattice: true, pitch: 0.36 * slim, emblems: true, bulbs: true, s0: 4, s1: e.length - 4 };
+  if (e.median) return { step: 5.4 * slim, lattice: true, pitch: 0.4 * slim, emblems: true, bulbs: true, s0: 4, s1: e.length - 4 };
   const near = (id: string, d: number) => { const p = k.layout.place(id); return Math.max(Math.abs(m.x - p.x) - p.w / 2, Math.abs(m.z - p.z) - p.d / 2) < d; };
-  if (near('bumbodromo', 26)) return { step: 6.2 * slim, lattice: k.dense, pitch: 0.38 * slim, emblems: true, bulbs: true, ...whole };
-  if (near('curral_garantido', 26) || near('curral_caprichoso', 26)) return { step: 6.6 * slim, lattice: false, pitch: 0.36 * slim, emblems: true, bulbs: true, ...whole };
+  if (near('bumbodromo', 26)) return { step: 6.2 * slim, lattice: k.dense, pitch: 0.41 * slim, emblems: true, bulbs: true, ...whole };
+  if (near('curral_garantido', 26) || near('curral_caprichoso', 26)) return { step: 6.6 * slim, lattice: false, pitch: 0.41 * slim, emblems: true, bulbs: true, ...whole };
   if (e.name === 'Av. Beira-Rio') return r < 0.75 ? { step: 9 * slim, lattice: false, pitch: 0.42 * slim, emblems: false, bulbs: false, ...whole } : null;
   if (near('catedral', 24) || (Math.abs(m.x) < 60 && m.z < 110)) return { step: 6.8 * slim, lattice: false, pitch: 0.38 * slim, emblems: false, bulbs: true, ...whole };
   // Neighbourhood streets: whoever won the raffle paid for the flags.
   if (r > 0.62) return null;
   const a = rng.range(12, 26);
-  return { step: rng.range(7, 9.5) * slim, lattice: false, pitch: 0.46 * slim, emblems: false, bulbs: r2 < 0.3, s0: a, s1: Math.min(e.length - 11, a + rng.range(34, 60)) };
+  return { step: rng.range(7, 9.5) * slim, lattice: false, pitch: 0.54 * slim, emblems: false, bulbs: r2 < 0.3, s0: a, s1: Math.min(e.length - 11, a + rng.range(34, 60)) };
 }
 
 function palette(x: number, z: number, s: number): Rgb[] {
@@ -122,7 +122,7 @@ function post(k: Kit, x: number, z: number, i: number) {
   const c = colors(x);
   const y = standY(k.layout, x, z);
   const b = k.small.at(x, y, z, hash(x, z) * 6);
-  const N = 4, h = (TOP + 0.12) / N;
+  const N = 3, h = (TOP + 0.12) / N;
   for (let j = 0; j < N; j++) b.cyl('woodPainted', 0, j * h, 0, 0.055 - j * 0.004, 0.051 - j * 0.004, h, 4, { caps: false, color: (j + i) % 2 ? c.pale : c.main });
   b.cyl('woodPainted', 0, TOP + 0.1, 0, 0.09, 0.0, 0.22, 4, { color: 0xffc21c, caps: false });
 }
@@ -140,7 +140,7 @@ function string(k: Kit, a: readonly [number, number, number], b: readonly [numbe
   };
   const twine = rgb(0xe8dcc4);
   let prev = -1;
-  const seg = Math.max(4, Math.round(L / 2));
+  const seg = Math.max(4, Math.round(L / 2.6));
   for (let i = 0; i <= seg; i++) {
     const p = at((i / seg) * L);
     const v = buf.v(p[0], p[1] + 0.012, p[2], uz, 0, -ux, 0, 0, twine);
@@ -148,7 +148,7 @@ function string(k: Kit, a: readonly [number, number, number], b: readonly [numbe
     if (prev >= 0) buf.q(prev, prev + 1, v + 1, v);
     prev = v;
   }
-  const style = Math.floor(rng.next() * 3);
+  const style = rng.chance(0.5) ? 1 : 0;
   const w = 0.235, h = style === 1 ? 0.34 : 0.31;
   const n = Math.floor((L - 0.7) / f.pitch);
   const phase = rng.int(0, 7);

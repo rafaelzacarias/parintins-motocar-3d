@@ -12,6 +12,27 @@ import type { SignKey } from './signs';
 export const DETAIL_RANGE = 180;
 const w = new THREE.Vector3();
 
+/** Terrain heights around one place on a lazily filled 1 m grid: draping asks for the same spots thousands of times. */
+class HeightCache {
+  private static N = 170;
+  private h = new Float32Array(HeightCache.N * HeightCache.N).fill(NaN);
+  constructor(private cx: number, private cz: number) {}
+
+  private at(i: number, k: number): number {
+    const n = HeightCache.N, q = i + k * n;
+    let v = this.h[q];
+    if (v !== v) this.h[q] = v = terrainHeight(this.cx + i - n / 2, this.cz + k - n / 2);
+    return v;
+  }
+
+  get(x: number, z: number): number {
+    const n = HeightCache.N, u = x - this.cx + n / 2, v = z - this.cz + n / 2, i = Math.floor(u), k = Math.floor(v);
+    if (i < 0 || k < 0 || i >= n - 1 || k >= n - 1) return terrainHeight(x, z);
+    const a = u - i, b = v - k;
+    return (this.at(i, k) * (1 - a) + this.at(i + 1, k) * a) * (1 - b) + (this.at(i, k + 1) * (1 - a) + this.at(i + 1, k + 1) * a) * b;
+  }
+}
+
 export interface SignOpts {
   rotY?: number;
   rotX?: number;
@@ -19,6 +40,8 @@ export interface SignOpts {
   glow?: number;
   color?: number;
   flip?: boolean;
+  /** Horizontal part of the artwork to show, for signs bent over several quads. */
+  slice?: [number, number];
 }
 
 export class Site {
@@ -41,10 +64,12 @@ export class Site {
   private glowMesh: THREE.Mesh | null = null;
   private puffMesh: THREE.Mesh | null = null;
   private radius = 40;
+  private heights: HeightCache;
 
   /** @param curb finished ground above the bare terrain: CURB_H in town, 0 in the wild. */
   constructor(readonly place: Place, private mats: DecalMaterials, seed: number, private curb = CURB_H) {
     this.rng = new Rng(seed);
+    this.heights = new HeightCache(place.x, place.z);
     this.frame.makeRotationY(place.heading).setPosition(place.x, place.y, place.z);
     this.yaw = place.heading;
     this.a.at(place.x, place.y, place.z, place.heading);
@@ -77,7 +102,7 @@ export class Site {
   /** Finished ground height at a local point, relative to the current frame. */
   g(x: number, z: number): number {
     w.set(x, 0, z).applyMatrix4(this.frame);
-    return terrainHeight(w.x, w.z) + this.curb - this.frame.elements[13];
+    return this.heights.get(w.x, w.z) + this.curb - this.frame.elements[13];
   }
 
   // ---- collision
@@ -201,8 +226,8 @@ export class Site {
 
   /** Sign on arbitrary corners (counter-clockwise from the bottom left). */
   signQuad(key: SignKey, q: [V3, V3, V3, V3], o: SignOpts = {}) {
-    const r = this.mats.atlas.region(key);
-    this.signs.quad(this.frame, q, o.flip ? { ...r, u0: r.u1, u1: r.u0 } : r, o.color ?? 0xffffff, o.glow ?? 0);
+    const r = this.mats.atlas.region(key), [a, b] = o.slice ?? [0, 1], w = r.u1 - r.u0;
+    this.signs.quad(this.frame, q, { ...r, u0: r.u0 + w * a, u1: r.u0 + w * b }, o.color ?? 0xffffff, o.glow ?? 0);
   }
 
   /** Netting or wire mesh; `tile` is the size of one diamond in metres. */
@@ -222,6 +247,17 @@ export class Site {
     this.glows.quad(this.frame, [[x - rx, y, z + rz], [x + rx, y, z + rz], [x + rx, y, z - rz], [x - rx, y, z - rz]], { u0: -1, v0: -1, u1: 1, v1: 1 }, color);
   }
 
+  /** Pool of light draped over the terrain. */
+  groundPool(x: number, z: number, rx: number, rz = rx, color = 0x7a4c22) {
+    const n = 5, lift = 0.07;
+    const at = (i: number, k: number): V3 => {
+      const px = x + (i / n) * 2 * rx - rx, pz = z + (k / n) * 2 * rz - rz;
+      return [px, this.g(px, pz) + lift, pz];
+    };
+    const u = (i: number) => (i / n) * 2 - 1;
+    for (let i = 0; i < n; i++) for (let k = 0; k < n; k++) this.glows.quad(this.frame, [at(i, k + 1), at(i + 1, k + 1), at(i + 1, k), at(i, k)], { u0: u(i), v0: u(k + 1), u1: u(i + 1), v1: u(k) }, color);
+  }
+
   /** Light washing a wall that faces +z. */
   wash(x: number, y: number, z: number, rx: number, ry: number, color = 0x6b4420) {
     this.glows.quad(this.frame, [[x - rx, y - ry, z], [x + rx, y - ry, z], [x + rx, y + ry, z], [x - rx, y + ry, z]], { u0: -1, v0: -1, u1: 1, v1: 1 }, color);
@@ -233,8 +269,9 @@ export class Site {
 
   // ---- output
 
-  build(shadow: { flat?: MatName[] } = {}) {
-    const flat = new Set<MatName>(['lampGlow', 'windowDark', 'windowLit', ...(shadow.flat ?? [])]);
+  build() {
+    // Ground, glass and small bright hardware cost shadow draw calls without a visible gain.
+    const flat = new Set<MatName>(['lampGlow', 'windowDark', 'glass', 'metal', 'grass', 'dirt']);
     const cast = (m: MatName) => !flat.has(m);
     this.group.name = this.place.id;
     this.group.add(this.a.build({ cast }));

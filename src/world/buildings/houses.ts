@@ -13,7 +13,7 @@ export const DOORS: DoorStyle[] = ['panel', 'panel', 'louver', 'iron', 'double']
 
 /** Overhead service drop from the facade to the utility pole. */
 export function service(k: Kit, s: Site, x: number, y: number, z: number) {
-  if (!s.pole || !s.rng.chance(0.75)) return;
+  if (!s.pole || !s.rng.chance(0.55)) return;
   const [px, py, pz] = s.pole;
   if (Math.hypot(px - x, pz - z) > 19) return;
   bx(k.det, 'metalPaint', x - 0.03, x + 0.03, y - 0.35, y + 0.25, z, z + 0.06, 0x6a6e70, 'flrt');
@@ -26,20 +26,20 @@ export function roofLife(k: Kit, s: Site, y: number, flat: boolean, zb: number, 
   if (flat) {
     const tx = rng.range(-w, w), tz = zb + rng.range(1.4, Math.max(1.5, (zf - zb) * 0.55));
     if (rng.chance(0.8)) tank(k, tx, y, tz, rng.range(0.55, 0.78), rng.pick([0, 0.6, 1.1]), rng.chance(0.8) ? 0x2f7fd0 : 0xe8e4da);
-    if (rng.chance(0.4)) dish(k, rng.range(-w, w), y, zf - rng.range(0.8, 2.5), rng.pick([0.9, 1.3, 1.9]), rng.range(-0.5, 0.5) - s.heading);
+    if (rng.chance(0.2)) dish(k, rng.range(-w, w), y, zf - rng.range(0.8, 2.5), rng.pick([0.9, 1.3, 1.9]), rng.range(-0.5, 0.5) - s.heading);
     if (rng.chance(0.35) && zf - zb > 6) {
       const z = (zb + zf) / 2 + rng.range(-1, 1.5), x = w * 0.95;
       for (const q of [-x, x]) k.det.tube('woodPainted', [q, y, z], [q, y + 2, z], 0.035, 4, { color: 0x7a5a3a });
       clothesline(k, rng, [-x, y + 1.95, z], [x, y + 1.95, z]);
     }
-  } else if (rng.chance(0.45)) dish(k, rng.range(-w, w), ridge - 0.5, (zb + zf) / 2 + 0.8, rng.pick([0.8, 1.1]), rng.range(-0.5, 0.5) - s.heading);
-  if (rng.chance(0.4)) antenna(k, rng, rng.range(-w, w), flat ? y : ridge - 0.25, (zb + zf) / 2, rng.range(1.6, 3));
+  } else if (rng.chance(0.22)) dish(k, rng.range(-w, w), ridge - 0.5, (zb + zf) / 2 + 0.8, rng.pick([0.8, 1.1]), rng.range(-0.5, 0.5) - s.heading);
+  if (rng.chance(0.25)) antenna(k, rng, rng.range(-w, w), flat ? y : ridge - 0.25, (zb + zf) / 2, rng.range(1.6, 3));
 }
 
 const roofMat = (rng: Rng, lk: Look, tile = 0.7): Pick<RoofBox, 'mat' | 'color' | 'pitch'> => (rng.chance(tile) ? { mat: 'roofTile', color: lk.roof, pitch: rng.range(0.42, 0.55) } : { mat: 'zinc', color: lk.zinc, pitch: rng.range(0.24, 0.36) });
 
 /** Side and back walls of a free-standing volume; the side facing a second street gets windows. */
-function flanks(k: Kit, s: Site, x0: number, x1: number, zb: number, zf: number, low: number, y0: number, y1: number, mat: 'plaster' | 'woodPainted' | 'brick' | 'plasterOld', color: number) {
+function flanks(k: Kit, s: Site, x0: number, x1: number, zb: number, zf: number, low: number, y0: number, y1: number, mat: 'plaster' | 'woodPainted' | 'brick', color: number) {
   bx(k.base, mat, x0, x1, low, y1, zb, zf, color, 'k');
   for (const q of [-1, 1] as const) {
     if (s.corner !== q) { bx(k.base, mat, x0, x1, low, y1, zb, zf, color, q > 0 ? 'r' : 'l'); continue; }
@@ -116,7 +116,7 @@ export function timberHouse(k: Kit, s: Site) {
     bx(k.base, wood, a, c, fl + 0.82, fl + 0.9, pz - 0.045, pz + 0.045, pc, 'fktb');
     bx(k.det, wood, a, c, fl + 0.12, fl + 0.19, pz - 0.03, pz + 0.03, pc, 'fkt');
     if (style === 0) for (const [p, q] of [[0.19, 0.82], [0.82, 0.19]]) rod(k.det, wood, a, fl + p, c, fl + q, pz, 0.03, 0.03, pc);
-    else for (let j = 1, m = Math.round((c - a) / 0.21); j < m; j++) { const x = a + ((c - a) * j) / m; strip(k.det, wood, x, fl + 0.19, x, fl + 0.82, pz + 0.01, style === 1 ? 0.05 : 0.022, style === 1 && j % 2 ? lk.accent : pc); }
+    else for (let j = 1, m = Math.round((c - a) / 0.26); j < m; j++) { const x = a + ((c - a) * j) / m; strip(k.det, wood, x, fl + 0.19, x, fl + 0.82, pz + 0.01, style === 1 ? 0.05 : 0.022, style === 1 && j % 2 ? lk.accent : pc); }
   }
   const sx = (px[bay] + px[bay + 1]) / 2, gy = groundOf(s, sx, front + 0.4), ns = Math.ceil((fl - gy) / 0.19);
   for (let i = 0; i < ns; i++) bx(k.base, wood, sx - 0.6, sx + 0.6, i ? gy + (i * (fl - gy)) / ns : gy - 0.4, gy + ((i + 1) * (fl - gy)) / ns - 0.02, front, front + (ns - i - 0.98) * 0.27, 0xa9784c, 'flrt');
@@ -159,7 +159,7 @@ export function archHouse(k: Kit, s: Site) {
     surround(k.det, 'plaster', h, zf, lk.trim, 0.085, 0.05, h !== holes[enter]);
     const t = h.y + h.h, z = zf - 0.1, a = h.x - w / 2, c = h.x + w / 2;
     if (h === holes[enter]) gate(k, a + 0.03, c - 0.03, h.y + 0.03, t, z, lk, 0, rng.pick([0, 0.85]));
-    else for (let i = 1, m = Math.round(w / 0.19); i < m; i++) { const x = a + (w * i) / m; strip(k.det, 'metalPaint', x, h.y, x, archY(h, x - h.x), z, 0.014, lk.iron); }
+    else for (let i = 1, m = Math.round(w / 0.28); i < m; i++) { const x = a + (w * i) / m; strip(k.det, 'metalPaint', x, h.y, x, archY(h, x - h.x), z, 0.014, lk.iron); }
     if (h !== holes[enter]) for (const f of [0.25, 0.8]) strip(k.det, 'metalPaint', a, h.y + h.h * f, c, h.y + h.h * f, z, 0.016, lk.iron);
     else for (let i = 1; i < 6; i++) { const q = (i / 6) * Math.PI; strip(k.det, 'metalPaint', h.x, t, h.x + (Math.cos(q) * w) / 2, t + Math.sin(q) * rise, z, 0.014, lk.iron); }
   }
@@ -247,7 +247,7 @@ export function eaveHouse(k: Kit, s: Site) {
   const rm = roofMat(rng, lk, 0.92);
   const ridge = roofX(k.base, { ...rm, x0: -L / 2, x1: L / 2, zb, zf: 0, y: y1, of: 0.55, ob: 0.35, gable: lk.sideMat, gableColor: lk.side });
   bx(k.base, 'plaster', -L / 2, L / 2, y1 - 0.24, y1 - 0.06, 0, 0.16, lk.trim, 'fblr');
-  for (let i = 0, n = Math.round(L / 0.62); i <= n; i++) { const x = -L / 2 + 0.08 + ((L - 0.16) * i) / n; bx(k.det, 'woodPainted', x - 0.035, x + 0.035, y1 - 0.26, y1 - 0.14, 0.1, 0.5, 0x7a4f2c, 'flrb'); }
+  for (let i = 0, n = Math.round(L / 0.85); i <= n; i++) { const x = -L / 2 + 0.08 + ((L - 0.16) * i) / n; bx(k.det, 'woodPainted', x - 0.035, x + 0.035, y1 - 0.26, y1 - 0.14, 0.1, 0.5, 0x7a4f2c, 'flrb'); }
   for (const e of [-1, 1]) bx(k.det, 'plaster', e > 0 ? L / 2 - 0.26 : -L / 2, e > 0 ? L / 2 : -L / 2 + 0.26, fl, y1 - 0.24, 0, 0.055, lk.trim, 'flr');
   meter(k, L / 2 - 0.5, fl + 1.1, 0, y1 - 0.25);
   downpipe(k, -L / 2 + 0.36, s.lo, y1 - 0.2, 0, lk.trim);
@@ -261,7 +261,7 @@ export function eaveHouse(k: Kit, s: Site) {
 const BRICKS = [0xffffff, 0xf7ddcc, 0xe8c4b0, 0xffe8d8];
 
 function rebar(k: Kit, rng: Rng, x: number, y: number, z: number) {
-  for (const [a, c] of [[-0.06, -0.06], [0.06, -0.06], [0.06, 0.06], [-0.06, 0.06]]) k.det.tube('metalPaint', [x + a, y, z + c], [x + a + rng.range(-0.07, 0.07), y + rng.range(0.4, 0.85), z + c + rng.range(-0.05, 0.05)], 0.011, 3, { color: 0x8a4a2c });
+  for (const [a, c] of [[-0.06, -0.06], [0.06, 0], [-0.03, 0.06]]) k.det.tube('metalPaint', [x + a, y, z + c], [x + a + rng.range(-0.07, 0.07), y + rng.range(0.4, 0.85), z + c + rng.range(-0.05, 0.05)], 0.011, 3, { color: 0x8a4a2c });
 }
 
 export function rawHouse(k: Kit, s: Site) {
@@ -305,12 +305,13 @@ export function rawHouse(k: Kit, s: Site) {
   if (zf < -2.4) {
     if (rng.chance(0.75)) clothesline(k, rng, [x0 + 0.4, y2 + 1.6, zf * 0.5], [x1 - 0.4, y2 + 1.6, zf * 0.5]);
     for (const q of [x0 + 0.4, x1 - 0.4]) k.det.tube('metalPaint', [q, y2, zf * 0.5], [q, y2 + 1.62, zf * 0.5], 0.03, 4, { color: 0x8a4a2c });
-    for (let i = 0; i < 3; i++) bx(k.det, 'brick', x1 - 1.5 + i * 0.1, x1 - 0.5 - i * 0.12, y2 + i * 0.2, y2 + 0.2 + i * 0.2, -1.3, -0.7, bc, 'flrkt');
+    for (let i = 0; i < 3; i++) bx(k.base, 'brick', x1 - 1.5 + i * 0.1, x1 - 0.5 - i * 0.12, y2 + i * 0.2, y2 + 0.2 + i * 0.2, -1.3, -0.7, bc, 'flrkt');
     railing(k.det, x0 + 0.3, x1 - 0.3, y2, 0.95, -0.16, lk.iron, 0);
   }
   tank(k, rng.range(x0 + 1, x1 - 1), done ? top + 0.35 : top, zb + 1.2, 0.68, done ? 0.5 : 0.8);
   if (rng.chance(0.4)) {
     const a = W / 2 - 1.1, z = 0.62;
+    k.solid(a + 0.21, groundOf(s, a, z) - 0.2, 0.36, 0.5, 2, 0.66);
     for (const q of [0, 0.42]) k.det.tube('woodPainted', [a + q, groundOf(s, a, z), z], [a + q, y1 + 0.7, 0.1], 0.03, 4, { color: 0xb8854a });
     for (let i = 1; i < 9; i++) { const t = i / 9; k.det.tube('woodPainted', [a, groundOf(s, a, z) * (1 - t) + (y1 + 0.7) * t, z - 0.52 * t], [a + 0.42, groundOf(s, a, z) * (1 - t) + (y1 + 0.7) * t, z - 0.52 * t], 0.02, 4, { color: 0xb8854a }); }
   }
@@ -397,8 +398,9 @@ export function modernHouse(k: Kit, s: Site) {
   face(k.base, 'plaster', -W / 2, W / 2, top, top + 0.3, 0, body);
   k.base.poly('concrete', s.ring, top - 0.1, { color: 0xc4beb2 });
   for (const q of [-0.35, 0.35]) lamp(k, gx + q * gw, fl + 2.85, 0);
+  k.solid(ax, s.lo - 0.4, 0.11, 0.6, top - s.lo + 0.4, 0.22);
   const px = rx + c * 0.45;
-  bx(k.base, 'concrete', px - win.w / 2, px + win.w / 2, low, fl + 0.45, 0, 0.42, frame, 'flrt', 'grass', 0xffffff);
+  bx(k.base, 'concrete', px - win.w / 2, px + win.w / 2, low, fl + 0.45, 0, 0.42, frame, 'flrt', 'concrete', 0x5a4a34);
   for (let i = 0, n = Math.floor(win.w / 0.42); i < n; i++) plant(k, rng, px - win.w / 2 + 0.25 + i * 0.42, fl + 0.3, 0.2, rng.range(0.6, 0.9));
   k.solid(px, s.lo - 0.4, 0.21, win.w, fl + 0.85 - s.lo, 0.42);
   roofLife(k, s, top - 0.1, true, -s.D, -1);

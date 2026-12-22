@@ -3,7 +3,6 @@ import { getLang, tr } from '../core/lang';
 import type { LifeStats, Settings } from '../game/types';
 import { motocarSvg } from './art';
 import { $, dec, el, hours, html, money, num, type Raw } from './dom';
-import { KMH } from './gauges';
 import { CONTROLS, SPACE_KEY, t, type StrKey } from './i18n';
 import { icon } from './icons';
 import { actions, type Stage } from './stage';
@@ -18,15 +17,18 @@ export function lifeRows(s: LifeStats): [icon: string, label: string, value: str
     ['pax', t('stPax'), num(s.pax)],
     ['combo', t('stCombo'), num(s.bestCombo)],
     ['air', t('stAir'), `${dec(s.bestAir)} s`],
-    ['speed', t('stTop'), `${num(s.topSpeed * KMH)} km/h`],
+    ['speed', t('stTop'), `${num(s.topSpeed)} km/h`],
     ['wrongWay', t('stSmashed'), num(s.smashed)],
     ['clock', t('stTime'), hours(s.playSeconds)],
   ];
 }
 
+/** The tow truck only answers when the tank is this low (0..1). */
+const RESCUE_FUEL = 0.06;
+
 export class Pause {
   private stats: LifeStats | null = null;
-  constructor(private stage: Stage, private openSettings: () => void, private openControls: () => void) {}
+  constructor(private stage: Stage, private openSettings: () => void, private openControls: () => void, private fuel: () => number) {}
 
   show(stats: LifeStats) {
     this.stats = stats;
@@ -34,9 +36,10 @@ export class Pause {
   }
 
   hide() {
+    if (!this.stats) return;
     this.stats = null;
-    this.stage.unmount('photo');
-    this.stage.unmount('pause');
+    // The pause key may close everything while a sheet is still open on top.
+    for (const s of ['confirm', 'settings', 'controls', 'photo', 'pause'] as const) this.stage.unmount(s);
   }
 
   relang() {
@@ -50,16 +53,18 @@ export class Pause {
   };
 
   private render() {
-    const item = (a: string, ic: string, k: StrKey) => html`<button class="mbtn" data-a="${a}"><span class="mb-ic">${icon(ic)}</span><span class="mb-t"><b>${t(k)}</b></span></button>`;
+    const item = (a: string, ic: string, k: StrKey, off = '') => html`<button class="mbtn" data-a="${a}" ${off ? html`aria-disabled="true"` : ''}><span class="mb-ic">${icon(ic)}</span><span class="mb-t"><b>${t(k)}</b>${off ? html`<small>${off}</small>` : ''}</span></button>`;
+    const stranded = this.fuel() <= RESCUE_FUEL;
     const n = el(html`<section class="scr pause"><div class="ps-col"><h2 class="ps-h">${t('paused')}</h2><nav class="menu">
-        ${item('resume', 'play', 'resume')}${item('settings', 'gear', 'settings')}${item('controls', 'pad', 'controls')}${item('photo', 'tourist', 'photo')}${item('rescue', 'tow', 'rescue')}${item('quit', 'home', 'quit')}</nav></div>
+        ${item('resume', 'play', 'resume')}${item('settings', 'gear', 'settings')}${item('controls', 'pad', 'controls')}${item('photo', 'tourist', 'photo')}${item('rescue', 'tow', 'rescue', stranded ? '' : t('rescueNo'))}${item('quit', 'home', 'quit')}</nav></div>
       <aside class="ps-card paper"><div class="ps-top"><h3>${t('statsTitle')}</h3>${motocarSvg('mc')}</div><dl class="scroll">${lifeRows(this.stats!).map(([ic, l, v]) => html`<div><dt>${icon(ic)}${l}</dt><dd>${v}</dd></div>`)}</dl></aside></section>`);
     actions(n, {
       resume: this.resume,
       settings: this.openSettings,
       controls: this.openControls,
       photo: () => this.photo(),
-      rescue: () => {
+      rescue: (b) => {
+        if (!stranded) return this.stage.deny(b);
         this.stage.sfx('uiSelect');
         this.hide();
         this.stage.cb.onRescue();
@@ -147,11 +152,13 @@ export class SettingsScreen {
     n.addEventListener('change', () => this.stage.sfx('uiMove'));
     actions(n, {
       x: close,
-      seg: (b) => {
+      seg: async (b) => {
         const k = b.dataset.k as keyof Settings, raw = b.dataset.v!;
         const v = raw === 'true' ? true : raw === 'false' ? false : raw;
         if (String(this.stage.settings[k]) === raw) return;
         this.stage.sfx('uiSelect');
+        // Textures are baked per tier, so the game reloads itself to change quality.
+        if (k === 'quality' && !(await this.stage.confirm({ title: t('qReload'), text: t('qReloadText'), yes: t('qReloadYes'), no: t('qReloadNo'), tone: 'green' }))) return;
         this.stage.applySettings({ ...this.stage.settings, [k]: v }, true);
         if (k === 'lang') this.stage.focus.refocus(`[data-k="lang"][data-v="${raw}"]`);
         else b.parentElement!.querySelectorAll('button').forEach((x) => x.setAttribute('aria-checked', String(x === b)));

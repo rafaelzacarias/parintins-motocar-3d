@@ -2,7 +2,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { ColliderSpec, Surface } from '../core/contracts';
 import { BOUNDS, type Layout, CURB_H } from '../world/layout';
-import { terrainHeight } from '../world/terrain';
+import { terrainHeight, terrainNormal } from '../world/terrain';
 
 export { RAPIER };
 
@@ -81,7 +81,8 @@ export class Physics {
       .setTranslation((x0 + x1) / 2, 0, (z0 + z1) / 2)
       .setFriction(0.9)
       .setCollisionGroups(groups(GROUP.TERRAIN, 0xffff));
-    this.register(this.world.createCollider(desc, this.fixed), { surface: 'asphalt', tag: 'terrain' });
+    this.terrain = this.world.createCollider(desc, this.fixed);
+    this.register(this.terrain, { surface: 'asphalt', tag: 'terrain' });
 
     for (const b of layout.blocks) {
       const n = b.curb.length;
@@ -145,13 +146,22 @@ export class Physics {
     this.ray.origin.x = ox; this.ray.origin.y = oy; this.ray.origin.z = oz;
     this.ray.dir.x = dx; this.ray.dir.y = dy; this.ray.dir.z = dz;
     const hit = this.world.castRayAndGetNormal(this.ray, max, true, undefined, groups(0xffff, filter), undefined, exclude);
-    if (!hit) return null;
+    if (!hit) return dy < -0.9 && filter & GROUP.TERRAIN ? this.seamHit(ox, oy, oz, max) : null;
     const t = hit.timeOfImpact;
     const x = ox + dx * t, y = oy + dy * t, z = oz + dz * t;
     let info = this.infoOf(hit.collider);
     if (info.tag === 'terrain' && this.layout) info = { surface: this.layout.groundAt(x, z).surface, tag: 'terrain' };
     return { dist: t, x, y, z, nx: hit.normal.x, ny: hit.normal.y, nz: hit.normal.z, info, collider: hit.collider };
   }
+
+  /** Rays falling exactly on a heightfield grid line can miss every triangle: answer from the analytic terrain. */
+  private seamHit(x: number, y: number, z: number, max: number): RayHit | null {
+    const h = terrainHeight(x, z);
+    if (!this.layout || !this.terrain || y - h > max || y < h) return null;
+    const [nx, ny, nz] = terrainNormal(x, z);
+    return { dist: y - h, x, y: h, z, nx, ny, nz, info: { surface: this.layout.groundAt(x, z).surface, tag: 'terrain' }, collider: this.terrain };
+  }
+  private terrain: RAPIER.Collider | null = null;
 
   /** Reports contacts whose colliders opted in with ActiveEvents.CONTACT_FORCE_EVENTS. */
   onContact(fn: (c: Contact) => void) {

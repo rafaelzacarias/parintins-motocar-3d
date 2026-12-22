@@ -2,12 +2,14 @@
 import * as THREE from 'three';
 import type { Chunk } from './kit';
 
-const CELL = 0.022;
-const REACH = 0.42;
+const CELL = 0.025;
+/** Ray length in cells. */
+const STEPS = 16;
+const RAYS = 24;
 
 /** Evenly spread directions (Fibonacci sphere). */
-const DIRS = Array.from({ length: 34 }, (_, i) => {
-  const y = 1 - ((i + 0.5) / 34) * 2, r = Math.sqrt(1 - y * y), a = i * 2.399963;
+const DIRS = Array.from({ length: RAYS }, (_, i) => {
+  const y = 1 - ((i + 0.5) / RAYS) * 2, r = Math.sqrt(1 - y * y), a = i * 2.399963;
   return [Math.cos(a) * r, y, Math.sin(a) * r] as const;
 });
 
@@ -54,30 +56,32 @@ class Voxels {
 
   /** 0 (buried) .. 1 (open sky) for a surface point. */
   open(x: number, y: number, z: number, nx: number, ny: number, nz: number, ground: boolean): number {
+    const [w, h, d] = this.n, data = this.data, floor = ground ? -this.o[1] / CELL : -1e9;
+    // Everything below is in cells.
+    const px = (x - this.o[0]) / CELL + nx * 1.5, py = (y - this.o[1]) / CELL + ny * 1.5, pz = (z - this.o[2]) / CELL + nz * 1.5;
     let hit = 0, sum = 0;
-    const px = x + nx * CELL * 1.5, py = y + ny * CELL * 1.5, pz = z + nz * CELL * 1.5;
     for (const [dx, dy, dz] of DIRS) {
-      const w = nx * dx + ny * dy + nz * dz;
-      if (w < 0.12) continue;
-      sum += w;
+      const c = nx * dx + ny * dy + nz * dz;
+      if (c < 0.12) continue;
+      sum += c;
       // The surface's own voxels do not shade it: only count hits after the ray has reached free space.
-      let free = false;
-      for (let t = 0; t < REACH; t += CELL) {
-        const qy = py + dy * t;
-        if (ground && qy < 0) {
-          hit += w * (1 - t / REACH) * 0.55;
+      let free = false, gx = px, gy = py, gz = pz;
+      for (let t = 0; t < STEPS; t++, gx += dx, gy += dy, gz += dz) {
+        if (gy < floor) {
+          hit += c * (1 - t / STEPS) * 0.55;
           break;
         }
-        const k = this.index(px + dx * t, qy, pz + dz * t);
-        const full = k >= 0 && this.data[k] === 1;
-        if (full && free) {
-          const f = 1 - t / REACH;
-          hit += w * f * (0.4 + 0.6 * f);
+        const i = gx | 0, j = gy | 0, k = gz | 0;
+        const inside = gx >= 0 && gy >= 0 && gz >= 0 && i < w && j < h && k < d;
+        if (!inside || data[(k * h + j) * w + i] === 0) {
+          free = true;
+          if (!inside && !ground) break;
+        } else if (free) {
+          const f = 1 - t / STEPS;
+          hit += c * f * (0.4 + 0.6 * f);
           break;
-        }
-        if (!full) free = true;
-        else if (t > CELL * 4) {
-          hit += w * 0.5;
+        } else if (t > 4) {
+          hit += c * 0.5;
           break;
         }
       }
@@ -141,5 +145,7 @@ export function skinnedMesh(name: string, material: THREE.Material, skeleton: TH
   m.boundingSphere = bounds;
   m.castShadow = m.receiveShadow = true;
   m.visible = false;
+  m.onBeforeShadow = (_r, _o, _c, _s, geometry) => geometry.setDrawRange(0, (m.userData.casters as number | undefined) ?? Infinity);
+  m.onAfterShadow = (_r, _o, _c, _s, geometry) => geometry.setDrawRange(0, Infinity);
   return m;
 }

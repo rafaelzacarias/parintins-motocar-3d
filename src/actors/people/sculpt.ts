@@ -145,8 +145,8 @@ export class Sculpt {
   private curSlot = 0;
   private curSkin: SkinFn = SKIN.torso;
 
-  /** @param q mesh density, 1 = close-up model. */
-  constructor(readonly q: number) {}
+  /** @param q density of the segment counts, @param fine keeps fingers, folds and trinkets. */
+  constructor(readonly q: number, readonly fine: boolean) {}
 
   /** Selects the body-part bit, material slot and skinning of what follows. */
   use(part: number, slot: number, skin: SkinFn): this {
@@ -158,7 +158,7 @@ export class Sculpt {
 
   /** Scales a segment count by the mesh density. */
   n(count: number, min = 3): number {
-    return this.q >= 1 ? count : Math.max(min, Math.round(count * this.q));
+    return Math.max(min, Math.round(count * this.q));
   }
 
   /** Smooth parametric patch with nu x nv cells. */
@@ -357,11 +357,11 @@ function oct(n: ArrayLike<number>, i: number): [number, number] {
 }
 
 /** Evaluates the author function for each morph target and packs the vertex buffers described in material.ts. */
-export function buildGeometry(author: (s: Sculpt) => void, q: number): THREE.InstancedBufferGeometry {
+export function buildGeometry(author: (s: Sculpt) => void, q: number, fine: boolean): THREE.InstancedBufferGeometry {
   const run = (F: number, G: number) => {
     shape.F = F;
     shape.G = G;
-    const s = new Sculpt(q);
+    const s = new Sculpt(q, fine);
     author(s);
     return s;
   };

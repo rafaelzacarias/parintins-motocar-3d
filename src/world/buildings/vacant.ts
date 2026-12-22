@@ -25,7 +25,7 @@ function brokenWall(k: Kit, rng: Rng, x0: number, x1: number, y: number, z: numb
   for (let i = 0; i < n; i++) {
     const a = x0 + i * st, c = a + st, t = h;
     h = Math.min(h1, Math.max(h0, h + rng.range(-0.55, 0.5)));
-    face(k.base, 'plasterOld', a, c, y - 0.8, y + Math.max(0.3, t - 0.35), z, color);
+    face(k.base, 'plaster', a, c, y - 0.8, y + Math.max(0.3, t - 0.35), z, color);
     face(k.base, 'brick', a, c, y + Math.max(0.3, t - 0.35), y + t, z - 0.02, 0xffffff);
     bx(k.base, 'brick', a, c, y - 0.8, y + t, z - 0.16, z - 0.02, 0xf2d8c8, 'klrt');
   }
@@ -45,14 +45,14 @@ function wireFence(k: Kit, s: Site, g: Seg) {
   const L = g.len, n = Math.max(2, Math.round(L / 2.3));
   for (let i = 0; i <= n; i++) { const x = -L / 2 + 0.07 + ((L - 0.14) * i) / n, y = segGround(s, g, x); bx(k.base, 'concrete', x - 0.06, x + 0.06, y - 0.4, y + 2, -0.12, 0, 0xffffff, 'flrkt'); }
   for (let j = 0; j < 7; j++) strip(k.det, 'metalPaint', -L / 2, segGround(s, g, -L / 2) + 0.3 + j * 0.27, L / 2, segGround(s, g, L / 2) + 0.3 + j * 0.27, -0.05, 0.01, 0x8d949a);
-  for (let i = 0; i < n * 5; i++) { const a = -L / 2 + (L * i) / (n * 5), st = L / (n * 5), y = segGround(s, g, a); strip(k.det, 'metalPaint', a, y + 0.3, a + st, y + 1.92, -0.05, 0.007, 0x9aa1a6); strip(k.det, 'metalPaint', a, y + 1.92, a + st, y + 0.3, -0.05, 0.007, 0x9aa1a6); }
+  for (let i = 0; i < n * 4; i++) { const a = -L / 2 + (L * i) / (n * 4), st = L / (n * 4), y = segGround(s, g, a); strip(k.det, 'metalPaint', a, y + 0.3, a + st, y + 1.92, -0.05, 0.007, 0x9aa1a6); strip(k.det, 'metalPaint', a, y + 1.92, a + st, y + 0.3, -0.05, 0.007, 0x9aa1a6); }
 }
 
 function rubble(k: Kit, rng: Rng, x: number, y: number, z: number, r: number) {
   k.det.sphere('plaster', x, y - r * 0.1, z, r, r * 0.45, r * 0.8, 7, { color: 0xb8a890, half: true });
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 6; i++) {
     const a = rng.range(0, 6.28), d = rng.range(0.2, 1.15) * r;
-    k.det.box('brick', x + Math.cos(a) * d, y + Math.max(0, r * 0.32 - d * 0.3), z + Math.sin(a) * d, 0.26, 0.12, 0.13, { rotY: a * 2, color: 0xf0d0bc });
+    k.det.box('plaster', x + Math.cos(a) * d, y + Math.max(0, r * 0.32 - d * 0.3), z + Math.sin(a) * d, 0.26, 0.12, 0.13, { rotY: a * 2, color: 0xb5623d });
   }
 }
 
@@ -66,8 +66,8 @@ export function vacantLot(k: Kit, s: Site) {
     k.det.tube('woodPainted', [-a, gy + 1.5, gz], [a, gy + 1.5, gz], 0.045, 5, { color: 0xfffdf4 });
     for (let i = 0; i < 9; i++) { const x = -a + (2 * a * i) / 8; k.det.tube('fabric', [x, gy + 1.5, gz], [x, gy, gz - 0.7], 0.008, 3, { color: 0xf0f0ea }); }
     for (let i = 1; i < 6; i++) k.det.tube('fabric', [-a, gy + 1.5 - i * 0.25, gz - i * 0.115], [a, gy + 1.5 - i * 0.25, gz - i * 0.115], 0.008, 3, { color: 0xf0f0ea });
-    k.det.sphere('plastic', 0.8, y(0.8, -2.6) + 0.12, -2.6, 0.12, 0.12, 0.12, 8, { color: 0xffffff });
-    for (const x of [-W / 2 + 1.1, W / 2 - 1.3]) k.det.lathe('rubber', x, y(x, -D * 0.4), -D * 0.4, [[0.34, 0], [0.36, 0.1], [0.34, 0.2], [0.2, 0.2]], 10);
+    k.det.sphere('metalPaint', 0.8, y(0.8, -2.6) + 0.12, -2.6, 0.12, 0.12, 0.12, 8, { color: 0xffffff });
+    for (const x of [-W / 2 + 1.1, W / 2 - 1.3]) k.det.lathe('metalPaint', x, y(x, -D * 0.4), -D * 0.4, [[0.34, 0], [0.36, 0.1], [0.34, 0.2], [0.2, 0.2]], 8, { color: 0x1d1d20 });
   } else if (kind === 1) {
     brokenWall(k, rng, -L / 2, L / 2, segGround(s, g, 0), 0, mix(lk.wall, 0xd8d0c0, 0.4), 1, 2.1);
     k.art(false, BOARDS[0], -0.9, segGround(s, g, 0) + 0.35, 0.03, 1.5, 0.75, UNLIT);
@@ -97,10 +97,10 @@ export function vacantLot(k: Kit, s: Site) {
   }
   k.solid(0, s.lo - 0.5, -0.09, L, s.fhi + 2.4 - s.lo, 0.2);
   k.pop();
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 24; i++) {
     const x = rng.range(-W / 2 + 0.3, W / 2 - 0.3), z = -rng.range(0.4, D - 0.3);
     if (kind === 0 && Math.abs(x) < W * 0.32) continue;
     tuft(k.det, rng, x, y(x, z), z, rng.range(0.35, 0.85));
   }
-  for (let i = 0; i < 3; i++) { const x = rng.sign() * rng.range(W * 0.25, W * 0.42), z = -rng.range(D * 0.5, D * 0.9), r = rng.range(0.4, 0.8); k.det.sphere('fabric', x, y(x, z) + r * 0.5, z, r, r * 0.8, r, 6, { color: rng.pick(WEED) }); }
+  for (let i = 0; i < 3; i++) { const x = rng.sign() * rng.range(W * 0.25, W * 0.42), z = -rng.range(D * 0.5, D * 0.9), r = rng.range(0.4, 0.8); k.det.sphere('fabric', x, y(x, z) + r * 0.5, z, r, r * 0.8, r, 5, { color: rng.pick(WEED) }); }
 }

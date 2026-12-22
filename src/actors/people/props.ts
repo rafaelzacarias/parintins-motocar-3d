@@ -16,7 +16,7 @@ const palm = (s: number): V3 => [s * (RIG.shX + 0.475 + 0.062), RIG.shY - 0.03, 
 
 export function props(s: Sculpt) {
   // Bead necklace resting on the collarbones.
-  s.use(P.necklace, S.beads, SKIN.torso).grid(s.n(22, 10), s.n(4, 3), (u, v) => {
+  if (s.fine) s.use(P.necklace, S.beads, SKIN.torso).grid(s.n(24, 10), 3, (u, v) => {
     const a = u * TAU, b = v * TAU;
     const c = on(1.362 - 0.036 * Math.pow(0.5 + 0.5 * Math.cos(a), 2) + 0.012 * (0.5 - 0.5 * Math.cos(a)), a, 0.0165);
     return [c[0] + Math.sin(a) * Math.cos(b) * 0.0062, c[1] + Math.sin(b) * 0.0062, c[2] + Math.cos(a) * Math.cos(b) * 0.0062];
@@ -30,7 +30,7 @@ export function props(s: Sculpt) {
   s.use(P.camera, S.dark, SKIN.chest).tube([[0, 1.082, cz + 0.015], [0, 1.082, cz + 0.05], [0, 1.082, cz + 0.052]], [0.029, 0.027, 0.022], s.n(12, 6));
   s.use(P.camera, S.glass, SKIN.chest).ball([0, 1.082, cz + 0.048], 0.021, 0.021, 0.008, s.n(10, 6), 4);
   s.use(P.camera, S.cloth, SKIN.chest);
-  s.mirror(() => s.tube([[0.056, 1.11, cz - 0.004], on(1.2, 0.5, 0.017), on(1.3, 0.75, 0.016), on(1.352, 1.35, 0.013), on(1.38, 2.2, 0.012), on(1.385, 3.15, 0.012)], Array(6).fill([0.0085, 0.003]), 4, { up: [0, 0.2, 1] }));
+  if (s.fine) s.mirror(() => s.tube([[0.056, 1.11, cz - 0.004], on(1.2, 0.5, 0.017), on(1.3, 0.75, 0.016), on(1.352, 1.35, 0.013), on(1.38, 2.2, 0.012), on(1.385, 3.15, 0.012)], Array(6).fill([0.0085, 0.003]), 4, { up: [0, 0.2, 1] }));
 
   // Backpack.
   s.use(P.backpack, S.pack, SKIN.torso).grid(s.n(14, 8), s.n(7, 4), (u, v) => {
@@ -38,7 +38,7 @@ export function props(s: Sculpt) {
     const sq = (x: number, e: number) => Math.sign(x) * Math.abs(x) ** e;
     return [sq(Math.sin(a), 0.6) * sq(Math.sin(p), 0.45) * 0.128, 1.165 + sq(Math.cos(p), 0.6) * 0.17, -0.185 + sq(Math.cos(a), 0.6) * sq(Math.sin(p), 0.45) * 0.075];
   }, { wrap: true, uv: (u, v) => [u, v] });
-  s.mirror(() => s.use(P.backpack, S.pack, SKIN.torso).tube([on(1.36, 1.9, 0.014), on(1.375, 1.25, 0.02), on(1.31, 0.85, 0.018), on(1.2, 0.78, 0.0175), on(1.1, 1.05, 0.02), on(1.07, 1.7, 0.02)], Array(6).fill([0.015, 0.0045]), 4, { up: [0, 0.3, 1], uv: () => [3, 0.5] }));
+  if (s.fine) s.mirror(() => s.use(P.backpack, S.pack, SKIN.torso).tube([on(1.36, 1.9, 0.014), on(1.375, 1.25, 0.02), on(1.31, 0.85, 0.018), on(1.2, 0.78, 0.0175), on(1.1, 1.05, 0.02), on(1.07, 1.7, 0.02)], Array(6).fill([0.015, 0.0045]), 4, { up: [0, 0.3, 1], uv: () => [3, 0.5] }));
 
   // Walking stick: hangs along the palm normal of the right hand, so it stands upright when the palm faces down.
   const g = palm(-1);
@@ -49,7 +49,7 @@ export function props(s: Sculpt) {
   // Pom-poms: spiky balls of foil ribbon in both fists.
   s.mirror(() => {
     const c = palm(1);
-    const nu = s.n(13, 7), nv = s.n(9, 5);
+    const nu = s.n(13, 6), nv = s.n(9, 4);
     s.use(P.pompoms, S.tinsel, SKIN.grip).grid(nu, nv, (u, v) => {
       const i = Math.round(u * nu) % nu, j = Math.round(v * nv);
       const a = (u + (j % 2) * 0.5 / nu) * TAU, p = v * Math.PI;
@@ -68,9 +68,9 @@ export function props(s: Sculpt) {
   const m = new THREE.Matrix4().makeRotationX(-0.05);
   s.use(P.box, S.cardboard, SKIN.chest).box([0, 1.035, 0.315], 0.38, 0.2, 0.28, m);
   s.use(P.box, S.fruit, SKIN.chest);
-  if (s.q >= 1) for (let i = 0; i < 12; i++) {
+  if (s.fine) for (let i = 0; i < 12; i++) {
     const x = ((i % 4) - 1.5) * 0.086, z = (Math.floor(i / 4) - 1) * 0.08;
-    s.ball([x + (i % 3) * 0.006, 1.143 + ((i * 7) % 5) * 0.004, 0.315 + z], 0.043, 0.041, 0.043, 7, 4, { uv: () => [i, 0.5] });
+    s.ball([x + (i % 3) * 0.006, 1.143 + ((i * 7) % 5) * 0.004, 0.315 + z], 0.044, 0.042, 0.044, 6, 3, { uv: () => [i, 0.5] });
   } else s.box([0, 1.14, 0.315], 0.33, 0.05, 0.23);
 
   // Phone, held upright in the right hand.

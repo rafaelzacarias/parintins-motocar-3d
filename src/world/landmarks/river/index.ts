@@ -118,7 +118,8 @@ export function createRiverLandmarks(layout: Layout, quality: Quality): WorldMod
   const quayX = layout.place('mercado').x + 11.2;
   for (const [m, dx, dz, a] of [['canoe2', -5.6, -27.6, 0.2], ['canoe5', 6, -26.4, -0.3], ['canoe1', 0.4, -30.6, 1.5], ['voadeira0', -3.8, -33, 1.7]] as const)
     fleet.add(m, { x: quayX + dx, z: dz, heading: a, heave: 0.07, roll: 0.035, range: 260 });
-  group.add(fleet.build(signs, night), night.buildHalos());
+  const halos = night.buildHalos();
+  group.add(fleet.build(signs, night), halos);
   updates.push((c) => fleet.update(c));
 
   return {
@@ -127,6 +128,7 @@ export function createRiverLandmarks(layout: Layout, quality: Quality): WorldMod
     update(ctx) {
       const { x, z } = ctx.camera.position;
       for (const d of details) d.g.visible = Math.hypot(x - d.x, z - d.z) < d.r;
+      halos.visible = ctx.night > 0.02;
       night.update(ctx.camera.position);
       for (const u of updates) u(ctx);
     },

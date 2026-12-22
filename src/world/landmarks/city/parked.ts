@@ -4,7 +4,7 @@ import { lerp } from '../../../core/math';
 import type { V3 } from '../../../gfx/batcher';
 import type { MatName } from '../../../gfx/materials';
 import { PAL, RUBBER } from './props';
-import { type B, loft, mix, pipe, prism, rbox, ringSolid, type Section, shade, turn } from './shapes';
+import { type B, loft, mix, pipe, prism, rbox, type Section, shade, turn } from './shapes';
 import type { Site } from './site';
 
 const GLASS = 0x141d24;
@@ -128,16 +128,31 @@ export function airliner(s: Site, x: number, z: number, rot: number) {
       fine.push({ z: lerp(p.z, n.z, t), y: lerp(p.y, n.y, t), rx: lerp(p.rx, n.rx, t), ry: lerp(p.ry, n.ry, t) });
     }
     fine.push(secs[secs.length - 1]);
+    /** Centre height and radii of the fuselage at any station. */
+    const station = (z: number) => {
+      const i = Math.min(secs.length - 2, Math.max(0, secs.findIndex((q) => q.z > z) - 1)), p = secs[i], n = secs[i + 1], t = (z - p.z) / (n.z - p.z);
+      return { y: lerp(p.y, n.y, t), rx: lerp(p.rx, n.rx, t), ry: lerp(p.ry, n.ry, t) };
+    };
     loft(a, m, fine, 28, { tint: (_, py, pz) => {
-      const h = py - C + 0.35 + (pz < -5 ? (pz + 5) * 0.16 : 0);
-      return h < -0.42 ? 0xc9ced3 : h < -0.22 ? navy : h < -0.1 ? red : white;
+      const q = station(Math.min(pz, 11.3)), h = (py - q.y) / Math.max(0.12, q.ry);
+      return h < -0.58 ? 0xc9ced3 : h < -0.42 ? navy : h < -0.32 ? red : white;
     } });
+    const glaze = (q: number, c: [number, number][]) => {
+      // Corners as [station, degrees above the horizon]; subdivided so the pane bends with the skin.
+      const n = 4, P = (u: number, v: number): V3 => {
+        const z0 = lerp(lerp(c[0][0], c[1][0], u), lerp(c[3][0], c[2][0], u), v), an = (lerp(lerp(c[0][1], c[1][1], u), lerp(c[3][1], c[2][1], u), v) * Math.PI) / 180;
+        const k = station(z0);
+        return [q * Math.cos(an) * (k.rx + 0.014), k.y + Math.sin(an) * (k.ry + 0.014), z0 + 0.008];
+      };
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+        const p: [V3, V3, V3, V3] = [P(i / n, j / n), P((i + 1) / n, j / n), P((i + 1) / n, (j + 1) / n), P(i / n, (j + 1) / n)];
+        d.quad(m, ...((q > 0 ? p : [p[1], p[0], p[3], p[2]]) as [V3, V3, V3, V3]), { color: GLASS });
+      }
+    };
     // Cockpit glazing, cabin windows, doors.
     for (const q of [1, -1]) {
-      const g = { color: GLASS };
-      const w = (p: [V3, V3, V3, V3]) => (q > 0 ? d.quad(m, ...p, g) : d.quad(m, p[1], p[0], p[3], p[2], g));
-      w([[q * 0.05, 2.62, 10.13], [q * 0.66, 2.58, 9.84], [q * 0.56, 3.02, 9.38], [q * 0.05, 3.1, 9.6]]);
-      w([[q * 0.72, 2.57, 9.8], [q * 1.05, 2.55, 9.2], [q * 0.9, 2.99, 8.9], [q * 0.62, 3.01, 9.34]]);
+      glaze(q, [[10.02, 87], [9.92, 50], [9.36, 56], [9.5, 87]]);
+      glaze(q, [[9.86, 46], [9.6, 22], [9.0, 26], [9.28, 52]]);
       for (let i = 0; i < 17; i++) {
         const wz = 7.2 - i * 0.76;
         if (Math.abs(wz - 6.44) < 0.3 || (wz < -4.6)) continue;
@@ -241,7 +256,7 @@ export function paddle(b: B, x: number, y: number, z: number, rot: number, lean 
 export function swanBoat(b: B, x: number, y: number, z: number, rot: number, tint = 0xffffff, seat: number = PAL.red) {
   b.push(x, y, z, rot);
   const m: MatName = 'metalPaint';
-  loft(b, m, [{ z: -1.35, y: 0.42, rx: 0.12, ry: 0.12 }, { z: -1.1, y: 0.36, rx: 0.5, ry: 0.32 }, { z: -0.3, y: 0.3, rx: 0.78, ry: 0.42 }, { z: 0.6, y: 0.3, rx: 0.7, ry: 0.42 }, { z: 1.15, y: 0.36, rx: 0.36, ry: 0.34 }, { z: 1.32, y: 0.42, rx: 0.1, ry: 0.16 }], 14, { color: tint });
+  loft(b, m, [{ z: -1.35, y: 0.42, rx: 0.12, ry: 0.12 }, { z: -1.1, y: 0.36, rx: 0.5, ry: 0.32 }, { z: -0.3, y: 0.3, rx: 0.78, ry: 0.42 }, { z: 0.6, y: 0.3, rx: 0.7, ry: 0.42 }, { z: 1.15, y: 0.36, rx: 0.36, ry: 0.34 }, { z: 1.3, y: 0.42, rx: 0.16, ry: 0.18 }, { z: 1.34, y: 0.42, rx: 0.02, ry: 0.02 }], 14, { color: tint, caps: true });
   b.box(m, 0, 0.55, -0.1, 1.05, 0.04, 1.4, { color: 0x3a4148 });
   for (const q of [1, -1]) {
     // Wings double as the gunwales.

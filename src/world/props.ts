@@ -163,6 +163,10 @@ interface Prop {
   /** Seconds since it left its place; -1 at home. */
   away: number;
   slot: number;
+  /** Everything stacked on or around it (itself included): scenes are restored whole. */
+  scene: Prop[];
+  /** Rapier wakes bodies that were just created or moved by hand; for a few frames they are put back to sleep. */
+  hush: number;
 }
 
 interface Batch {
@@ -173,6 +177,7 @@ interface Batch {
 
 const VIEW = 170;
 const RESPAWN = 40;
+const HUSH = 4;
 const ONE = new THREE.Vector3(1, 1, 1);
 
 export class PropSystem {
@@ -198,6 +203,11 @@ export class PropSystem {
       const a = byKind.get(s.kind);
       if (a) a.push(p);
       else byKind.set(s.kind, [p]);
+    }
+    for (const p of this.props) {
+      const near = this.props.find((o) => o.scene.length && Math.hypot(o.home.x - p.home.x, o.home.z - p.home.z) < 1.1);
+      p.scene = near ? near.scene : [];
+      p.scene.push(p);
     }
     for (const [kind, props] of byKind) this.batches.push(this.batch(PROP_KINDS[kind], kind, props));
     physics.onContact((c) => {
@@ -229,7 +239,7 @@ export class PropSystem {
         .setContactForceEventThreshold(k.mass * 72),
       body,
     );
-    const p: Prop = { kind: s.kind, body, handle: c.handle, home, h, m: new THREE.Matrix4(), color: s.color ?? 0xffffff, hit: false, away: -1, slot: -1 };
+    const p: Prop = { kind: s.kind, body, handle: c.handle, home, h, m: new THREE.Matrix4(), color: s.color ?? 0xffffff, hit: false, away: -1, slot: -1, scene: [], hush: HUSH };
     this.physics.register(c, { surface: k.sound === 'metal' ? 'metal' : 'wood', tag: 'prop', owner: new PropRef(p) });
     this.pull(p);
     return p;
@@ -241,7 +251,7 @@ export class PropSystem {
     for (const [material, geo] of k.parts) {
       const m = new THREE.InstancedMesh(geo, mat(material), props.length);
       m.name = `prop:${name}:${material}`;
-      m.castShadow = material !== 'glass';
+      m.castShadow = material !== 'matte';
       m.receiveShadow = true;
       m.frustumCulled = false;
       m.count = 0;
@@ -265,6 +275,12 @@ export class PropSystem {
     p.m.compose(this.p.set(this.p.x + t.x, this.p.y + t.y, this.p.z + t.z), this.q, ONE);
   }
 
+  /** Neither the prop (unless it sank) nor its empty place is on screen. */
+  private outOfSight(p: Prop): boolean {
+    const e = p.m.elements;
+    return (e[13] < WATER_Y - 1 || this.hidden(e[12], e[13], e[14])) && this.hidden(p.home.x, p.home.y, p.home.z);
+  }
+
   private hidden(x: number, y: number, z: number): boolean {
     this.sphere.center.set(x, y, z);
     return !this.frustum.intersectsSphere(this.sphere);
@@ -273,6 +289,10 @@ export class PropSystem {
   update(ctx: FrameCtx) {
     let ready = false;
     for (const p of this.props) {
+      if (p.hush > 0) {
+        p.hush--;
+        if (!p.hit) p.body.sleep();
+      }
       const asleep = p.body.isSleeping();
       if (!asleep) {
         this.pull(p);
@@ -289,9 +309,7 @@ export class PropSystem {
         this.frustum.setFromProjectionMatrix(this.pv.multiplyMatrices(ctx.camera.projectionMatrix, ctx.camera.matrixWorldInverse));
         ready = true;
       }
-      const e = p.m.elements;
-      const drowned = e[13] < WATER_Y - 1;
-      if ((drowned || this.hidden(e[12], e[13], e[14])) && this.hidden(p.home.x, p.home.y, p.home.z)) this.restore(p);
+      if (p.scene.every((o) => this.outOfSight(o))) for (const o of p.scene) this.restore(o);
     }
     this.wait -= ctx.dt;
     if (this.wait <= 0 || this.seen.distanceToSquared(ctx.camera.position) > 144) this.assign(ctx.camera.position);
@@ -337,7 +355,7 @@ export class PropSystem {
     p.body.setRotation({ x: 0, y: home.qy, z: 0, w: home.qw }, false);
     p.body.setLinvel({ x: 0, y: 0, z: 0 }, false);
     p.body.setAngvel({ x: 0, y: 0, z: 0 }, false);
-    p.body.sleep();
+    p.hush = HUSH;
     p.away = -1;
     p.hit = false;
     this.pull(p);

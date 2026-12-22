@@ -9,6 +9,21 @@ import { clearOfStops, frontage, roadUnder, side } from './util';
 
 const CRATES = [0xd7141a, 0x1650c2, 0xffc21c, 0x2b8a3e, 0xf27a1a, 0xf4f4f4];
 
+/** Point on the promenade `back` metres in from the curb of Av. Beira-Rio. */
+const quay = (x: number, back: number): [number, number] => [x, orlaZ(x) - 5.5 - back];
+
+/** Pyramids of boxes and crates begging to be hit, all running along the river. */
+const PYRAMIDS: { kind: string; at: [number, number]; rows: number }[] = [
+  { kind: 'box', at: quay(-196, 2.4), rows: 5 },
+  { kind: 'box', at: quay(-140, 2.4), rows: 4 },
+  { kind: 'crate', at: [300, bankZ(300) - QUAY + 4], rows: 4 },
+];
+
+/** Claims a clear run-up through every pyramid before the solid furniture is placed. */
+export function reserveStacks(k: Kit) {
+  for (const p of PYRAMIDS) for (let u = -10; u <= 10; u += 2) k.occ.add(p.at[0] + u, p.at[1], 1.1);
+}
+
 export function buildClutter(k: Kit) {
   const rng = new Rng(k.layout.seed + 3131);
   const put = (kind: string, x: number, z: number, rotY: number, color?: number, up = 0) => {
@@ -124,7 +139,6 @@ export function buildClutter(k: Kit) {
   }
 
   // ---- market and port: crates, sacks, drums, and a wall of boxes begging to be hit
-  const quay = (x: number, back: number): [number, number] => [x, orlaZ(x) - 5.5 - back];
   for (const [x, back] of [[44, 2.4], [48, 3.4], [122, 2.6], [127, 3.6]] as const) {
     const [px, pz] = quay(x, back);
     if (!ok(px, pz, 0.9)) continue;
@@ -132,10 +146,8 @@ export function buildClutter(k: Kit) {
     put('fruitCrate', px + 0.64, pz + 0.1, 0.1);
     put('sack', px - 0.62, pz + 0.05, 1, 0xe6d3ac);
   }
-  pyramid('box', ...quay(-196, 2.2), Math.PI / 2, 5);
-  pyramid('box', ...quay(-140, 2.2), Math.PI / 2, 4);
-  for (let i = 0; i < 3; i++) put('barrel', -146.4 + (i % 2) * 0.64, quay(-146, 1.7 + i * 0.56)[1], 0, [0x1650c2, 0xc23a1a, 0xffc21c][i]);
-  pyramid('crate', 300, bankZ(300) - QUAY + 3.3, Math.PI / 2, 4);
+  for (const p of PYRAMIDS) pyramid(p.kind, ...p.at, 0, p.rows);
+  for (let i = 0; i < 3; i++) put('barrel', -146.4 + (i % 2) * 0.64, quay(-146, 1.2 + i * 0.56)[1], 0, [0x1650c2, 0xc23a1a, 0xffc21c][i]);
 
   // ---- tyres by the workshop
   const g = k.layout.place('oficina');

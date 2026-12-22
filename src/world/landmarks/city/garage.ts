@@ -51,7 +51,7 @@ function ground(s: Site) {
     if (x > L && x < R) k *= lerp(0.72, 1, smoothstep(0, 1.6, Math.min(x - L, R - x, z - BK)));
     return shade(0xd9d0c0, clamp(k, 0.35, 1.1));
   };
-  s.pad('concrete', -13, BK - 0.1, 4, 10.5, 0, { level: F, cell: 0.85, tint: stain });
+  s.pad('concrete', -13, BK - 0.1, 4, 10.5, 0, { level: F, cell: 1, tint: stain });
   s.a.box('concrete', -4.5, -0.6, 3.25, 17, 0.6 + F - 0.001, 14.5, { color: 0xa99f8e, skip: '+y' });
   s.solid(-4.5, F - 0.6, 3.25, 17, 0.6, 14.5);
   // Slope from the pavement to the slab.

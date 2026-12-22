@@ -141,7 +141,7 @@ export class Rig {
   }
 
   update(p: MotocarPose, dt: number, wind: number) {
-    const [f, l, r] = p.wheels;
+    const f = p.wheels[0], l = p.wheels[1], r = p.wheels[2];
     this.t += dt;
     const t = this.t;
 

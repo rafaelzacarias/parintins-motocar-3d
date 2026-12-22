@@ -3,9 +3,8 @@
  * World coordinates throughout; the walking surface is deckHeight(), lifted onto the bank wherever the ground is higher.
  */
 import { clamp, TAU } from '../../../core/math';
-import { Rng } from '../../../core/rng';
+import { hash, Rng } from '../../../core/rng';
 import type { Batcher, V3 } from '../../../gfx/batcher';
-import type { MatName } from '../../../gfx/materials';
 import { DECK_Y, deckHeight, terrainHeight } from '../../terrain';
 import type { Fleet } from './fleet';
 import { antenna, bananas, bottles, bulb, bunting, C, cistern, coolbox, crate, dish, drum, fishCrate, flowers, fruitPile, HAMMOCKS, hammock, laundry, ROPE, sackPile, tinPlant, tuft, tyre, VIVID } from './goods';
@@ -15,6 +14,8 @@ import type { SignKey } from './signs';
 
 /** Half width of the decking, and where the edge beams sit. */
 const W = 3.4, BEAM = 3.22;
+/** Half width of a pedestrian opening in the kerb. */
+const GATE = 0.64;
 const NE: P2 = [496, 104], SE: P2 = [496, 184];
 const NW: P2 = [450.5, 110.1], SW: P2 = [444, 186.4];
 
@@ -173,6 +174,8 @@ interface House {
   roof: 'zinc' | 'thatch';
   /** Ridge across (0) or towards the walk (1). */
   gable: 0 | 1;
+  /** Offset of the door, and of the plank bridge in front of it, from the middle of the facade. */
+  door: number;
   /** Length of the plank bridge to the walk. */
   bridge: number;
   sign?: SignKey;
@@ -215,10 +218,11 @@ function stiltHouse(s: Site, h: House) {
       }
       b.pop();
     };
-    const doorX = (rng.chance(0.5) ? -1 : 1) * w * 0.17, winX = -Math.sign(doorX) * w * 0.24;
+    const doorX = h.door, winX = -Math.sign(doorX) * w * 0.24;
     win(winX, 1, () => b.push(0, 0, zf, 0));
     win(-d * 0.18, 0.9, () => b.push(w / 2, 0, (zf + zb) / 2, Math.PI / 2));
     win(d * 0.18, 0.9, () => b.push(-w / 2, 0, (zf + zb) / 2, -Math.PI / 2));
+    for (const q of [-0.25, 0.25]) win(q * w, 0.9, () => b.push(0, 0, zb, Math.PI));
     // Half-open stable door.
     b.quad('windowDark', [doorX - 0.45, 0, zf + 0.02], [doorX + 0.45, 0, zf + 0.02], [doorX + 0.45, 2.02, zf + 0.02], [doorX - 0.45, 2.02, zf + 0.02], { color: 0xd8a040 });
     trim(b, 'woodPainted', archPath(0.9, 1.99, 2, doorX, 0, 0.03), 0.1, 0.07, { color: pale, z: zf });
@@ -233,9 +237,9 @@ function stiltHouse(s: Site, h: House) {
     b.gable(h.roof, 0, wallH, (zf + zb) / 2, w, rise, d, { alongZ: h.gable === 1, over, thick, color: tint, end: 'woodPainted', endColor: shade(h.wall, 0.95) });
     const y0 = wallH - 0.32, y1 = h.gable ? wallH + 0.02 : wallH - 0.02;
     panel(b, h.roof, [[-w / 2 - 0.35, y0, 0.35], [w / 2 + 0.35, y0, 0.35], [w / 2 + 0.35, y1 + 0.1, zf - 0.02], [-w / 2 - 0.35, y1 + 0.1, zf - 0.02]], thick, { color: tint });
-    b.push(0, 0, 0.36);
-    arcature(b, 'woodPainted', -w / 2 - 0.35, w / 2 + 0.35, y0 - 0.28, Math.round((w + 0.7) / 0.34), { h: 0.24, depth: 0.03, color: pale, seg: 3, back: true });
-    b.pop();
+    f.push(0, 0, 0.36);
+    arcature(f, 'woodPainted', -w / 2 - 0.35, w / 2 + 0.35, y0 - 0.28, Math.round((w + 0.7) / 0.34), { h: 0.24, depth: 0.03, color: pale, seg: 3, back: true });
+    f.pop();
     if (h.gable) {
       trim(b, 'woodPainted', ngon(12, 0.3).map(([p, q]): P2 => [p, wallH + rise * 0.42 + q]).reverse(), 0.09, 0.08, { color: h.trim, closed: true, z: zf });
       b.push(0, wallH + rise * 0.42, zf + 0.03, 0, Math.PI / 2);
@@ -246,10 +250,10 @@ function stiltHouse(s: Site, h: House) {
     // Porch posts, rail, step gap in front of the door.
     const n = w > 6 ? 4 : 3;
     for (let i = 0; i < n; i++) b.box('woodPainted', -w / 2 + 0.1 + (i * (w - 0.2)) / (n - 1), 0, -0.08, 0.12, y0 - 0.04, 0.12, { color: i % 2 ? h.trim : pale });
-    const rail = (x0: number, x1: number) => x1 - x0 > 0.4 && railing(b, 'woodPainted', [[x0, 0, -0.08], [x1, 0, -0.08]], { h: 0.86, color: pale, top: h.trim, post: 0, gap: 0.24, r: 0.032 });
+    const rail = (x0: number, x1: number) => x1 - x0 > 0.4 && railing(f, 'woodPainted', [[x0, 0, -0.08], [x1, 0, -0.08]], { h: 0.86, color: pale, top: h.trim, post: 0, gap: 0.24, r: 0.032 });
     rail(-w / 2 + 0.1, doorX - 0.62);
     rail(doorX + 0.62, w / 2 - 0.1);
-    for (const sd of [-1, 1]) railing(b, 'woodPainted', [[sd * (w / 2 - 0.04), 0, -0.08], [sd * (w / 2 - 0.04), 0, zf]], { h: 0.86, color: pale, top: h.trim, post: 0, gap: 0.24, r: 0.032 });
+    for (const sd of [-1, 1]) railing(f, 'woodPainted', [[sd * (w / 2 - 0.04), 0, -0.08], [sd * (w / 2 - 0.04), 0, zf]], { h: 0.86, color: pale, top: h.trim, post: 0, gap: 0.24, r: 0.032 });
     for (let i = 0; i < 4; i++) {
       const x = -w / 2 + 0.45 + rng.next() * (w - 0.9);
       if (Math.abs(x - doorX) > 0.85) tinPlant(f, x, 0.89, -0.08, rng, 1.05);
@@ -555,7 +559,7 @@ export function buildFrancesa(s: Site, fleet: Fleet) {
   let k = 0;
   const add = (x: number, z: number, rot: number, w: number, d: number, bridge: number, sign?: SignKey) => {
     const [wall, tr] = PAL[k % PAL.length];
-    houses.push({ x, z, rot, w, d, wall, trim: tr, roof: k % 5 === 3 ? 'thatch' : 'zinc', gable: (k * 7) % 3 === 0 ? 1 : 0, bridge, sign, seed: 700 + k * 13 });
+    houses.push({ x, z, rot, w, d, wall, trim: tr, roof: k % 5 === 3 ? 'thatch' : 'zinc', gable: (k * 7) % 3 === 0 ? 1 : 0, door: (hash(k, 3) < 0.5 ? -1 : 1) * w * 0.17, bridge, sign, seed: 700 + k * 13 });
     k++;
   };
   // Lagoon side, looking back at the walk.
@@ -572,18 +576,22 @@ export function buildFrancesa(s: Site, fleet: Fleet) {
   add(520.5, 137.6, -Math.PI / 2, 6.6, 5.6, 0);
   for (const h of houses) {
     stiltHouse(s, h);
-    if (h.x > 499 && h.x < 505) gaps.push([h.z, 1.5, 1]);
-    else if (h.x > 486 && h.x < 492 && h.z > 110 && h.z < 180) gaps.push([h.z, 1.5, -1]);
+    // The kerb opens only as wide as the footbridge: people pass, a motocar does not.
+    const z = h.z - h.door * Math.sin(h.rot);
+    if (h.x > 499 && h.x < 505) gaps.push([z, GATE, 1]);
+    else if (h.x > 486 && h.x < 492 && h.z > 110 && h.z < 180) gaps.push([z, GATE, -1]);
   }
 
   const pier = 176.6;
-  gaps.push([pier, 2.6, 1], [139, 0.75, 1]);
+  gaps.push([pier, 2.6, 1], [139, GATE, 1], [185.6, GATE, 1]);
   mainWalk(s, gaps);
   arm(s, { from: NW, to: NE, start: 4.3, outer: 1 });
   arm(s, { from: SW, to: SE, start: 4.3, outer: -1 });
   springboard(s, pier);
   chapel(s, outerX + 2.4, 186.6, -Math.PI / 2);
   for (let i = 0; i < 13; i++) s.main.box('woodPlank', outerX + 0.12 + i * 0.19, DECK_Y - 0.02, 185.6, 0.17, 0.05, 1.4, { color: shade(0xd0b690, rng.range(0.82, 1.05)), bottom: true });
+
+  s.solid(outerX + 1.25, DECK_Y - 0.2, 185.6, 2.6, 0.2, 1.4, { surface: 'wood', tag: 'bridge' });
 
   // Footbridge to the back row, with a landing for canoes.
   const plankway = (x0: number, z0: number, x1: number, z1: number) => {

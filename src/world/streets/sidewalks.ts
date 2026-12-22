@@ -3,7 +3,7 @@ import type { ColliderSpec } from '../../core/contracts';
 import { hash, Rng } from '../../core/rng';
 import type { MatName } from '../../gfx/materials';
 import { type Block, CURB_H, type Layout, type Lot, MEDIAN_GAP, MEDIAN_W, type P2 } from '../layout';
-import { teamBias } from '../terrain';
+import { orlaZ, teamBias } from '../terrain';
 import type { Ground } from './ground';
 import { gridCuts, groundY } from './ground';
 import { type ChunkSet, type MeshBuf, type Rgb, rgb } from './meshbuf';
@@ -13,7 +13,7 @@ import { frontage } from './util';
 const STONE = 0.15;
 
 /** Length of one painted stretch of curb. */
-const DASH = 1.3;
+const DASH = 1.5;
 
 /** Curb paint schemes, cycled along the street. Null leaves bare concrete. */
 type Scheme = readonly number[] | null;
@@ -93,7 +93,7 @@ function blockWalk(layout: Layout, g: Ground, plants: ChunkSet, b: Block, lots: 
     if (len < 0.02) continue;
     const mx = (c0[0] + c1[0]) / 2, mz = (c0[1] + c1[1]) / 2;
     const corner = len < 3;
-    const fancy = owned || showy.some((o) => mx > o.bb[0] - 20 && mx < o.bb[2] + 20 && mz > o.bb[1] - 20 && mz < o.bb[3] + 20) || layout.nearestEdge(mx + nor[i][0], mz + nor[i][1], (e) => e.name === 'Av. Beira-Rio').d < 8;
+    const fancy = owned || showy.some((o) => mx > o.bb[0] - 20 && mx < o.bb[2] + 20 && mz > o.bb[1] - 20 && mz < o.bb[3] + 20) || mz - orlaZ(mx) < 9;
 
     // --- top
     const out0: P2 = [c0[0] - nor[i][0] * 0.13, c0[1] - nor[i][1] * 0.13], out1: P2 = [c1[0] - nor[j][0] * 0.13, c1[1] - nor[j][1] * 0.13];
@@ -101,9 +101,7 @@ function blockWalk(layout: Layout, g: Ground, plants: ChunkSet, b: Block, lots: 
       const at = (p: P2, q: P2, t: number): P2 => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
       const [o0, o1, k0, k1] = [at(out0, out1, t0), at(out0, out1, t1), at(i0, i1, t0), at(i0, i1, t1)];
       g.drape(key, [o0, o1, k1, k0], CURB_H, { color });
-      // Tucked strip hides any seam with the block interior.
-      const d0 = at(nor[i], nor[j], t0), d1 = at(nor[i], nor[j], t1);
-      g.drape(key, [k0, k1, [k1[0] - d1[0] * 0.3, k1[1] - d1[1] * 0.3], [k0[0] - d0[0] * 0.3, k0[1] - d0[1] * 0.3]], [CURB_H, CURB_H, CURB_H - 0.09, CURB_H - 0.09], { color });
+      tuck(g.chunks.at(key, mx, mz), k0, k1, at(nor[i], nor[j], t0), at(nor[i], nor[j], t1), rgb(color));
     };
     if (fancy) slab(0, 1, 'calcadao', 0xffffff);
     else if (corner) slab(0, 1, 'sidewalk', 0xf0ece4);
@@ -129,8 +127,8 @@ function blockWalk(layout: Layout, g: Ground, plants: ChunkSet, b: Block, lots: 
 
     // --- weeds in the joints, mostly in the outskirts
     if (!fancy && !corner) {
-      const poor = Math.abs(teamBias(mx)) > 0.9 ? 0.5 : 0.16;
-      for (let s = 1; s < len - 1; s += 1.7) {
+      const poor = Math.abs(teamBias(mx)) > 0.9 ? 0.42 : 0.12;
+      for (let s = 1; s < len - 1; s += 2.6) {
         if (rng.next() > poor) continue;
         const inner = rng.chance(0.7);
         const t = (s + rng.range(-0.6, 0.6)) / len;
@@ -140,6 +138,21 @@ function blockWalk(layout: Layout, g: Ground, plants: ChunkSet, b: Block, lots: 
         if (!frontage(layout, x, z)) tuft(plants, x, groundY(x, z) + CURB_H, z, rng.range(0.08, 0.2), rng.next());
       }
     }
+  }
+}
+
+/** Lip that slips under the block interior, hiding any seam along the building line. `n0`, `n1` point at the road. */
+function tuck(buf: MeshBuf, a: P2, b: P2, n0: P2, n1: P2, color: Rgb) {
+  const s = nxSign(a, b, n0);
+  let prev = -1;
+  for (const t of gridCuts(a[0], a[1], b[0], b[1])) {
+    const x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t;
+    const nx = (n0[0] + (n1[0] - n0[0]) * t) * 0.3, nz = (n0[1] + (n1[1] - n0[1]) * t) * 0.3;
+    const y = groundY(x, z) + CURB_H;
+    const k = buf.v(x, y, z, 0, 1, 0, x, z, color);
+    buf.v(x - nx, y - 0.09, z - nz, 0, 1, 0, x - nx, z - nz, color);
+    if (prev >= 0) quadUp(buf, prev, k, prev + 1, k + 1, s);
+    prev = k;
   }
 }
 
@@ -250,12 +263,12 @@ export function buildMedian(layout: Layout, g: Ground, plants: ChunkSet, collide
 
     const rng = new Rng(e.id + 400);
     for (const sd of [-1, 1]) {
-      for (let s = s0 + 0.5; s < s1 - 0.4; s += rng.range(0.42, 0.62)) {
+      for (let s = s0 + 0.5; s < s1 - 0.4; s += rng.range(0.5, 0.7)) {
         const [x, z] = at(s, sd * rng.range(0.62, 0.84));
         if (palms.some((p) => Math.hypot(p.x - x, p.z - z) < 0.55)) continue;
         const y = groundY(x, z) + PLANTER_H - 0.03;
         const wave = Math.floor((s - s0) / 5.5) % 4;
-        bloom(plants, x, y, z, rng.range(0.2, 0.33), (x < 0 ? RED_BLOOM : BLUE_BLOOM)[wave], rng, dense ? 7 : 4);
+        bloom(plants, x, y, z, rng.range(0.24, 0.36), (x < 0 ? RED_BLOOM : BLUE_BLOOM)[wave], rng, dense ? 7 : 4);
       }
     }
     for (let s = s0 + 1; s < s1; s += 0.55) {
@@ -301,7 +314,7 @@ export function bloom(cs: ChunkSet, x: number, y: number, z: number, r: number, 
     const a = rng.next() * 6.283, p = rng.range(0.1, 1.15);
     const nx = Math.cos(a) * Math.sin(p), ny = Math.cos(p), nz = Math.sin(a) * Math.sin(p);
     const cx = x + nx * r * 1.02, cy = y + ny * r * 1.0 + 0.02, cz = z + nz * r * 1.02;
-    const s = r * rng.range(0.16, 0.26);
+    const s = r * rng.range(0.11, 0.19);
     // Petal quad facing outwards and up.
     const tx = -Math.sin(a), tz = Math.cos(a);
     const ux = ny * tz, uy = nz * tx - nx * tz, uz = -ny * tx;
