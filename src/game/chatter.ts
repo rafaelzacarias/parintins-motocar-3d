@@ -120,3 +120,30 @@ export const STUNTS = {
 };
 
 export const CROWD_HONK = [T('Fala, motocar!', 'Hey, motocar!'), T('Buzina mais!', 'Honk more!'), T('Ê, meu boi!', "That's my ox!")];
+
+export const RIVAL_LINES = {
+  ahead: [T('Come poeira, meu consagrado!', 'Eat my dust, champ!'), T('Tá de freio de mão puxado, é?', 'Is your handbrake on?'), T('Te espero na linha de chegada!', "I'll wait for you at the finish line!")],
+  behind: [T('Ei! Isso aí é turbo de quê?!', 'Hey! What kind of turbo is that?!'), T('Aproveita, que na reta eu te pego!', "Enjoy it, I'll get you on the straight!"), T('Meu motor tá frio, só isso!', "My engine's cold, that's all!")],
+};
+
+/** Radio Alvorada bulletins: hour of day and text. */
+export const RADIO: { hour: number; text: Txt }[] = [
+  { hour: 7.2, text: T('Bom dia, ilha! 29 graus e subindo. Quem tem pressa que beba guaraná!', 'Good morning, island! 29 degrees and rising. In a hurry? Drink guaraná!') },
+  { hour: 9.6, text: T('Recreio atracando no porto. Cuidado com turista atravessando de olho no celular.', 'Riverboat docking at the port. Watch out for tourists crossing while filming.') },
+  { hour: 12, text: T('Meio-dia! 36 graus na sombra, e a sombra tá ocupada.', 'Noon! 36 degrees in the shade, and the shade is taken.') },
+  { hour: 14.3, text: T('Achado e perdido: um botijão azul descendo a ladeira sozinho.', 'Lost and found: one blue canister rolling downhill on its own.') },
+  { hour: 16.6, text: T('Caiu a temperatura: 33! Já dá pra pegar um casaco.', 'Temperature dropped to 33! Time for a sweater.') },
+  { hour: 18.1, text: T('Pôr do sol na orla. Se tu não parou pra ver, tu não é daqui.', "Sunset on the riverfront. If you didn't stop to look, you're not from here.") },
+  { hour: 20, text: T('Tem ensaio nos dois currais. A ilha não dorme, só cochila.', "Both sides are rehearsing tonight. The island doesn't sleep, it naps.") },
+  { hour: 22, text: T('Última chamada pro tacacá. Quem tomou, treme. Quem não tomou, treme de vontade.', 'Last call for tacacá. If you had some, you tingle. If not, you tremble for it.') },
+];
+
+/** Mid-ride dares: finish one before the timer runs out for a cash tip. */
+export const REQUESTS = {
+  drift: T('Faz um drift bonito aí!', 'Do a pretty drift!'),
+  boost: T('Solta o turbo, mano!', 'Hit the turbo, man!'),
+  horn: T('Buzina pro povo!', 'Honk for the people!'),
+  near: T('Tira um fino daquela moto!', 'Shave past that motorbike!'),
+  fast: T('Quero ver passar de {n} por hora!', 'Let me see you pass {n} km/h!'),
+  smash: T('Derruba umas cadeiras, ninguém gosta delas!', 'Knock over some chairs, nobody likes them!'),
+};

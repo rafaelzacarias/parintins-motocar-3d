@@ -5,7 +5,7 @@ import { tr, type Txt } from '../core/lang';
 import { clamp, dist2, headingOf } from '../core/math';
 import type { JobHud, JobResult } from '../ui/contracts';
 import { CARGO } from '../vehicle/contracts';
-import { DELIVERY, PAX } from './chatter';
+import { DELIVERY, PAX, REQUESTS, RIVAL_LINES } from './chatter';
 import { JOBS, TEAM_INFO } from './data';
 import type { Game } from './game';
 import type { Job, StopPlan } from './jobs';
@@ -48,12 +48,17 @@ const TX = {
   raceLost: T('O Tonho chegou primeiro...', 'Tonho got there first...'),
   raceWon: T('Comeu poeira, Tonho!', 'Eat dust, Tonho!'),
   boi: T('A ilha inteira tá te esperando', 'The whole island is waiting for you'),
+  asked: T('Pedido: {t}', 'Dare: {t}'),
+  granted: T('PEDIDO ATENDIDO! +R$ {n}', 'DARE DONE! +R$ {n}'),
+  dares: T('Pedidos atendidos', 'Dares completed'),
 };
 
 const ZONE_R = 5.2;
 const ZONE_SPEED = 2.6;
 /** Seconds after the deadline before the client walks away. */
 const GRACE = 35;
+
+type Dare = keyof typeof REQUESTS;
 
 export class Runner {
   phase: Phase = 'go';
@@ -73,6 +78,10 @@ export class Runner {
   private flights: { obj: THREE.Object3D; from: THREE.Vector3; to: THREE.Vector3; t: number }[] = [];
   private raceT = 0;
   private count = 4;
+  private dare: { kind: Dare; t: number; base: number; speed: number; text: string } | null = null;
+  private dareCd = 7;
+  private dareCash = 0;
+  private tauntT = 6;
 
   constructor(private g: Game, readonly job: Job) {
     this.timeLeft = job.time;
@@ -158,6 +167,7 @@ export class Runner {
         g.cabin.leave(g.sim.pos.x + 3, g.sim.pos.z + 3);
         return this.fail(tr(TX.mood));
       }
+      if (this.phase === 'run' && j.riders.length && j.kind !== 'tourist') this.stepDare(dt);
       this.chatT -= dt;
       if (this.chatT < 0 && j.riders.length) {
         this.chatT = 14 + Math.random() * 9;
@@ -259,6 +269,54 @@ export class Runner {
     }
   }
 
+  /** Counter whose growth proves the dare was carried out. */
+  private dareMeter(k: Dare): number {
+    const g = this.g;
+    switch (k) {
+      case 'drift': return g.sim.driftTime;
+      case 'boost': return g.sim.boosting ? 1 : 0;
+      case 'horn': return g.sim.pose.horn ? 1 : 0;
+      case 'near': return g.nearMisses;
+      case 'smash': return g.progress.s.stats.smashed;
+      case 'fast': return g.sim.speed * 3.6;
+    }
+  }
+
+  private stepDare(dt: number) {
+    const g = this.g;
+    if (!this.dare) {
+      this.dareCd -= dt;
+      const p = this.job.plan[this.idx];
+      if (this.dareCd > 0 || !p || dist2(g.sim.pos.x, g.sim.pos.z, p.x, p.z) < 90) return;
+      const pool: Dare[] = ['drift', 'horn', 'fast', 'smash', 'near'];
+      if (g.stunts.boost > 0.3) pool.push('boost');
+      const kind = g.rng.pick(pool);
+      const speed = Math.round((g.sim.tune.topSpeed * 3.6 * 0.94) / 5) * 5;
+      const text = tr(REQUESTS[kind], { n: speed });
+      this.dare = { kind, t: 13, base: this.dareMeter(kind), speed, text };
+      g.w.ui.say(this.job.client, text);
+      g.w.audio.play('phone', { gain: 0.5 });
+      return;
+    }
+    const d = this.dare;
+    d.t -= dt;
+    const m = this.dareMeter(d.kind);
+    const ok = d.kind === 'drift' ? m > 0.7 : d.kind === 'fast' ? m >= d.speed : d.kind === 'near' || d.kind === 'smash' ? m > d.base : m > 0;
+    if (ok) {
+      const cash = Math.round((6 + g.progress.s.level * 1.5) * g.sim.tune.tips);
+      this.dareCash += cash;
+      g.cabin.mood = clamp(g.cabin.mood + 0.14);
+      g.w.ui.pop(tr(TX.granted, { n: cash }), 'money');
+      g.w.audio.play('starPing');
+      g.w.fx.emit('hearts', new THREE.Vector3(g.sim.pos.x, g.sim.pos.y + 2, g.sim.pos.z), { n: 12 });
+      this.dare = null;
+      this.dareCd = 11;
+    } else if (d.t <= 0) {
+      this.dare = null;
+      this.dareCd = 9;
+    }
+  }
+
   private handOver(p: StopPlan) {
     const g = this.g;
     if (this.job.riders.length) {
@@ -325,6 +383,11 @@ export class Runner {
     const mine = this.rival!.progressOf(g.sim.pos.x, g.sim.pos.z, this.gate);
     this.rival!.step({ progress: mine, top: g.sim.tune.topSpeed }, g.night);
     this.place = this.rival!.progress > mine ? 2 : 1;
+    this.tauntT -= dt;
+    if (this.tauntT < 0) {
+      this.tauntT = 11 + Math.random() * 6;
+      g.say(this.job.client, this.place === 2 ? RIVAL_LINES.ahead : RIVAL_LINES.behind, '#c0c7d0');
+    }
     if (gt && dist2(g.sim.pos.x, g.sim.pos.z, gt.x, gt.z) < 8.5) {
       this.gate++;
       g.w.audio.play('checkpoint');
@@ -414,6 +477,7 @@ export class Runner {
         const m = g.cabin.mood;
         const tip = Math.round(pay * clamp((m - 0.4) * 0.9, 0, 0.6) * tune.tips);
         if (tip > 0) lines.push({ label: tr(TX.tips), amount: tip });
+        if (this.dareCash) lines.push({ label: tr(TX.dares), amount: this.dareCash });
         stars -= m > 0.72 ? 0 : m > 0.5 ? 1 : m > 0.25 ? 2 : 3;
         comment = tr(g.rng.pick(m > 0.5 ? PAX.happy : PAX.sad));
       }
@@ -459,7 +523,7 @@ export class Runner {
       default:
         return {
           title: tr(j.kind === 'tourist' ? TX.tour : j.riders.length ? TX.take : TX.deliver, { p: p?.label ?? '' }),
-          detail: j.kind === 'boi' ? tr(TX.boi) : j.client, drop: true,
+          detail: j.kind === 'boi' ? tr(TX.boi) : this.dare ? tr(TX.asked, { t: `${this.dare.text} (${Math.ceil(this.dare.t)}s)` }) : j.client, drop: true,
         };
     }
   }

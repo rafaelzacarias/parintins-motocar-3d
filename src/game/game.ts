@@ -14,8 +14,8 @@ import { BOUNDS } from '../world/layout';
 import { WATER_Y } from '../world/terrain';
 import { Cabin } from './cabin';
 import { CameraRig } from './camera';
-import { CLIENTS, CROWD_HONK, NEWS, PAX } from './chatter';
-import { JOBS, STORY, TEAM_INFO, type Line, type StoryMission } from './data';
+import { CLIENTS, CROWD_HONK, NEWS, PAX, RADIO } from './chatter';
+import { JOBS, SPEAKERS, STORY, TEAM_INFO, type Line, type StoryMission } from './data';
 import { DayGoals } from './goals';
 import { JobBoard, makeJob, type Job, type JobContext } from './jobs';
 import type { World } from './ports';
@@ -85,6 +85,8 @@ export class Game {
   story: Job | null = null;
   goals = new DayGoals();
   raceLosses = 0;
+  nearMisses = 0;
+  private bulletin = 0;
   readonly tutorial = new Tutorial(this);
 
   hour = 16.7;
@@ -285,6 +287,7 @@ export class Game {
     t?.events.on('nearMiss', (e) => {
       if (this.mode !== 'drive') return;
       this.stunts.nearMiss(e.dist);
+      this.nearMisses++;
       this.goals.add('near', 1);
       audio.play('nearMiss', { pos: e.pos });
       this.cabin.thrill(0.025);
@@ -295,6 +298,7 @@ export class Game {
     });
     this.w.peds?.events.on('cheer', (e) => {
       audio.play('whistle', { pos: e.pos, gain: 0.4 });
+      this.stunts.boost = clamp(this.stunts.boost + 0.02);
       if (this.honkCd <= 0 && e.team === this.team) {
         this.honkCd = 9;
         this.say(this.rng.pick(CLIENTS), CROWD_HONK, TEAM_INFO[this.team].color);
@@ -413,6 +417,7 @@ export class Game {
     this.stats = { jobs: 0, stars: 0, earned: 0, tips: 0, fuel: 0, repair: 0, fame: 0, combo: 0, crashes: 0 };
     this.storm = s.day > 1 && this.rng.chance(0.42) ? { at: this.rng.range(11.5, 16), len: this.rng.range(1.6, 2.6) } : { at: 99, len: 0 };
     this.stormWarned = false;
+    this.bulletin = 0;
     this.goals.roll(s, this.rng);
     for (const f of this.feathers) f.taken = s.feathers.includes(f.id);
     this.board.clear();
@@ -993,6 +998,11 @@ export class Game {
       return;
     }
     this.hour = Math.min(this.hour, 23.95);
+    const news = RADIO[this.bulletin];
+    if (news && this.hour >= news.hour) {
+      this.bulletin++;
+      if (this.radio && this.hour - news.hour < 0.4 && this.runner?.phase !== 'race') w.ui.say(tr(SPEAKERS.radio.name), tr(news.text), SPEAKERS.radio.color);
+    }
 
     // Fuel, distance, records.
     const d = this.sim.pos.distanceTo(this.lastPos);
