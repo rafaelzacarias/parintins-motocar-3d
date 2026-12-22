@@ -1,0 +1,490 @@
+/** Executes one accepted job from pickup to payout. */
+import * as THREE from 'three';
+import type { PersonHandle } from '../core/contracts';
+import { tr, type Txt } from '../core/lang';
+import { clamp, dist2, headingOf } from '../core/math';
+import type { JobHud, JobResult } from '../ui/contracts';
+import { CARGO } from '../vehicle/contracts';
+import { DELIVERY, PAX } from './chatter';
+import { JOBS, TEAM_INFO } from './data';
+import type { Game } from './game';
+import type { Job, StopPlan } from './jobs';
+import { Rival } from './rival';
+
+export type Phase = 'go' | 'load' | 'run' | 'drop' | 'photo' | 'countdown' | 'race' | 'over';
+
+const T = (pt: string, en: string): Txt => ({ pt, en });
+const TX = {
+  goPick: T('Vá buscar: {p}', 'Go pick up: {p}'),
+  goRace: T('Vá até a largada', 'Get to the start line'),
+  stopHere: T('Pare no círculo', 'Stop inside the circle'),
+  loading: T('Carregando...', 'Loading...'),
+  boarding: T('Embarcando...', 'Boarding...'),
+  dropping: T('Descarregando...', 'Unloading...'),
+  photo: T('Hora da foto!', 'Photo time!'),
+  deliver: T('Entregue em {p}', 'Deliver to {p}'),
+  take: T('Leve até {p}', 'Take them to {p}'),
+  tour: T('Próxima parada: {p}', 'Next stop: {p}'),
+  gate: T('Passe pelos arcos', 'Clear the gates'),
+  recover: T('Carga na pista! Volta e pega', 'Cargo on the road! Go back for it'),
+  base: T('Frete', 'Fare'),
+  speed: T('Rapidez', 'Speed bonus'),
+  care: T('Carga perfeita', 'Perfect cargo'),
+  lost: T('Carga perdida', 'Lost cargo'),
+  damage: T('Avarias', 'Damages'),
+  late: T('Atraso', 'Late'),
+  tips: T('Gorjeta', 'Tips'),
+  fresh: T('Frescor', 'Freshness'),
+  show: T('Show de rua', 'Street show'),
+  home: T('Bônus da torcida', 'Home crowd bonus'),
+  win: T('1º lugar', '1st place'),
+  second: T('2º lugar (consolação)', '2nd place (consolation)'),
+  late1: T('Tá atrasado! Corre!', "You're late! Hurry!"),
+  cancel: T('O cliente desistiu', 'The client gave up'),
+  allLost: T('A carga foi toda embora', 'All the cargo is gone'),
+  ruined: T('A carga não aguentou', 'The cargo did not survive'),
+  mood: T('Os passageiros desistiram da corrida', 'The passengers bailed out'),
+  abandoned: T('Frete abandonado', 'Job abandoned'),
+  raceLost: T('O Tonho chegou primeiro...', 'Tonho got there first...'),
+  raceWon: T('Comeu poeira, Tonho!', 'Eat dust, Tonho!'),
+  boi: T('A ilha inteira tá te esperando', 'The whole island is waiting for you'),
+};
+
+const ZONE_R = 5.2;
+const ZONE_SPEED = 2.6;
+/** Seconds after the deadline before the client walks away. */
+const GRACE = 35;
+
+export class Runner {
+  phase: Phase = 'go';
+  idx = 0;
+  timeLeft: number;
+  late = 0;
+  fresh = 1;
+  delivered = 0;
+  gate = 1;
+  rival: Rival | null = null;
+  place = 1;
+  private t = 0;
+  private client: PersonHandle | null = null;
+  private seed = 1;
+  private warned = false;
+  private chatT = 9;
+  private flights: { obj: THREE.Object3D; from: THREE.Vector3; to: THREE.Vector3; t: number }[] = [];
+  private raceT = 0;
+  private count = 4;
+
+  constructor(private g: Game, readonly job: Job) {
+    this.timeLeft = job.time;
+    g.stunts.style = 0;
+    if (job.kind === 'race') return;
+    if (job.riders.length) g.cabin.wait(job.riders, job.pickup.px, job.pickup.pz, headingOf(job.pickup.x - job.pickup.px, job.pickup.z - job.pickup.pz));
+    else this.spawnClient(job.pickup);
+  }
+
+  get target(): StopPlan | null {
+    if (this.job.kind === 'race') return this.phase === 'go' ? this.job.pickup : null;
+    return this.phase === 'go' || this.phase === 'load' ? this.job.pickup : (this.job.plan[this.idx] ?? null);
+  }
+
+  /** Point the GPS should lead to. */
+  get goal(): { x: number; z: number } | null {
+    const loose = this.g.bay.loose[0];
+    if (loose) return { x: loose.obj.position.x, z: loose.obj.position.z };
+    if (this.phase === 'race' || this.phase === 'countdown') return this.job.gates[this.gate] ?? null;
+    return this.target;
+  }
+
+  private spawnClient(p: StopPlan, happy = false) {
+    if (this.client) this.g.w.people.remove(this.client);
+    const h = this.g.w.people.spawn({ seed: this.job.seed + this.idx * 31 + 7, kind: this.job.kind === 'fish' || this.job.kind === 'acai' ? 'vendor' : undefined });
+    h.pos.set(p.px, this.g.groundY(p.px, p.pz), p.pz);
+    h.heading = headingOf(p.x - p.px, p.z - p.pz);
+    h.anim = happy ? 'cheer' : 'wave';
+    h.speed = 0;
+    this.client = h;
+  }
+
+  dispose() {
+    if (this.client) this.g.w.people.remove(this.client);
+    this.client = null;
+    this.rival?.dispose();
+    this.rival = null;
+    for (const f of this.flights) f.obj.removeFromParent();
+    this.g.bay.clear();
+    this.g.sim.speedCap = Infinity;
+    this.g.rig.loadSize = 0;
+  }
+
+  private inZone(p: StopPlan, r = ZONE_R) {
+    const s = this.g.sim;
+    return dist2(s.pos.x, s.pos.z, p.x, p.z) < r;
+  }
+
+  step(dt: number) {
+    const g = this.g;
+    const j = this.job;
+    this.t += dt;
+    for (let i = this.flights.length - 1; i >= 0; i--) {
+      const f = this.flights[i];
+      f.t += dt * 2.2;
+      const k = clamp(f.t);
+      f.obj.visible = f.t > 0;
+      f.obj.position.lerpVectors(f.from, f.to, k);
+      f.obj.position.y += Math.sin(k * Math.PI) * 1.2;
+      if (f.t > 9) {
+        f.obj.removeFromParent();
+        this.flights.splice(i, 1);
+      }
+    }
+
+    if (this.phase === 'run' || this.phase === 'drop' || this.phase === 'photo') {
+      this.timeLeft -= dt * (this.phase === 'photo' ? 0 : 1);
+      if (j.decay) this.fresh = clamp(this.fresh - j.decay * dt * (g.night > 0.5 && j.kind === 'ice' ? 0.6 : 1));
+      if (this.timeLeft <= 0) {
+        this.late += dt;
+        if (!this.warned) {
+          this.warned = true;
+          g.w.ui.toast(tr(TX.late1), 'clock');
+          g.w.audio.play('uiDeny');
+        }
+        if (this.late > GRACE && !j.story) return this.fail(tr(TX.cancel));
+      }
+      if (j.load.length) {
+        if (!g.bay.items.some((i) => i.state !== 'gone') && this.delivered === 0) return this.fail(tr(TX.allLost));
+        if (g.bay.items.every((i) => i.fixed) && g.bay.items.length && g.bay.integrity < 0.12) return this.fail(tr(TX.ruined));
+      }
+      if (j.riders.length && g.cabin.mood <= 0.02) {
+        g.cabin.leave(g.sim.pos.x + 3, g.sim.pos.z + 3);
+        return this.fail(tr(TX.mood));
+      }
+      this.chatT -= dt;
+      if (this.chatT < 0 && j.riders.length) {
+        this.chatT = 14 + Math.random() * 9;
+        if (j.kind === 'tourist') g.say(j.client, PAX.tourist);
+      }
+    }
+
+    switch (this.phase) {
+      case 'go': {
+        if (!this.inZone(j.pickup, j.kind === 'race' ? 6.5 : ZONE_R)) { this.t = 0; break; }
+        if (Math.abs(g.sim.speed) > ZONE_SPEED) { this.t = 0; break; }
+        if (j.kind === 'race') return this.lineUp();
+        this.phase = 'load';
+        this.t = 0;
+        g.w.audio.play('load');
+        if (j.riders.length) g.cabin.board();
+        else {
+          const from = new THREE.Vector3(j.pickup.px, g.groundY(j.pickup.px, j.pickup.pz) + 0.7, j.pickup.pz);
+          const fixed = j.kind === 'float' || j.kind === 'boi';
+          j.load.forEach((k, i) => g.bay.load(k, from, this.seed++ * 7 + j.seed, fixed, i * 0.24));
+          const big = Math.max(...j.load.map((k) => Math.max(CARGO[k].size[1] * 0.55, CARGO[k].size[0] * 0.5)));
+          g.rig.loadSize = clamp((big - 0.45) * 1.1);
+        }
+        break;
+      }
+      case 'load': {
+        g.sim.locked = true;
+        const ready = j.riders.length ? !g.cabin.boarding : g.bay.items.every((i) => i.state === 'aboard');
+        if (ready && this.t > 0.6) {
+          g.sim.locked = false;
+          this.phase = 'run';
+          this.t = 0;
+          if (j.kind === 'float' || j.kind === 'boi') g.sim.speedCap = 17;
+          if (this.client) this.client.anim = 'idle';
+          if (j.riders.length) g.say(j.client, j.kind === 'tourist' ? PAX.tourist : PAX.board);
+          g.w.audio.play('jobAccept');
+          if (j.kind === 'gas') g.w.audio.gasJingle(true);
+          this.toNext();
+        }
+        break;
+      }
+      case 'run': {
+        const p = j.plan[this.idx];
+        if (!p) return this.complete();
+        if (this.client && dist2(g.sim.pos.x, g.sim.pos.z, p.px, p.pz) < 45) this.client.anim = 'wave';
+        const r = j.kind === 'boi' && this.idx === j.plan.length - 1 ? 9 : ZONE_R;
+        if (this.inZone(p, r) && Math.abs(g.sim.speed) < ZONE_SPEED && !g.bay.loose.length) {
+          this.phase = p.photo ? 'photo' : 'drop';
+          this.t = 0;
+          if (p.photo) {
+            if (j.riders.length) g.cabin.photo(p.px, p.pz);
+            else g.w.fx.emit('confetti', new THREE.Vector3(p.px, g.groundY(p.px, p.pz) + 2, p.pz), { n: 60, team: g.team });
+            g.w.audio.play(j.riders.length ? 'starPing' : 'crowdCheer', { pos: g.sim.pos });
+          } else this.handOver(p);
+        }
+        break;
+      }
+      case 'photo': {
+        g.sim.locked = true;
+        const done = j.riders.length ? this.t > 3.4 && !g.cabin.boarding : this.t > 2.6;
+        if (done) {
+          g.sim.locked = false;
+          this.advance();
+        }
+        break;
+      }
+      case 'drop': {
+        g.sim.locked = true;
+        if (this.t > 0.75 + j.plan[this.idx].items * 0.12) {
+          g.sim.locked = false;
+          this.advance();
+        }
+        break;
+      }
+      case 'countdown': {
+        g.sim.locked = true;
+        const n = Math.ceil(3.2 - this.t);
+        if (n !== this.count && n >= 0) {
+          this.count = n;
+          if (n > 0 && n <= 3) {
+            g.w.ui.countdown(n);
+            g.w.audio.play('countdown');
+          }
+        }
+        if (this.t >= 3.2) {
+          g.sim.locked = false;
+          g.w.ui.countdown('go');
+          g.w.audio.play('go');
+          this.rival!.started = true;
+          this.phase = 'race';
+          this.t = 0;
+        }
+        this.rival?.step({ progress: 0, top: g.sim.tune.topSpeed }, g.night);
+        break;
+      }
+      case 'race':
+        this.stepRace(dt);
+        break;
+    }
+  }
+
+  private handOver(p: StopPlan) {
+    const g = this.g;
+    if (this.job.riders.length) {
+      g.cabin.leave(p.px, p.pz);
+      this.delivered = this.job.riders.length;
+      return;
+    }
+    const items = g.bay.take(p.items);
+    // Whatever fell off for good is missing here.
+    this.delivered += items.length;
+    items.forEach((it, i) => {
+      g.w.dynamic.add(it.obj);
+      const a = (i - (items.length - 1) / 2) * 0.5;
+      const h = headingOf(p.x - p.px, p.z - p.pz);
+      const tx = p.px + Math.cos(h) * (a + 0.8), tz = p.pz - Math.sin(h) * (a + 0.8);
+      it.obj.rotation.set(0, h, 0);
+      this.flights.push({ obj: it.obj, from: it.from.clone(), to: new THREE.Vector3(tx, g.groundY(tx, tz), tz), t: -i * 0.3 });
+      this.handed.push(it.integrity);
+    });
+    g.w.audio.play('unload', { pos: g.sim.pos });
+    if (this.client) this.client.anim = this.job.load.length && !items.length ? 'panic' : 'cheer';
+    g.w.fx.emit('coins', new THREE.Vector3(p.px, g.groundY(p.px, p.pz) + 1.9, p.pz), { n: 12 });
+  }
+  private handed: number[] = [];
+
+  private advance() {
+    this.idx++;
+    this.t = 0;
+    const j = this.job;
+    if (this.idx >= j.plan.length) return this.complete();
+    this.phase = 'run';
+    this.g.w.audio.play('checkpoint');
+    // Several drops: missing items shrink later deliveries instead of blocking them.
+    if (j.load.length && !this.g.bay.items.some((i) => i.state !== 'gone')) return this.complete();
+    this.toNext();
+  }
+
+  private toNext() {
+    const p = this.job.plan[this.idx];
+    if (p && !this.job.riders.length) this.spawnClient(p);
+    this.g.refreshRoute(true);
+  }
+
+  // ---- race
+
+  private lineUp() {
+    const g = this.g;
+    const s = this.job.gates[0];
+    this.phase = 'countdown';
+    this.t = 0;
+    g.w.traffic?.clearAround(s.x, s.z, 60);
+    g.sim.teleport(s.x - Math.cos(s.heading) * 1.9, g.groundY(s.x, s.z), s.z + Math.sin(s.heading) * 1.9, s.heading);
+    g.rig.snap(g.sim);
+    this.rival = new Rival(g.w.physics, g.w.layout, this.job.gates, g.w.makeMotocar, g.team, g.progress.s.level, g.raceLosses, g.w.dynamic);
+    g.w.audio.music('race', 1);
+    g.refreshRoute(true);
+  }
+
+  private stepRace(dt: number) {
+    const g = this.g;
+    const gates = this.job.gates;
+    this.raceT += dt;
+    const gt = gates[this.gate];
+    const mine = this.rival!.progressOf(g.sim.pos.x, g.sim.pos.z, this.gate);
+    this.rival!.step({ progress: mine, top: g.sim.tune.topSpeed }, g.night);
+    this.place = this.rival!.progress > mine ? 2 : 1;
+    if (gt && dist2(g.sim.pos.x, g.sim.pos.z, gt.x, gt.z) < 8.5) {
+      this.gate++;
+      g.w.audio.play('checkpoint');
+      g.w.fx.emit('confetti', g.sim.pos, { n: 24, team: g.team });
+      g.stunts.boost = clamp(g.stunts.boost + 0.12);
+      g.refreshRoute(true);
+      if (this.gate >= gates.length) {
+        this.place = this.rival!.finished ? 2 : 1;
+        return this.complete();
+      }
+    }
+    if (this.rival!.finished && this.raceT > 1 && this.rival!.progress - mine > 260) {
+      this.place = 2;
+      return this.complete();
+    }
+  }
+
+  // ---- outcome
+
+  fail(why: string) {
+    if (this.phase === 'over') return;
+    this.phase = 'over';
+    this.g.sim.locked = false;
+    this.g.finishJob(this, {
+      ok: false, kind: this.job.kind, title: this.job.title, stars: 0, lines: [], total: 0, fame: 0, comment: why,
+    });
+  }
+
+  abandon() {
+    this.fail(tr(TX.abandoned));
+  }
+
+  private complete() {
+    if (this.phase === 'over') return;
+    const g = this.g;
+    const j = this.job;
+    if (j.kind === 'race' && this.place > 1) {
+      g.raceLosses++;
+      if (j.story) return this.fail(tr(TX.raceLost));
+    }
+    this.phase = 'over';
+    const tune = g.sim.tune;
+    const lines: JobResult['lines'] = [];
+    let stars = 5;
+    let comment = '';
+    const pay = j.pay;
+
+    if (j.kind === 'race') {
+      const won = this.place === 1;
+      if (won) g.raceLosses = 0;
+      lines.push({ label: tr(won ? TX.win : TX.second), amount: won ? pay : Math.round(pay * 0.3) });
+      stars = won ? 5 : 2;
+      comment = tr(won ? TX.raceWon : TX.raceLost);
+    } else {
+      lines.push({ label: tr(TX.base), amount: pay });
+      const spare = clamp(this.timeLeft / j.time, 0, 1);
+      if (this.late > 0) {
+        const cut = clamp(0.25 + (this.late / GRACE) * 0.45, 0, 0.7);
+        lines.push({ label: tr(TX.late), amount: -Math.round(pay * cut) });
+        stars -= this.late > 12 ? 2 : 1;
+      } else if (spare > 0.08) {
+        lines.push({ label: tr(TX.speed), amount: Math.round(pay * Math.min(0.45, spare * 0.9)) });
+      }
+      if (j.load.length) {
+        const total = j.load.length;
+        const lost = total - this.delivered;
+        const cond = this.handed.length ? this.handed.reduce((a, b) => a + b, 0) / this.handed.length : 0;
+        if (lost > 0) {
+          lines.push({ label: tr(TX.lost), amount: -Math.round((pay * 0.9 * lost) / total) });
+          stars -= Math.min(3, lost);
+        }
+        if (cond < 0.82) {
+          lines.push({ label: tr(TX.damage), amount: -Math.round(pay * 0.4 * (1 - cond)) });
+          stars -= cond < 0.5 ? 2 : 1;
+        } else if (lost === 0 && cond > 0.95) {
+          lines.push({ label: tr(TX.care), amount: Math.round(pay * 0.2) });
+          g.stunts.perfect();
+        }
+        if (j.decay) {
+          const f = this.fresh;
+          lines.push({ label: tr(TX.fresh), amount: Math.round(pay * (f - 0.55) * 0.6) });
+          if (f < 0.35) stars--;
+        }
+        const bank = DELIVERY[j.kind as keyof typeof DELIVERY];
+        if (bank) comment = tr(g.rng.pick(stars >= 4 ? bank.good : bank.bad));
+      } else {
+        const m = g.cabin.mood;
+        const tip = Math.round(pay * clamp((m - 0.4) * 0.9, 0, 0.6) * tune.tips);
+        if (tip > 0) lines.push({ label: tr(TX.tips), amount: tip });
+        stars -= m > 0.72 ? 0 : m > 0.5 ? 1 : m > 0.25 ? 2 : 3;
+        comment = tr(g.rng.pick(m > 0.5 ? PAX.happy : PAX.sad));
+      }
+      const style = Math.min(pay * 0.6, g.stunts.style * 0.006 * tune.tips);
+      if (style >= 2) lines.push({ label: tr(TX.show), amount: Math.round(style) });
+      const home = g.team === 'garantido' ? g.sim.pos.x < -60 : g.sim.pos.x > 60;
+      if (home && stars >= 4) lines.push({ label: tr(TX.home), amount: Math.round(pay * 0.08) });
+    }
+    stars = clamp(stars, 1, 5);
+    const total = Math.max(3, lines.reduce((s, l) => s + l.amount, 0));
+    const fame = Math.round(j.fame * (j.story ? 1 : 0.35 + stars * 0.13) * tune.fame);
+    g.finishJob(this, { ok: true, kind: j.kind, title: j.title, stars, lines, total, fame, comment });
+  }
+
+  // ---- presentation
+
+  hud(): JobHud {
+    const j = this.job;
+    const g = this.g;
+    const total = j.load.length;
+    return {
+      kind: j.kind, title: j.title, client: j.client, timeLeft: this.phase === 'go' || this.phase === 'load' ? j.time : Math.max(0, this.timeLeft), timeTotal: j.time,
+      pay: Math.round(j.pay * (this.late > 0 ? 0.6 : 1)),
+      stops: j.plan.map((p, i) => ({ label: p.label, done: i < this.idx })),
+      cargo: total ? { total, aboard: this.phase === 'go' ? 0 : g.bay.aboard.length, delivered: this.delivered, integrity: this.phase === 'go' ? 1 : g.bay.items.length ? g.bay.integrity : 1 } : null,
+      mood: j.riders.length ? g.cabin.mood : null,
+      fresh: j.decay ? this.fresh : null,
+      race: j.kind === 'race' && this.rival ? { place: this.place, of: 2, gate: Math.min(this.gate, j.gates.length - 1), gates: j.gates.length - 1 } : null,
+    };
+  }
+
+  objective(): { title: string; detail: string; drop: boolean } {
+    const j = this.job;
+    const p = this.job.plan[this.idx];
+    if (this.g.bay.loose.length) return { title: tr(TX.recover), detail: j.title, drop: false };
+    switch (this.phase) {
+      case 'go': return { title: j.kind === 'race' ? tr(TX.goRace) : tr(TX.goPick, { p: j.pickup.label }), detail: `${j.title} · ${j.client}`, drop: false };
+      case 'load': return { title: tr(j.riders.length ? TX.boarding : TX.loading), detail: j.title, drop: false };
+      case 'drop': return { title: tr(TX.dropping), detail: p?.label ?? '', drop: true };
+      case 'photo': return { title: tr(TX.photo), detail: p?.label ?? '', drop: true };
+      case 'countdown':
+      case 'race': return { title: tr(TX.gate), detail: j.client, drop: true };
+      default:
+        return {
+          title: tr(j.kind === 'tourist' ? TX.tour : j.riders.length ? TX.take : TX.deliver, { p: p?.label ?? '' }),
+          detail: j.kind === 'boi' ? tr(TX.boi) : j.client, drop: true,
+        };
+    }
+  }
+
+  /** 0..1 for the ring under the vehicle. */
+  get progress() {
+    if (this.phase === 'load') return this.job.load.length ? this.g.bay.items.filter((i) => i.state === 'aboard').length / this.job.load.length : clamp(this.t / 1.6);
+    if (this.phase === 'drop') return clamp(this.t / 0.9);
+    if (this.phase === 'photo') return clamp(this.t / 3.6);
+    return undefined;
+  }
+
+  get stopHint(): string | null {
+    const p = this.target;
+    if (!p || !this.inZone(p, 11) || Math.abs(this.g.sim.speed) < ZONE_SPEED) return null;
+    return this.phase === 'go' || this.phase === 'run' ? tr(TX.stopHere) : null;
+  }
+
+  get icon() {
+    return JOBS[this.job.kind].icon;
+  }
+  get color() {
+    return this.job.story ? 0xffd23c : JOBS[this.job.kind].color;
+  }
+  get teamColor() {
+    return TEAM_INFO[this.g.team].color;
+  }
+}

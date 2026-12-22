@@ -1,0 +1,122 @@
+/** Everything people shout, mumble and complain about. Written in the way Parintins talks. */
+import type { Txt } from '../core/lang';
+
+const T = (pt: string, en: string): Txt => ({ pt, en });
+
+export const CLIENTS = [
+  'Dona Neuza', 'Seu Raimundo', 'Tia Cleide', 'Dona Marlene', 'Seu Ademir', 'Dona Graça', 'Seu Manduca', 'Curica', 'Professor Bosco', 'Dona Zuleide',
+  'Seu Pororoca', 'Mestre Jair', 'Dona Iracema', 'Seu Valdir', 'Cabeça', 'Dona Conceição', 'Seu Tucuxi', 'Maninha', 'Dona Rosilda', 'Seu Bené',
+];
+
+export const TOURISTS = ['Klaus', 'Priscila de Curitiba', 'Mr. Thompson', 'Yuki', 'Casal de Goiânia', 'Marie', 'Seu Osvaldo de SP', 'Ingrid'];
+
+export const PAX = {
+  board: [
+    T('Bora, mano! Já tô atrasado!', "Let's go, man! I'm already late!"),
+    T('Pisa fundo que a toada já começou!', 'Floor it, the toada already started!'),
+    T('Vai com emoção ou sem emoção? COM!', 'With thrills or without? WITH!'),
+    T('Segura firme, galera!', 'Hold tight, everybody!'),
+    T('Tem troco pra cem?', 'Got change for a hundred?'),
+  ],
+  thrill: [
+    T('ÉGUA! Faz de novo!', 'WHOA! Do it again!'),
+    T('Isso é motocar ou foguete?!', 'Is this a motocar or a rocket?!'),
+    T('Chibata, mano!', 'Awesome, man!'),
+    T('Mamãe do céu, que curva linda!', 'Mother of heaven, what a corner!'),
+    T('Meu chapéu! ...deixa, vai embora!', 'My hat! ...forget it, keep going!'),
+  ],
+  crash: [
+    T('Tu é leso, é?!', 'Are you nuts?!'),
+    T('Olha a parede, criatura!', 'Watch the wall, you creature!'),
+    T('Isso vai sair da gorjeta!', "That's coming out of your tip!"),
+    T('Eu tenho filho pra criar!', 'I have kids to raise!'),
+  ],
+  slow: [
+    T('De bicicleta eu já tinha chegado...', "I'd be there by now on a bike..."),
+    T('Tá passeando, é?', 'Are we sightseeing?'),
+    T('O tempo tá correndo, mano!', "Clock's ticking, man!"),
+  ],
+  happy: [
+    T('Melhor corrida da ilha!', 'Best ride on the island!'),
+    T('Pode ficar com o troco!', 'Keep the change!'),
+    T('Vou contar pra todo mundo de ti!', "I'll tell everyone about you!"),
+  ],
+  sad: [
+    T('Na próxima eu vou a pé.', "Next time I'll walk."),
+    T('Preciso de um chá de camomila...', 'I need some chamomile tea...'),
+  ],
+  tourist: [
+    T('Olha! Um boto! ...não, é uma sacola.', "Look! A dolphin! ...no, it's a bag."),
+    T('É verdade que aqui a cidade é metade vermelha, metade azul?', "Is it true the town is half red, half blue?"),
+    T('Que calor é esse, meu Deus?', 'Good lord, is it always this hot?'),
+    T('Para, para! Preciso de foto!', 'Stop, stop! I need a photo!'),
+    T('O que é tacacá? Parece sopa elétrica.', 'What is tacacá? It tastes like electric soup.'),
+  ],
+  rivalSide: [
+    T('Passa rápido que aqui é território do contrário!', "Hurry, this is the other side's turf!"),
+  ],
+};
+
+export const DELIVERY = {
+  gas: {
+    good: [T('Bem na hora do feijão! Deus te pague.', 'Just in time for the beans! God bless you.'), T('Nem amassou! Café?', 'Not even a dent! Coffee?')],
+    bad: [T('Esse botijão veio rolando, foi?', 'Did this canister roll here by itself?')],
+  },
+  express: {
+    good: [T('Já?! Eu nem desliguei o telefone!', "Already?! I hadn't even hung up!"), T('Tu voa, é?', 'Do you fly or what?')],
+    bad: [T('Encomendei pra ontem...', 'I needed this yesterday...')],
+  },
+  fish: {
+    good: [T('Tá pulando ainda! Fresquinho!', "It's still jumping! So fresh!"), T('Esse vai direto pra brasa.', 'This goes straight on the coals.')],
+    bad: [T('Esse peixe já se aposentou.', 'This fish has already retired.')],
+  },
+  ice: {
+    good: [T('Gelo de verdade! Salvou a cerveja.', 'Actual ice! You saved the beer.')],
+    bad: [T('Pedi gelo e veio um balde de água.', 'I ordered ice and got a bucket of water.')],
+  },
+  acai: {
+    good: [T('Grosso, roxo e cheio! Do jeito certo.', 'Thick, purple and full! Just right.')],
+    bad: [T('Tem mais açaí na rua que no paneiro!', "There's more açaí on the road than in the basket!")],
+  },
+  move: {
+    good: [T('Até a geladeira gostou da viagem!', 'Even the fridge enjoyed the ride!')],
+    bad: [T('Cadê a perna do meu sofá?', "Where is my sofa's leg?")],
+  },
+  float: {
+    good: [T('Inteirinha! A arena vai tremer!', 'Not a feather missing! The arena will shake!')],
+    bad: [T('Vamos precisar de muita cola...', "We're going to need a lot of glue...")],
+  },
+};
+
+export const NEWS = {
+  great: [
+    T('MOTOCAR VOA BAIXO E CIDADE APLAUDE', 'MOTOCAR FLIES LOW, TOWN APPLAUDS'),
+    T('PREFEITO QUER SELFIE COM MOTOCARREIRO', 'MAYOR WANTS SELFIE WITH MOTOCAR DRIVER'),
+    T('ENTREGA TÃO RÁPIDA QUE CHEGOU ANTES DO PEDIDO', 'DELIVERY SO FAST IT BEAT THE ORDER'),
+  ],
+  ok: [
+    T('DIA CALMO: SÓ TRÊS GALINHAS ASSUSTADAS', 'CALM DAY: ONLY THREE CHICKENS STARTLED'),
+    T('TUCUPI SOBE, MOTOCAR DESCE A RAMPA', 'TUCUPI PRICES UP, MOTOCAR DOWN THE RAMP'),
+    T('BOTO É VISTO NO PORTO USANDO CHAPÉU', 'DOLPHIN SPOTTED AT PORT WEARING A HAT'),
+  ],
+  bad: [
+    T('MORADOR ENCONTRA BOTIJÃO DENTRO DA PISCINA', 'LOCAL FINDS GAS CANISTER IN HIS POOL'),
+    T('MURO DA RUA CORDOVIL PEDE INDENIZAÇÃO', 'WALL ON CORDOVIL STREET DEMANDS COMPENSATION'),
+    T('CACHORRO CARAMELO DIRIGE MELHOR, DIZ PESQUISA', 'CARAMEL DOG DRIVES BETTER, STUDY FINDS'),
+  ],
+};
+
+export const STUNTS = {
+  drift: T('DE LADO!', 'SIDEWAYS!'),
+  bigDrift: T('CURVA CHIBATA!', 'EPIC DRIFT!'),
+  air: T('VOOU!', 'AIRBORNE!'),
+  bigAir: T('TIPO URUBU!', 'LIKE A VULTURE!'),
+  near: T('RASPOU!', 'CLOSE ONE!'),
+  tilt: T('DUAS RODAS!', 'TWO WHEELS!'),
+  speed: T('PÓ-PÓ-PÓ NO TALO!', 'FULL THROTTLE!'),
+  smash: T('OLHA A BAGUNÇA!', 'WHAT A MESS!'),
+  catch: T('SEGUREI!', 'GOT IT!'),
+  clean: T('PERFEITO!', 'PERFECT!'),
+};
+
+export const CROWD_HONK = [T('Fala, motocar!', 'Hey, motocar!'), T('Buzina mais!', 'Honk more!'), T('Ê, meu boi!', "That's my ox!")];
