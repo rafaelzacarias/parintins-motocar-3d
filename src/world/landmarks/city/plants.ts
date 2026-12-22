@@ -172,7 +172,7 @@ export function banana(s: Site, x: number, z: number, k = 1, y = s.g(x, z)) {
 export function bush(s: Site, x: number, z: number, r: number, o: { y?: number; flowers?: number[]; h?: number } = {}) {
   const [dark, light] = s.rng.pick(GREENS);
   const y = o.y ?? s.g(x, z), h = o.h ?? r * 0.85;
-  foliage(s.d, x, y + h * 0.55, z, r, h * 0.7, r, Math.round(34 + r * 34), 0.3 * Math.min(1.2, 0.6 + r * 0.5), dark, light, s.rng, o.flowers);
+  foliage(s.d, x, y + h * 0.55, z, r, h * 0.7, r, Math.round(90 + r * 190), 0.17, dark, light, s.rng, o.flowers);
 }
 
 /** Clipped hedge along a polyline: grass-textured core with leaves and flowers poking out. `core` picks the batch that already draws grass. */

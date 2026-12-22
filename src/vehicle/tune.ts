@@ -40,8 +40,8 @@ const pick = <T>(arr: readonly T[], i: number) => arr[Math.max(0, Math.min(arr.l
 
 export function tuneFor(l: Loadout): Tune {
   return {
-    topSpeed: pick([16.4, 18.6, 21, 23.4, 26.4], l.engine),
-    accel: pick([4.9, 5.8, 6.8, 7.9, 9.2], l.engine),
+    topSpeed: pick([17.6, 19.8, 22, 24.4, 27.3], l.engine),
+    accel: pick([5.7, 6.5, 7.4, 8.4, 9.6], l.engine),
     grip: pick([1.28, 1.44, 1.57, 1.74], l.tires),
     looseGrip: pick([0.68, 0.77, 0.94, 0.82], l.tires),
     brake: pick([7.5, 9.4, 11.3, 13.5], l.brakes),
@@ -81,8 +81,8 @@ export function statsFor(l: Loadout): VehicleStats {
   const t = tuneFor(l);
   const r = (v: number, a: number, b: number) => Math.round(Math.max(0, Math.min(1, (v - a) / (b - a))) * 100);
   return {
-    speed: r(t.topSpeed, 11, 26.4),
-    accel: r(t.accel, 3, 9.2),
+    speed: r(t.topSpeed, 11, 27.3),
+    accel: r(t.accel, 3, 9.6),
     grip: r(t.grip * (0.6 + 0.4 * t.looseGrip), 0.85, 1.62),
     braking: r(t.brake, 4.5, 13.5),
     stability: r(t.antiRoll, 0.3, 0.78),

@@ -181,7 +181,7 @@ function rollJob(c: JobContext, kind: JobKind, story: StoryMission | null): Job 
       }
       const total = plan.reduce((s, p) => s + p.items, 0);
       return finish(c, kind, {
-        title: tr(T('Gás pra {n} casa(s)', 'Gas for {n} home(s)'), { n }), client: story ? 'Seu Zeca' : client, pickup: from, plan,
+        title: tr(n > 1 ? T('Gás pra {n} casas', 'Gas for {n} homes') : T('Gás na porta', 'Gas to the door'), { n }), client: story ? 'Seu Zeca' : client, pickup: from, plan,
         load: Array<CargoKind>(total).fill('botijao'), tags: [TAG.fragile, ...(n > 1 ? [TAG.multi] : [])], payMul: 1, fameMul: 1, timeMul: 1.1,
       }, story);
     }

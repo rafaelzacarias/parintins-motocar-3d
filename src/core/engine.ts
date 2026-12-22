@@ -137,7 +137,7 @@ export class Engine {
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     if (t.ao) {
       const ao = new N8AOPostPass(this.scene, this.camera, 1, 1);
-      Object.assign(ao.configuration, { aoRadius: 1.9, distanceFalloff: 1, intensity: 2.6, halfRes: t.aoHalf, depthAwareUpsampling: true, gammaCorrection: false });
+      Object.assign(ao.configuration, { aoRadius: 1.9, distanceFalloff: 1, intensity: 1.9, halfRes: t.aoHalf, depthAwareUpsampling: true, gammaCorrection: false });
       ao.configuration.color = new THREE.Color(0x140c08);
       ao.setQualityMode(t.ao);
       this.composer.addPass(ao);
@@ -148,8 +148,11 @@ export class Engine {
     this.composer.addPass(new EffectPass(this.camera, this.bloom, this.tone, this.grade));
     this.speedPass = new EffectPass(this.camera, this.speed);
     this.speedPass.enabled = false;
-    this.composer.addPass(this.speedPass);
-    if (t.smaa !== null) this.composer.addPass(new EffectPass(this.camera, new SMAAEffect({ preset: t.smaa })));
+    if (t.smaa !== null) {
+      // The composer draws its last pass to the screen, so one that gets switched off must never come last.
+      this.composer.addPass(this.speedPass);
+      this.composer.addPass(new EffectPass(this.camera, new SMAAEffect({ preset: t.smaa })));
+    }
     this.resize();
     addEventListener('resize', () => this.resize());
   }
@@ -163,8 +166,10 @@ export class Engine {
     this.composer.setSize(w, h);
   }
 
+  /** Overall brightness trim on top of the atmosphere's suggestion. */
+  exposureScale = 1;
   set exposure(v: number) {
-    this.renderer.toneMappingExposure = v;
+    this.renderer.toneMappingExposure = v * this.exposureScale;
   }
 
   setLook(o: { night: number; flash?: number; flashColor?: THREE.Color; focus?: number }) {
@@ -173,7 +178,7 @@ export class Engine {
     u.get('uFlash')!.value = o.flash ?? 0;
     if (o.flashColor) (u.get('uFlashColor')!.value as THREE.Color).copy(o.flashColor);
     u.get('uFocus')!.value = o.focus ?? 0;
-    this.bloom.intensity = 0.75 + o.night * 0.55;
+    this.bloom.intensity = 0.7 + o.night * 0.12;
   }
 
   /** Scales the render resolution to hold the frame budget. */

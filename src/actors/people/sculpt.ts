@@ -404,3 +404,14 @@ export function buildGeometry(author: (s: Sculpt) => void, q: number, fine: bool
   g.setIndex(new THREE.BufferAttribute(n < 65536 ? new Uint16Array(base.idx) : new Uint32Array(base.idx), 1));
   return g;
 }
+
+/** Index buffer holding only the triangles of some body parts, over the same vertices. */
+export function subset(g: THREE.BufferGeometry, keep: (part: number) => boolean): THREE.BufferAttribute {
+  const code = g.getAttribute('aCode'), idx = g.getIndex()!;
+  const out: number[] = [];
+  for (let i = 0; i < idx.count; i += 3) {
+    const a = idx.getX(i);
+    if (keep(code.getX(a) % 64)) out.push(a, idx.getX(i + 1), idx.getX(i + 2));
+  }
+  return new THREE.BufferAttribute(new Uint16Array(out), 1);
+}

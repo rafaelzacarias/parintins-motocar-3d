@@ -169,7 +169,9 @@ export class CameraRig {
       const free = reach < base + 0.3 ? Math.max(1.7, reach - 0.12) : base;
       this.dist = free < this.dist ? damp(this.dist, free, 22, dt) : damp(this.dist, free, 3, dt);
       cam.position.copy(want).addScaledVector(dir, this.dist);
-      cam.position.y = Math.max(cam.position.y + height * 0.22, terrainHeight(cam.position.x, cam.position.z) + 0.55);
+      // Backed against a wall: climb and look down over the roof instead of ending up inside it.
+      const close = smoothstep(4.4, 2, this.dist);
+      cam.position.y = Math.max(cam.position.y + height * 0.22 + close * 2, terrainHeight(cam.position.x, cam.position.z) + 0.55);
       cam.up.set(0, 1, 0);
       cam.lookAt(look);
       fov += v * 0.42 + (sim.boosting ? 9 : 0);

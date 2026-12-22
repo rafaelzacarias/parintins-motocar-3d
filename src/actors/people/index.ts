@@ -4,29 +4,37 @@
  *
  * Placement: `pos` is the ground under the feet, also for 'sit' (a bench 0.44 m high is assumed). With `matrix` set the
  * origin is the seat surface under the hips for 'sit', 'hold', 'wave', 'cheer' and 'panic', and the feet for the rest.
+ *
+ * Crowds are drawn by crowd.ts; those added with `near` borrow the same models for whoever stands close (closeups.ts).
  */
 import * as THREE from 'three';
-import type { CrowdHandle, CrowdPoint, FrameCtx, PeopleSystem, PersonAnim, PersonHandle, PersonLook, Quality } from '../../core/contracts';
+import type { CrowdHandle, CrowdPoint, FrameCtx, PeopleSystem, PersonHandle, PersonLook, Quality } from '../../core/contracts';
 import { angleDiff, clamp, damp, headingOf } from '../../core/math';
 import { hash } from '../../core/rng';
 import { body } from './body';
 import { CLIP_ID, CLIP_LIST, type ClipName } from './clips';
+import { CloseUps, type Stage } from './closeups';
 import { Crowd } from './crowd';
 import { head } from './head';
-import { design, type Design } from './looks';
+import { CROWD_PARTS, design } from './looks';
 import { peopleMaterials } from './material';
-import { P } from './parts';
+import { P, type PartName } from './parts';
+import { Person } from './person';
 import { props } from './props';
 import { RIG } from './rig';
-import { buildGeometry, type Sculpt } from './sculpt';
+import { buildGeometry, type Sculpt, subset } from './sculpt';
 
 const FLOATS = 40;
-const POOL = 256;
+const POOL = 320;
 
 /** Radius of the detailed model, of shadows, and of everything. */
 const NEAR: Record<Quality, number> = { low: 12, medium: 18, high: 25, ultra: 45 };
 const SHADOW: Record<Quality, number> = { low: 22, medium: 38, high: 55, ultra: 85 };
 const FAR: Record<Quality, number> = { low: 95, medium: 125, high: 160, ultra: 220 };
+/** Shadows of the front rows of a crowd. */
+const CROWD_SHADOW: Record<Quality, number> = { low: 0, medium: 8, high: 13, ultra: 22 };
+/** Hair and trinkets that add nothing to a silhouette on the ground. */
+const NO_SHADOW: readonly PartName[] = ['ears', 'hairShort', 'hairBuzz', 'hairCurly', 'hairSleek', 'hairBob', 'hairSides', 'moustache', 'shades', 'camera', 'phone', 'flipflop'];
 
 const hiBit = (p: number) => 1 << (p - 24);
 const PROPS = hiBit(P.pompoms) | hiBit(P.flag) | hiBit(P.cane);
@@ -41,33 +49,6 @@ for (const [n, hide, show] of [
   ['talkC', hiBit(P.flag) | hiBit(P.pompoms), 0], ['idleC', hiBit(P.flag) | hiBit(P.pompoms), 0],
 ] as [ClipName, number, number][]) HANDS.set(CLIP_ID[n], [hide, show]);
 
-class Person implements PersonHandle {
-  look: PersonLook = { seed: 0 };
-  pos = new THREE.Vector3();
-  heading = 0;
-  anim: PersonAnim = 'idle';
-  speed = 0;
-  visible = true;
-  matrix: THREE.Matrix4 | null = null;
-  d!: Design;
-  slot = 0;
-  /** Current clip and phase, the clip being faded in, and the fade (0 = settled). */
-  a = -1;
-  pa = 0;
-  b = 0;
-  pb = 0;
-  k = 0;
-  fade = 0.3;
-  yaw = 0;
-  pitch = 0;
-  gaze = 0;
-  /** Per-person constants in 0..1. */
-  r1 = 0;
-  r2 = 0;
-  near = false;
-  constructor(readonly id: number) {}
-}
-
 /** One instanced draw: a model plus the list of data rows to draw it with. */
 class Batch {
   readonly mesh: THREE.Mesh;
@@ -75,10 +56,13 @@ class Batch {
   private geo = new THREE.InstancedBufferGeometry();
   private n = 0;
 
-  /** @param caster exists only for the shadow pass, so close-ups can cast the cheap model's shadow. */
-  constructor(base: THREE.InstancedBufferGeometry, mats: ReturnType<typeof peopleMaterials>, caster: boolean, name: string) {
+  /**
+   * @param caster exists only for the shadow pass, so close-ups can cast the cheap model's shadow.
+   * @param keep limits the draw to some body parts.
+   */
+  constructor(base: THREE.InstancedBufferGeometry, mats: ReturnType<typeof peopleMaterials>, caster: boolean, name: string, keep?: (part: number) => boolean) {
     const g = this.geo;
-    g.setIndex(base.getIndex());
+    g.setIndex(keep ? subset(base, keep) : base.getIndex());
     for (const k of Object.keys(base.attributes)) g.setAttribute(k, base.getAttribute(k));
     g.setAttribute('iRow', this.rows.setUsage(THREE.DynamicDrawUsage));
     g.instanceCount = 0;
@@ -122,7 +106,18 @@ const frustum = new THREE.Frustum();
 const pv = new THREE.Matrix4();
 const ball = new THREE.Sphere();
 
-class People implements PeopleSystem {
+export interface CrowdOpts {
+  seated?: boolean;
+  /** The player gets close: whoever is nearest to the camera becomes a full character. */
+  near?: boolean;
+}
+
+/** The shared contract plus the options only this implementation has. */
+export interface PeopleStage extends PeopleSystem {
+  addCrowd(points: CrowdPoint[], opts?: CrowdOpts): CrowdHandle;
+}
+
+class People implements PeopleStage, Stage {
   readonly group = new THREE.Group();
   private list: Person[] = [];
   private free: Person[] = [];
@@ -130,6 +125,11 @@ class People implements PeopleSystem {
   private near: Batch;
   private far: Batch;
   private caster: Batch;
+  /** Crowd members up close, and the two draws they need. Created with the first crowd that asks for them. */
+  private closeUps: CloseUps | null = null;
+  private fansNear: Batch | null = null;
+  private fansFar: Batch | null = null;
+  private mats: ReturnType<typeof peopleMaterials>;
   /** One row per drawn person, rewritten every frame. */
   private data = new Float32Array(POOL * FLOATS);
   private tex = new THREE.DataTexture(this.data, FLOATS / 4, POOL, THREE.RGBAFormat, THREE.FloatType);
@@ -139,26 +139,20 @@ class People implements PeopleSystem {
   constructor(private quality: Quality) {
     this.group.name = 'people';
     models ??= [buildGeometry(everyone, 0.82, true), buildGeometry(everyone, 0.34, false)];
-    const mats = peopleMaterials(this.tex);
+    const mats = (this.mats = peopleMaterials(this.tex));
     this.near = new Batch(models[0], mats, false, 'people-near');
     this.far = new Batch(models[1], mats, false, 'people-far');
-    this.caster = new Batch(models[1], mats, true, 'people-shadow');
+    const flat = new Set(NO_SHADOW.map((n) => P[n]));
+    this.caster = new Batch(models[1], mats, true, 'people-shadow', (part) => !flat.has(part));
     this.group.add(this.near.mesh, this.far.mesh, this.caster.mesh);
   }
 
   spawn(look: PersonLook): PersonHandle {
     const p = this.free.pop() ?? new Person(++this.ids);
     p.look = look;
-    p.d = design(look);
+    p.dress(design(look), look.seed);
     p.pos.set(0, 0, 0);
-    p.heading = p.speed = p.k = p.yaw = p.pitch = p.gaze = 0;
-    p.anim = 'idle';
     p.visible = true;
-    p.matrix = null;
-    p.a = -1;
-    p.near = false;
-    p.r1 = hash(look.seed, 11.3);
-    p.r2 = hash(look.seed, 47.9);
     p.slot = this.list.push(p) - 1;
     return p;
   }
@@ -174,11 +168,30 @@ class People implements PeopleSystem {
     this.free.push(p);
   }
 
-  addCrowd(points: CrowdPoint[], opts: { seated?: boolean } = {}): CrowdHandle {
-    const c = new Crowd(points, !!opts.seated, this.quality);
+  addCrowd(points: CrowdPoint[], opts: CrowdOpts = {}): CrowdHandle {
+    if (opts.near && !this.closeUps) {
+      const worn = new Set(CROWD_PARTS.map((n) => P[n]));
+      const keep = (part: number) => worn.has(part);
+      this.closeUps = new CloseUps(this.quality, this);
+      this.fansNear = new Batch(models![0], this.mats, false, 'fans-near', keep);
+      this.fansFar = new Batch(models![1], this.mats, false, 'fans-far', keep);
+      this.group.add(this.fansNear.mesh, this.fansFar.mesh);
+    }
+    const c = new Crowd(points, !!opts.seated, this.quality, opts.near ? this.closeUps!.swap : null);
+    if (opts.near) this.closeUps!.add(c);
     this.crowds.push(c);
     this.group.add(c.group);
     return c;
+  }
+
+  /** Draws a crowd member the close-ups brought to life. */
+  perform(p: Person, dist: number, fine: boolean, ctx: FrameCtx) {
+    this.animate(p, ctx.dt, ctx.time, ctx.player);
+    if (this.rows >= POOL) return;
+    p.near = fine;
+    (fine ? this.fansNear! : this.fansFar!).add(this.rows);
+    if (dist < CROWD_SHADOW[this.quality] && p.solid > 0.5) this.caster.add(this.rows);
+    this.write(p, this.rows++, ctx.time);
   }
 
   private clip(p: Person, time: number): number {
@@ -218,6 +231,8 @@ class People implements PeopleSystem {
     this.near.clear();
     this.far.clear();
     this.caster.clear();
+    this.fansNear?.clear();
+    this.fansFar?.clear();
     this.rows = 0;
     const nearD = NEAR[this.quality], farD = FAR[this.quality], shadowD = SHADOW[this.quality];
     for (const p of this.list) {
@@ -236,11 +251,14 @@ class People implements PeopleSystem {
       if (dist < shadowD) this.caster.add(this.rows);
       this.write(p, this.rows++, time);
     }
+    for (const c of this.crowds) c.update(ctx);
+    this.closeUps?.update(ctx, frustum);
     this.tex.needsUpdate = this.rows > 0;
     this.near.flush();
     this.far.flush();
     this.caster.flush();
-    for (const c of this.crowds) c.update(ctx);
+    this.fansNear?.flush();
+    this.fansFar?.flush();
   }
 
   private animate(p: Person, dt: number, time: number, player: THREE.Vector3) {
@@ -335,7 +353,7 @@ class People implements PeopleSystem {
     f[o + 23] = d.arms;
     f[o + 24] = d.head;
     f[o + 25] = d.shoulder;
-    f[o + 26] = 0;
+    f[o + 26] = p.solid;
     f[o + 27] = 0;
     f[o + 28] = d.lo;
     f[o + 29] = hi;
@@ -352,6 +370,6 @@ class People implements PeopleSystem {
   }
 }
 
-export function createPeople(quality: Quality): PeopleSystem {
+export function createPeople(quality: Quality): PeopleStage {
   return new People(quality);
 }

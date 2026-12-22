@@ -59,10 +59,14 @@ export class LightField {
   build(quality: Quality): THREE.Mesh {
     const m = new THREE.Mesh(this.buf.geometry(), new THREE.ShaderMaterial({
       name: 'streetLights',
-      uniforms: { uTime: G.uTime, uNight: G.uNight, uRain: G.uRain, uCone: { value: quality === 'low' ? 0 : 1 } },
+      uniforms: { uTime: G.uTime, uNight: G.uNight, uRain: G.uRain, uCone: { value: quality === 'low' ? 0 : 1 }, uReal: G.uRealLamps },
       transparent: true,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      // out = src.rgb + dst * src.a. Cones and halos add light (a = 1); pools mostly multiply (a > 1 in the float buffer),
+      // so paint, cracks and kerbs stay visible under a lamp.
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.OneFactor,
+      blendDst: THREE.SrcAlphaFactor,
       side: THREE.DoubleSide,
       vertexShader: /* glsl */ `
 attribute vec4 color;
@@ -71,7 +75,9 @@ varying vec2 vUv;
 varying vec3 vCol;
 varying vec2 vKind;
 varying float vDist;
+varying vec3 vWorld;
 void main() {
+  vWorld = position;
   float kind = normal.x, seed = normal.y;
   vUv = uv;
   // Lamps come on one after the other at dusk; a few tubes are dying.
@@ -98,11 +104,18 @@ varying vec2 vUv;
 varying vec3 vCol;
 varying vec2 vKind;
 varying float vDist;
+varying vec3 vWorld;
+uniform vec4 uReal[6];
 void main() {
   float a;
   if (vKind.x < 0.5) {
     float r = length(vUv);
-    a = (0.42 * exp(-r * r * 3.2) + 0.2 * exp(-r * r * 14.0)) * smoothstep(1.0, 0.7, r) * exp(-vDist * 0.004);
+    a = (0.72 * exp(-r * r * 3.2) + 0.28 * exp(-r * r * 14.0)) * smoothstep(1.0, 0.7, r) * exp(-vDist * 0.004);
+    // A real light already shines here.
+    for (int i = 0; i < 6; i++) a *= 1.0 - 0.92 * uReal[i].w * smoothstep(13.0, 7.0, distance(uReal[i].xz, vWorld.xz));
+    if (a < 0.004) discard;
+    gl_FragColor = vec4(vCol * a * 0.085, 1.0 + a * 5.5 * clamp(dot(vCol, vec3(0.4)), 0.0, 1.3));
+    return;
   } else if (vKind.x < 1.5) {
     a = pow(vKind.y, 2.4) * pow(1.0 - vUv.y, 1.7) * (0.11 + 0.16 * uRain) * exp(-vDist * 0.006) * smoothstep(1.0, 4.0, vDist);
   } else {

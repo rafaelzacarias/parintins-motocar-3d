@@ -9,7 +9,7 @@ import { Emitter } from '../../core/events';
 import { angleDiff, clamp, damp, dampAngle, headingOf } from '../../core/math';
 import { Rng } from '../../core/rng';
 import { G } from '../../gfx/globals';
-import { CURB_H, type Layout } from '../../world/layout';
+import { CURB_H, type Layout, SIDEWALK_W } from '../../world/layout';
 import { teamBias, terrainHeight } from '../../world/terrain';
 import { buildRings, type Corner, type Ring, type RingPoint } from './paths';
 
@@ -58,6 +58,9 @@ const FORGET = 135;
 const HALF_W = 1.2;
 const HALF_L = 2.15;
 
+/** From this much festival on, the sidewalks of the avenue are packed with the parade crowd. */
+const PARADE = 0.3;
+
 const pt: RingPoint = { x: 0, z: 0, dx: 0, dz: 0, nx: 0, nz: 0 };
 const evening = () => G.uNight.value > 0.35 || G.uFestival.value > 0.3;
 
@@ -77,11 +80,20 @@ export class Pedestrians {
   private readonly ball: THREE.Mesh;
   private readonly bv = new THREE.Vector3();
   private readonly pitch: { x: number; z: number; w: number; d: number; y: number };
+  /** Strip taken by the avenue and its sidewalks. */
+  private readonly avenue = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity };
 
   constructor(private layout: Layout, private people: PeopleSystem, quality: Quality, seed = 7) {
     this.rng = new Rng(seed);
     this.max = COUNT[quality];
     this.rings = buildRings(layout);
+    for (const e of layout.edges) if (e.median) for (const [x, z] of e.pts) {
+      const w = e.width / 2 + SIDEWALK_W, a = this.avenue;
+      a.x0 = Math.min(a.x0, x - w);
+      a.x1 = Math.max(a.x1, x + w);
+      a.z0 = Math.min(a.z0, z);
+      a.z1 = Math.max(a.z1, z);
+    }
     const c = layout.place('campinho');
     this.pitch = { x: c.x, z: c.z, w: c.w, d: c.d, y: c.y + CURB_H };
     this.ball = new THREE.Mesh(new THREE.IcosahedronGeometry(0.13, 2), new THREE.MeshStandardMaterial({ color: 0xf4efe2, roughness: 0.45 }));
@@ -163,9 +175,9 @@ export class Pedestrians {
     });
 
     // Rehearsals: rows of fans facing the street, outside both currais and along Av. Amazonas.
-    const troupe = (ring: Ring, s0: number, n: number, team: Team | null) => {
+    const troupe = (ring: Ring, s0: number, n: number, team: Team | null, when: () => boolean) => {
       const c = ring.at(s0, { ...pt });
-      scene(c.x, c.z, 0, evening, (s) => {
+      scene(c.x, c.z, 0, when, (s) => {
         for (let i = 0; i < n; i++) {
           const row = i % 2, q = ring.at(s0 + (Math.floor(i / 2) - (n / 2 - 1) / 2) * 1.15 + row * 0.55, pt);
           const off = row ? -0.55 : 0.75;
@@ -176,13 +188,13 @@ export class Pedestrians {
     for (const id of ['curral_garantido', 'curral_caprichoso']) {
       const p = this.layout.place(id);
       const ring = this.rings.find((q) => q.block.placeId === id);
-      if (ring) troupe(ring, ring.nearest(p.stop.x, p.stop.z).s, 14, p.team ?? null);
+      if (ring) troupe(ring, ring.nearest(p.stop.x, p.stop.z).s, 14, p.team ?? null, evening);
     }
     for (const e of this.layout.edges) {
       if (!e.median) continue;
       const m = e.pts[Math.floor(e.pts.length / 2)];
       const near = this.rings.map((q) => ({ q, n: q.nearest(m[0], m[1]) })).filter((v) => v.n.d < 14);
-      for (const { q, n } of near) troupe(q, n.s, 8, q.block.cx < 0 ? 'garantido' : 'caprichoso');
+      for (const { q, n } of near) troupe(q, n.s, 8, q.block.cx < 0 ? 'garantido' : 'caprichoso', () => evening() && G.uFestival.value <= PARADE);
     }
   }
 
@@ -209,6 +221,12 @@ export class Pedestrians {
 
   // ---------------------------------------------------------------- population
 
+  /** True where the parade crowd stands: nobody strolls through it. */
+  private packed(x: number, z: number) {
+    const a = this.avenue;
+    return G.uFestival.value > PARADE && x > a.x0 && x < a.x1 && z > a.z0 && z < a.z1;
+  }
+
   private populate(px: number, pz: number, vx: number, vz: number, first: boolean) {
     for (const s of this.scenes) {
       const d = Math.hypot(s.x - px, s.z - pz);
@@ -229,7 +247,7 @@ export class Pedestrians {
       const s = this.rng.range(0, ring.length);
       const q = ring.at(s, pt);
       const ex = q.x - px, ez = q.z - pz, d = Math.hypot(ex, ez);
-      if (d > SPAWN_MAX || d < (first ? 9 : SPAWN_MIN)) continue;
+      if (d > SPAWN_MAX || d < (first ? 9 : SPAWN_MIN) || this.packed(q.x, q.z)) continue;
       // Most of the cast stays within a block or so, where it can be seen.
       if (d > 70 && this.rng.chance(0.6)) continue;
       // Pop up behind the camera, or far enough ahead not to be noticed.
@@ -397,12 +415,19 @@ export class Pedestrians {
           if ((before - c.s) * (p.s - c.s) > 0 || Math.abs(before - c.s) > 2) continue;
           p.crossed = 6;
           if (!r.chance(0.42)) continue;
-          p.to = r.pick(c.links);
+          const to = r.pick(c.links);
+          if (this.packed(to.x, to.z)) continue;
+          p.to = to;
           p.mode = 'cross';
           break;
         }
         const q = ring.at(p.s, pt);
         const x = q.x + q.nx * p.off, z = q.z + q.nz * p.off;
+        if (this.packed(x, z) && !this.packed(h.pos.x, h.pos.z)) {
+          p.dir = -p.dir;
+          p.s = before;
+          break;
+        }
         // The offset path cuts corners smoothly instead of snapping to each vertex.
         h.pos.x = damp(h.pos.x, x, 10, dt);
         h.pos.z = damp(h.pos.z, z, 10, dt);

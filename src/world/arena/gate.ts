@@ -233,7 +233,7 @@ function lettering(p: Parts) {
     const slope = (bow(cx + 0.1) - bow(cx - 0.1)) / 0.2;
     const west = cx < 0;
     p.art.push(cx, 10.62, bow(cx) - 0.12, Math.PI - Math.atan(slope)).push(-w / 2, 0, 0, 0, 0, 0, [H * k, H, 1]);
-    for (const s of q.shapes) p.art.emblem(s, 0.42, 0.03, { c: 0xffe9b0, glow: 1.5 }, { c: west ? HUE.red : HUE.blueHot, glow: 0.35 }, 6);
+    for (const s of q.shapes) p.art.emblem(s, 0.42, 0.03, { c: 0xffd27a, glow: 0.16 }, { c: west ? HUE.redDeep : HUE.blueDeep, glow: 0.05 }, 6);
     p.art.pop().pop();
     x -= w + gap * k;
   }

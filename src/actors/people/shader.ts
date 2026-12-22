@@ -6,6 +6,14 @@ import { J, RIG, ROWS } from './rig';
 const f = (n: number) => (Number.isInteger(n) ? `${n}.` : `${n}`);
 const slot = (n: keyof typeof S) => `vPk.w == ${S[n]}.`;
 
+/** Packed sRGB hex to linear, and the screen pattern two levels of detail share to dissolve into each other. */
+export const sharedGlsl = /* glsl */ `
+vec3 hexc(float v) {
+  vec3 c = vec3(floor(v / 65536.), floor(mod(v, 65536.) / 256.), mod(v, 256.)) / 255.;
+  return c * (c * (c * .305306011 + .682171111) + .012522878);
+}
+float dissolve(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }`;
+
 /** Signed distance to the heart of Garantido (team 1) or the star of Caprichoso (team 2). */
 export const crestGlsl = /* glsl */ `
 // A square on its corner plus two discs.
@@ -23,7 +31,7 @@ float crest(vec2 p, float r, float team) { return team < 1.5 ? heart(p + vec2(0.
  * weight), aW (chain weights), aCode (part + 64 slot + 4096 limb, own-proportions flag, uv).
  * Per person, ten texels of uPeople: iM0..2 (matrix rows), iAnim (clip + phase, next clip + phase, cross-fade,
  * right-arm layer), iMix (head yaw / pitch, seed, eyelids), iShape (feminine, heavy, legs, arms), iBody (head size,
- * shoulder offset), iMask (part bits x2, skin, hair), iCol (shirt, lower, accent, shoe), iFace (gaze x / y, face
+ * shoulder offset, share of pixels drawn), iMask (part bits x2, skin, hair), iCol (shirt, lower, accent, shoe), iFace (gaze x / y, face
  * digits, cloth digits).
  */
 export const vertexPars = /* glsl */ `
@@ -38,6 +46,7 @@ uniform float uTime;
 varying vec4 vRest;
 varying vec2 vSt;
 flat varying vec4 vPk, vF0, vF1;
+flat varying float vSolid;
 #endif
 vec3 pplPos, pplNor;
 
@@ -149,6 +158,7 @@ bool people() {
   iFace = pplRow(9);
   vRest = vec4(position - vec3(0., onHead ? ${f(RIG.headY)} : 0., 0.), aFem.w);
   vSt = aCode.zw;
+  vSolid = iBody.z;
   float skin = iMask.z, hair = iMask.w, shirt = iCol.x, lower = iCol.y, accent = iCol.z, shoe = iCol.w;
   vec3 c = vec3(accent, shirt, slot == ${f(S.cap)} ? hair : lower);
   if (slot == ${f(S.skin)}) c = vec3(skin, accent, hair);
@@ -175,16 +185,14 @@ export const fragmentPars = /* glsl */ `
 varying vec4 vRest;
 varying vec2 vSt;
 flat varying vec4 vPk, vF0, vF1;
+flat varying float vSolid;
 uniform float uTime, uNight;
 float pRough = .8, pMetal = 0., pBump = 0., pSkin = 0.;
 vec3 pGlow = vec3(0.);
 // Metres of the rest pose covered by one pixel.
 float pPx;
 
-vec3 hexc(float v) {
-  vec3 c = vec3(floor(v / 65536.), floor(mod(v, 65536.) / 256.), mod(v, 256.)) / 255.;
-  return c * (c * (c * .305306011 + .682171111) + .012522878);
-}
+${sharedGlsl}
 float hash2(vec2 p) { return fract(sin(dot(p, vec2(41.317, 289.13))) * 43758.5453); }
 float noise2(vec2 p) {
   vec2 i = floor(p), f = fract(p);

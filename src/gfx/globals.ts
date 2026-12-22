@@ -1,3 +1,5 @@
+import { Vector4 } from 'three';
+
 /** Uniform objects shared by every custom shader. Mutated once per frame by the engine. */
 export const G = {
   uTime: { value: 0 },
@@ -8,4 +10,6 @@ export const G = {
   uWind: { value: 0.35 },
   /** 0 ordinary day .. 1 festival night */
   uFestival: { value: 0 },
+  /** Street lamps currently backed by a real light: xyz position, w strength 0..1. */
+  uRealLamps: { value: Array.from({ length: 6 }, () => new Vector4()) },
 };

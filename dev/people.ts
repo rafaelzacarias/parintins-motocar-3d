@@ -3,6 +3,7 @@
  *   z = 0     twelve different people, close together
  *   z = -12   the same cast in every animation
  *   z = -45   a stand with 1500 fans, red against blue
+ *   z = 60    a parade row facing the camera whose nearest members are full characters
  *   __street  pedestrians on the real sidewalks around any point; look there once before advancing time
  */
 import * as THREE from 'three';
@@ -33,6 +34,17 @@ function stand(scene: THREE.Scene): CrowdPoint[] {
   }
   step.receiveShadow = true;
   scene.add(step);
+  return pts;
+}
+
+/** Fans two deep along a kerb, like Av. Amazonas on the big night. */
+function parade(): CrowdPoint[] {
+  const pts: CrowdPoint[] = [];
+  for (let i = 0; i < 74; i++) for (let row = 0; row < 2; row++) {
+    if (hash(i, row, 9) < 0.28) continue;
+    const x = (i - 36.5) * 0.95 + (hash(i, row, 4) - 0.5) * 0.5;
+    pts.push({ x, y: 0, z: 60 + row * 0.75 + (hash(i, row, 5) - 0.5) * 0.24, heading: Math.PI, team: x < 0 ? 'garantido' : 'caprichoso' });
+  }
   return pts;
 }
 
@@ -91,9 +103,12 @@ harness((h) => {
     }
   });
   const crowd = people.addCrowd(stand(h.scene), { seated: true });
+  const row = people.addCrowd(parade(), { near: true });
+  row.excitement = 0.8;
   Object.assign(w, {
     __cast: cast,
     __crowd: crowd,
+    __row: row,
     __street(x = 0, z = 260) {
       street(h, x, z);
       peds ??= new Pedestrians(h.layout, people, h.ctx.quality);

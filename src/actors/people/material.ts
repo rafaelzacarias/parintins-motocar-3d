@@ -49,7 +49,8 @@ export function peopleMaterials(data: THREE.DataTexture): { main: THREE.MeshStan
       .replace('#include <normal_fragment_maps>', bumpGlsl)
       // A little street light at night, so nobody turns into a silhouette.
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += pGlow + diffuseColor.rgb * uNight * vec3(.05, .043, .036) * (.6 + .4 * inverseTransformDirection(normal, viewMatrix).y) * vRest.w;')
-      .replace('#include <aomap_fragment>', lightGlsl);
+      .replace('#include <aomap_fragment>', lightGlsl)
+      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\nif (dissolve(gl_FragCoord.xy) >= vSolid) discard;');
   };
   main.customProgramCacheKey = () => 'people';
 

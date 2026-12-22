@@ -25,6 +25,7 @@ const TX = {
   deliver: T('Entregue em {p}', 'Deliver to {p}'),
   take: T('Leve até {p}', 'Take them to {p}'),
   tour: T('Próxima parada: {p}', 'Next stop: {p}'),
+  parade: T('Desfile até {p}', 'Parade to {p}'),
   gate: T('Passe pelos arcos', 'Clear the gates'),
   recover: T('Carga na pista! Volta e pega', 'Cargo on the road! Go back for it'),
   base: T('Frete', 'Fare'),
@@ -86,6 +87,7 @@ export class Runner {
   constructor(private g: Game, readonly job: Job) {
     this.timeLeft = job.time;
     g.stunts.style = 0;
+    g.cabin.calm = job.kind === 'tourist';
     if (job.kind === 'race') return;
     if (job.riders.length) g.cabin.wait(job.riders, job.pickup.px, job.pickup.pz, headingOf(job.pickup.x - job.pickup.px, job.pickup.z - job.pickup.pz));
     else this.spawnClient(job.pickup);
@@ -525,7 +527,7 @@ export class Runner {
       case 'race': return { title: tr(TX.gate), detail: j.client, drop: true };
       default:
         return {
-          title: tr(j.kind === 'tourist' ? TX.tour : j.riders.length ? TX.take : TX.deliver, { p: p?.label ?? '' }),
+          title: tr(j.kind === 'tourist' ? TX.tour : j.riders.length ? TX.take : p?.photo || j.kind === 'boi' ? TX.parade : TX.deliver, { p: p?.label ?? '' }),
           detail: j.kind === 'boi' ? tr(TX.boi) : this.dare ? tr(TX.asked, { t: `${this.dare.text} (${Math.ceil(this.dare.t)}s)` }) : j.client, drop: true,
         };
     }

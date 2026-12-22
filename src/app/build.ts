@@ -41,6 +41,7 @@ const frame = () => new Promise<void>((r) => setTimeout(r, 0));
 function avenueCrowd(layout: Layout): CrowdPoint[] {
   const rng = new Rng(35);
   const pts: CrowdPoint[] = [];
+  const solid = [...layout.trees, ...layout.poles].filter((t) => Math.abs(t.x) < 12 && t.z > 190 && t.z < 412);
   for (const side of [-1, 1]) {
     for (let z = 194; z < 408; z += 0.95) {
       // Leave junctions open.
@@ -49,6 +50,8 @@ function avenueCrowd(layout: Layout): CrowdPoint[] {
         if (rng.chance(0.3)) continue;
         const x = side * (9 + row * 0.75 + rng.range(-0.12, 0.12));
         const zz = z + rng.range(-0.3, 0.3);
+        // Room for a trunk or a lamp post.
+        if (solid.some((t) => Math.hypot(t.x - x, t.z - zz) < 0.55)) continue;
         pts.push({ x, y: layout.groundAt(x, zz).y, z: zz, heading: side < 0 ? Math.PI / 2 : -Math.PI / 2, team: side < 0 ? 'garantido' : 'caprichoso' });
       }
     }
@@ -110,8 +113,8 @@ export async function buildWorld(engine: Engine, layout: Layout, ui: GameUi, inp
   scene.add(people.group);
   const crowds: { h: CrowdHandle; at: (c: FrameCtx) => number; x: number; z: number; r: number }[] = [
     { h: people.addCrowd(arena.crowd, { seated: true }), at: (c) => clamp(c.festival * 1.5 - 0.35 + c.festival * 0.2), x: 0, z: 495, r: 330 },
-    { h: people.addCrowd(currais.crowd), at: (c) => clamp(c.night * 0.8 + c.festival * 0.4), x: 0, z: 300, r: 9999 },
-    { h: people.addCrowd(avenueCrowd(layout)), at: (c) => clamp(c.festival * 1.7 - 0.5), x: 0, z: 300, r: 330 },
+    { h: people.addCrowd(currais.crowd, { near: true }), at: (c) => clamp(c.night * 0.8 + c.festival * 0.4), x: 0, z: 300, r: 9999 },
+    { h: people.addCrowd(avenueCrowd(layout), { near: true }), at: (c) => clamp(c.festival * 1.7 - 0.5), x: 0, z: 300, r: 330 },
   ];
   const peds = new Pedestrians(layout, people, quality);
   peds.useBenches(streets.colliders);

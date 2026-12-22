@@ -158,12 +158,12 @@ async function main() {
     ctx.time += dt;
     ctx.hour = g.lookHour;
     ctx.night = g.night;
-    ctx.rain = g.rain;
+    ctx.rain = g.lookRain;
     ctx.festival = g.festival;
     ctx.wind = 0.32 + g.rain * 0.55;
     G.uTime.value = ctx.time;
     G.uNight.value = ctx.night;
-    G.uRain.value = Math.max(g.rain, g.sim.wet * 0.75);
+    G.uRain.value = g.mode === 'shop' ? 0 : Math.max(g.rain, g.sim.wet * 0.75);
     G.uWind.value = ctx.wind;
     G.uFestival.value = ctx.festival;
 
@@ -174,9 +174,11 @@ async function main() {
       focus.y = terrainHeight(focus.x, focus.z);
     } else focus.copy(g.viewPos);
     const a = built.atmosphere;
-    a.setTime(g.lookHour, g.mode === 'shop' ? 0 : g.rain);
+    a.setTime(g.lookHour, g.lookRain);
     a.follow(focus, dir);
     a.update(ctx);
+    // Bright, open shadows by day; nights stay dark so lamps and neon can do their job.
+    engine.exposureScale = 1.27 - 0.3 * g.night;
     engine.exposure = a.exposure;
     engine.setLook({ night: g.night, flash: g.flash, focus: g.mode === 'shop' || g.mode === 'cut' ? 0.35 : 0 });
     const speed = g.mode === 'drive' ? Math.max(0, (Math.abs(g.sim.speed) - 13) / 16) : 0;

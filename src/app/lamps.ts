@@ -1,6 +1,9 @@
 /** A handful of real lights that hop between the street lamps closest to the action. */
 import * as THREE from 'three';
 import { damp } from '../core/math';
+import { G } from '../gfx/globals';
+
+const POWER = 40;
 
 interface Slot {
   light: THREE.PointLight;
@@ -50,12 +53,15 @@ export class LampPool {
     }
     for (const s of this.slots) {
       const on = s.lamp === s.want && s.lamp >= 0;
-      s.light.intensity = damp(s.light.intensity, on ? 34 * night : 0, 9, dt);
+      s.light.intensity = damp(s.light.intensity, on ? POWER * night : 0, 9, dt);
       if (!on && s.light.intensity < 0.6 && s.want >= 0) {
         s.lamp = s.want;
         s.light.position.copy(this.lamps[s.lamp]);
         s.light.position.y -= 0.35;
       }
     }
+    this.slots.forEach((s, i) => {
+      if (i < 6) G.uRealLamps.value[i].set(s.light.position.x, s.light.position.y, s.light.position.z, s.light.intensity / POWER);
+    });
   }
 }

@@ -155,6 +155,11 @@ export class Game {
     return this.mode === 'shop' ? 15.6 : this.hour;
   }
 
+  /** Rain on screen: the workshop has a roof. */
+  get lookRain() {
+    return this.mode === 'shop' ? 0 : this.rain;
+  }
+
   groundY(x: number, z: number) {
     return Math.max(WATER_Y - 0.2, this.w.layout.groundAt(x, z).y);
   }
@@ -310,12 +315,13 @@ export class Game {
       }
     });
     if (this.w.props) {
-      this.w.props.onSmash = (_k, pos, force) => {
+      this.w.props.onSmash = (_k, pos, force, byPlayer) => {
+        audio.play('smash', { pos, gain: clamp(force / 9000, 0.3, 0.9) });
+        fx.emit('debris', pos, { n: 8 });
+        if (!byPlayer || this.mode !== 'drive' || Math.abs(this.sim.speed) < 2) return;
         this.progress.s.stats.smashed++;
         this.goals.add('smash', 1);
         this.stunts.smash();
-        audio.play('smash', { pos, gain: clamp(force / 9000, 0.3, 0.9) });
-        fx.emit('debris', pos, { n: 8 });
       };
     }
   }
@@ -366,18 +372,22 @@ export class Game {
     this.sim.teleport(s.x, this.groundY(s.x, s.z), s.z, s.heading);
     this.sim.locked = true;
     this.titleShot = -1;
+    // The menu covers the left of the screen.
+    this.rig.shift = this.w.camera.aspect > 1 ? 0.21 : 0;
     this.w.ui.cinema(false);
     this.w.ui.showTitle({ hasSave: !!save, day: save?.day, level: save?.level });
     this.w.audio.music('menu');
   }
 
   newGame(team: Team) {
+    if (this.busy) return;
     this.progress.start(newSave(team));
     this.progress.save();
     void this.startDay();
   }
 
   continueGame() {
+    if (this.busy) return;
     const s = Progress.peek(this.w.store);
     if (!s) return;
     this.progress.start(s);
@@ -416,6 +426,7 @@ export class Game {
     this.mode = 'cut';
     this.dropJob();
     this.applyLoadout();
+    this.rig.shift = 0;
     this.hour = DAY_START;
     this.festivalNight = false;
     this.festival = 0;
@@ -626,7 +637,7 @@ export class Game {
     this.dancer = boi;
     this.rig.play({ from: new THREE.Vector3(c.x + 16, c.y + 3, c.z - 16), to: new THREE.Vector3(c.x + 4.5, c.y + 1.9, c.z - 3), lookFrom: new THREE.Vector3(c.x, c.y + 5, c.z + 20), lookTo: new THREE.Vector3(c.x, c.y + 1.7, c.z + 7), seconds: 6.5, fov: 48 });
     await ui.chapter(tr(TX.finaleKick), tr(TX.finaleT, { boi: tr(this.boiName) }), tr(TX.finaleS));
-    this.rig.orbitAround(new THREE.Vector3(c.x, c.y, c.z + 5), 17, 6.5, 0.16, 2.6, 4.5);
+    this.rig.orbitAround(new THREE.Vector3(c.x, c.y, c.z + 7), 11.5, 2.6, 0.13, 2.7, 1.5);
     this.rig.ease(1.6);
     await ui.dialogue(STORY[STORY.length - 1].outro, this.vars());
     const s = this.progress.s;
@@ -913,12 +924,16 @@ export class Game {
     // Paint it on the right-hand lane.
     const pts: THREE.Vector3[] = [];
     const raw = r.points;
+    const lane = (i: number, j: number) => {
+      const p = raw[Math.max(0, i)], q = raw[Math.min(raw.length - 1, j)];
+      const e = L.edges[L.nearestEdge((p.x + q.x) / 2, (p.z + q.z) / 2).edge];
+      return e.name === 'Pista de Pouso' ? 2 : L.laneOffset(e);
+    };
     for (let i = 0; i < raw.length; i++) {
       const a = raw[Math.max(0, i - 1)], b = raw[Math.min(raw.length - 1, i + 1)];
       const dx = b.x - a.x, dz = b.z - a.z;
       const l = Math.hypot(dx, dz) || 1;
-      const e = L.nearestEdge(raw[i].x, raw[i].z);
-      const o = L.edges[e.edge].name === 'Pista de Pouso' ? 2 : L.laneOffset(L.edges[e.edge]);
+      const o = (lane(i - 1, i) + lane(i, i + 1)) / 2;
       const x = raw[i].x - (dz / l) * o, z = raw[i].z + (dx / l) * o;
       const last = pts[pts.length - 1];
       if (last && Math.hypot(last.x - x, last.z - z) < 1.5) continue;
@@ -1149,7 +1164,7 @@ export class Game {
     w.model.root.position.copy(this.viewPos);
     w.model.root.quaternion.copy(this.viewQuat);
     const pose = this.sim.pose;
-    pose.headlight = this.lights ?? (this.night > 0.25 || this.rain > 0.5);
+    pose.headlight = this.finaleT <= 0 && (this.lights ?? (this.night > 0.25 || this.rain > 0.5));
     pose.damage = 1 - this.progress.s.health;
     pose.horn = w.input.horn && this.mode === 'drive';
     const dirt = this.sim.surface === 'dirt' && this.sim.speed > 3 ? 1 : this.rain > 0.4 ? 0 : -1;

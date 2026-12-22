@@ -28,7 +28,7 @@ export interface PedsPort {
 }
 
 export interface PropsPort {
-  onSmash: ((kind: string, pos: THREE.Vector3, force: number) => void) | null;
+  onSmash: ((kind: string, pos: THREE.Vector3, force: number, byPlayer: boolean) => void) | null;
   reset(): void;
 }
 

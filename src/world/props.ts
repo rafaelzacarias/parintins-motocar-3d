@@ -182,7 +182,8 @@ const ONE = new THREE.Vector3(1, 1, 1);
 
 export class PropSystem {
   readonly group = new THREE.Group();
-  onSmash: ((kind: string, pos: THREE.Vector3, force: number) => void) | null = null;
+  /** First hard knock on a prop; `byPlayer` is false when traffic did it. */
+  onSmash: ((kind: string, pos: THREE.Vector3, force: number, byPlayer: boolean) => void) | null = null;
   private props: Prop[] = [];
   private batches: Batch[] = [];
   private frustum = new THREE.Frustum();
@@ -214,10 +215,11 @@ export class PropSystem {
       const p = (c.a.owner instanceof PropRef ? c.a.owner : c.b.owner instanceof PropRef ? c.b.owner : null)?.prop;
       if (!p || p.hit) return;
       const other = p.handle === c.aCollider.handle ? c.bCollider : c.aCollider;
-      if (!((other.collisionGroups() >>> 16) & (GROUP.PLAYER | GROUP.TRAFFIC))) return;
+      const who = other.collisionGroups() >>> 16;
+      if (!(who & (GROUP.PLAYER | GROUP.TRAFFIC))) return;
       p.hit = true;
       const t = p.body.translation();
-      this.onSmash?.(p.kind, this.p.set(t.x, t.y, t.z), c.force);
+      this.onSmash?.(p.kind, this.p.set(t.x, t.y, t.z), c.force, (who & GROUP.PLAYER) !== 0);
     });
   }
 

@@ -105,11 +105,14 @@ export class Cabin {
     this.react(this.calm ? 'rough' : 'thrill');
   }
   crash(speed: number) {
-    if (!this.aboard || speed < 2) return;
+    // One bad moment counts once, however many bounces it takes.
+    if (!this.aboard || speed < 2 || this.bruise > 0) return;
+    this.bruise = 0.9;
     this.mood = clamp(this.mood - (speed * 0.034) / Math.max(0.5, this.comfort));
     this.react('crash');
   }
   comfort = 1;
+  private bruise = 0;
 
   private react(r: MoodReason) {
     if (this.cd > 0) return;
@@ -119,6 +122,7 @@ export class Cabin {
 
   step(dt: number, sim: MotocarSim) {
     this.cd -= dt;
+    this.bruise -= dt;
     if (this.aboard) {
       const g = Math.hypot(sim.gLocal.x, sim.gLocal.z);
       if (this.calm) {

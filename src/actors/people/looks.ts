@@ -67,6 +67,13 @@ const HAIR_PARTS: Record<HairStyle, PartName[]> = {
   pony: ['hairSleek', 'pony'], braids: ['hairSleek', 'braids'], bob: ['hairBob'], sides: ['hairSides'],
 };
 
+/** Part bits as the two 24-bit words of the shader. */
+function mask(parts: Iterable<PartName>) {
+  let lo = 0, hi = 0;
+  for (const p of parts) P[p] < 24 ? (lo |= 1 << P[p]) : (hi |= 1 << (P[p] - 24));
+  return { lo, hi };
+}
+
 export function design(look: PersonLook): Design {
   const r = new Rng(Math.imul(look.seed | 0, 0x9e3779b1) ^ 0x5bd1e995);
   const kind = look.kind ?? weighted(r, KINDS);
@@ -344,8 +351,7 @@ export function design(look: PersonLook): Design {
   if (!parts.has('hairBob')) add('ears');
   if (!female && fem < 0.2) fem = clamp(fem + (kind === 'kid' ? 0 : r.range(0, 0.1)));
 
-  let lo = 0, hi = 0;
-  for (const p of parts) P[p] < 24 ? (lo |= 1 << P[p]) : (hi |= 1 << (P[p] - 24));
+  const { lo, hi } = mask(parts);
   const cane = parts.has('cane');
   const brow = r.int(female ? 3 : 7, female ? 9 : 15);
   return {
@@ -362,4 +368,47 @@ export function design(look: PersonLook): Design {
     sit: r.chance(0.6) ? 'sitA' : 'sitB',
     flag: parts.has('flag'),
   };
+}
+
+// ---------------------------------------------------------------- spectators
+
+/** Everything a spectator may wear. Their draw skips all other parts of the model. */
+export const CROWD_PARTS: readonly PartName[] = [
+  'head', 'ears', 'arms', 'torso', 'sleeve', 'rib', 'legs', 'ankles', 'pants', 'shorts', 'skirt', 'shoe', 'hairShort', 'hairBuzz', 'hairCurly',
+  'hairSleek', 'pony', 'hairLong', 'hairBob', 'cap', 'brim', 'brimBack', 'band', 'feathers', 'pompoms', 'flag', 'phone',
+];
+const WARDROBE = mask(CROWD_PARTS);
+const HAIR = mask(['hairShort', 'hairBuzz', 'hairCurly', 'hairSleek', 'hairLong', 'hairBob']);
+const has = (d: Design, p: PartName) => ((P[p] < 24 ? d.lo >> P[p] : d.hi >> (P[p] - 24)) & 1) === 1;
+const swap = (d: Design, from: PartName, to: PartName) => {
+  if (has(d, from)) P[to] < 24 ? (d.lo |= 1 << P[to]) : (d.hi |= 1 << (P[to] - 24));
+};
+
+/** Somebody in the crowd: a fan (or a child, or a neutral passer-by) dressed from the reduced wardrobe. */
+export function spectator(seed: number, team: Team | null, kid: boolean): Design {
+  const d = design({ seed, team, kind: kid ? 'kid' : team ? 'fan' : seed % 2 ? 'man' : 'woman' });
+  swap(d, 'feet', 'shoe');
+  swap(d, 'braids', 'hairLong');
+  swap(d, 'bun', 'pony');
+  swap(d, 'collar', 'rib');
+  swap(d, 'longSleeve', 'sleeve');
+  d.lo &= WARDROBE.lo;
+  d.hi &= WARDROBE.hi;
+  return d;
+}
+
+/**
+ * What the low-poly figure shows of a design: skin, shirt, lower and hair or hat colours. A negative sign adds a flag
+ * (skin), bare arms (shirt) or bare legs (lower).
+ */
+export function sketch(d: Design): [skin: number, shirt: number, lower: number, hair: number] {
+  const pattern = d.cloth & 31;
+  const shirt = pattern === 10 ? d.skin : d.shirt;
+  const bald = !(d.lo & HAIR.lo) && !(d.hi & HAIR.hi);
+  return [
+    d.flag ? -d.skin : d.skin,
+    pattern === 9 || pattern === 10 ? -shirt : shirt,
+    has(d, 'shorts') || has(d, 'skirt') ? -d.lower : d.lower,
+    has(d, 'cap') ? d.accent : bald ? d.skin : d.hair,
+  ];
 }

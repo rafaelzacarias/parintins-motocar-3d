@@ -26,16 +26,16 @@ export const JOBS: Record<JobKind, JobKindDef> = {
 export const UPGRADES: UpgradeDef[] = [
   { id: 'engine', icon: '🏍️', name: T('Motor', 'Engine'), desc: T('Velocidade final e arrancada.', 'Top speed and pull.'), tiers: [
     { name: T('125 cansado', 'Tired 125'), effect: T('Tosse mais que anda', 'Coughs more than it moves'), cost: 0 },
-    { name: T('150 revisado', 'Rebuilt 150'), effect: T('+15% velocidade', '+15% speed'), cost: 180 },
-    { name: T('200 envenenado', 'Tuned 200'), effect: T('+30% velocidade', '+30% speed'), cost: 480 },
-    { name: T('250 de rally', 'Rally 250'), effect: T('+45% velocidade', '+45% speed'), cost: 1100 },
-    { name: T('300 Turbo Boiúna', 'Boiúna Turbo 300'), effect: T('+65% velocidade', '+65% speed'), cost: 2400 },
+    { name: T('150 revisado', 'Rebuilt 150'), effect: T('+12% velocidade', '+12% speed'), cost: 180 },
+    { name: T('200 envenenado', 'Tuned 200'), effect: T('+25% velocidade', '+25% speed'), cost: 480 },
+    { name: T('250 de rally', 'Rally 250'), effect: T('+38% velocidade', '+38% speed'), cost: 1100 },
+    { name: T('300 Turbo Boiúna', 'Boiúna Turbo 300'), effect: T('+55% velocidade', '+55% speed'), cost: 2400 },
   ] },
   { id: 'tires', icon: '🛞', name: T('Pneus', 'Tires'), desc: T('Aderência no asfalto, no barro e na chuva.', 'Grip on tarmac, clay and rain.'), tiers: [
     { name: T('Careca', 'Bald'), effect: T('Reza nas curvas', 'Pray in corners'), cost: 0 },
     { name: T('Misto', 'Dual sport'), effect: T('+12% aderência', '+12% grip'), cost: 140 },
     { name: T('Garra de barro', 'Mud claws'), effect: T('+22%, barro vira asfalto', '+22%, clay feels like tarmac'), cost: 420 },
-    { name: T('Competição', 'Racing'), effect: T('+34% aderência', '+34% grip'), cost: 1000 },
+    { name: T('Competição', 'Racing'), effect: T('+36% aderência', '+36% grip'), cost: 1000 },
   ] },
   { id: 'brakes', icon: '🛑', name: T('Freios', 'Brakes'), desc: T('Para antes da parede.', 'Stop before the wall does it for you.'), tiers: [
     { name: T('Lona gasta', 'Worn drums'), effect: T('Sola do chinelo ajuda', 'Flip-flop assisted'), cost: 0 },

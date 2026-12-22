@@ -2,7 +2,7 @@
 import { TAU, clamp, headingOf, lerp, smoothstep } from '../../core/math';
 import type { ColliderSpec, Quality } from '../../core/contracts';
 import { Rng, hash } from '../../core/rng';
-import { bankZ, lagoonX, terrainHeight, terrainNormal } from '../terrain';
+import { bankZ, lagoonX, orlaZ, terrainHeight, terrainNormal } from '../terrain';
 import type { Layout, Place } from '../layout';
 import { packTint, STRIDE } from './foliageMaterial';
 import { EXTENT, SiteMap, lakeRing } from './siteMap';
@@ -171,11 +171,14 @@ const REACH = 48;
 /** Lowest ground a forest tree accepts. */
 const DRY = 0.8;
 
+/** Masonry below the promenade: only the sparse overgrowth of `shores` belongs there. */
+const onRiverWall = (x: number, z: number) => Math.abs(x) < 468 && z < orlaZ(x) + 2;
+
 function rainforest(site: SiteMap, plants: PlantList, colliders: ColliderSpec[], density: number) {
   const giants: [number, number][] = [];
   const open = land(site);
   grid(47, 21, (x, z, rng) => {
-    if (site.forest(x, z) < 0.97 || site.roadDist(x, z) < 20 || !rng.chance(0.8)) return;
+    if (onRiverWall(x, z) || site.forest(x, z) < 0.97 || site.roadDist(x, z) < 20 || !rng.chance(0.8)) return;
     const s = rng.range(0.72, 1.12);
     const y = terrainHeight(x, z);
     if (y < DRY) return;
@@ -185,7 +188,7 @@ function rainforest(site: SiteMap, plants: PlantList, colliders: ColliderSpec[],
   }, open);
   grid(6.8 / Math.sqrt(density), 22, (x, z, rng) => {
     const f = site.forest(x, z);
-    if (f < 0.55 || rng.next() > 0.55 + f * 0.45) return;
+    if (onRiverWall(x, z) || f < 0.55 || rng.next() > 0.55 + f * 0.45) return;
     if (giants.some(([a, b]) => Math.abs(a - x) < 4 && Math.abs(b - z) < 4)) return;
     const y = terrainHeight(x, z);
     if (y < DRY) return;
@@ -215,7 +218,7 @@ function rainforest(site: SiteMap, plants: PlantList, colliders: ColliderSpec[],
   // Small trees: crowded along every edge, scattered inside.
   grid(4.1 / Math.sqrt(density), 23, (x, z, rng) => {
     const f = site.forest(x, z);
-    if (f < 0.32) return;
+    if (f < 0.32 || onRiverWall(x, z)) return;
     const road = site.roadDist(x, z);
     const near = road < 30 || f < 0.98;
     if (!rng.chance(near ? 0.62 : 0.17)) return;
@@ -233,7 +236,7 @@ function groundLayer(site: SiteMap, plants: PlantList, density: number) {
   grid(2.35 / Math.sqrt(density), 31, (x, z, rng) => {
     const road = site.roadDist(x, z);
     if (road < 4.2 || (road > 42 && !rng.chance(0.3))) return;
-    if (site.builtAt(x, z) > 0.02 || site.clearing(x, z) > 0.4) return;
+    if (onRiverWall(x, z) || site.builtAt(x, z) > 0.02 || site.clearing(x, z) > 0.4) return;
     const y = terrainHeight(x, z);
     if (y < 0.7) return;
     const shade = site.forest(x, z);

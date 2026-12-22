@@ -1,16 +1,25 @@
 /**
- * Spectators by the thousand: a tiny figure (about 115 triangles up close, 30 far away) animated entirely in the vertex
+ * Spectators by the thousand: a tiny figure (about 150 triangles up close, 50 far away) animated entirely in the vertex
  * shader. They bounce, wave, send a "ola" along the stand, raise coloured cards that draw a giant heart or star, and
  * light their phones at night.
+ *
+ * Crowds the player drives past (`near`) hand their closest members over to closeups.ts: inside the swap radius the
+ * figure dissolves into a full character with the same outfit, size and mood.
  */
 import * as THREE from 'three';
-import type { CrowdHandle, CrowdPoint, FrameCtx, Quality } from '../../core/contracts';
+import type { CrowdHandle, CrowdPoint, FrameCtx, Quality, Team } from '../../core/contracts';
 import { clamp } from '../../core/math';
 import { hash } from '../../core/rng';
 import { G } from '../../gfx/globals';
-import { crestGlsl } from './shader';
+import { type Design, sketch, spectator, TEAM_COLOR } from './looks';
+import { crestGlsl, sharedGlsl } from './shader';
 
 const TAU = Math.PI * 2;
+/** Width of the ring in which a figure dissolves into a full character, metres. */
+export const BAND = 1.6;
+const BAND_GLSL = BAND.toFixed(3);
+/** The last random number (0..63) from which a spectator is a child. */
+const KID = 58;
 /** Body parts known to the shader. */
 const enum Bit { Legs, Torso, Head, Hair, ArmL, ArmR, Card, Phone }
 
@@ -47,13 +56,13 @@ function figure(near: boolean): THREE.InstancedBufferGeometry {
     idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
   };
   if (near) {
-    rings(Bit.Legs, 6, [[0, 0.13, 0.09], [0.84, 0.165, 0.11]]);
-    rings(Bit.Torso, 6, [[0.78, 0.172, 0.118], [1.18, 0.178, 0.115], [1.345, 0.13, 0.085], [1.41, 0.05, 0.05]]);
-    rings(Bit.Head, 7, [[1.38, 0.045, 0.045], [1.45, 0.092, 0.09], [1.555, 0.112, 0.112], [1.68, 0.07, 0.075]]);
-    rings(Bit.Hair, 7, [[1.565, 0.12, 0.122, 0, -0.018], [1.665, 0.104, 0.108, 0, -0.012], [1.735, 0, 0]], 0.2);
+    for (const s of [1, -1]) rings(Bit.Legs, 4, [[0, 0.052, 0.1, s * 0.088, 0.032], [0.42, 0.06, 0.066, s * 0.09], [0.84, 0.088, 0.108, s * 0.08]], 0.78);
+    rings(Bit.Torso, 6, [[0.78, 0.17, 0.116], [1.3, 0.168, 0.108], [1.41, 0.05, 0.05]]);
+    rings(Bit.Head, 6, [[1.38, 0.045, 0.045], [1.45, 0.092, 0.09], [1.555, 0.112, 0.112], [1.68, 0.07, 0.075]]);
+    rings(Bit.Hair, 6, [[1.565, 0.12, 0.122, 0, -0.018], [1.665, 0.104, 0.108, 0, -0.012], [1.735, 0, 0]], 0.2);
     for (const [id, s] of [[Bit.ArmL, 1], [Bit.ArmR, -1]] as const) rings(id, 4, [[0.77, 0.034, 0.04, s * 0.235], [1.06, 0.042, 0.042, s * 0.215], [1.355, 0.058, 0.055, s * 0.165]], 0.4);
   } else {
-    rings(Bit.Legs, 4, [[0, 0.12, 0.08], [0.84, 0.16, 0.11]], 0.78);
+    for (const s of [1, -1]) rings(Bit.Legs, 3, [[0, 0.055, 0.08, s * 0.088], [0.84, 0.086, 0.1, s * 0.08]]);
     rings(Bit.Torso, 4, [[0.78, 0.2, 0.13], [1.4, 0.13, 0.09]], 0.78);
     rings(Bit.Head, 4, [[1.4, 0.07, 0.07], [1.58, 0.125, 0.12]], 0.78);
     rings(Bit.Hair, 4, [[1.58, 0.13, 0.125], [1.74, 0, 0]], 0.78);
@@ -71,19 +80,24 @@ function figure(near: boolean): THREE.InstancedBufferGeometry {
 
 const vertexPars = /* glsl */ `
 attribute float aPart;
-// Position and heading; metres along the stand, metres up the slope, seed, team (0 none, 1 red, 2 blue).
-attribute vec4 iPos, iFan;
-uniform float uTime, uNight, uFestival, uHype, uSeated, uSpan, uTall;
+// Position and heading; metres along the stand, metres up the slope, four 6-bit random numbers, team * 4 + size;
+// packed colours, see sketch() in looks.ts.
+attribute vec4 iPos, iFan, iLook;
+uniform float uTime, uNight, uFestival, uHype, uSeated, uSpan, uTall, uStreet, uSwap;
+uniform vec3 uEye;
 varying vec3 vLoc;
-flat varying vec3 vCol;
-flat varying vec2 vKind;
+flat varying vec3 vCol, vKind;
 vec3 fanPos, fanNor;
 ${crestGlsl}
-float h1(float n) { return fract(sin(n * 91.3458) * 47453.5453); }
+${sharedGlsl}
 mat2 turn(float a) { float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
 void fan() {
-  float seed = iFan.z, team = iFan.w;
-  float a = h1(seed), b = h1(seed + 1.7), c = h1(seed + 3.1), d = h1(seed + 5.3);
+  vec4 rnd = fract(floor(iFan.z / vec4(1., 64., 4096., 262144.)) / 64.);
+  float a = rnd.x, b = rnd.y, c = rnd.z, d = rnd.w;
+  float team = floor(iFan.w / 4.), size = iFan.w - team * 4.;
+  // Same formula as CloseUps.perform(): whatever dissolves here appears there.
+  float dist = distance(iPos.xyz + vec3(0., .9, 0.), uEye);
+  float gone = clamp((uSwap - dist) / ${BAND_GLSL}, 0., 1.);
   float along = iFan.x + uSpan * .5;
   float beat = uTime * 2.067;
   // The wave runs down the stand, then takes a breather.
@@ -98,30 +112,32 @@ void fan() {
   float stand = uSeated > .5 ? clamp(max(ola, max(show, wild * 1.4 - .1)), 0., 1.) : 1.;
   float sit = 1. - stand;
   float sway = sin(beat * 1.5708 + along * .12) * .055 * (.25 + uHype) * (1. - show);
-  float size = (.93 + .16 * b) * (d > .9 ? .74 : 1.);
   vec3 p = position, n = normal;
   float raise = mix(.1 + .1 * sin(uTime * .8 + a * 9.), 2.62 + .24 * sin(beat * 3.14159 + c * 6.28) * (1. - show), smoothstep(.3, .62, up));
   vec3 hand = vec3(.165 + .59 * sin(raise + .12), 1.355 - .59 * cos(raise + .12), .1 * up);
   float glow = 0.;
-  vec3 skin = mix(vec3(.6, .33, .175), vec3(.17, .075, .035), b * b);
+  vec3 skin = hexc(abs(iLook.x)), shirt = hexc(abs(iLook.y));
   vec3 col = skin;
   vec3 teamC = team < 1.5 ? vec3(.66, .008, .012) : vec3(.006, .075, .53);
   vec3 white = vec3(.82, .79, .73);
-  vec3 bright = .42 + .4 * cos(6.2832 * (d * 3. + vec3(0., .33, .67)));
   if (aPart < .5) {
-    col = c < .35 ? vec3(.03, .055, .14) : c < .6 ? vec3(.02) : c < .8 ? white * .8 : bright * .5;
+    col = iLook.z < 0. && position.y < .6 ? skin : hexc(abs(iLook.z));
     float k = p.y / .84;
     p.y *= 1. - .47 * sit;
     p.z += sit * .42 * sin(3.14159 * min(k * .75 + .1, 1.));
+    // Stamping on the beat, one foot after the other.
+    p.y += wild * (1. - show) * .08 * (1. - k) * max(0., sin(beat * 3.14159) * sign(position.x));
   } else {
+    // Children have large heads.
+    if (size < .8 && aPart > 1.5 && aPart < 3.5) p = vec3(0., 1.38, 0.) + (p - vec3(0., 1.38, 0.)) * 1.32;
     p.y -= sit * .39;
-    if (aPart < 1.5) col = team > .5 ? (a < .66 ? teamC : a < .88 ? white : vec3(.85, .5, .02)) : bright;
+    if (aPart < 1.5) col = shirt;
     else if (aPart < 2.5) p.x += sway * .3;
     else if (aPart < 3.5) {
       p.x += sway * .3;
-      // Hair, caps in team colours, a few straw hats.
-      col = c < .7 ? vec3(.012, .009, .008) * (1. + 3. * a) : team > .5 && c < .9 ? teamC : vec3(.6, .4, .16);
-      if (c > .93) p.xz *= 1. + .7 * step(p.y, 1.6 - sit * .39);
+      col = hexc(abs(iLook.w));
+      // Brim of a straw hat.
+      if (iLook.w < 0.) p.xz *= 1. + .7 * step(position.y, 1.6);
     } else if (aPart < 5.5) {
       float s = aPart < 4.5 ? 1. : -1.;
       vec3 o = vec3(s * .165, 1.355 - sit * .39, 0.);
@@ -130,10 +146,10 @@ void fan() {
       n.xy = turn(s * raise) * n.xy;
       p.z += .1 * up * smoothstep(0., .5, length(p.xy));
       p += o;
-      col = position.y > 1.2 ? (team > .5 ? (a < .66 ? teamC : a < .88 ? white : vec3(.85, .5, .02)) : bright) : skin;
+      col = position.y > 1.2 && iLook.y > 0. ? shirt : skin;
     } else if (aPart < 6.5) {
       // A card overhead during the choreography, a small flag in one fist otherwise.
-      float flag = step(d, .24) * step(.3, up) * (1. - show) * step(.5, team);
+      float flag = step(iLook.x, 0.) * step(.3, up) * (1. - show) * step(.5, team);
       vec2 q = position.xy;
       p = show > .02 ? vec3(q * show * vec2(1.15, 1.1), 0.) + vec3(0., 2.0, .16) : vec3(-hand.x - (q.x + .33) * flag * .9, hand.y + (.3 + q.y * .75) * flag, hand.z + sin(uTime * 9. + q.x * 9. + a * 6.) * .07 * flag * (q.x + .33));
       p.z -= q.y * .35 * show;
@@ -144,11 +160,14 @@ void fan() {
       col = mix(col, vec3(.9, .52, .01), rim * (1. - in1));
       // Small flags are drawn mirrored, so their light has to come from the other side.
       if (show < .02) { col = a < .5 ? teamC : white; n = -n; }
-      glow = show * .1 * uNight;
+      glow = show * .06 * uNight;
+      // A whole stand of raised cards under the floodlights would clip to white and hide the picture.
+      col *= 1. - .62 * show * uNight;
     } else {
       float on = step(a, .4) * step(.55, uNight) * step(-.1, sin(uTime * .35 + c * 40.)) * (1. - show);
-      vec3 w = vec3(iPos.xyz) - cameraPosition;
-      p = vec3(hand.x, hand.y - sit * .39 + .07, hand.z + .06) + position * (.016 + .0011 * length(w)) * on;
+      // In the street they are put away before the figure turns into a full character.
+      on *= mix(1., smoothstep(uSwap + 1., uSwap + 8., dist), uStreet);
+      p = vec3(hand.x, hand.y - sit * .39 + .07, hand.z + .06) + position * (.016 + .0011 * dist) * on;
       col = vec3(.85, .93, 1.);
       glow = 2.6 * on * (.75 + .25 * sin(uTime * 7. + c * 50.));
     }
@@ -158,22 +177,24 @@ void fan() {
   p *= size;
   p.xz = turn(-iPos.w) * p.xz;
   n.xz = turn(-iPos.w) * n.xz;
-  fanPos = p + iPos.xyz;
+  fanPos = p * step(gone, .999) + iPos.xyz;
   fanNor = n;
   vLoc = position;
   // Stage lights sweep across the stands on festival nights.
-  float beam = pow(.5 + .5 * sin(along * .09 - uTime * .8 + iFan.y * .12), 10.) * uFestival * uNight;
-  vCol = col * (.86 + .28 * d);
-  vKind = vec2(aPart, glow + beam * .55 + (aPart < 6.5 ? .05 * uNight : 0.));
+  float beam = pow(.5 + .5 * sin(along * .09 - uTime * .8 + iFan.y * .12), 10.) * uFestival * uNight * (1. - uStreet);
+  vCol = col * mix(.86 + .28 * d, 1., uStreet);
+  vKind = vec3(aPart, glow + beam * (aPart > 5.5 && aPart < 6.5 ? .2 : .55) + (aPart < 6.5 ? .05 * uNight : 0.), gone);
 }
 `;
 
 const fragmentPars = /* glsl */ `
+uniform float uStreet;
 varying vec3 vLoc;
-flat varying vec3 vCol;
-flat varying vec2 vKind;
+flat varying vec3 vCol, vKind;
+${sharedGlsl}
 void paintFan(inout vec3 c) {
-  c = vCol * (vKind.x > 5.5 ? 1. : mix(.3, 1., smoothstep(.1, 1.15, vLoc.y)));
+  // Packed stands get dark towards the floor, a line of people on the sidewalk hardly does.
+  c = vCol * (vKind.x > 5.5 ? 1. : mix(mix(.3, .72, uStreet), 1., smoothstep(.1, 1.15, vLoc.y)));
   if (vKind.x > 1.5 && vKind.x < 2.5 && vLoc.z > .03) {
     vec2 f = vec2(abs(vLoc.x), vLoc.y - 1.565);
     float w = fwidth(vLoc.y) + .002;
@@ -188,24 +209,26 @@ void paintFan(inout vec3 c) {
 
 const NEAR: Record<Quality, number> = { low: 14, medium: 24, high: 34, ultra: 48 };
 const REACH = 260;
+/** Floats per spectator: iPos, iFan, iLook. */
+export const STRIDE = 12;
 
 let shapes: [THREE.InstancedBufferGeometry, THREE.InstancedBufferGeometry] | null = null;
 
 class Layer {
   readonly mesh: THREE.Mesh;
-  readonly pos: THREE.InstancedBufferAttribute;
-  readonly fan: THREE.InstancedBufferAttribute;
+  readonly attrs: THREE.InstancedBufferAttribute[];
   private geo = new THREE.InstancedBufferGeometry();
   n = 0;
 
-  constructor(shape: THREE.InstancedBufferGeometry, cap: number, mat: THREE.Material, sphere: THREE.Sphere) {
+  constructor(shape: THREE.InstancedBufferGeometry, readonly cap: number, mat: THREE.Material, sphere: THREE.Sphere) {
     const g = this.geo;
     g.setIndex(shape.getIndex());
     for (const k of Object.keys(shape.attributes)) g.setAttribute(k, shape.getAttribute(k));
-    this.pos = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage);
-    this.fan = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage);
-    g.setAttribute('iPos', this.pos);
-    g.setAttribute('iFan', this.fan);
+    this.attrs = ['iPos', 'iFan', 'iLook'].map((name) => {
+      const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage);
+      g.setAttribute(name, a);
+      return a;
+    });
     g.instanceCount = 0;
     g.boundingSphere = sphere;
     this.mesh = new THREE.Mesh(g, mat);
@@ -218,7 +241,7 @@ class Layer {
     this.geo.instanceCount = this.n;
     this.mesh.visible = this.n > 0;
     if (!this.n) return;
-    for (const a of [this.pos, this.fan]) {
+    for (const a of this.attrs) {
       a.clearUpdateRanges();
       a.addUpdateRange(0, this.n * 4);
       a.needsUpdate = true;
@@ -231,8 +254,11 @@ export class Crowd implements CrowdHandle {
   density = 1;
   visible = true;
   readonly group = new THREE.Group();
-  /** iPos and iFan of everybody, in shuffled order so any prefix is an even sample. */
-  private readonly all: Float32Array;
+  /** Instance data of everybody, in shuffled order so any prefix is an even sample. */
+  readonly all: Float32Array;
+  /** Outfits in the same order; only kept by crowds that turn into full characters up close. */
+  readonly designs: Design[] | null;
+  readonly sphere: THREE.Sphere;
   private readonly count: number;
   private near: Layer;
   private far: Layer;
@@ -241,21 +267,24 @@ export class Crowd implements CrowdHandle {
   private shown = -1;
   private readonly reach: number;
 
-  constructor(points: CrowdPoint[], seated: boolean, quality: Quality) {
+  /** @param swap uniforms of the hand-over to full characters, null when the crowd never does it. */
+  constructor(points: CrowdPoint[], seated: boolean, quality: Quality, swap: { radius: { value: number }; eye: { value: THREE.Vector3 } } | null) {
     this.count = points.length;
     this.reach = NEAR[quality];
-    const { data, span, tall } = lay(points);
+    const { data, span, tall, designs } = lay(points, !!swap);
     this.all = data;
+    this.designs = swap ? designs : null;
     const box = new THREE.Box3();
     const v = new THREE.Vector3();
     for (const p of points) box.expandByPoint(v.set(p.x, p.y + 1, p.z));
-    const sphere = points.length ? box.getBoundingSphere(new THREE.Sphere()) : new THREE.Sphere();
+    const sphere = (this.sphere = points.length ? box.getBoundingSphere(new THREE.Sphere()) : new THREE.Sphere());
     sphere.radius += 3;
 
     const mat = new THREE.MeshStandardMaterial({ roughness: 0.85, side: THREE.DoubleSide });
     mat.name = 'crowd';
     const uniforms = {
       uTime: G.uTime, uNight: G.uNight, uFestival: G.uFestival, uHype: this.hype, uSeated: { value: seated ? 1 : 0 }, uSpan: { value: span }, uTall: { value: tall },
+      uStreet: { value: swap ? 1 : 0 }, uSwap: swap?.radius ?? { value: -10 }, uEye: swap?.eye ?? { value: new THREE.Vector3() },
     };
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, uniforms);
@@ -267,13 +296,19 @@ export class Crowd implements CrowdHandle {
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', `#include <common>\n${fragmentPars}`)
         .replace('#include <color_fragment>', 'paintFan(diffuseColor.rgb);')
-        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * vKind.y;');
+        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * vKind.y;')
+        .replace('#include <dithering_fragment>', '#include <dithering_fragment>\nif (dissolve(gl_FragCoord.xy) < vKind.z) discard;');
     };
     mat.customProgramCacheKey = () => 'crowd';
     shapes ??= [figure(true), figure(false)];
     this.near = new Layer(shapes[0], Math.min(this.count, 1400), mat, sphere);
     this.far = new Layer(shapes[1], this.count, mat, sphere);
     this.group.add(this.near.mesh, this.far.mesh);
+  }
+
+  /** How many of `all` are standing there right now. */
+  get live() {
+    return this.group.visible ? this.shown : 0;
   }
 
   update(ctx: FrameCtx) {
@@ -288,26 +323,36 @@ export class Crowd implements CrowdHandle {
     this.eye.copy(c);
     const { near, far, all } = this;
     near.n = far.n = 0;
-    const cap = near.pos.count, r2 = this.reach * this.reach;
+    const r2 = this.reach * this.reach;
     for (let i = 0; i < n; i++) {
-      const o = i * 8;
+      const o = i * STRIDE;
       const d2 = (all[o] - c.x) ** 2 + (all[o + 1] - c.y) ** 2 + (all[o + 2] - c.z) ** 2;
       if (d2 > REACH * REACH) continue;
-      const l = d2 < r2 && near.n < cap ? near : far;
+      const l = d2 < r2 && near.n < near.cap ? near : far;
       const k = l.n++ * 4;
-      for (let j = 0; j < 4; j++) {
-        l.pos.array[k + j] = all[o + j];
-        l.fan.array[k + j] = all[o + 4 + j];
-      }
+      for (let j = 0; j < STRIDE; j++) l.attrs[j >> 2].array[k + (j & 3)] = all[o + j];
     }
     near.flush();
     far.flush();
   }
 }
 
-/** Gives every spectator a coordinate along and up its own stand, per team, so waves and mosaics line up. */
-function lay(points: CrowdPoint[]): { data: Float32Array; span: number; tall: number } {
-  const data = new Float32Array(points.length * 8);
+/** Outfits shared by the crowds that are only ever seen from afar. */
+const rosters = new Map<string, Design[]>();
+function roster(team: Team | null, kid: boolean): Design[] {
+  const key = `${team} ${kid}`;
+  let list = rosters.get(key);
+  if (!list) rosters.set(key, (list = Array.from({ length: kid ? 20 : 64 }, (_, i) => spectator(i * 31 + 5, team, kid))));
+  return list;
+}
+
+/**
+ * Gives every spectator a coordinate along and up its own stand, per team, so waves and mosaics line up, plus an
+ * outfit: one of their own when `unique`, else one from the shared roster.
+ */
+function lay(points: CrowdPoint[], unique: boolean): { data: Float32Array; span: number; tall: number; designs: Design[] } {
+  const data = new Float32Array(points.length * STRIDE);
+  const designs: Design[] = [];
   const order = points.map((_, i) => i).sort((a, b) => hash(a, 5) - hash(b, 5));
   let span = 1, tall = 1;
   const uv = points.map(() => [0, 0] as [number, number]);
@@ -357,8 +402,21 @@ function lay(points: CrowdPoint[]): { data: Float32Array; span: number; tall: nu
     tall = Math.max(tall, v1 - v0);
   }
   order.forEach((i, k) => {
-    const p = points[i];
-    data.set([p.x, p.y, p.z, p.heading, uv[i][0], uv[i][1], hash(i, 23) * 97, p.team === 'garantido' ? 1 : p.team === 'caprichoso' ? 2 : 0], k * 8);
+    const p = points[i], team = p.team ?? null;
+    const [a, b, c, d] = [23, 29, 31, 37].map((s) => Math.floor(hash(i, s) * 64));
+    const kid = d >= KID;
+    const list = unique ? null : roster(team, kid);
+    const look = list ? list[Math.floor(hash(i, 41) * list.length)] : spectator(Math.floor(hash(i, p.x, p.z) * 1e6), team, kid);
+    designs.push(look);
+    const paint = sketch(look);
+    if (!unique && team) {
+      // A stand has to read as one block of colour: mostly team shirts, some white, a dash of gold; fewer flags.
+      paint[1] = a < 43 ? TEAM_COLOR[team] : a < 57 ? 0xf4efe4 : 0xf2b705;
+      if (b > 38) paint[0] = Math.abs(paint[0]);
+      if (c > 59) paint[3] = -0xc79a4b;
+    }
+    const side = team === 'garantido' ? 1 : team === 'caprichoso' ? 2 : 0;
+    data.set([p.x, p.y, p.z, p.heading, uv[i][0], uv[i][1], a + 64 * b + 4096 * c + 262144 * d, side * 4 + look.scale, ...paint], k * STRIDE);
   });
-  return { data, span, tall };
+  return { data, span, tall, designs };
 }
