@@ -1,0 +1,212 @@
+/** Static game design data: jobs, upgrades, levels, story. Balance lives here. */
+import type { Txt } from '../core/lang';
+import type { HornDef, JobKind, JobKindDef, PaintDef, UpgradeDef } from './types';
+
+const T = (pt: string, en: string): Txt => ({ pt, en });
+
+export const TEAM_INFO = {
+  garantido: { name: T('Garantido', 'Garantido'), color: '#e01f26', dark: '#8f0d14', side: T('o lado vermelho', 'the red side'), motto: T('Boi do povão, coração na testa', "The people's ox, heart on its brow") },
+  caprichoso: { name: T('Caprichoso', 'Caprichoso'), color: '#1463d8', dark: '#0a2f78', side: T('o lado azul', 'the blue side'), motto: T('Touro negro, estrela na testa', 'The black bull, star on its brow') },
+} as const;
+
+export const JOBS: Record<JobKind, JobKindDef> = {
+  gas: { kind: 'gas', icon: 'gas', color: 0xff8a1f, level: 1, name: T('Gás de cozinha', 'Propane run'), blurb: T('Botijão cheio não gosta de pancada. Várias casas, uma viagem.', 'Full canisters hate bumps. Several homes, one trip.') },
+  express: { kind: 'express', icon: 'express', color: 0xffd23c, level: 1, name: T('Encomenda expressa', 'Express parcel'), blurb: T('Carga leve, relógio apertado. Pisa fundo.', 'Light load, tight clock. Floor it.') },
+  fish: { kind: 'fish', icon: 'fish', color: 0x35c3d6, level: 2, name: T('Peixe fresco', 'Fresh fish'), blurb: T('Perde o frescor a cada segundo. Chegou rápido, pagou mais.', 'Loses freshness every second. Faster means richer.') },
+  ice: { kind: 'ice', icon: 'ice', color: 0x9fe4ff, level: 2, name: T('Gelo', 'Ice'), blurb: T('Derrete no sol do Amazonas. Corre ou entrega água.', 'It melts in the Amazon sun. Hurry or deliver water.') },
+  pax: { kind: 'pax', icon: 'pax', color: 0xff4fa0, level: 3, needs: { canopy: 1 }, name: T('Passageiros', 'Passengers'), blurb: T('Cada um com sua pressa. Emoção dá gorjeta, batida tira.', 'Everyone is in a hurry. Thrills earn tips, crashes lose them.') },
+  acai: { kind: 'acai', icon: 'acai', color: 0x8d3bd1, level: 4, name: T('Açaí da Francesa', 'Açaí haul'), blurb: T('Paneiro cheio até a boca. Curva brusca, asfalto roxo.', 'Baskets full to the brim. Turn hard and the road goes purple.') },
+  race: { kind: 'race', icon: 'race', color: 0xff3b3b, level: 4, name: T('Racha com o contrário', 'Race the other side'), blurb: T('Passa por todos os arcos antes do rival.', 'Clear every gate before your rival does.') },
+  tourist: { kind: 'tourist', icon: 'tourist', color: 0x4be08a, level: 5, needs: { canopy: 1 }, name: T('Tour dos turistas', 'Sightseeing tour'), blurb: T('Três paradas, muitas fotos. Dirige macio.', 'Three stops, many photos. Drive smooth.') },
+  move: { kind: 'move', icon: 'move', color: 0xc98a4b, level: 6, needs: { bed: 1 }, name: T('Mudança', 'House move'), blurb: T('Geladeira, sofá, TV. Pesado, alto e tudo solto.', 'Fridge, sofa, TV. Heavy, tall and all of it loose.') },
+  float: { kind: 'float', icon: 'float', color: 0xffb800, level: 7, needs: { bed: 2 }, name: T('Alegoria', 'Festival float'), blurb: T('Peça gigante e frágil. A cidade inteira olhando.', 'Giant and fragile. The whole town is watching.') },
+  boi: { kind: 'boi', icon: 'boi', color: 0xffe36b, level: 8, needs: { bed: 2 }, name: T('O Boi na arena', 'The Ox enters the arena'), blurb: T('É hoje. Leva o teu boi até o Bumbódromo.', 'Tonight. Take your ox to the Bumbódromo.') },
+};
+
+export const UPGRADES: UpgradeDef[] = [
+  { id: 'engine', icon: '🏍️', name: T('Motor', 'Engine'), desc: T('Velocidade final e arrancada.', 'Top speed and pull.'), tiers: [
+    { name: T('125 cansado', 'Tired 125'), effect: T('Tosse mais que anda', 'Coughs more than it moves'), cost: 0 },
+    { name: T('150 revisado', 'Rebuilt 150'), effect: T('+15% velocidade', '+15% speed'), cost: 180 },
+    { name: T('200 envenenado', 'Tuned 200'), effect: T('+30% velocidade', '+30% speed'), cost: 480 },
+    { name: T('250 de rally', 'Rally 250'), effect: T('+45% velocidade', '+45% speed'), cost: 1100 },
+    { name: T('300 Turbo Boiúna', 'Boiúna Turbo 300'), effect: T('+65% velocidade', '+65% speed'), cost: 2400 },
+  ] },
+  { id: 'tires', icon: '🛞', name: T('Pneus', 'Tires'), desc: T('Aderência no asfalto, no barro e na chuva.', 'Grip on tarmac, clay and rain.'), tiers: [
+    { name: T('Careca', 'Bald'), effect: T('Reza nas curvas', 'Pray in corners'), cost: 0 },
+    { name: T('Misto', 'Dual sport'), effect: T('+12% aderência', '+12% grip'), cost: 140 },
+    { name: T('Garra de barro', 'Mud claws'), effect: T('+22%, barro vira asfalto', '+22%, clay feels like tarmac'), cost: 420 },
+    { name: T('Competição', 'Racing'), effect: T('+34% aderência', '+34% grip'), cost: 1000 },
+  ] },
+  { id: 'brakes', icon: '🛑', name: T('Freios', 'Brakes'), desc: T('Para antes da parede.', 'Stop before the wall does it for you.'), tiers: [
+    { name: T('Lona gasta', 'Worn drums'), effect: T('Sola do chinelo ajuda', 'Flip-flop assisted'), cost: 0 },
+    { name: T('Tambor novo', 'New drums'), effect: T('+25% frenagem', '+25% braking'), cost: 110 },
+    { name: T('Disco', 'Disc'), effect: T('+50% frenagem', '+50% braking'), cost: 340 },
+    { name: T('Disco duplo', 'Twin disc'), effect: T('+80% frenagem', '+80% braking'), cost: 800 },
+  ] },
+  { id: 'suspension', icon: '🌀', name: T('Suspensão', 'Suspension'), desc: T('Menos tombo, menos carga quebrada, mais conforto.', 'Fewer rollovers, less broken cargo, more comfort.'), tiers: [
+    { name: T('Mola de cama', 'Bed springs'), effect: T('Sente cada pedra', 'Feel every pebble'), cost: 0 },
+    { name: T('Reforçada', 'Reinforced'), effect: T('-25% impacto na carga', '-25% cargo shock'), cost: 160 },
+    { name: T('A gás', 'Gas shocks'), effect: T('-45% impacto na carga', '-45% cargo shock'), cost: 460 },
+    { name: T('Rally', 'Rally'), effect: T('-65% impacto na carga', '-65% cargo shock'), cost: 1050 },
+  ] },
+  { id: 'tank', icon: '⛽', name: T('Tanque', 'Fuel tank'), desc: T('Mais viagem entre um posto e outro.', 'More trips between fill-ups.'), tiers: [
+    { name: T('Original', 'Stock'), effect: T('8 litros', '8 litres'), cost: 0 },
+    { name: T('Ampliado', 'Extended'), effect: T('12 litros', '12 litres'), cost: 100 },
+    { name: T('Com galão', 'With jerrycan'), effect: T('17 litros', '17 litres'), cost: 280 },
+    { name: T('De barco', 'Boat tank'), effect: T('24 litros', '24 litres'), cost: 620 },
+  ] },
+  { id: 'bed', icon: '📦', name: T('Carroceria', 'Cargo bed'), desc: T('Cabe mais carga, libera frete grande.', 'Carry more, unlock big jobs.'), tiers: [
+    { name: T('Madeira curta', 'Short wooden'), effect: T('4 volumes', '4 slots'), cost: 0 },
+    { name: T('Chapa de aço', 'Steel plate'), effect: T('6 volumes, libera mudança', '6 slots, unlocks moves'), cost: 220 },
+    { name: T('Gaiola larga', 'Wide rack'), effect: T('9 volumes, libera alegoria', '9 slots, unlocks floats'), cost: 640 },
+    { name: T('Cromada de festa', 'Festival chrome'), effect: T('12 volumes, +10% no frete', '12 slots, +10% pay'), cost: 1500 },
+  ] },
+  { id: 'straps', icon: '🪢', name: T('Amarração', 'Straps'), desc: T('Segura a carga nas curvas e nos pulos.', 'Holds the load through corners and jumps.'), tiers: [
+    { name: T('Corda velha', 'Old rope'), effect: T('Fé e nó cego', 'Faith and a bad knot'), cost: 0 },
+    { name: T('Rede elástica', 'Elastic net'), effect: T('+35% segurança', '+35% hold'), cost: 130 },
+    { name: T('Cinta catraca', 'Ratchet straps'), effect: T('+75% segurança', '+75% hold'), cost: 380 },
+    { name: T('Gaiola de aço', 'Steel cage'), effect: T('+130% segurança', '+130% hold'), cost: 900 },
+  ] },
+  { id: 'canopy', icon: '⛱️', name: T('Cobertura e bancos', 'Canopy & benches'), desc: T('Libera passageiros e melhora o conforto.', 'Unlocks passengers and comfort.'), tiers: [
+    { name: T('Sem cobertura', 'None'), effect: T('Só carga', 'Cargo only'), cost: 0 },
+    { name: T('Lona e tábua', 'Tarp & plank'), effect: T('2 passageiros', '2 passengers'), cost: 200 },
+    { name: T('Acolchoada', 'Padded'), effect: T('4 passageiros, +conforto', '4 passengers, +comfort'), cost: 520 },
+    { name: T('Camarote VIP', 'VIP box'), effect: T('4 passageiros, gorjeta +25%', '4 passengers, +25% tips'), cost: 1250 },
+  ] },
+  { id: 'guarana', icon: '⚡', name: T('Turbo Guaraná', 'Guaraná Turbo'), desc: T('Manobra enche, Shift solta. Acelera de verdade.', 'Stunts fill it, Shift fires it. A real kick.'), tiers: [
+    { name: T('Garrafinha', 'Small bottle'), effect: T('Turbo curto', 'Short boost'), cost: 0 },
+    { name: T('Garrafa de 1 L', '1 L bottle'), effect: T('+35% duração', '+35% duration'), cost: 170 },
+    { name: T('Garrafa de 2 L', '2 L bottle'), effect: T('+70% duração, +força', '+70% duration, +kick'), cost: 500 },
+    { name: T('Pó de Maués', 'Maués powder'), effect: T('+110% duração, força máxima', '+110% duration, full kick'), cost: 1200 },
+  ] },
+  { id: 'sound', icon: '🔊', name: T('Som', 'Sound system'), desc: T('Toada alta anima o povo e aumenta a gorjeta.', 'Loud toadas hype the crowd and raise tips.'), tiers: [
+    { name: T('Radinho', 'Pocket radio'), effect: T('Só tu escuta', 'Only you can hear it'), cost: 0 },
+    { name: T('Caixinha', 'Small box'), effect: T('+8% gorjeta', '+8% tips'), cost: 120 },
+    { name: T('Caixa de festa', 'Party box'), effect: T('+16% gorjeta', '+16% tips'), cost: 360 },
+    { name: T('Paredão', 'Speaker wall'), effect: T('+30% gorjeta', '+30% tips'), cost: 950 },
+  ] },
+  { id: 'lights', icon: '💡', name: T('Luzes', 'Lights'), desc: T('Enxerga à noite e chama freguês.', 'See at night and attract customers.'), tiers: [
+    { name: T('Farol fraco', 'Dim headlight'), effect: T('Vela acesa', 'Basically a candle'), cost: 0 },
+    { name: T('Farol e neon', 'Headlight & neon'), effect: T('Farol forte, +5% fama', 'Strong beam, +5% fame'), cost: 150 },
+    { name: T('LED de festival', 'Festival LEDs'), effect: T('Tudo aceso, +12% fama', 'Fully lit, +12% fame'), cost: 550 },
+  ] },
+];
+
+export const PAINTS: PaintDef[] = [
+  { id: 'ferrugem', name: T('Ferrugem de fábrica', 'Factory rust'), cost: 0, swatch: ['#8a5a3c', '#5d3b27'] },
+  { id: 'vermelho', name: T('Vermelho povão', 'People red'), cost: 80, swatch: ['#d7141a', '#ffffff'] },
+  { id: 'azul', name: T('Azul touro', 'Bull blue'), cost: 80, swatch: ['#0f4fc4', '#ffffff'] },
+  { id: 'amarelo', name: T('Amarelo tucupi', 'Tucupi yellow'), cost: 80, swatch: ['#ffc21c', '#1b1b1b'] },
+  { id: 'verde', name: T('Verde mata', 'Forest green'), cost: 80, swatch: ['#1f8a45', '#f2e6c4'] },
+  { id: 'boto', name: T('Boto rosa', 'Pink dolphin'), cost: 220, swatch: ['#ff7fb0', '#fff0f6'] },
+  { id: 'onca', name: T('Onça-pintada', 'Jaguar'), cost: 320, swatch: ['#e5a02c', '#2a1a0c'] },
+  { id: 'arara', name: T('Arara', 'Macaw'), cost: 320, swatch: ['#e3262b', '#1b6fe0'] },
+  { id: 'festival', name: T('Festival', 'Festival'), cost: 480, swatch: ['#7a1fd1', '#ffce2e'] },
+  { id: 'ouro', name: T('Ouro de campeão', 'Champion gold'), cost: 1500, swatch: ['#ffcf4a', '#fff3c0'] },
+];
+
+export const HORNS: HornDef[] = [
+  { id: 'bibi', name: T('Bi-bi', 'Beep beep'), cost: 0 },
+  { id: 'boi', name: T('Mugido de boi', 'Ox moo'), cost: 90 },
+  { id: 'barco', name: T('Buzina de recreio', 'Riverboat horn'), cost: 180 },
+  { id: 'toada', name: T('Refrão de toada', 'Toada riff'), cost: 350 },
+];
+
+/** Fame needed to REACH level index+1. */
+export const LEVELS: { fame: number; title: Txt }[] = [
+  { fame: 0, title: T('Curumim do Frete', 'Freight Kid') },
+  { fame: 45, title: T('Ajudante de Motocar', 'Motocar Hand') },
+  { fame: 120, title: T('Motocarreiro', 'Motocar Driver') },
+  { fame: 220, title: T('Motocarreiro Raiz', 'True Motocar Driver') },
+  { fame: 350, title: T('Chefe da Praça', 'Boss of the Square') },
+  { fame: 510, title: T('Rei da Rampa', 'King of the Ramp') },
+  { fame: 700, title: T('Lenda da Ilha', 'Island Legend') },
+  { fame: 920, title: T('Motocarreiro do Festival', 'Festival Driver') },
+];
+export const MAX_LEVEL = LEVELS.length;
+
+export type Speaker = 'zeca' | 'socorro' | 'nazare' | 'rival' | 'pajé' | 'capitao' | 'mano' | 'radio' | 'boi';
+export const SPEAKERS: Record<Speaker, { name: Txt; color: string; face: string }> = {
+  zeca: { name: T('Seu Zeca', 'Seu Zeca'), color: '#ffb52e', face: '👨🏽‍🔧' },
+  socorro: { name: T('Dona Socorro', 'Dona Socorro'), color: '#35c3d6', face: '👩🏽‍🍳' },
+  nazare: { name: T('Tia Nazaré', 'Tia Nazaré'), color: '#ff8a5c', face: '👵🏽' },
+  rival: { name: T('Tonho Trovão', 'Tonho Trovão'), color: '#c0c7d0', face: '😎' },
+  pajé: { name: T('Pajé Uirá', 'Shaman Uirá'), color: '#7be07b', face: '🪶' },
+  capitao: { name: T('Capitão Jaraqui', 'Captain Jaraqui'), color: '#8fc7ff', face: '👨🏽‍✈️' },
+  mano: { name: T('Mano do Açaí', 'Açaí Mano'), color: '#b56bff', face: '🧑🏽' },
+  radio: { name: T('Rádio Alvorada da Ilha', 'Island Morning Radio'), color: '#ffd23c', face: '📻' },
+  boi: { name: T('O Boi', 'The Ox'), color: '#ffffff', face: '🐂' },
+};
+
+export interface Line {
+  who: Speaker;
+  text: Txt;
+}
+
+export interface StoryMission {
+  id: string;
+  kind: JobKind;
+  /** Fame level that makes it appear. */
+  level: number;
+  title: Txt;
+  brief: Line[];
+  outro: Line[];
+  pay: number;
+  fame: number;
+}
+
+/** One mission per level; `{boi}` is the player's ox, `{cor}` its colour. */
+export const STORY: StoryMission[] = [
+  { id: 's1', kind: 'gas', level: 1, title: T('O primeiro gás', 'First gas run'), pay: 60, fame: 46,
+    brief: [
+      { who: 'zeca', text: T('Curumim, esse motocar era do teu avô. Tá velho, mas tem alma.', "Kid, this motocar was your grandpa's. She's old, but she's got soul.") },
+      { who: 'zeca', text: T('O Festival tá chegando. Quem tiver fama leva o {boi} pra arena. Quem não tem, assiste.', 'The Festival is coming. Whoever earns the fame carries {boi} into the arena. Everyone else watches.') },
+      { who: 'zeca', text: T('Começa pelo gás: pega os botijões no depósito e entrega. Devagar nas lombadas!', 'Start with gas: load canisters at the depot and deliver them. Easy on the speed bumps!') },
+    ],
+    outro: [{ who: 'zeca', text: T('Égua, chegou inteiro! Toma tua parte. Junta grana e melhora essa máquina na oficina.', 'Égua, it arrived in one piece! Here is your cut. Save up and upgrade this machine at the shop.') }] },
+  { id: 's2', kind: 'fish', level: 2, title: T('Pirarucu do almoço', 'Lunchtime pirarucu'), pay: 110, fame: 40,
+    brief: [
+      { who: 'socorro', text: T('Meu filho, tem um pirarucu do teu tamanho me esperando no Mercado.', 'Honey, there is a pirarucu your size waiting for me at the Market.') },
+      { who: 'socorro', text: T('O restaurante enche meio-dia. Peixe parado estraga, então voa!', 'We fill up at noon. Fish that sits goes bad, so fly!') },
+    ],
+    outro: [{ who: 'socorro', text: T('Olha o brilho desse bicho! Senta aí que tem caldeirada até o tucupi.', 'Look at that shine! Sit down, there is stew up to your eyeballs.') }] },
+  { id: 's3', kind: 'pax', level: 3, title: T('Ensaio no curral', 'Rehearsal night'), pay: 140, fame: 45,
+    brief: [
+      { who: 'nazare', text: T('Hoje tem ensaio do {boi} e a minha galera tá a pé. Tu tem banco nesse motocar, né?', '{boi} rehearses tonight and my crew is on foot. You do have benches on that thing, right?') },
+      { who: 'nazare', text: T('E se aparecer alguém do contrário, buzina e segue!', 'And if you meet anyone from the other side, honk and keep going!') },
+    ],
+    outro: [{ who: 'nazare', text: T('Chegamos com emoção! A galera já tá cantando teu nome.', 'What a ride! The crowd is already singing your name.') }] },
+  { id: 's4', kind: 'race', level: 4, title: T('O contrário', 'The other side'), pay: 200, fame: 55,
+    brief: [
+      { who: 'rival', text: T('Então é tu o motocar do {boi}? Ouvi dizer que freia com o chinelo.', 'So you are the {boi} driver? I heard you brake with your flip-flop.') },
+      { who: 'rival', text: T('Uma volta pela cidade. Quem perder lava o motocar do outro.', 'One lap around town. Loser washes the winner’s motocar.') },
+    ],
+    outro: [{ who: 'rival', text: T('Tá, tá... corre muito. Mas na arena quem ganha é o meu boi!', "Fine, fine... you're quick. But in the arena, my ox wins!") }] },
+  { id: 's5', kind: 'tourist', level: 5, title: T('Chegou o recreio', 'The riverboat is in'), pay: 230, fame: 60,
+    brief: [
+      { who: 'capitao', text: T('Dezoito horas de rio! Meus passageiros querem ver a cidade antes do Festival.', 'Eighteen hours on the river! My passengers want to see the town before the Festival.') },
+      { who: 'capitao', text: T('Três paradas, muita foto. Se alguém derrubar o tacacá, não tem gorjeta.', 'Three stops, lots of photos. If anyone spills their tacacá, no tip.') },
+    ],
+    outro: [{ who: 'capitao', text: T('Tão encantados! Vão falar de ti lá em Manaus.', 'They are in love! They will talk about you all the way to Manaus.') }] },
+  { id: 's6', kind: 'move', level: 6, title: T('Mudança da Tia Nazaré', "Tia Nazaré's big move"), pay: 280, fame: 65,
+    brief: [
+      { who: 'nazare', text: T('Vou alugar minha casa pro Festival e dormir na minha irmã. Leva minhas coisas?', "I'm renting my house for the Festival and staying with my sister. Will you move my things?") },
+      { who: 'nazare', text: T('A geladeira é de 1987 e tem mais personalidade que tu. Cuidado com ela!', 'The fridge is from 1987 and has more character than you. Be careful with her!') },
+    ],
+    outro: [{ who: 'nazare', text: T('Nem um arranhão! Tu é chibata mesmo, meu filho.', 'Not a scratch! You really are something, kid.') }] },
+  { id: 's7', kind: 'float', level: 7, title: T('A onça vai passar', 'Make way for the jaguar'), pay: 380, fame: 80,
+    brief: [
+      { who: 'pajé', text: T('Seis meses de isopor, pena e fé. A cabeça da onça precisa chegar inteira na arena.', 'Six months of foam, feathers and faith. The jaguar head must reach the arena whole.') },
+      { who: 'pajé', text: T('Ela é larga e pesada. O vento e as curvas não perdoam.', 'She is wide and heavy. Wind and corners show no mercy.') },
+    ],
+    outro: [{ who: 'pajé', text: T('Sente? Ela já rosna. Agora só falta ele: o {boi}.', 'Feel that? She is already growling. Only one is missing now: {boi}.') }] },
+  { id: 's8', kind: 'boi', level: 8, title: T('Noite do Festival', 'Festival night'), pay: 1000, fame: 150,
+    brief: [
+      { who: 'radio', text: T('BOA NOITE, PARINTINS! Trinta e cinco mil vozes, uma ilha inteira, e falta só o {boi}!', 'GOOD EVENING, PARINTINS! Thirty-five thousand voices, a whole island, and only {boi} is missing!') },
+      { who: 'zeca', text: T('Teu avô sonhou com isso a vida toda. Vai lá e faz a arena tremer.', 'Your grandpa dreamed of this his whole life. Go make that arena shake.') },
+    ],
+    outro: [
+      { who: 'radio', text: T('O {boi} ENTROU NA ARENA! E quem trouxe foi ele: o motocar mais famoso da ilha!', '{boi} IS IN THE ARENA! And look who brought him: the most famous motocar on the island!') },
+      { who: 'zeca', text: T('Agora sim. Descansa, curumim. Amanhã tem gás pra entregar.', 'There it is. Rest up, kid. Tomorrow there is gas to deliver.') },
+    ] },
+];
