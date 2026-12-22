@@ -1,0 +1,44 @@
+/* ---------------------------------------------------------------- thumbs */
+.touch { position: absolute; inset: 0; display: none; }
+.touch.on { display: block; }
+.steer { position: absolute; left: max(1rem, env(safe-area-inset-left)); bottom: max(1rem, env(safe-area-inset-bottom)); width: 17rem; height: 8.6rem; pointer-events: auto; touch-action: none; display: grid; place-items: center; }
+.steer::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 4.6rem; margin-top: -2.3rem; border-radius: 3rem; background: #0b1511a6; box-shadow: inset 0 0 0 .14rem #fff3dc80; }
+.steer .st-l, .steer .st-r { position: absolute; top: 50%; margin-top: -.8rem; font-size: 1.6rem; opacity: .8; } .st-l { left: 1rem; transform: scaleX(-1); } .st-r { right: 1rem; }
+.knob { position: relative; width: 7.4rem; height: 7.4rem; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(180deg, #2f6b4d, #17382a); border: .2rem solid var(--ink); box-shadow: inset 0 0 0 .18rem #fff3dc, 0 .3rem 0 #0006; transition: transform .16s var(--out); will-change: transform; }
+.steer.down .knob { transition: none; background: linear-gradient(180deg, #ffe169, var(--gold2)); } .knob svg { width: 5.6rem; }
+.pedals { position: absolute; right: 0; bottom: 0; width: 21rem; height: 17rem; }
+.mpui .tb { position: absolute; display: grid; place-items: center; border-radius: 50%; pointer-events: auto; touch-action: none; background: #0b1511b3; border: .18rem solid var(--ink); box-shadow: inset 0 0 0 .16rem #fff3dcb3; width: 5rem; height: 5rem; font-size: 2.3rem; transition: transform .1s; }
+.tb.throttle { right: max(1.1rem, env(safe-area-inset-right)); bottom: max(1.1rem, env(safe-area-inset-bottom)); width: 7.4rem !important; height: 7.4rem !important; font-size: 3.4rem !important; background: linear-gradient(180deg, #45d483d9, #137a48d9) !important; }
+.tb.brake { right: calc(max(1.1rem, env(safe-area-inset-right)) + 8.3rem); bottom: max(1.1rem, env(safe-area-inset-bottom)); width: 5.6rem !important; height: 5.6rem !important; background: linear-gradient(180deg, #f03a34d9, #a30d13d9) !important; }
+.tb.handbrake { right: calc(max(1.1rem, env(safe-area-inset-right)) + 7.2rem); bottom: calc(max(1.1rem, env(safe-area-inset-bottom)) + 6.3rem); }
+.tb.boost { right: calc(max(1.1rem, env(safe-area-inset-right)) + 1.2rem); bottom: calc(max(1.1rem, env(safe-area-inset-bottom)) + 8.2rem); background: linear-gradient(180deg, #ffd34ad9, #e08a00d9) !important; --ia: #2b1600; --ib: #ffd34a; --ic: #e01f26; }
+.tb.horn { right: calc(max(1.1rem, env(safe-area-inset-right)) + 14.4rem); bottom: max(1.1rem, env(safe-area-inset-bottom)); width: 4.2rem !important; height: 4.2rem !important; font-size: 1.9rem !important; }
+.mpui .tb.down { transform: scale(.9); filter: brightness(1.35); }
+.minis { position: absolute; left: 50%; top: max(.6rem, env(safe-area-inset-top)); transform: translateX(-50%); display: flex; gap: .7rem; }
+.mpui .tb.mini { position: static; width: 3.7rem; height: 3.7rem; font-size: 1.75rem; }
+.rotate { display: none; }
+
+/* HUD makes room for the thumbs */
+.touching .key b { display: none; } .touching .key .hand { display: block; --ia: var(--gold); --ib: #17382a; --ic: #fff; }
+.touching .prompt { pointer-events: auto; touch-action: none; } .mpui.touching .prompt.down { transform: scale(.95); background: var(--gold); }
+.touching .h-bl { left: auto; right: var(--sr); bottom: auto; top: calc(var(--st) + 6.8rem); } .touching .mm { width: 8.6rem; height: 8.6rem; }
+.touching .sign { left: auto; right: 7.9rem; bottom: 1.6rem; padding: .4rem 1.300rem .36rem .8rem; } .touching .sign b { font-size: .95rem; }
+.touching .goals { display: none; }
+.touching .h-br { right: auto; left: 50%; transform: translateX(-50%); bottom: calc(var(--sb) - .7rem); }
+.touching .dial { width: 8.6rem; height: 8.6rem; } .touching .dl { display: none; } .touching .needle { width: 3rem; height: .36rem; margin-top: -.18rem; } .touching .hub { width: 1.1rem; height: 1.1rem; margin: -.55rem; } .touching .kmh { bottom: .9rem; } .touching .kmh b { font-size: 1.7rem; } .touching .kmh small { font-size: .7rem; }
+.touching .gi { width: 1.35rem; height: 1.35rem; font-size: .9rem; } .touching .gi.f { left: 1.5rem; } .touching .gi.h { right: 1.5rem; }
+.touching .bottle { width: 2.4rem; height: 5.8rem; margin-bottom: .8rem; }
+.touching .h-bc { bottom: calc(var(--sb) + 8.6rem); }
+.touching .h-tc { top: calc(var(--st) + 4.6rem); }
+.touching .chat { bottom: calc(var(--sb) + 12.4rem); }
+.touching .toasts { bottom: auto; top: calc(var(--st) + 10.500rem); }
+
+@media (max-aspect-ratio: 1/1) {
+  .rotate { position: absolute; left: 50%; bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 19.5rem); transform: translateX(-50%); display: flex; align-items: center; gap: .6rem; font-size: .92rem; font-weight: 700; line-height: 1.05; background: #0b1511cc; border-radius: 2rem; padding: .4rem 1rem .4rem .6rem; white-space: nowrap; animation: hint 7s forwards; } .rotate .ic { font-size: 1.7rem; }
+  @keyframes hint { 0% { opacity: 0; } 6%, 88% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+  .steer { width: 13.4rem; height: 7rem; left: .6rem; } .knob { width: 5.8rem; height: 5.8rem; } .knob svg { width: 4.4rem; }
+  .pedals { width: 17rem; } .tb.throttle { width: 6rem !important; height: 6rem !important; right: .8rem; } .tb.brake { right: 7.4rem; width: 4.8rem !important; height: 4.8rem !important; } .tb.handbrake { right: 6.4rem; bottom: 7rem; width: 4.4rem; height: 4.4rem; } .tb.boost { right: 1.3rem; bottom: 8.1rem; width: 4.6rem; height: 4.6rem; } .tb.horn { right: auto; left: 1rem; bottom: 9.4rem; }
+  .minis { left: auto; right: 1rem; transform: none; top: calc(var(--st) + 5.9rem); flex-direction: column; } .mpui .tb.mini { width: 3.2rem; height: 3.2rem; font-size: 1.5rem; }
+  .touching .h-tr { top: calc(var(--st) + 6rem); right: 5rem; } .touching .h-bl { top: calc(var(--st) + 12.5rem); right: 4.900rem; }
+  .touching .h-br { left: 50%; bottom: calc(var(--sb) + 9.2rem); } .touching .h-bc { bottom: calc(var(--sb) + 22.5rem); } .touching .chat { bottom: calc(var(--sb) + 26rem); }
+}

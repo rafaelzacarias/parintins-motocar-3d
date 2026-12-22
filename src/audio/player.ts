@@ -1,0 +1,208 @@
+/** Plays compiled tunes with a look-ahead scheduler, layers that follow the intensity, and cross-fades on the beat. */
+import type { MusicTrack } from '../core/contracts';
+import { compose, type NoteEv, type Tune } from './compose';
+import type { Rig } from './rig';
+
+type Track = Exclude<MusicTrack, 'none'>;
+
+/** Loudness trims so that every tune sits at the same level (festival a touch above). */
+const TRIM: Record<Track, number> = { menu: 0.62, garage: 0.62, city: 0.54, race: 0.57, festival: 0.56 };
+const FADE = 1.2;
+
+const tunes = new Map<Track, Tune>();
+export const tuneOf = (t: Track): Tune => {
+  let x = tunes.get(t);
+  if (!x) tunes.set(t, (x = compose(t)));
+  return x;
+};
+
+interface Strip {
+  input: GainNode;
+  pan: StereoPannerNode | null;
+  send: GainNode | null;
+  /** Current target weight from the intensity, 0..1. */
+  weight: number;
+}
+
+class Deck {
+  readonly track: Track;
+  readonly tune: Tune;
+  private rig: Rig;
+  private out: GainNode;
+  private verb: GainNode;
+  private strips: Strip[];
+  /** Context time of the tune's first beat (moves forward a full length on every repeat). */
+  private origin: number;
+  private next = 0;
+  private stopAt = Infinity;
+  dead = false;
+
+  constructor(rig: Rig, track: Track, at: number, from: number, fadeIn: number, intensity: number) {
+    const { ctx } = rig;
+    this.rig = rig;
+    this.track = track;
+    this.tune = tuneOf(track);
+    this.origin = at - from;
+    this.next = this.tune.events.findIndex((e) => e.t >= from - 0.001);
+    this.out = ctx.createGain();
+    this.verb = ctx.createGain();
+    for (const g of [this.out, this.verb]) {
+      g.gain.value = fadeIn > 0 ? 0 : TRIM[track];
+      if (fadeIn > 0) g.gain.setTargetAtTime(TRIM[track], at, fadeIn / 3.6);
+    }
+    this.out.connect(rig.music);
+    this.verb.connect(rig.musicVerb);
+    this.strips = this.tune.channels.map(({ mix }) => {
+      const input = ctx.createGain(), weight = this.weigh(mix, intensity);
+      input.gain.value = mix.gain * weight;
+      let tail: AudioNode = input, pan: StereoPannerNode | null = null, send: GainNode | null = null;
+      if (mix.pan && ctx.createStereoPanner) {
+        pan = ctx.createStereoPanner();
+        pan.pan.value = mix.pan;
+        input.connect(pan);
+        tail = pan;
+      }
+      tail.connect(this.out);
+      if (mix.verb) {
+        send = ctx.createGain();
+        send.gain.value = mix.verb;
+        tail.connect(send).connect(this.verb);
+      }
+      return { input, pan, send, weight };
+    });
+  }
+
+  private weigh(mix: { from?: number; full?: number }, x: number) {
+    if (mix.from === undefined) return 1;
+    const t = Math.min(1, Math.max(0, (x - mix.from) / Math.max(0.01, (mix.full ?? 1) - mix.from)));
+    return t * t * (3 - 2 * t);
+  }
+
+  intensity(x: number) {
+    const now = this.rig.ctx.currentTime;
+    this.tune.channels.forEach(({ mix }, i) => {
+      const s = this.strips[i], w = this.weigh(mix, x);
+      if (Math.abs(w - s.weight) < 0.01) return;
+      s.weight = w;
+      s.input.gain.setTargetAtTime(mix.gain * w, now, 0.55);
+    });
+  }
+
+  /** First beat at or after `t`. */
+  beatAfter(t: number) {
+    return this.origin + Math.ceil((t - this.origin) / this.tune.beat - 1e-6) * this.tune.beat;
+  }
+
+  /** Start of the section that follows the current position, for resuming later. */
+  nextSection() {
+    const pos = this.rig.ctx.currentTime - this.origin;
+    return this.tune.starts.find((s) => s > pos) ?? 0;
+  }
+
+  fadeOut(at: number) {
+    this.stopAt = at + FADE;
+    for (const g of [this.out, this.verb]) g.gain.setTargetAtTime(0, at, FADE / 3.6);
+  }
+
+  pump(until: number) {
+    const now = this.rig.ctx.currentTime;
+    if (now > this.stopAt + 0.6) {
+      this.close();
+      return;
+    }
+    const horizon = Math.min(until, this.stopAt), { events, length } = this.tune;
+    for (;;) {
+      if (this.next >= events.length) {
+        this.next = 0;
+        this.origin += length;
+      }
+      const e = events[this.next], t = this.origin + e.t;
+      if (t >= horizon) break;
+      this.next++;
+      // Late notes (a stalled tab) are dropped rather than bunched together; silent layers cost nothing.
+      if (t > now - 0.03 && this.strips[e.ch].weight > 0) this.fire(e, Math.max(now, t));
+    }
+  }
+
+  private fire(e: NoteEv, t: number) {
+    const { ctx, bank } = this.rig, b = bank.get(ctx, e.id);
+    if (!b) return;
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = b;
+    src.playbackRate.value = e.rate;
+    src.loop = e.loop;
+    if (e.att) {
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(e.gain, t + e.att);
+    } else g.gain.value = e.gain;
+    src.connect(g).connect(this.strips[e.ch].input);
+    src.start(t);
+    if (e.dur) {
+      g.gain.setTargetAtTime(0, t + e.dur, e.rel);
+      src.stop(t + e.dur + e.rel * 7);
+    }
+    src.onended = () => {
+      src.disconnect();
+      g.disconnect();
+    };
+  }
+
+  private close() {
+    this.dead = true;
+    for (const s of this.strips) {
+      s.input.disconnect();
+      s.pan?.disconnect();
+      s.send?.disconnect();
+    }
+    this.out.disconnect();
+    this.verb.disconnect();
+  }
+}
+
+export class MusicPlayer {
+  private rig: Rig;
+  private decks: Deck[] = [];
+  private live: Deck | null = null;
+  private want: MusicTrack = 'none';
+  private level = 0.7;
+  /** Where the city tune left off, so that a visit to the garage does not restart it. */
+  private resume = 0;
+
+  constructor(rig: Rig) {
+    this.rig = rig;
+  }
+
+  set(track: MusicTrack, intensity?: number) {
+    if (intensity !== undefined && Number.isFinite(intensity) && Math.abs(intensity - this.level) > 0.005) {
+      this.level = Math.min(1, Math.max(0, intensity));
+      this.live?.intensity(this.level);
+    }
+    if (track === this.want) return;
+    this.want = track;
+    if (track !== 'none') this.rig.bank.request(tuneOf(track).ids, true);
+    this.change();
+  }
+
+  /** Switches decks once every sample of the wanted tune is ready. */
+  private change() {
+    const playing = this.live?.track ?? 'none';
+    if (playing === this.want) return;
+    if (this.want !== 'none' && !this.rig.bank.allReady(tuneOf(this.want).ids)) return;
+    const now = this.rig.ctx.currentTime + 0.06, old = this.live, at = old ? old.beatAfter(now) : now;
+    if (old) {
+      if (old.track === 'city') this.resume = old.nextSection();
+      old.fadeOut(at);
+    }
+    this.live = null;
+    if (this.want === 'none') return;
+    this.live = new Deck(this.rig, this.want, at, this.want === 'city' ? this.resume : 0, old ? FADE : 0, this.level);
+    this.decks.push(this.live);
+  }
+
+  pump(ahead: number) {
+    this.change();
+    const until = this.rig.ctx.currentTime + ahead;
+    for (const d of this.decks) d.pump(until);
+    if (this.decks.some((d) => d.dead)) this.decks = this.decks.filter((d) => !d.dead);
+  }
+}

@@ -181,10 +181,11 @@ async function main() {
   };
 
   ui.loading(0.96, tr(LOADING.lights));
-  g.toTitle();
+  g.rig.orbitAround(g.sim.pos, 9, 3);
   present(1 / 60, false);
   await engine.renderer.compileAsync(engine.scene, engine.camera).catch(() => {});
   ui.loading(1, '');
+  g.toTitle();
 
   const unlock = () => void audio.unlock();
   for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, unlock, { passive: true });
@@ -203,6 +204,14 @@ async function main() {
           if (drive) Object.assign(input.drive, drive);
           present(1 / 30, active);
         }
+      },
+      /** Free camera for screenshots: draws one frame from a fixed viewpoint. */
+      __shot: (p: number[], l: number[], fov = 55, hour?: number) => {
+        if (hour !== undefined) g.hour = hour;
+        g.rig.play({ from: new THREE.Vector3(...p), to: new THREE.Vector3(...p), lookFrom: new THREE.Vector3(...l), lookTo: new THREE.Vector3(...l), seconds: 999, fov });
+        for (let i = 0; i < 4; i++) present(1 / 30, false);
+        engine.render(1 / 60);
+        return { calls: engine.renderer.info.render.calls, tris: engine.renderer.info.render.triangles };
       },
       __draw: () => {
         engine.render(1 / 60);

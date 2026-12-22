@@ -17,7 +17,7 @@
  *   --eval     JS expression evaluated once after ready; the result is printed as JSON
  *   --touch    emulate a touch device
  *
- * A lock file serialises Chrome instances: software rendering saturates every core.
+ * A lock file serialises Chrome instances: software rendering is heavy on CPU and memory.
  */
 import { spawnSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -25,10 +25,17 @@ import { dirname } from 'node:path';
 import { chromium } from 'playwright-core';
 
 if (!process.env.SHOT_LOCKED) {
-  const r = spawnSync('flock', ['/tmp/motocar-chrome.lock', process.execPath, ...process.argv.slice(1)], {
-    stdio: 'inherit',
-    env: { ...process.env, SHOT_LOCKED: '1' },
-  });
+  // SHOT_SLOTS=2 allows a second instance on machines with memory to spare (about 1.5 GB each).
+  const slots = ['/tmp/motocar-chrome.lock', '/tmp/motocar-chrome-2.lock'].slice(0, Number(process.env.SHOT_SLOTS || 1));
+  const run = (...flags) => spawnSync('flock', [...flags, process.execPath, ...process.argv.slice(1)], { stdio: 'inherit', env: { ...process.env, SHOT_LOCKED: '1' } });
+  const BUSY = 97;
+  let r = null;
+  for (const s of slots) {
+    r = run('-n', '-E', String(BUSY), s);
+    if (r.error || r.status !== BUSY) break;
+  }
+  if (!r.error && r.status === BUSY) r = run(slots[process.pid % slots.length]);
+  // Without flock (macOS, Windows) just run unlocked.
   if (!r.error) process.exit(r.status ?? 1);
 }
 

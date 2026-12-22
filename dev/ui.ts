@@ -1,0 +1,353 @@
+/**
+ * Interface bench with mock data; no WebGL.
+ *   /dev/ui.html?screen=hud|title|loading|team|overwrite|phone|map|see|active|help|pause|settings|controls|photo|shop|paint|horn
+ *               |summary|dialogue|outro|ending|result|fail|levelup|chapter|feedback|touch|art
+ *   &lang=pt|en &night=1 &save=0 &static=1 (freeze the fake drive) &job=gas|pax|fish|race|none &combo=3 &warn=fuel &prompt=1
+ *   window.__go("screen=shop&lang=en", ms) switches scene without reloading and shows it `ms` later.
+ *   Add &size=844x390 to that call to render it inside a frame of that viewport (several sizes in one session).
+ *   With &vt=1 time is virtual: timers, frames and CSS animations are stepped to exactly `ms`, so captures of
+ *   short-lived things (stamps, pops, title cards) do not depend on how busy the machine is.
+ */
+import type { SfxName } from '../src/core/contracts';
+import { setLang, type Lang } from '../src/core/lang';
+import { LEVELS, SPEAKERS, STORY, type Speaker } from '../src/game/data';
+import type { JobOffer, LifeStats, Settings, VehicleStats } from '../src/game/types';
+import { createUi } from '../src/ui';
+import { crest, logo, motocarSvg, oxSvg } from '../src/ui/art';
+import type { Blip, GameUi, HudState, JobHud, ShopState } from '../src/ui/contracts';
+import { icon, ICONS } from '../src/ui/icons';
+import { portrait } from '../src/ui/portraits';
+import { Layout } from '../src/world/layout';
+
+const w = window as unknown as Record<string, unknown>;
+const L = new Layout();
+const start = L.place('deposito_gas').stop;
+const goal = L.place('mercado').stop;
+const route = L.route(start.x, start.z, goal.x, goal.z).points;
+let run = 0;
+
+// ------------------------------------------------------------ virtual clock
+
+const realFrame = requestAnimationFrame.bind(window);
+const nextFrame = () => new Promise<void>((r) => realFrame(() => r()));
+const vt = new URLSearchParams(location.search).get('vt') === '1';
+let vnow = 1000;
+if (vt) {
+  let ids = 1;
+  let timers: { id: number; at: number; fn: () => void }[] = [];
+  let frames = new Map<number, FrameRequestCallback>();
+  const born = new Map<Animation, number>();
+  const fake = {
+    setTimeout: (fn: (...a: unknown[]) => void, ms = 0, ...a: unknown[]) => (timers.push({ id: ++ids, at: vnow + ms, fn: () => fn(...a) }), ids),
+    clearTimeout: (id: number) => void (timers = timers.filter((t) => t.id !== id)),
+    requestAnimationFrame: (fn: FrameRequestCallback) => (frames.set(++ids, fn), ids),
+    cancelAnimationFrame: (id: number) => void frames.delete(id),
+  };
+  // Installed only while stepping: the capture tool needs the real timers in between.
+  const real = { setTimeout: window.setTimeout, clearTimeout: window.clearTimeout, requestAnimationFrame: window.requestAnimationFrame, cancelAnimationFrame: window.cancelAnimationFrame };
+  const realNow = performance.now.bind(performance);
+  w.__virtual = (on: boolean) => {
+    Object.assign(window, on ? fake : real);
+    performance.now = on ? () => vnow : realNow;
+  };
+  const adopt = () => {
+    for (const a of document.getAnimations()) if (!born.has(a)) born.set(a, vnow);
+  };
+  w.__run = async (ms: number) => {
+    const end = vnow + ms;
+    adopt();
+    for (let k = 0; vnow < end; k++) {
+      vnow += 16;
+      for (const t of timers.filter((x) => x.at <= vnow).sort((a, b) => a.at - b.at)) {
+        timers = timers.filter((x) => x !== t);
+        t.fn();
+        await null;
+        await null;
+      }
+      const now = [...frames.values()];
+      frames = new Map();
+      for (const f of now) f(vnow);
+      if (k % 4 === 0) adopt();
+      await null;
+    }
+    const settle = () => {
+      adopt();
+      for (const [a, t] of born) {
+        a.pause();
+        a.currentTime = vnow - t;
+      }
+    };
+    settle();
+    await nextFrame();
+    await nextFrame();
+    const late = [...frames.values()];
+    frames = new Map();
+    for (const f of late) f(vnow);
+    settle();
+    await nextFrame();
+  };
+}
+
+/** Painted stand-in for the 3D view, bright and busy enough to judge legibility. */
+const cv = document.createElement('canvas');
+cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%';
+function backdrop(night: boolean) {
+  const W = (cv.width = innerWidth), H = (cv.height = innerHeight);
+  const g = cv.getContext('2d')!;
+  const sky = g.createLinearGradient(0, 0, 0, H * 0.55);
+  (night ? ['#070d22', '#1a2350', '#4a2a4f'] : ['#4aa3e0', '#a8d8ee', '#ffe9b8']).forEach((c, i) => sky.addColorStop(i / 2, c));
+  g.fillStyle = sky;
+  g.fillRect(0, 0, W, H);
+  const hz = H * 0.5;
+  let s = 7;
+  const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  g.fillStyle = night ? '#0d2418' : '#3c8a4e';
+  for (let x = -40; x < W + 40; x += 26) {
+    g.beginPath();
+    g.arc(x, hz - 12, 26 + r() * 26, 0, 7);
+    g.fill();
+  }
+  const road = (y: number) => 0.06 + ((y - hz) / (H - hz)) * 0.72;
+  g.fillStyle = night ? '#1d2b22' : '#7f9b56';
+  g.fillRect(0, hz, W, H - hz);
+  g.fillStyle = night ? '#23282c' : '#6d6a66';
+  g.beginPath();
+  g.moveTo(W * (0.5 - road(hz) / 2), hz);
+  g.lineTo(W * (0.5 + road(hz) / 2), hz);
+  g.lineTo(W * (0.5 + road(H)), H);
+  g.lineTo(W * (0.5 - road(H)), H);
+  g.fill();
+  g.fillStyle = '#ffe9a8';
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) ** 2.2, b = a + 0.03 + a * 0.12;
+    g.beginPath();
+    g.moveTo(W * 0.5 - 2 - a * 9, hz + (H - hz) * a);
+    g.lineTo(W * 0.5 + 2 + a * 9, hz + (H - hz) * a);
+    g.lineTo(W * 0.5 + 3 + b * 9, hz + (H - hz) * b);
+    g.lineTo(W * 0.5 - 3 - b * 9, hz + (H - hz) * b);
+    g.fill();
+  }
+  const cols = ['#e8b04a', '#d8573c', '#4f9bd0', '#f3e4c0', '#58a86c', '#c86fa0', '#f07f3c'];
+  for (const side of [-1, 1]) for (let i = 7; i >= 0; i--) {
+    const d = (8 - i) / 8, h = H * (0.1 + 0.5 * d * d), bw = W * (0.05 + 0.2 * d * d);
+    const x = W * 0.5 + side * W * (0.05 + 0.5 * d * d * 1.25) - (side < 0 ? bw : 0), y = hz + (H - hz) * d * d * 0.55;
+    g.fillStyle = cols[Math.floor(r() * 7)];
+    g.globalAlpha = night ? 0.35 : 1;
+    g.fillRect(x, y - h, bw, h);
+    g.fillStyle = '#7d3a22';
+    g.fillRect(x - 4, y - h - h * 0.12, bw + 8, h * 0.14);
+    g.globalAlpha = 1;
+    g.fillStyle = night ? '#ffd36b' : '#2e4a5e';
+    for (let k = 0; k < 2; k++) g.fillRect(x + bw * (0.16 + k * 0.42), y - h * 0.72, bw * 0.24, h * 0.3);
+  }
+  const u = H / 720;
+  g.fillStyle = 'rgba(0,0,0,.35)';
+  g.beginPath();
+  g.ellipse(W / 2, H * 0.79, 92 * u, 18 * u, 0, 0, 7);
+  g.fill();
+  g.fillStyle = '#d7141a';
+  g.fillRect(W / 2 - 66 * u, H * 0.63, 132 * u, 60 * u);
+  g.fillStyle = '#222';
+  g.fillRect(W / 2 - 74 * u, H * 0.71, 20 * u, 58 * u);
+  g.fillRect(W / 2 + 54 * u, H * 0.71, 20 * u, 58 * u);
+  g.fillStyle = '#4b8fd6';
+  for (let i = -1; i < 2; i++) g.fillRect(W / 2 + i * 40 * u - 16 * u, H * 0.565, 32 * u, 50 * u);
+}
+
+/** Contact sheet of every icon, portrait and illustration. */
+function artSheet() {
+  document.body.style.cssText = 'margin:0;background:#2c5a44;color:#fff3dc;font:600 11px "Baloo 2 Variable";overflow:auto';
+  document.body.innerHTML = `<style>.ic{width:40px;height:40px}.i{display:inline-block;width:62px;text-align:center;margin:3px}.face{width:150px;border-radius:50%;border:5px solid #fff3dc}.logo{width:640px}.ox{width:250px}.crest{width:330px}.mc{width:320px}</style>
+  <div style="display:flex">${logo()}<div>${motocarSvg('mc')}<br>${oxSvg('garantido')}${oxSvg('caprichoso')}</div></div>
+  <div>${(Object.keys(SPEAKERS) as Speaker[]).map((s) => portrait(s, 'Caprichoso')).join('')}</div>
+  <div>${crest('garantido')}${crest('caprichoso')}</div>
+  <div style="background:#10201a;padding:6px">${Object.keys(ICONS).map((k) => `<span class="i">${icon(k)}<br>${k}</span>`).join('')}</div>`;
+}
+
+function scene(search: string) {
+  const q = new URLSearchParams(search);
+  const screen = q.get('screen') ?? 'title';
+  if (screen === 'art') return artSheet();
+  const lang = (q.get('lang') as Lang) || 'pt';
+  const pt = lang === 'pt';
+  const night = q.get('night') === '1';
+  const me = ++run;
+  document.querySelectorAll('.mpui').forEach((n) => n.remove());
+  setLang(lang);
+  backdrop(night);
+
+  const stats: LifeStats = { jobs: 43, perfect: 17, earned: 8420, distance: 128400, bestCombo: 18250, bestAir: 2.4, topSpeed: 27.3, smashed: 212, gas: 96, pax: 38, playSeconds: 14520 };
+  const settings: Settings = { lang, quality: 'auto', master: 0.8, music: 0.6, sfx: 0.9, cameraShake: true, invertY: false, units: 'kmh', fov: 64, touch: screen === 'touch' || q.get('touch') === '1' ? 'on' : 'auto' };
+
+  const job: JobHud = {
+    kind: 'gas', title: STORY[0].title[lang], client: 'Depósito Boto Gás', timeLeft: 84, timeTotal: 150, pay: 86,
+    stops: [{ label: pt ? 'Pegar 4 botijões' : 'Load 4 canisters', done: true }, { label: 'Rua Sá Peixoto, 214', done: true }, { label: 'Rua Cordovil, 88', done: false }, { label: 'Av. Amazonas, 310', done: false }, { label: 'Rua Maués, 45', done: false }],
+    cargo: { total: 4, aboard: 2, delivered: 1, integrity: 0.72 }, mood: null, fresh: null, race: null,
+  };
+  const jobs: Record<string, JobHud> = {
+    gas: job,
+    pax: { ...job, kind: 'pax', title: STORY[2].title[lang], client: 'Tia Nazaré', cargo: null, mood: 0.78, stops: [{ label: pt ? 'Pegar a galera' : 'Pick up the crew', done: true }, { label: 'Curral do Garantido', done: false }] },
+    fish: { ...job, kind: 'fish', title: STORY[1].title[lang], client: 'Dona Socorro', cargo: { total: 3, aboard: 3, delivered: 0, integrity: 0.9 }, fresh: 0.3, timeLeft: 9, stops: [{ label: 'Mercado Municipal', done: true }, { label: 'Peixaria da Dona Socorro', done: false }] },
+    race: { ...job, kind: 'race', title: STORY[3].title[lang], client: 'Tonho Trovão', cargo: null, race: { place: 2, of: 4, gate: 5, gates: 14 }, timeTotal: Infinity, timeLeft: Infinity, stops: [] },
+  };
+  const objectives: Record<string, HudState['objective']> = {
+    gas: { icon: 'gas', color: 0xff8a1f, title: pt ? 'Entrega o gás' : 'Deliver the gas', detail: 'Rua Cordovil, 88', distance: 340 },
+    pax: { icon: 'pax', color: 0xff4fa0, title: pt ? 'Leva a galera pro curral' : 'Take the crew to rehearsal', detail: 'Curral do Garantido', distance: 1240 },
+    fish: { icon: 'fish', color: 0x35c3d6, title: pt ? 'Corre com o pirarucu!' : 'Rush the pirarucu!', detail: 'Peixaria da Dona Socorro', distance: 86 },
+    race: { icon: 'race', color: 0xff3b3b, title: pt ? 'Passa o contrário' : 'Beat the other side', detail: pt ? 'Próximo arco' : 'Next gate', distance: 120 },
+    none: { icon: 'garage', color: 0xffc21c, title: pt ? 'Abre o Zap do Frete' : 'Open Zap do Frete', detail: pt ? 'Aperta Tab e escolhe uma corrida' : 'Press Tab and pick a job', distance: null },
+  };
+  const kind = q.get('job') ?? 'gas';
+  const blips: Blip[] = [
+    { x: goal.x, z: goal.z, icon: 'gas', color: 0xff8a1f, major: true },
+    { x: start.x + 60, z: start.z + 30, icon: 'feather', color: 0xffc21c },
+    { x: start.x - 50, z: start.z - 60, icon: 'pax', color: 0xff4fa0 },
+  ];
+  const hud: HudState = {
+    visible: true, money: 1240, level: 3, title: LEVELS[2].title[lang], fame: 168, fameFrom: 120, fameTo: 220, day: 4, clock: night ? '19:20' : '14:35', dayProgress: night ? 0.93 : 0.56,
+    speed: 15.3, rpm: 0.62, fuel: q.get('warn') === 'fuel' ? 0.1 : 0.64, health: q.get('warn') === 'damage' ? 0.15 : 0.86, boost: Number(q.get('boost') ?? 0.55), boosting: false,
+    street: 'Rua Sá Peixoto', objective: objectives[kind], job: kind === 'none' ? null : jobs[kind],
+    prompt: q.get('prompt') ? { key: 'E', text: pt ? 'Segura pra abastecer' : 'Hold to refuel', progress: 0.6 } : null,
+    combo: q.get('combo') ? { points: 2450, mult: Number(q.get('combo')), timeLeft: 2.1, label: pt ? 'Derrapada' : 'Drift' } : null,
+    goals: [{ text: pt ? 'Entrega 6 botijões' : 'Deliver 6 canisters', value: 4, target: 6, done: false, reward: 40 }, { text: pt ? 'Faz um combo de 3.000' : 'Land a 3,000 combo', value: 3000, target: 3000, done: true, reward: 30 }, { text: pt ? 'Ganha R$ 300 no dia' : 'Earn R$ 300 today', value: 186, target: 300, done: false, reward: 50 }],
+    map: { x: start.x, z: start.z, heading: start.heading, blips, route }, warning: q.get('warn') as HudState['warning'],
+  };
+
+  const offer = (o: Partial<JobOffer> & Pick<JobOffer, 'id' | 'kind' | 'title'>): JobOffer => ({ client: 'Seu Zeca', from: 'Depósito Boto Gás', to: 'Rua Cordovil, 88', stops: 1, distance: 640, pay: 60, time: 120, cargo: [], passengers: 0, tags: [], story: false, locked: null, x: -134, z: 185, ...o });
+  const offers: JobOffer[] = [
+    offer({ id: 'g', kind: 'gas', title: pt ? 'Gás pra vizinhança' : 'Gas for the block', client: 'Depósito Boto Gás', stops: 3, distance: 980, pay: 72, time: 165, cargo: [{ kind: 'botijao', n: 3 }], tags: [pt ? 'frágil' : 'fragile'] }),
+    offer({ id: 's', kind: 'fish', title: STORY[1].title[lang], client: 'Dona Socorro', from: 'Mercado Municipal', to: 'Peixaria da Dona Socorro', distance: 420, pay: 110, time: 75, cargo: [{ kind: 'pirarucu', n: 1 }], tags: [pt ? 'pesado' : 'heavy', pt ? 'fresco' : 'fresh'], story: true, x: 84, z: 24 }),
+    offer({ id: 'p', kind: 'pax', title: pt ? 'Família pro Bumbódromo' : 'Family to the Bumbódromo', client: 'Dona Raimunda', from: 'Porto de Parintins', to: 'Bumbódromo', distance: 1340, pay: 95, time: 0, passengers: 3, locked: pt ? 'Precisa de cobertura e bancos' : 'Needs canopy and benches', x: -170, z: 24 }),
+    offer({ id: 'e', kind: 'express', title: pt ? 'Remédio urgente' : 'Urgent medicine', client: 'Hospital Padre Colombo', from: 'Hospital Padre Colombo', to: 'Rua da Baixa, 12', distance: 1870, pay: 88, time: 140, cargo: [{ kind: 'remedio', n: 1 }], x: 218, z: 182 }),
+  ];
+
+  const vs = (n: number): VehicleStats => ({ speed: 38 + n, accel: 34 + n, grip: 46, braking: 40, stability: 52, capacity: 33, protection: 28, comfort: 22 });
+  const shop: ShopState = {
+    money: 640, level: 3, health: 0.58, repairCost: 42, canEndDay: true, ownedPaints: ['ferrugem', 'amarelo'], ownedHorns: ['bibi'],
+    loadout: { engine: 1, tires: 1, brakes: 0, suspension: 2, tank: 0, bed: 1, straps: 0, canopy: 1, guarana: 1, sound: 0, lights: 2, horn: 'bibi', paint: 'amarelo', team: 'garantido' },
+    stats: vs(0),
+    preview: (id) => (id === 'engine' ? { ...vs(12), stability: 49 } : id === 'tires' ? { ...vs(0), grip: 60, stability: 56 } : { ...vs(0), braking: 52, protection: 40, comfort: 30 }),
+  };
+
+  const log: string[] = [];
+  const t0 = performance.now();
+  const cb = new Proxy({}, { get: (_, k: string) => (...a: unknown[]) => void log.push(k === 'sfx' ? `sfx:${a[0] as SfxName}` : `${k}(${JSON.stringify(a)})`) });
+  const ui: GameUi = createUi(document.body, L, cb as never, settings);
+  Object.assign(w, { __ui: ui, __hud: hud, __log: log, __shop: shop, __boot: Math.round(performance.now() - t0) });
+
+  const click = (sel: string) => document.querySelector<HTMLElement>(sel)!.click();
+  const show: Record<string, () => void> = {
+    title: () => ui.showTitle({ hasSave: q.get('save') !== '0', day: 4, level: 3 }),
+    loading: () => ui.loading(0.62, pt ? 'Pendurando bandeirinhas' : 'Hanging the bunting'),
+    team: () => (show.title(), click('[data-a="new"]')),
+    overwrite: () => (show.team(), click('.half.c')),
+    hud: () => {},
+    touch: () => {},
+    phone: () => ui.showPhone({ offers, active: null, money: hud.money }),
+    map: () => (show.phone(), click('[data-t="map"]')),
+    see: () => (show.phone(), click('[data-a="see"]')),
+    active: () => ui.showPhone({ offers, active: job, money: hud.money }),
+    help: () => (show.phone(), click('[data-t="help"]')),
+    pause: () => ui.showPause(stats),
+    settings: () => (show.title(), click('[data-a="settings"]')),
+    controls: () => (show.title(), click('[data-a="controls"]')),
+    photo: () => (show.pause(), click('[data-a="photo"]')),
+    shop: () => {
+      ui.showShop(shop);
+      const id = q.get('sel');
+      if (id) click(`[data-a="pick"][data-id="${id}"]`);
+    },
+    paint: () => (show.shop(), click('[data-t="paint"]')),
+    horn: () => (show.shop(), click('[data-t="horn"]')),
+    dialogue: () => void ui.dialogue(STORY[Number(q.get('s') ?? 0)].brief, { boi: q.get('boi') ?? 'Garantido', cor: 'vermelho' }),
+    outro: () => void ui.dialogue(STORY[Number(q.get('s') ?? 0)].outro, { boi: 'Caprichoso', cor: 'azul' }),
+    chapter: () => void ui.chapter(pt ? 'Capítulo 2' : 'Chapter 2', STORY[1].title[lang], pt ? 'O restaurante enche meio-dia' : 'The restaurant fills up at noon'),
+    result: () => ui.jobResult({ ok: true, kind: 'gas', title: job.title, stars: Number(q.get('stars') ?? 5), lines: [{ label: pt ? 'Frete' : 'Fare', amount: 60 }, { label: pt ? 'Chegou inteiro' : 'Intact cargo', amount: 18 }, { label: pt ? 'Dentro do prazo' : 'On time', amount: 12 }, { label: pt ? 'Emoção' : 'Thrills', amount: 9 }], total: 99, fame: 46, comment: pt ? 'Égua, nem um amassado!' : 'Égua, not a single dent!' }),
+    fail: () => ui.jobResult({ ok: false, kind: 'ice', title: pt ? 'Gelo pro recreio' : 'Ice for the riverboat', stars: 1, lines: [{ label: pt ? 'Multa do freguês' : 'Client fine', amount: -15 }], total: -15, fame: -4, comment: pt ? 'Isso aí é água, maninho.' : 'That is just water, pal.' }),
+    levelup: () => ui.levelUp({ level: 4, title: LEVELS[3].title[lang], unlocks: pt ? ['Açaí da Francesa', 'Racha com o contrário', 'Motor 200 envenenado'] : ['Açaí haul', 'Race the other side', 'Tuned 200 engine'] }),
+    feedback: () => {
+      ui.toast(pt ? 'Pena sagrada 3/12' : 'Sacred feather 3/12', 'feather');
+      ui.toast(pt ? 'Tanque cheio' : 'Tank full', 'fuel');
+      ui.say('Tia Nazaré', pt ? 'Devagar, meu filho, que o tacacá tá quente!' : 'Easy, kid, this tacacá is hot!', '#ff8a5c');
+      setTimeout(() => ui.pop(pt ? 'Fininha!' : 'Near miss!', 'good'), Number(q.get('at') ?? 500));
+      setTimeout(() => ui.pop(pt ? 'VOO 2,1 s' : 'AIR 2.1 s', 'great'), Number(q.get('at') ?? 500) + 120);
+      setTimeout(() => (hud.money += 45), Number(q.get('at') ?? 500));
+    },
+    count: () => ui.countdown((q.get('n') === 'go' ? 'go' : Number(q.get('n') ?? 3)) as number),
+    summary: () => void ui.summary({ day: 4, jobs: 7, avgStars: 4.4, earned: 486, tips: 74, fuelCost: 38, repairCost: 42, upkeep: 25, goals: [...hud.goals.slice(1), { ...hud.goals[0], value: 6, done: true }], net: 455, money: 1695, bestCombo: 4820, fameGained: 38, headline: pt ? 'Motocar voa na lombada da Rui Barbosa e pousa de pé' : 'Motocar takes flight over Rui Barbosa speed bump, lands upright' }),
+    ending: () => void ui.ending({ team: (q.get('team') as 'garantido') ?? 'garantido', stats, days: 23 }),
+  };
+
+  const driving = !['title', 'loading', 'team', 'overwrite', 'settings', 'controls'].includes(screen);
+  if (driving) ui.setHud(hud);
+  show[screen]?.();
+  if (!driving) return;
+  let t = 0, last = performance.now(), i = 0, u = 0;
+  const frozen = q.get('static') === '1';
+  const loop = (now: number) => {
+    if (me !== run) return;
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    t += dt;
+    if (!frozen) {
+      hud.speed = 12 + 11 * Math.sin(t * 0.5);
+      hud.rpm = 0.5 + 0.45 * Math.sin(t * 2.1);
+      hud.boost = 0.5 + 0.5 * Math.sin(t * 0.35);
+      hud.boosting = hud.boost > 0.9;
+      hud.fuel = 0.5 + 0.45 * Math.cos(t * 0.13);
+      if (hud.job && Number.isFinite(hud.job.timeLeft)) hud.job.timeLeft = Math.max(0, hud.job.timeLeft - dt);
+      u += (hud.speed * dt) / Math.max(1, Math.hypot(route[i + 1].x - route[i].x, route[i + 1].z - route[i].z));
+      if (u >= 1) {
+        u = 0;
+        i = (i + 1) % (route.length - 1);
+        hud.street = L.streetName(route[i].x, route[i].z);
+      }
+      const a = route[i], b = route[i + 1];
+      hud.map.x = a.x + (b.x - a.x) * u;
+      hud.map.z = a.z + (b.z - a.z) * u;
+      hud.map.heading = Math.atan2(b.x - a.x, b.z - a.z);
+      if (hud.objective && hud.objective.distance !== null) hud.objective.distance = Math.hypot(goal.x - hud.map.x, goal.z - hud.map.z);
+    }
+    ui.setHud(hud);
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
+async function main() {
+  document.body.style.cssText = 'margin:0;background:#000;overflow:hidden';
+  document.body.append(cv);
+  w.__go = async (search: string, ms = 1500) => {
+    document.querySelectorAll('iframe').forEach((f) => f.remove());
+    const size = new URLSearchParams(search).get('size');
+    if (size) {
+      const [fw, fh] = size.split('x');
+      const f = document.createElement('iframe');
+      f.style.cssText = `position:fixed;left:0;top:0;width:${fw}px;height:${fh}px;border:0;z-index:999;background:#000`;
+      f.src = `?screen=title${vt ? '&vt=1' : ''}`;
+      document.body.append(f);
+      const inner = f.contentWindow as unknown as { __ready?: boolean; __go(q: string, ms: number): Promise<void> };
+      while (!inner.__ready) await nextFrame();
+      return inner.__go(search.replace(/&size=[^&]*/, ''), ms);
+    }
+    const virtual = w.__virtual as ((on: boolean) => void) | undefined;
+    virtual?.(true);
+    scene(search);
+    return virtual ? (w.__run as (n: number) => Promise<void>)(ms).finally(() => virtual(false)) : new Promise<void>((r) => setTimeout(r, ms));
+  };
+  scene(location.search);
+  await Promise.all(['40px Bungee', '600 16px "Baloo 2 Variable"', '700 16px "Baloo 2 Variable"'].map((f) => document.fonts.load(f)));
+  if (!location.search) {
+    const bar = document.createElement('div');
+    bar.style.cssText = 'position:fixed;z-index:99;right:0;top:0;width:96px;display:grid;gap:2px;padding:4px;background:#000c;font:12px sans-serif';
+    for (const k of 'title loading team overwrite hud touch phone map see active help pause settings controls photo shop paint horn dialogue chapter result fail levelup feedback count summary ending art'.split(' ')) {
+      const b = document.createElement('button');
+      b.textContent = k;
+      b.onclick = () => scene(`screen=${k}`);
+      bar.append(b);
+    }
+    document.body.append(bar);
+  }
+  w.__ready = true;
+}
+void main();

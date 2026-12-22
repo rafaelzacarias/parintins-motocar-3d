@@ -505,6 +505,8 @@ export class Game {
     if (job.story) this.story = null;
     else this.board.take(job.id);
     if (job.kind === 'boi') {
+      const f = this.w.arena.finish;
+      Object.assign(job.plan[job.plan.length - 1], { x: f.x, z: f.z, heading: f.heading, px: f.x, pz: f.z + 7 });
       this.festivalNight = true;
       this.hour = Math.max(this.hour, 19.3);
       this.w.audio.music('festival', 0.8);
