@@ -1,0 +1,65 @@
+/** Teaches one control at a time, exactly when it becomes useful, and never repeats itself. */
+import { tr, type Txt } from '../core/lang';
+import type { Game } from './game';
+
+export type Device = 'keys' | 'pad' | 'touch';
+
+interface Hint {
+  id: string;
+  key: Record<Device, string>;
+  text: Txt;
+  /** Shows while true. */
+  when(g: Game): boolean;
+  /** Counts as learned. */
+  done(g: Game): boolean;
+  /** Seconds on screen before it gives up. */
+  max: number;
+}
+
+const T = (pt: string, en: string): Txt => ({ pt, en });
+
+const HINTS: Hint[] = [
+  { id: 'go', key: { keys: 'W', pad: 'RT', touch: '▲' }, text: T('Acelera! Siga a linha no chão', 'Accelerate! Follow the line on the road'), when: () => true, done: (g) => g.sim.speed > 6, max: 60 },
+  { id: 'steer', key: { keys: 'A D', pad: 'L', touch: '◀ ▶' }, text: T('Vira o guidão', 'Steer'), when: (g) => g.sim.speed > 4, done: (g) => Math.abs(g.sim.pose.steer) > 0.12, max: 10 },
+  { id: 'load', key: { keys: 'S', pad: 'LT', touch: '▼' }, text: T('Pare dentro do círculo pra carregar', 'Stop inside the circle to load up'), when: (g) => g.runner?.phase === 'go' && g.nearTarget(45), done: (g) => !!g.runner && g.runner.phase !== 'go', max: 40 },
+  { id: 'fragile', key: { keys: '!', pad: '!', touch: '!' }, text: T('Carga solta cai: pega leve nas lombadas e curvas', 'Loose cargo falls off: easy on bumps and corners'), when: (g) => g.runner?.phase === 'run' && g.bay.aboard.length > 0, done: () => false, max: 6.5 },
+  { id: 'drift', key: { keys: 'ESPAÇO', pad: 'RB', touch: 'DRIFT' }, text: T('Segura na curva pra fazer drift e encher o guaraná', 'Hold in a corner to drift and fill the guaraná'), when: (g) => g.progress.s.stats.jobs >= 1 && g.sim.speed > 9, done: (g) => g.sim.driftTime > 0.5, max: 14 },
+  { id: 'boost', key: { keys: 'SHIFT', pad: 'A', touch: 'TURBO' }, text: T('Turbo Guaraná! Pisa fundo', 'Guaraná Turbo! Floor it'), when: (g) => g.progress.s.stats.jobs >= 1 && g.stunts.boost > 0.45 && g.sim.speed > 7, done: (g) => g.sim.boosting, max: 14 },
+  { id: 'phone', key: { keys: 'TAB', pad: 'SELECT', touch: 'ZAP' }, text: T('Abre o Zap do Frete pra escolher outros trabalhos', 'Open your phone to choose other jobs'), when: (g) => !g.runner && g.progress.s.stats.jobs >= 1, done: () => false, max: 9 },
+  { id: 'horn', key: { keys: 'H', pad: 'B', touch: 'BI-BI' }, text: T('Buzina que o trânsito abre', 'Honk and traffic makes way'), when: (g) => g.progress.s.stats.jobs >= 2 && g.sim.speed > 8, done: (g) => g.sim.pose.horn, max: 10 },
+  { id: 'garage', key: { keys: 'OFICINA', pad: 'OFICINA', touch: 'OFICINA' }, text: T('Já dá pra melhorar o motocar: passa na oficina!', 'You can afford an upgrade: visit the workshop!'), when: (g) => !g.runner && g.canUpgrade(), done: (g) => g.mode === 'shop', max: 12 },
+];
+
+export class Tutorial {
+  private current: Hint | null = null;
+  private t = 0;
+  private rest = 1;
+
+  constructor(private g: Game) {}
+
+  step(dt: number) {
+    const seen = this.g.progress.s.hints;
+    if (this.current) {
+      this.t += dt;
+      const h = this.current;
+      if (h.done(this.g) || this.t > h.max) {
+        seen.push(h.id);
+        this.current = null;
+        this.rest = 1.2;
+      } else if (!h.when(this.g) && this.t > 1.5) {
+        this.current = null;
+        this.rest = 0.8;
+      }
+      return;
+    }
+    this.rest -= dt;
+    if (this.rest > 0) return;
+    this.current = HINTS.find((h) => !seen.includes(h.id) && h.when(this.g)) ?? null;
+    this.t = 0;
+  }
+
+  get prompt(): { key: string; text: string } | null {
+    const h = this.current;
+    return h ? { key: h.key[this.g.device], text: tr(h.text) } : null;
+  }
+}

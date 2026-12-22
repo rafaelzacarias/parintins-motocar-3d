@@ -22,6 +22,8 @@ import type { World } from './ports';
 import { newSave, Progress } from './progress';
 import { Runner } from './runner';
 import { Stunts } from './stunts';
+import { Tutorial, type Device } from './tutorial';
+import { UPGRADES } from './data';
 import type { UpgradeId } from './types';
 
 export type Mode = 'title' | 'drive' | 'shop' | 'cut' | 'summary';
@@ -83,6 +85,7 @@ export class Game {
   story: Job | null = null;
   goals = new DayGoals();
   raceLosses = 0;
+  readonly tutorial = new Tutorial(this);
 
   hour = 16.7;
   night = 0;
@@ -147,6 +150,22 @@ export class Game {
 
   groundY(x: number, z: number) {
     return Math.max(WATER_Y - 0.2, this.w.layout.groundAt(x, z).y);
+  }
+
+  get device(): Device {
+    return this.w.ui.touch?.active ? 'touch' : this.w.input.usingPad ? 'pad' : 'keys';
+  }
+
+  nearTarget(r: number) {
+    const t = this.runner?.target;
+    return !!t && dist2(t.x, t.z, this.sim.pos.x, this.sim.pos.z) < r;
+  }
+
+  canUpgrade() {
+    return UPGRADES.some((u) => {
+      const c = this.progress.nextCost(u.id);
+      return c !== null && c <= this.progress.s.money - 20;
+    });
   }
 
   private vars() {
@@ -807,6 +826,9 @@ export class Game {
     }
   }
   private radio = true;
+  get radioOn() {
+    return this.radio;
+  }
   private lights: boolean | null = null;
 
   openPhone() {
@@ -832,7 +854,7 @@ export class Game {
   setPhoto(on: boolean) {
     this.photo = on;
     this.rig.ease(0.6);
-    this.rig.orbitAround(on ? this.sim.pos : null, 6.5, 2, 0, this.sim.heading + 0.6, 1);
+    this.rig.orbitAround(on ? this.sim.pos : null, 6.2, 1.6, 0, this.sim.heading + 0.6, 0.95);
   }
 
   // ------------------------------------------------------------ guidance
@@ -960,6 +982,7 @@ export class Game {
 
     this.stunts.step(dt, this.sim);
     this.runner?.step(dt);
+    this.tutorial.step(dt);
     this.honkCd -= dt;
 
     // Clock and weather.
@@ -1242,22 +1265,24 @@ export class Game {
   private prompt(): HudState['prompt'] {
     const s = this.progress.s;
     if (this.busy) return null;
-    if (s.fuel <= 0.005 && this.zone?.kind !== 'fuel') return { key: 'E', text: tr(TX.rescue, { p: RESCUE }) };
+    if (s.fuel <= 0.005 && this.zone?.kind !== 'fuel') return { key: PROMPT_KEYS.act[this.device], text: tr(TX.rescue, { p: RESCUE }) };
     const r = this.runner;
     if (r) {
       const hint = r.stopHint;
-      if (hint) return { key: 'S', text: hint };
+      if (hint) return { key: PROMPT_KEYS.stop[this.device], text: hint };
       const p = r.progress;
       if (p !== undefined) return { key: '', text: r.objective().title, progress: p };
     }
+    const act = PROMPT_KEYS.act[this.device];
     const z = this.zone;
-    if (!z || Math.abs(this.sim.speed) > 9) return null;
-    if (z.kind === 'fuel') return { key: 'E', text: tr(TX.fuel, { p: FUEL_PRICE }), progress: s.fuel };
-    if (z.kind === 'garage') return { key: 'E', text: tr(TX.garage) };
+    if (!z || Math.abs(this.sim.speed) > 9) return this.tutorial.prompt;
+    if (z.kind === 'fuel') return { key: act, text: tr(TX.fuel, { p: FUEL_PRICE }), progress: s.fuel };
+    if (z.kind === 'garage') return { key: act, text: tr(TX.garage) };
     const o = z.job!;
-    return { key: 'E', text: o.locked ?? tr(TX.take, { t: o.title, p: o.pay }) };
+    return { key: act, text: o.locked ?? tr(TX.take, { t: o.title, p: o.pay }) };
   }
 }
 
+const PROMPT_KEYS = { act: { keys: 'E', pad: 'X', touch: 'OK' }, stop: { keys: 'S', pad: 'LT', touch: '▼' } };
 const IDLE = { steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false };
 const BOOST = { steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false };

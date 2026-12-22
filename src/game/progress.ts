@@ -18,7 +18,7 @@ const freshStats = (): LifeStats => ({ jobs: 0, perfect: 0, earned: 0, distance:
 export function newSave(team: Team): SaveData {
   return {
     v: 1, team, day: 1, money: 40, fame: 0, level: 1, storyDone: 0, loadout: { ...STOCK, team }, ownedPaints: ['ferrugem'], ownedHorns: ['bibi'],
-    fuel: 0.85, health: 1, feathers: [], stats: freshStats(), finished: false,
+    fuel: 0.85, health: 1, feathers: [], stats: freshStats(), finished: false, hints: [],
   };
 }
 

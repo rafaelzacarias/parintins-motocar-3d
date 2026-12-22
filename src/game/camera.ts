@@ -114,7 +114,8 @@ export class CameraRig {
       fov = s.fov ?? 50;
     } else if (this.orbit) {
       const o = this.orbit;
-      o.a += o.speed * dt;
+      o.a += o.speed * dt - lookX;
+      o.height = clamp(o.height + lookY * 4, 0.3, o.radius * 0.9);
       cam.position.set(o.center.x + Math.sin(o.a) * o.radius, o.center.y + o.height, o.center.z + Math.cos(o.a) * o.radius);
       look.copy(o.center);
       look.y += o.lookY;

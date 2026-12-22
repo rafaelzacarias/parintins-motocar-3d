@@ -39,6 +39,7 @@ export interface InputPort {
   interactHeld: boolean;
   lookX: number;
   lookY: number;
+  readonly usingPad: boolean;
   rumble(strong: number, weak: number, ms: number): void;
 }
 

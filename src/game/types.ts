@@ -126,6 +126,8 @@ export interface SaveData {
   feathers: number[];
   stats: LifeStats;
   finished: boolean;
+  /** Tutorial hints already learned. */
+  hints: string[];
 }
 
 export interface LifeStats {
