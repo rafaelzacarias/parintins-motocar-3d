@@ -160,14 +160,12 @@ void fan() {
       col = mix(col, vec3(.9, .52, .01), rim * (1. - in1));
       // Small flags are drawn mirrored, so their light has to come from the other side.
       if (show < .02) { col = a < .5 ? teamC : white; n = -n; }
-      glow = show * .06 * uNight;
-      // A whole stand of raised cards under the floodlights would clip to white and hide the picture.
-      col *= 1. - .62 * show * uNight;
+      glow = show * .1 * uNight;
     } else {
       float on = step(a, .4) * step(.55, uNight) * step(-.1, sin(uTime * .35 + c * 40.)) * (1. - show);
       // In the street they are put away before the figure turns into a full character.
       on *= mix(1., smoothstep(uSwap + 1., uSwap + 8., dist), uStreet);
-      p = vec3(hand.x, hand.y - sit * .39 + .07, hand.z + .06) + position * (.016 + .0011 * dist) * on;
+      p = vec3(hand.x, hand.y - sit * .39 + .07, hand.z + .06) + position * (.016 + .0011 * distance(iPos.xyz, cameraPosition)) * on;
       col = vec3(.85, .93, 1.);
       glow = 2.6 * on * (.75 + .25 * sin(uTime * 7. + c * 50.));
     }
@@ -183,7 +181,7 @@ void fan() {
   // Stage lights sweep across the stands on festival nights.
   float beam = pow(.5 + .5 * sin(along * .09 - uTime * .8 + iFan.y * .12), 10.) * uFestival * uNight * (1. - uStreet);
   vCol = col * mix(.86 + .28 * d, 1., uStreet);
-  vKind = vec3(aPart, glow + beam * (aPart > 5.5 && aPart < 6.5 ? .2 : .55) + (aPart < 6.5 ? .05 * uNight : 0.), gone);
+  vKind = vec3(aPart, glow + beam * .55 + (aPart < 6.5 ? .05 * uNight : 0.), gone);
 }
 `;
 

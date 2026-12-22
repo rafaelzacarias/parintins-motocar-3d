@@ -108,7 +108,7 @@ export class Cabin {
     // One bad moment counts once, however many bounces it takes.
     if (!this.aboard || speed < 2 || this.bruise > 0) return;
     this.bruise = 0.9;
-    this.mood = clamp(this.mood - (speed * 0.034) / Math.max(0.5, this.comfort));
+    this.mood = clamp(this.mood - Math.min(0.17, speed * 0.034) / Math.max(0.5, this.comfort));
     this.react('crash');
   }
   comfort = 1;

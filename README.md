@@ -4,6 +4,8 @@ Um jogo de direção 3D arcade na ilha que se divide em duas todo mês de junho.
 
 *A 3D arcade driving game set in a stylised Parintins, the Amazon island that splits into red and blue every June. Inherit your grandpa's motocar, deliver propane, drive fans to the Bumbódromo, upgrade your machine and become the driver who carries the Ox into the arena on Festival night. Fully playable in English and Portuguese.*
 
+![Desfile do Festival à noite, passageiros a caminho do Bumbódromo, drift na pista do aeroporto, tela inicial, arquibancada vermelha e trapiche da Francesa](docs/telas.jpg)
+
 ## Jogar / Play
 
 Precisa de [Node.js](https://nodejs.org) 20.19 ou mais novo e um navegador com WebGL 2.
@@ -54,7 +56,7 @@ No celular e no tablet os botões aparecem na tela.
 
 ## Por dentro / Under the hood
 
-TypeScript, [three.js](https://threejs.org), [Rapier](https://rapier.rs) e Vite. Não há nenhum modelo, textura, imagem ou som baixado: tudo é gerado por código.
+TypeScript, [three.js](https://threejs.org), [Rapier](https://rapier.rs) e Vite. Os modelos, texturas, músicas e efeitos são todos gerados por código, sem arquivos baixados. A exceção são as fontes Bungee e Baloo 2 (licença OFL), que vêm do Fontsource.
 
 | Pasta | Conteúdo |
 | --- | --- |

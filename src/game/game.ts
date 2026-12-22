@@ -212,6 +212,8 @@ export class Game {
       this.rig.shake(clamp(s * 0.075, 0.1, 0.85));
       this.w.input.rumble(clamp(s / 9), clamp(s / 6), 180);
       fx.emit('sparks', new THREE.Vector3(p.x + Math.sin(this.sim.heading) * 1.4, p.y + 0.6, p.z + Math.cos(this.sim.heading) * 1.4), { n: Math.round(6 + s * 3) });
+      // Hit by traffic while standing still: not the driver's fault.
+      if (e.tag === 'traffic' && Math.abs(this.sim.speed) < 3) return;
       this.bay.shock(s, this.sim);
       this.cabin.crash(s);
       this.stunts.crash(s);
