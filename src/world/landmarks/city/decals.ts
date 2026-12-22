@@ -1,7 +1,9 @@
 /** Shared materials that are not part of the PBR library (sign atlas, nets, light halos, vapour) and the batch that fills them. */
 import * as THREE from 'three';
 import type { V3 } from '../../../gfx/batcher';
+import { releaseCanvas } from '../../../gfx/canvas';
 import { G } from '../../../gfx/globals';
+import { GLARE } from '../../../gfx/ink';
 import { SIGNS, type SignKey } from './signs';
 
 export interface Region {
@@ -90,8 +92,9 @@ export class SignAtlas {
       Promise.all(fonts.map((f) => document.fonts.load(f, 'Ação'))).then(() => {
         paint();
         tex.needsUpdate = true;
+        releaseCanvas(tex);
       }, () => undefined);
-    }
+    } else releaseCanvas(tex);
   }
 
   region(key: SignKey): Region {
@@ -223,7 +226,7 @@ function netTexture(): THREE.Texture | null {
 
 export function decalMaterials(atlasSize: number): DecalMaterials {
   const atlas = new SignAtlas(atlasSize);
-  const sign = new THREE.MeshStandardMaterial({ map: atlas.texture, vertexColors: true, roughness: 0.62, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  const sign = new THREE.MeshStandardMaterial({ map: atlas.texture, vertexColors: true, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   sign.name = 'signAtlas';
   sign.onBeforeCompile = (s) => {
     s.uniforms.uNight = G.uNight;
@@ -234,7 +237,7 @@ export function decalMaterials(atlasSize: number): DecalMaterials {
   };
   sign.customProgramCacheKey = () => 'city-sign';
 
-  const net = new THREE.MeshStandardMaterial({ map: netTexture(), alphaMap: null, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.8, alphaTest: 0.04 });
+  const net = new THREE.MeshStandardMaterial({ map: netTexture(), alphaMap: null, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, alphaTest: 0.04 });
   net.name = 'net';
 
   const glow = new THREE.ShaderMaterial({
@@ -243,7 +246,7 @@ export function decalMaterials(atlasSize: number): DecalMaterials {
     vertexColors: true,
     transparent: true,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    ...GLARE,
     vertexShader: /* glsl */ `
       attribute float aSize;
       varying vec2 vUv;

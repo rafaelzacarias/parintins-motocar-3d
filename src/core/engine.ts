@@ -1,11 +1,11 @@
 /** Renderer, post-processing chain, quality tiers and dynamic resolution. */
-import { N8AOPostPass } from 'n8ao';
 import {
   BlendFunction, BloomEffect, Effect, EffectAttribute, EffectComposer, EffectPass, RenderPass, SMAAEffect, SMAAPreset, ToneMappingEffect, ToneMappingMode,
 } from 'postprocessing';
 import * as THREE from 'three';
 import '../gfx/fog';
-import { initMaterials } from '../gfx/materials';
+import { InkEffect } from '../gfx/ink';
+import '../gfx/toon';
 import type { Quality } from './contracts';
 import { clamp, damp } from './math';
 
@@ -47,7 +47,7 @@ class SafeEffect extends Effect {
   constructor() {
     super('Safe', /* glsl */ `
       void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor){
-        outputColor = vec4(mix(vec3(0.0), min(inputColor.rgb, vec3(48.0)), greaterThanEqual(inputColor.rgb, vec3(0.0))), 1.0);
+        outputColor = vec4(mix(vec3(0.0), min(inputColor.rgb, vec3(48.0)), greaterThanEqual(inputColor.rgb, vec3(0.0))), inputColor.a);
       }`, { blendFunction: BlendFunction.SRC });
   }
 }
@@ -73,18 +73,16 @@ class SpeedEffect extends Effect {
 
 interface Tier {
   maxRatio: number;
-  ao: 'Performance' | 'Low' | 'Medium' | null;
-  aoHalf: boolean;
   smaa: SMAAPreset | null;
   bloom: boolean;
   lamps: number;
 }
 
 export const TIERS: Record<Quality, Tier> = {
-  low: { maxRatio: 0.85, ao: null, aoHalf: true, smaa: null, bloom: true, lamps: 0 },
-  medium: { maxRatio: 1, ao: 'Performance', aoHalf: true, smaa: SMAAPreset.LOW, bloom: true, lamps: 2 },
-  high: { maxRatio: 1.35, ao: 'Low', aoHalf: true, smaa: SMAAPreset.MEDIUM, bloom: true, lamps: 4 },
-  ultra: { maxRatio: 2, ao: 'Medium', aoHalf: false, smaa: SMAAPreset.HIGH, bloom: true, lamps: 6 },
+  low: { maxRatio: 1, smaa: SMAAPreset.LOW, bloom: true, lamps: 0 },
+  medium: { maxRatio: 1.5, smaa: SMAAPreset.LOW, bloom: true, lamps: 2 },
+  high: { maxRatio: 1.75, smaa: SMAAPreset.MEDIUM, bloom: true, lamps: 4 },
+  ultra: { maxRatio: 2, smaa: SMAAPreset.HIGH, bloom: true, lamps: 6 },
 };
 
 export function detectQuality(gl: WebGLRenderingContext | WebGL2RenderingContext): Quality {
@@ -129,20 +127,12 @@ export class Engine {
     r.shadowMap.type = THREE.PCFShadowMap;
     r.toneMapping = THREE.NoToneMapping;
     r.info.autoReset = false;
-    initMaterials(r, this.quality);
 
     this.maxRatio = Math.min(devicePixelRatio || 1, t.maxRatio);
     this.ratio = this.maxRatio;
     this.composer = new EffectComposer(r, { frameBufferType: THREE.HalfFloatType, multisampling: 0 });
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    if (t.ao) {
-      const ao = new N8AOPostPass(this.scene, this.camera, 1, 1);
-      Object.assign(ao.configuration, { aoRadius: 1.9, distanceFalloff: 1, intensity: 1.9, halfRes: t.aoHalf, depthAwareUpsampling: true, gammaCorrection: false });
-      ao.configuration.color = new THREE.Color(0x140c08);
-      ao.setQualityMode(t.ao);
-      this.composer.addPass(ao);
-    }
-    this.composer.addPass(new EffectPass(this.camera, new SafeEffect()));
+    this.composer.addPass(new EffectPass(this.camera, new SafeEffect(), new InkEffect()));
     this.bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: 1.05, luminanceSmoothing: 0.25, intensity: 0.9, radius: 0.72, levels: this.quality === 'low' ? 5 : 7 });
     this.tone = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
     this.composer.addPass(new EffectPass(this.camera, this.bloom, this.tone, this.grade));
@@ -164,6 +154,33 @@ export class Engine {
     this.renderer.setPixelRatio(this.ratio);
     this.renderer.setSize(w, h);
     this.composer.setSize(w, h);
+  }
+
+  /**
+   * Compiles every shader and uploads every texture behind the loading screen. Left for later, each one would freeze the
+   * picture the first time it comes into view.
+   */
+  async preload(): Promise<void> {
+    const r = this.renderer;
+    // A shader is built for the kind of buffer it draws to: compiled for the canvas, none of these would ever be used.
+    r.setRenderTarget(this.composer.inputBuffer);
+    const shaders = r.compileAsync(this.scene, this.camera);
+    r.setRenderTarget(null);
+    const found = new Set<THREE.Texture>();
+    const look = (v: unknown) => {
+      const t = v as THREE.Texture | null | undefined;
+      if (t?.isTexture && !t.isRenderTargetTexture) found.add(t);
+    };
+    this.scene.traverse((o) => {
+      for (const m of [(o as THREE.Mesh).material ?? []].flat()) {
+        Object.values(m).forEach(look);
+        for (const u of Object.values((m as THREE.ShaderMaterial).uniforms ?? {})) look(u.value);
+      }
+    });
+    for (const t of found) r.initTexture(t);
+    await shaders;
+    this.speedPass.enabled = this.quality !== 'low';
+    this.composer.render(1 / 60);
   }
 
   /** Overall brightness trim on top of the atmosphere's suggestion. */

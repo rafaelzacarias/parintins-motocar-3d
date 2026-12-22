@@ -1,36 +1,85 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { mat, matClone, type MatName } from '../src/gfx/materials';
+import { createPeople } from '../src/actors/people';
+import { createParked } from '../src/actors/traffic';
+import { createFx } from '../src/fx';
+import { Batcher } from '../src/gfx/batcher';
+import { flatColor } from '../src/gfx/materials';
+import { createCargo } from '../src/vehicle/cargo';
+import { createMotocar } from '../src/vehicle/model';
+import { STOCK } from '../src/vehicle/tune';
+import { createArena, createCurrais } from '../src/world/arena';
+import { createBuildings } from '../src/world/buildings';
+import { createCityLandmarks } from '../src/world/landmarks/city';
+import { createRiverLandmarks } from '../src/world/landmarks/river';
+import { Layout } from '../src/world/layout';
+import { createFauna, createTerrain, createVegetation } from '../src/world/nature';
+import { createStreets } from '../src/world/streets';
+import { installFakeDom } from './fakeDom';
 
-type Shader = { uniforms: Record<string, THREE.IUniform>; vertexShader: string; fragmentShader: string };
+installFakeDom();
 
-function compile(m: THREE.MeshStandardMaterial): Shader {
-  const { vertexShader, fragmentShader } = THREE.ShaderLib.physical;
-  const s: Shader = { uniforms: {}, vertexShader, fragmentShader };
-  m.onBeforeCompile(s as never, null as never);
-  return s;
+/** Runs a material's shader patch the way the renderer would; returns the hooks it looked for in vain. */
+function missedHooks(m: THREE.Material): string[] {
+  const { vertexShader, fragmentShader } = THREE.ShaderLib[m.type === 'MeshDepthMaterial' ? 'depth' : m.type === 'MeshBasicMaterial' ? 'basic' : 'physical'];
+  const missed: string[] = [], text = String.prototype as { replace(find: string, to: string): string }, { replace } = text;
+  text.replace = function (this: string, find, to) {
+    if (String(find).startsWith('#include') && !this.includes(find)) missed.push(`${m.name || m.type}: ${find}`);
+    return replace.call(this, find, to);
+  };
+  try {
+    m.onBeforeCompile({ uniforms: {}, vertexShader, fragmentShader } as never, null as never);
+  } finally {
+    text.replace = replace;
+  }
+  return missed;
 }
 
 describe('materials', () => {
-  it('shares texture uniforms between a material and clones made before the bake', () => {
-    const base = compile(mat('plaster'));
-    const clone = compile(matClone('plaster', { color: 0xff0000 }));
-    expect(clone.uniforms.ptA).toBe(base.uniforms.ptA);
-    expect(clone.uniforms.ptB).toBe(base.uniforms.ptB);
-    expect(matClone('plaster').customProgramCacheKey()).toBe(mat('plaster').customProgramCacheKey());
+  // replace() ignores a hook that is not there, so a patch written for another shader fails without a word.
+  it('every shader patch of the world finds its place in the toon shader', () => {
+    const layout = new Layout(), world = new THREE.Group(), q = 'medium';
+    const arena = createArena(layout, q), currais = createCurrais(layout, q), people = createPeople(q);
+    people.addCrowd(arena.crowd, { seated: true });
+    people.addCrowd(currais.crowd, { near: true });
+    const parts = [createStreets, createBuildings, createRiverLandmarks, createCityLandmarks, createTerrain, createVegetation, createFauna].map((make) => make(layout, q));
+    world.add(
+      ...[...parts, arena, currais, createParked(layout), people, createFx(q)].map((m) => m.group),
+      createMotocar({ ...STOCK, team: 'garantido' }).root, createCargo('botijao', 1), createCargo('alegoriaCobra', 1),
+    );
+    const patched = new Set<THREE.Material>();
+    world.traverse((o) => {
+      for (const m of [(o as THREE.Mesh).material, o.customDepthMaterial].flat()) if (m && Object.hasOwn(m, 'onBeforeCompile')) patched.add(m);
+    });
+    expect(patched.size).toBeGreaterThan(40);
+    expect([...patched].flatMap(missedHooks)).toEqual([]);
+  }, 60_000);
+});
+
+describe('Batcher', () => {
+  const at = (m: THREE.Object3D, name: string) => m.children.filter((c) => c.name.endsWith(`|${name}`)) as THREE.Mesh[];
+
+  it('draws everything that differs only in colour with one mesh per chunk', () => {
+    const b = new Batcher(100);
+    b.at(10, 0, 10).box('plaster', 0, 0, 0, 1, 1, 1, { color: 0xff8040 }).box('zinc', 2, 0, 0, 1, 1, 1).box('windowDark', 4, 0, 0, 1, 1, 1);
+    b.at(150, 0, 10).box('brick', 0, 0, 0, 1, 1, 1);
+    const group = b.build();
+    const [first, second] = at(group, 'flat');
+    expect(group.children.length).toBe(3);
+    expect(at(group, 'windowDark')[0].geometry.hasAttribute('uv')).toBe(true);
+    expect(first.geometry.hasAttribute('uv')).toBe(false);
+
+    // The colour of the surface ends up in the vertices, times the tint; the second box indexes its own corners.
+    const { color, position } = first.geometry.attributes, tint = new THREE.Color(0xff8040), plaster = flatColor('plaster')!, zinc = flatColor('zinc')!;
+    expect(color.getY(0)).toBeCloseTo(tint.g * plaster[1], 3);
+    expect(color.getY(color.count - 1)).toBeCloseTo(zinc[1], 3);
+    const index = first.geometry.index!;
+    expect(position.getX(index.getX(index.count - 1))).toBeGreaterThan(11);
+    expect(second.geometry.attributes.position.getX(0)).toBeGreaterThan(149);
   });
 
-  // A renamed three.js chunk would silently drop the injected code, so look for one landmark of every injection.
-  it.each<[MatName, string[], string[]]>([
-    ['asphalt', ['vPtPos = vec4(transformed'], ['textureGrad(ptA', 'roughnessFactor * ptRough', 'ptT * ptNt.x', 'vec3(0.13), ptPud', 'indirectDiffuse *= ptAo']],
-    ['zinc', ['textureLod(ptHt'], ['metalnessFactor *= ptMetal']],
-    ['flag', ['ptDisp = amp', 'transformed += normal * ptDisp', 'worldPosition.y += 0.22'], ['#define RE_Direct RE_Direct_PT']],
-    ['windowDark', ['vPtSeed = vColor.rgb'], ['vec4 room = ptInterior']],
-    ['lampGlow', [], ['mix(0.2, 5.0, ptNight']],
-    ['glass', [], ['mix(diffuseColor.a, 0.92, fr)']],
-  ])('injects every part of %s', (name, vertex, fragment) => {
-    const s = compile(mat(name));
-    for (const code of vertex) expect(s.vertexShader).toContain(code);
-    for (const code of fragment) expect(s.fragmentShader).toContain(code);
+  it('keeps surfaces without a shadow out of the shadow pass', () => {
+    const b = new Batcher(0).box('plaster', 0, 0, 0, 1, 1, 1).box('matte', 0, 0, 0, 1, 1, 1);
+    expect(at(b.build({ cast: (m) => m !== 'matte' }), 'flat').map((m) => m.castShadow)).toEqual([true, false]);
   });
 });

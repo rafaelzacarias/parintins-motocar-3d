@@ -1,11 +1,13 @@
 /**
- * Accumulates primitives into large merged meshes, one per (map chunk, material).
+ * Accumulates primitives into large merged meshes, one per (map chunk, material). Names that differ only in colour share
+ * the `flat` material and therefore one mesh.
  *
  * All primitives write UVs in metres, a vertex colour and correct normals. Coordinates are local to the current
  * frame (`at()` / `setMatrix()`), so a house can be authored around its own origin and stamped anywhere.
  */
 import * as THREE from 'three';
-import { mat, type MatName } from './materials';
+import { packGeometry, type SoupPart } from './geometry';
+import { flatColor, mat, type MatName } from './materials';
 
 export type V3 = [number, number, number];
 
@@ -433,40 +435,54 @@ export class Batcher {
     return this;
   }
 
-  /** Merged geometry of one material across every chunk (for props that will be instanced). */
-  geometries(): Map<MatName, THREE.BufferGeometry> {
+  /**
+   * Geometry by material across every chunk, for props that will be instanced or stamped into another batcher.
+   * `merge` bakes the palette and returns everything flat as one entry.
+   */
+  geometries(merge = false): Map<MatName, THREE.BufferGeometry> {
     const out = new Map<MatName, THREE.BufferGeometry>();
-    for (const [k, b] of this.buckets) out.set(k.split('|')[1] as MatName, toGeometry(b));
+    const flat: SoupPart[] = [];
+    for (const [k, soup] of this.buckets) {
+      const name = k.split('|')[1] as MatName, tint = flatColor(name);
+      if (merge && tint) flat.push({ soup, tint });
+      else out.set(name, packGeometry([{ soup }], !tint));
+    }
+    if (flat.length) out.set('flat', packGeometry(flat, false));
     return out;
   }
 
-  /** Creates the meshes. The batcher can be discarded afterwards. */
+  /** Creates the meshes, named `chunk|material`. The batcher can be discarded afterwards. */
   build(o: { cast?: boolean | ((m: MatName) => boolean); receive?: boolean } = {}): THREE.Group {
     const group = new THREE.Group();
-    for (const [k, b] of this.buckets) {
-      if (!b.ni) continue;
-      const name = k.split('|')[1] as MatName;
-      const mesh = new THREE.Mesh(toGeometry(b), mat(name));
-      mesh.name = k;
-      mesh.castShadow = typeof o.cast === 'function' ? o.cast(name) : (o.cast ?? true);
+    const add = (chunk: string, name: MatName, parts: SoupPart[], cast: boolean) => {
+      const mesh = new THREE.Mesh(packGeometry(parts, name !== 'flat'), mat(name));
+      mesh.name = `${chunk}|${name}`;
+      mesh.castShadow = cast;
       mesh.receiveShadow = o.receive ?? true;
       mesh.matrixAutoUpdate = false;
       group.add(mesh);
+    };
+    // Per chunk: flat surfaces that cast a shadow, and those that do not.
+    const flat = new Map<string, [SoupPart[], SoupPart[]]>();
+    for (const [k, soup] of this.buckets) {
+      if (!soup.ni) continue;
+      const [chunk, name] = k.split('|') as [string, MatName];
+      const cast = typeof o.cast === 'function' ? o.cast(name) : (o.cast ?? true);
+      const tint = flatColor(name);
+      if (!tint) {
+        add(chunk, name, [{ soup }], cast);
+        continue;
+      }
+      let f = flat.get(chunk);
+      if (!f) flat.set(chunk, (f = [[], []]));
+      f[cast ? 0 : 1].push({ soup, tint });
+    }
+    for (const [chunk, [casting, plain]] of flat) {
+      if (casting.length) add(chunk, 'flat', casting, true);
+      if (plain.length) add(chunk, 'flat', plain, false);
     }
     this.buckets.clear();
     this.recent.clear();
     return group;
   }
-}
-
-function toGeometry(b: Bucket): THREE.BufferGeometry {
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(b.pos.slice(0, b.nv * 3), 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(b.nor.slice(0, b.nv * 3), 3));
-  g.setAttribute('uv', new THREE.BufferAttribute(b.uv.slice(0, b.nv * 2), 2));
-  g.setAttribute('color', new THREE.BufferAttribute(b.col.slice(0, b.nv * 4), 4, true));
-  g.setIndex(new THREE.BufferAttribute(b.nv < 65536 ? Uint16Array.from(b.idx.subarray(0, b.ni)) : b.idx.slice(0, b.ni), 1));
-  g.computeBoundingSphere();
-  g.computeBoundingBox();
-  return g;
 }

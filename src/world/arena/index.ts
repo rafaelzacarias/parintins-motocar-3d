@@ -4,6 +4,7 @@ import type { ColliderSpec, CrowdPoint, FrameCtx, Quality, Team, WorldModule } f
 import { clamp, damp, smoothstep } from '../../core/math';
 import { Rng } from '../../core/rng';
 import { Batcher } from '../../gfx/batcher';
+import { GLARE } from '../../gfx/ink';
 import { CURB_H, type Layout } from '../layout';
 import { buildBowl, type Parts, pickCrowd, seatGeometry } from './bowl';
 import { buildCurral, curralLights, curralUpdate } from './currais';
@@ -205,7 +206,7 @@ export function createCurrais(layout: Layout, quality: Quality): WorldModule & {
 /** Camera-facing glare of the welding arc. */
 function weldFlash(root: THREE.Group, at: [number, number, number]): THREE.Mesh {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    transparent: true, depthWrite: false, ...GLARE,
     vertexShader: 'varying vec2 q; void main() { q = uv - .5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: /* glsl */ `
       varying vec2 q;

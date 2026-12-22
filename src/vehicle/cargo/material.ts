@@ -1,7 +1,7 @@
 /**
- * Cargo materials. Two MeshStandardMaterials (solid, translucent) read roughness / metalness / glow / sheen from vertex
- * attributes and draw their fine detail (wood grain, scales, sequins, rosettes...) procedurally per pixel, so every prop
- * needs one draw call per material. A third material renders the glowing "ghost" of a dropped item.
+ * Cargo materials. Two MeshStandardMaterials (solid, translucent) read metal and glow from vertex attributes and draw
+ * their patterns (scales, sequins, rosettes, flowers...) procedurally per pixel in flat shapes, so every prop needs one
+ * draw call per material. A third material renders the glowing "ghost" of a dropped item.
  */
 import * as THREE from 'three';
 import { G } from '../../gfx/globals';
@@ -57,214 +57,118 @@ float cgN(vec2 p) {
   f = f * f * (3. - 2. * f);
   return mix(mix(cgHash(i), cgHash(i + vec2(1, 0)), f.x), mix(cgHash(i + vec2(0, 1)), cgHash(i + vec2(1, 1)), f.x), f.y);
 }
-float cgF(vec2 p) { return cgN(p) * .5 + cgN(p * 2.03 + 7.1) * .3 + cgN(p * 4.1 + 3.7) * .2; }
 float cgN3(vec3 p) {
   float k = floor(p.z), f = fract(p.z);
   return mix(cgN(p.xy + k * vec2(37.1, 17.3)), cgN(p.xy + (k + 1.) * vec2(37.1, 17.3)), f * f * (3. - 2. * f));
 }
 
-/** Overlapping scallops whose tips point towards +y: (radial 0..1, height, shade under the scale above, random). */
-vec4 cgScale(vec2 p) {
+/** Overlapping scallops whose tips point towards +y: (radial 0..1, 0 in the shade of the scale above, random). */
+vec3 cgScale(vec2 p) {
   float r = floor(p.y), o = mod(r, 2.) * .5;
   vec2 a = vec2(p.x - o, p.y - r);
   float ia = floor(a.x + .5);
   a.x -= ia;
   float ea = length(a * vec2(1., .93)) / .68;
-  if (ea < 1.) return vec4(ea, a.y * .55 + .45 - ea * ea * .3, 1., cgHash(vec2(ia, r) + 3.));
+  if (ea < 1.) return vec3(ea, 1., cgHash(vec2(ia, r) + 3.));
   vec2 b = vec2(p.x - .5 + o, p.y - r - 1.);
   float ib = floor(b.x + .5);
   b.x -= ib;
-  float eb = length(b * vec2(1., .93)) / .68;
-  return vec4(eb, b.y * .55 + .45 - eb * eb * .3, mix(.42, 1., smoothstep(1., 1.4, ea)), cgHash(vec2(ib, r + 1.) + 3.));
+  return vec3(length(b * vec2(1., .93)) / .68, step(1.18, ea), cgHash(vec2(ib, r + 1.) + 3.));
 }
 
-/** Applies pattern cgDet.z to colour, roughness, metalness, height (m) and a normal tilt. */
-void cgPattern(float px, float po, inout vec3 c, inout float ro, inout float me, inout float h, inout vec2 tilt) {
+/** Colour of pattern cgDet.z. px is the size of a pixel in pattern units: what it cannot resolve melts into one tone. */
+vec3 cgPattern(vec3 c, float px) {
   int k = int(cgDet.z + .5);
-  if (k == 0) return;
   vec2 d = cgDet.xy;
-  float a = cgDet.w, cell = cgTint.w * cgTint.w * .2;
+  float a = cgDet.w;
   vec3 t = cgTint.rgb * cgTint.rgb;
   if (k == 1) {
-    float s = cgF(d * 21.) * .4 + cgF(d * vec2(75., 130.) + 9.) * .4 + cgN(d * vec2(14., 230.)) * .2;
-    float e = s - (.96 - a * .62), m = smoothstep(.0, .025, e);
-    c *= .92 + .16 * cgF(d * 3.1);
-    c = mix(c, mix(c, vec3(.75), .35), smoothstep(-.03, .0, e) * (1. - m));
-    c = mix(c, t * (.6 + .8 * cgN(d * 60.)), m);
-    ro = mix(ro + (cgF(d * 6.) - .5) * .22, .62, m);
-    me = mix(me, .45, m);
-    h = -m * .0006;
-  } else if (k == 2) {
-    float w = cgN(d * vec2(1.7, 7.)) * 2.4;
-    float g = cgN(vec2(d.x * 2.4, d.y * 42. + w * 2.));
-    float f = mix(.5, cgN(vec2(d.x * 11., d.y * 260.)), clamp(1.5 - px * 260., 0., 1.));
-    c = mix(c, t, clamp(smoothstep(.42, .9, g) * .7 + (f - .4) * .4, 0., 1.) * a);
-    ro += (f - .5) * .2;
-    h = (g * .5 + f) * .0008;
-  } else if (k == 3) {
-    float f = clamp(1.6 - px * 1500. * .4, 0., 1.);
-    float w = sin(d.x * 1500.) * sin(d.y * 1500.);
-    float n = cgF(d * 7.);
-    c = mix(c, t, (n - .35) * a) * (1. + .08 * w * f);
-    h = w * f * .00025 + n * .002;
-  } else if (k == 4) {
-    float f = clamp(1.4 - po * 130., 0., 1.);
-    float n = cgN3(cgObj.xyz * vec3(120., 60., 120.)), l = cgN3(cgObj.xyz * 19.);
-    c *= 1. + ((n - .5) * .3 * f + (l - .5) * .28) * a;
-    h = (n * f * .0012 + l * .003) * a;
+    // Enamel chipped down to the primer.
+    float e = cgN(d * 21.) * .55 + cgN(d * vec2(75., 130.) + 9.) * .45 - (1.05 - a * .62);
+    c = mix(mix(c, c * .5 + .35, smoothstep(-.05, -.04, e)), t, smoothstep(0., .01, e));
   } else if (k == 5) {
-    vec4 s = cgScale(d);
-    c = mix(c, t, smoothstep(.62, .96, s.x) * a) * s.z * (.86 + .28 * s.w);
-    ro = clamp(ro + (s.w - .5) * .16, .05, 1.);
-    h = s.y * cell * .34;
-  } else if (k == 6) {
-    float f = clamp(1.6 - px * 150., 0., 1.), x = abs(d.x);
-    float b = sin(d.y * 330. - x * 11.);
-    c *= 1. - a * (.16 - .16 * b * f);
-    c = mix(c, t, (1. - smoothstep(.03, .1, x)) * a * .85);
-    h = b * f * .0004 + (1. - smoothstep(0., .14, x)) * .002;
-  } else if (k == 7) {
-    float f = mix(.5, cgN(vec2(d.x * 16., d.y * 520.)), clamp(1.6 - px * 420., 0., 1.));
-    c = mix(c, t, clamp((f - .28) * 1.1 + (cgF(d * 9.) - .5) * .7, 0., 1.) * a);
-    h = f * .0009;
-  } else if (k == 8) {
-    float f = mix(.5, cgN(d * 420.), clamp(1.6 - px * 380., 0., 1.)) * .55 + cgN(d * 60.) * .45;
-    c = mix(c, t, clamp(f - .25 + (cgF(d * 6.) - .5) * .5, 0., 1.) * a);
-    h = f * .0006;
-  } else if (k == 9) {
+    vec3 s = cgScale(d);
+    float f = clamp(1.6 - px * 2.4, 0., 1.);
+    c = mix(mix(c, t, .35 * a), mix(c, t, step(.8, s.x) * a) * mix(.6, 1., s.y) * (.9 + .2 * step(.5, s.z)), f);
+  } else if (k == 6) c = mix(c, t, step(abs(d.x), .07) * a * .85);
+  else if (k == 9) {
     vec2 ip = floor(d);
-    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    for (int pass = 0; pass < 2; pass++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
       vec2 id = ip + vec2(x, y), rn = cgHash2(id + 11.);
       vec2 q = d - id - .2 - .6 * rn;
       float an = atan(q.y, q.x) + rn.x * 6.28, rr = length(q);
-      float lf = (.62 + .1 * rn.y) * pow(abs(cos(an * 1.5)), 3.);
-      c = mix(c, t * (.75 + rn.y * .6), step(rr, lf) * a);
+      if (pass == 0) c = mix(c, t * (.75 + rn.y * .6), step(rr, (.62 + .1 * rn.y) * pow(abs(cos(an * 1.5)), 3.)) * a);
+      else {
+        float R = .24 + .16 * rn.y, ch = cgHash(id + 5.);
+        vec3 pc = ch < .4 ? vec3(.78, .05, .09) : ch < .7 ? vec3(.9, .28, .36) : ch < .88 ? vec3(.93, .5, .06) : vec3(.9, .83, .7);
+        c = mix(c, pc, step(rr, R * (.72 + .28 * cos(an * 5.))) * a);
+        c = mix(c, vec3(.95, .6, .06), step(rr, R * .27) * a);
+      }
     }
-    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-      vec2 id = ip + vec2(x, y), rn = cgHash2(id + 11.);
-      vec2 q = d - id - .2 - .6 * rn;
-      float an = atan(q.y, q.x) + rn.x * 6.28, rr = length(q);
-      float R = .24 + .16 * rn.y, pe = R * (.72 + .28 * cos(an * 5.));
-      float ch = cgHash(id + 5.);
-      vec3 pc = ch < .4 ? vec3(.78, .05, .09) : ch < .7 ? vec3(.9, .28, .36) : ch < .88 ? vec3(.93, .5, .06) : vec3(.9, .83, .7);
-      c = mix(c, pc * (.55 + .6 * smoothstep(0., pe, rr)), step(rr, pe) * a);
-      c = mix(c, vec3(.95, .6, .06), step(rr, R * .27) * a);
-    }
-    h = cgF(d * 9.) * .002;
   } else if (k == 10) {
-    vec3 p = cgObj.xyz * d.x, ip = floor(p);
+    vec3 p = cgObj.xyz * d.x, ip = floor(p), bid = vec3(0.);
     float best = 9.;
-    vec3 bid = vec3(0.);
     for (int z = -1; z <= 1; z++) for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
       vec3 g = vec3(x, y, z), o = cgHash3(ip + g + 41.);
       vec3 r = g + .12 + o * .76 - fract(p);
       float m = dot(r, r);
       if (m < best) { best = m; bid = o; }
     }
-    float r = sqrt(best) + (cgN3(p * 3.6) - .5) * .16;
-    float R = .3 + .1 * bid.x;
-    float gap = smoothstep(.3, .44, cgN3(p * 2.3 + 9.));
-    float ring = (1. - smoothstep(.07, .11, abs(r - R))) * gap;
-    float dotk = (1. - smoothstep(.05, .09, r)) * step(.45, bid.y);
-    c = mix(c, c * vec3(.86, .6, .36), (1. - smoothstep(R - .1, R, r)) * .75 * a);
-    c = mix(c, t, clamp(ring + dotk, 0., 1.) * a);
-    h = cgN3(cgObj.xyz * vec3(150., 90., 150.)) * .0012 * clamp(1.4 - po * 130., 0., 1.);
+    float r = sqrt(best) + (cgN3(p * 3.6) - .5) * .16, R = .3 + .1 * bid.x;
+    c = mix(c, c * vec3(.86, .6, .36), step(r, R) * .75 * a);
+    c = mix(c, t, max(step(abs(r - R), .09) * step(.37, cgN3(p * 2.3 + 9.)), step(r, .07) * step(.45, bid.y)) * a);
   } else if (k == 11) {
     vec2 p = d * 125.;
     p.x += .5 * mod(floor(p.y), 2.);
-    vec2 rn = cgHash2(floor(p)), q = fract(p) - .5;
-    float f = clamp(1.7 - px * 150., 0., 1.);
-    tilt = (rn - .5) * .95 * f * a;
-    c *= mix(1., (.5 + .8 * rn.x) * mix(.45, 1., smoothstep(.52, .36, length(q))), f * a);
-  } else if (k == 12) {
-    float s = abs(sin((d.x * 3. + d.y) * 3.14159));
-    c = mix(t, c, smoothstep(.0, .75, s) * a + 1. - a) * (.86 + .28 * cgN(d * vec2(24., 5.)));
-    h = s * cell;
-  } else if (k == 14) {
-    // Anaconda: small scales, gold-rimmed black ocelli along the spine (d.x = 0), wide belly plates opposite.
-    float back = abs(fract(d.x / 24. + .5) - .5) * 24.;
-    float belly = smoothstep(7.4, 8.2, back);
-    vec4 s = cgScale(d);
-    vec2 q = vec2(back / 3.7, (mod(d.y, 7.) - 3.5) / 2.35);
-    float e = length(q) + (s.w - .5) * .12;
-    vec3 skin = mix(c, vec3(.02, .3, .27), smoothstep(3.5, 6.5, back) * .6);
-    skin = mix(skin, vec3(1., .62, .05), smoothstep(1.32, 1.22, e));
-    skin = mix(skin, vec3(.008, .02, .02), smoothstep(1.02, .94, e));
-    skin = mix(skin, vec3(.0, .32, .3), smoothstep(.42, .34, e));
-    float dots = length(vec2((back - 5.4) / .8, (mod(d.y + 3.5, 7.) - 3.5) / .8));
-    skin = mix(skin, vec3(.9, .16, .02), smoothstep(1.05, .9, dots));
-    skin = mix(skin, skin * .35, smoothstep(.72, .98, s.x)) * s.z * (.85 + .3 * s.w);
-    float pl = fract(d.y * .5);
-    vec3 plate = t * (.62 + .45 * smoothstep(0., .3, pl)) * smoothstep(1., .9, pl);
-    c = mix(skin, plate, belly);
-    ro = mix(ro + (s.w - .5) * .12, .4, belly);
-    h = mix(s.y * cell * .34, pl * cell * .5, belly);
-  } else if (k == 13) {
+    vec2 rn = cgHash2(floor(p));
+    float beat = step(.8, fract(rn.x * 7. + cgTime * .5 + dot(cameraPosition.xz, vec2(.4, .3))));
+    c *= mix(1., (.6 + .5 * step(.4, rn.y) + 1.1 * beat) * step(length(fract(p) - .5), .47), clamp(1.7 - px * 150., 0., 1.) * a);
+  } else if (k == 12) c = mix(c, t, step(abs(sin((d.x * 3. + d.y) * 3.14159)), .3) * a);
+  else if (k == 13) {
     // Ticking: one broad band and two pinstripes per cell.
-    float s = fract(d.x), w = max(px, .002);
-    float m = smoothstep(0., w, s) * smoothstep(.4 + w, .4, s);
-    m += smoothstep(.52, .52 + w, s) * smoothstep(.57 + w, .57, s) + smoothstep(.83, .83 + w, s) * smoothstep(.88 + w, .88, s);
-    c = mix(c, t, clamp(m, 0., 1.) * a) * (.94 + .1 * cgF(d * 1.7));
-    h = cgF(d * 1.3) * .002;
-  }
+    float s = fract(d.x);
+    c = mix(c, t, clamp(step(s, .4) + step(abs(s - .545), .03) + step(abs(s - .855), .03), 0., 1.) * a);
+  } else if (k == 14) {
+    // Anaconda: gold-rimmed black ocelli along the spine (d.x = 0), wide belly plates opposite.
+    float back = abs(fract(d.x / 24. + .5) - .5) * 24.;
+    vec3 s = cgScale(d);
+    float e = length(vec2(back / 3.7, (mod(d.y, 7.) - 3.5) / 2.35)) + (s.z - .5) * .12;
+    vec3 skin = mix(c, vec3(.02, .3, .27), step(5., back) * .6);
+    skin = e < .38 ? vec3(0., .32, .3) : e < .98 ? vec3(.008, .02, .02) : e < 1.27 ? vec3(1., .62, .05) : skin;
+    if (length(vec2(back - 5.4, mod(d.y + 3.5, 7.) - 3.5)) < .78) skin = vec3(.9, .16, .02);
+    skin *= mix(1., .55, step(.85, s.x)) * mix(.7, 1., s.y);
+    c = back > 7.8 ? t * mix(.6, 1., step(.14, fract(d.y * .5))) : skin;
+  } else if (k > 0) c = mix(c, t, .28 * a);
+  return c;
 }
 `;
 
 const FRAG_COLOR = /* glsl */ `
 float cgPx = max(length(dFdx(cgDet.xy)), length(dFdy(cgDet.xy)));
-float cgPo = max(length(dFdx(cgObj.xyz)), length(dFdy(cgObj.xyz)));
 vec4 cgInk = texture2D(cgLabels, cgLab.xy);
 #ifdef OPAQUE
 if (vColor.a < .5 && cgInk.a < .5) discard;
 #endif
-vec3 cgBase = vColor.rgb;
-float cgRo = cgSurf.x, cgMe = cgSurf.y, cgH = 0.;
-vec2 cgTilt = vec2(0.);
-cgPattern(cgPx, cgPo, cgBase, cgRo, cgMe, cgH, cgTilt);
+vec3 cgBase = cgPattern(vColor.rgb, cgPx);
+float cgMetal = cgSurf.y;
 if (cgInk.a > .004) {
   cgBase = mix(cgBase, pow(cgInk.rgb / cgInk.a, vec3(2.2)), cgInk.a);
-  cgMe = mix(cgMe, cgLab.w * .8, cgInk.a);
-  cgRo = mix(cgRo, mix(cgRo, .32, cgLab.w), cgInk.a);
-  cgH += cgInk.a * cgLab.w * .0022;
+  cgMetal = mix(cgMetal, cgLab.w * .8, cgInk.a);
 }
-float cgWet = cgRain * (1. - cgMe);
-cgBase *= 1. - .26 * cgWet * smoothstep(.4, .9, cgRo);
-cgRo = mix(cgRo, min(cgRo, .28), cgWet * .75);
-diffuseColor = vec4(cgBase, vColor.a);
-`;
-
-const FRAG_NORMAL = /* glsl */ `
-{
-  vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
-  vec3 r1 = cross(sy, normal), r2 = cross(normal, sx);
-  float det = dot(sx, r1);
-  vec2 dh = clamp(vec2(dFdx(cgH), dFdy(cgH)), -.7 * vec2(length(sx), length(sy)), .7 * vec2(length(sx), length(sy)));
-  normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2) + vec3(0., 0., 1e-9));
-  normal = normalize(normal + vec3(cgTilt, 0.));
-}
+diffuseColor = vec4(cgBase * (1. - .2 * cgRain), vColor.a);
 `;
 
 const FRAG_GLOW = /* glsl */ `
 {
+  if (cgMetal > .5) diffuseColor.rgb *= toonMetal(normal);
   float beat = 1. - cgLab.z * (.5 + .5 * sin(cgTime * (1.6 + 5. * cgLab.z) + cgObj.w * 6.2832));
   totalEmissiveRadiance = cgBase * cgSurf.z * mix(.7, 3.6, cgNight) * beat;
 }
 `;
 
-const FRAG_SHEEN = /* glsl */ `
-if (cgSurf.w > 0.) {
-  float rim = pow(1. - saturate(dot(normal, geometryViewDir)), 2.6);
-  vec3 lit = irradiance + iblIrradiance;
-  #if NUM_DIR_LIGHTS > 0
-  lit += directLight.color * saturate(dot(normal, directLight.direction) * .6 + .4);
-  #endif
-  reflectedLight.indirectDiffuse += cgTint.rgb * cgTint.rgb * lit * RECIPROCAL_PI * rim * cgSurf.w * 1.6;
-}
-`;
-
 const FRAG_CLEAR = /* glsl */ `
 float cgFr = pow(1. - saturate(dot(normal, normalize(vViewPosition))), 2.4);
-gl_FragColor = vec4(outgoingLight, clamp(diffuseColor.a + cgFr * .5 * (1. - diffuseColor.a) + dot(totalSpecular, vec3(.45)), 0., 1.));
+gl_FragColor = vec4(outgoingLight, clamp(diffuseColor.a + cgFr * .5 * (1. - diffuseColor.a), 0., 1.));
 `;
 
 function make(clear: boolean): THREE.MeshStandardMaterial {
@@ -279,11 +183,7 @@ function make(clear: boolean): THREE.MeshStandardMaterial {
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAG_PARS}`)
       .replace('#include <color_fragment>', FRAG_COLOR)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(cgRo, .04, 1.);')
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = clamp(cgMe, 0., 1.);')
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${FRAG_NORMAL}`)
-      .replace('#include <emissivemap_fragment>', FRAG_GLOW)
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${FRAG_SHEEN}`);
+      .replace('#include <emissivemap_fragment>', FRAG_GLOW);
     if (clear) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', FRAG_CLEAR);
   };
   m.customProgramCacheKey = () => m.name;

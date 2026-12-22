@@ -74,7 +74,7 @@ export function fountainWater(pools: Pool[], falls: Fall[], night: NightLights):
   g.setAttribute('aFlow', new THREE.Float32BufferAttribute(flow, 3));
   g.setIndex(idx);
 
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, depthWrite: false, roughness: 0.08, metalness: 0, side: THREE.DoubleSide });
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   m.name = 'river-fountain';
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = G.uTime;
@@ -92,21 +92,15 @@ float wNoise( vec2 p ) {
   return mix( mix( wHash( i ), wHash( i + vec2( 1, 0 ) ), f.x ), mix( wHash( i + vec2( 0, 1 ) ), wHash( i + vec2( 1, 1 ) ), f.x ), f.y );
 }`)
       .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
-float wFoam = 0.0;
 if ( vFlow.z > 0.5 ) {
-  float w = wNoise( vec2( vFlow.x * 5.0, vFlow.y * 7.0 - uTime * 9.0 ) ) * 0.6 + wNoise( vec2( vFlow.x * 11.0 + 4.0, vFlow.y * 17.0 - uTime * 19.0 ) ) * 0.4;
-  float edge = 1.0 - abs( vFlow.x * 2.0 - 1.0 );
-  diffuseColor = vec4( vec3( 0.86, 0.95, 1.0 ), smoothstep( 0.12, 0.6, edge * ( 0.35 + w ) ) * 0.8 );
+  // Falling water: white strands.
+  float w = wNoise( vec2( vFlow.x * 5.0, vFlow.y * 7.0 - uTime * 9.0 ) );
+  diffuseColor = vec4( vec3( 0.86, 0.95, 1.0 ), 0.85 * toonStep( ( 1.0 - abs( vFlow.x * 2.0 - 1.0 ) ) * ( 0.35 + w ) - 0.3 ) );
 } else {
-  float r = length( vFlow.xy );
-  wFoam = smoothstep( 0.52, 0.8, wNoise( vFlow.xy * 5.0 + vec2( uTime * 0.6, - uTime * 0.4 ) ) * 0.6 + 0.5 * wNoise( vFlow.xy * 13.0 - uTime * 0.9 ) );
-  diffuseColor = vec4( mix( vec3( 0.05, 0.33, 0.36 ), vec3( 0.75, 0.93, 0.95 ), wFoam * 0.75 ), 0.9 );
-}`)
-      .replace('#include <normal_fragment_maps>', /* glsl */ `#include <normal_fragment_maps>
-if ( vFlow.z < 0.5 ) {
-  float r = length( vFlow.xy ) + 1e-3;
-  float k = cos( r * 16.0 - uTime * 7.0 ) * 0.1 + ( wNoise( vFlow.xy * 9.0 + uTime ) - 0.5 ) * 0.35;
-  normal = normalize( normal + ( viewMatrix * vec4( vFlow.x / r * k, 0.0, vFlow.y / r * k, 0.0 ) ).xyz );
+  // Basin: rings run outwards and patches of foam drift across them.
+  float ring = toonStep( sin( length( vFlow.xy ) * 16.0 - uTime * 7.0 ) - 0.7 );
+  float foam = toonStep( wNoise( vFlow.xy * 5.0 + vec2( uTime * 0.6, - uTime * 0.4 ) ) - 0.72 );
+  diffuseColor = vec4( mix( vec3( 0.07, 0.4, 0.44 ), vec3( 0.75, 0.93, 0.95 ), max( foam, ring * 0.45 ) ), 0.92 );
 }`);
   };
   m.customProgramCacheKey = () => 'river-fountain';

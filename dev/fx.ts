@@ -65,7 +65,7 @@ function padMesh(): THREE.Mesh {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(W, W), new THREE.MeshStandardMaterial({ map: t, roughness: 0.94 }));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(W, W), new THREE.MeshStandardMaterial({ map: t }));
   m.rotation.x = -Math.PI / 2;
   m.position.set(PAD.x, PAD.y, PAD.z);
   m.receiveShadow = true;
@@ -91,7 +91,7 @@ function cityPatch(L: Layout, cx: number, cz: number, size: number): THREE.Group
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   geo.computeVertexNormals();
   const g = new THREE.Group();
-  const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
+  const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true }));
   ground.receiveShadow = true;
   g.add(ground);
   const b = new Batcher();
@@ -110,7 +110,7 @@ function cityPatch(L: Layout, cx: number, cz: number, size: number): THREE.Group
 function proxy(): THREE.Group {
   const g = new THREE.Group();
   const add = (w: number, h: number, d: number, x: number, y: number, z: number, color: number) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color, roughness: 0.5 }));
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color }));
     m.position.set(x, y, z);
     m.castShadow = true;
     g.add(m);

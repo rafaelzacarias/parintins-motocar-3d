@@ -89,7 +89,7 @@ export class Botos {
     const geo = botoGeometry();
     for (let i = 0; i < 3; i++) {
       const leap = new THREE.Vector4(-9, 1, 1, 0);
-      const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.24, metalness: 0, side: THREE.DoubleSide });
+      const mat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide });
       const patch = (s: { uniforms: Record<string, THREE.IUniform>; vertexShader: string }) => {
         s.uniforms.uLeap = { value: leap };
         s.vertexShader = s.vertexShader

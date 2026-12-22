@@ -96,7 +96,7 @@ export class Pedestrians {
     }
     const c = layout.place('campinho');
     this.pitch = { x: c.x, z: c.z, w: c.w, d: c.d, y: c.y + CURB_H };
-    this.ball = new THREE.Mesh(new THREE.IcosahedronGeometry(0.13, 2), new THREE.MeshStandardMaterial({ color: 0xf4efe2, roughness: 0.45 }));
+    this.ball = new THREE.Mesh(new THREE.IcosahedronGeometry(0.13, 2), new THREE.MeshStandardMaterial({ color: 0xf4efe2 }));
     this.ball.castShadow = true;
     this.ball.visible = false;
     people.group.add(this.ball);

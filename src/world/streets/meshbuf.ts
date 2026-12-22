@@ -1,5 +1,7 @@
 /** Growable indexed vertex buffers grouped by map chunk, for geometry that needs hand-written normals, colours or alpha. */
 import * as THREE from 'three';
+import { packGeometry, type SoupPart, type VertexSoup } from '../../gfx/geometry';
+import { flatColor } from '../../gfx/materials';
 
 export type Rgb = readonly [number, number, number];
 
@@ -16,14 +18,14 @@ export function rgb(hex: number): Rgb {
   return c;
 }
 
-export class MeshBuf {
+export class MeshBuf implements VertexSoup {
   nv = 0;
   ni = 0;
-  private pos = new Float32Array(3 * 1024);
-  private nor = new Float32Array(3 * 1024);
-  private uv = new Float32Array(2 * 1024);
-  private col = new Uint16Array(4 * 1024);
-  private idx = new Uint32Array(3 * 1024);
+  pos = new Float32Array(3 * 1024);
+  nor = new Float32Array(3 * 1024);
+  uv = new Float32Array(2 * 1024);
+  col = new Uint16Array(4 * 1024);
+  idx = new Uint32Array(3 * 1024);
 
   /** Appends a vertex with a linear colour; returns its index. */
   v(x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, w: number, c: Rgb, a = 1): number {
@@ -56,6 +58,7 @@ export class MeshBuf {
     this.t(a, c, d);
   }
 
+  /** Full-precision geometry, for shaders that keep other data than a unit vector in the normal. */
   geometry(): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.pos.slice(0, this.nv * 3), 3));
@@ -96,18 +99,26 @@ export class ChunkSet {
     return b;
   }
 
+  /** One mesh per (chunk, key), named after the key. Keys that are plain colours end up together as `flat`. */
   build(matOf: (key: string) => THREE.Material, o: { cast?: boolean; receive?: boolean } = {}): THREE.Mesh[] {
     const out: THREE.Mesh[] = [];
-    for (const [k, b] of this.map) {
-      if (!b.ni) continue;
-      const key = k.slice(k.indexOf('|') + 1);
-      const m = new THREE.Mesh(b.geometry(), matOf(key));
+    const add = (key: string, parts: SoupPart[]) => {
+      const m = new THREE.Mesh(packGeometry(parts, key !== 'flat'), matOf(key));
       m.name = key;
       m.castShadow = o.cast ?? false;
       m.receiveShadow = o.receive ?? true;
       m.matrixAutoUpdate = false;
       out.push(m);
+    };
+    const flat = new Map<string, SoupPart[]>();
+    for (const [k, soup] of this.map) {
+      if (!soup.ni) continue;
+      const cut = k.indexOf('|'), chunk = k.slice(0, cut), key = k.slice(cut + 1), tint = flatColor(key);
+      if (!tint) add(key, [{ soup }]);
+      else if (flat.has(chunk)) flat.get(chunk)!.push({ soup, tint });
+      else flat.set(chunk, [{ soup, tint }]);
     }
+    for (const parts of flat.values()) add('flat', parts);
     this.map.clear();
     this.last = null;
     this.lastId = NaN;

@@ -23,7 +23,7 @@ const SPEED: Partial<Record<PersonAnim, number>> = { walk: 1.35, run: 3.8 };
 /** Terraces 60 m wide: west half red, east half blue. */
 function stand(scene: THREE.Scene): CrowdPoint[] {
   const pts: CrowdPoint[] = [];
-  const step = new THREE.InstancedMesh(new THREE.BoxGeometry(60, 0.45, 0.85), new THREE.MeshStandardMaterial({ color: 0xb9b2a6, roughness: 0.9 }), 15);
+  const step = new THREE.InstancedMesh(new THREE.BoxGeometry(60, 0.45, 0.85), new THREE.MeshStandardMaterial({ color: 0xb9b2a6 }), 15);
   for (let row = 0; row < 15; row++) {
     const y = (row + 1) * 0.45, z = -45 - row * 0.85;
     step.setMatrixAt(row, new THREE.Matrix4().makeTranslation(0, y - 0.225, z));
@@ -61,7 +61,7 @@ function street(h: Harness, cx: number, cz: number) {
   }
   g.setAttribute('color', new THREE.BufferAttribute(color, 3));
   g.computeVertexNormals();
-  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true }));
   m.receiveShadow = true;
   h.scene.add(m);
 }

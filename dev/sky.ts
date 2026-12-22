@@ -55,7 +55,7 @@ if (!S.uCloudA.value) {
 lap('clouds');
 const atmo = new Atmosphere(renderer, scene, quality);
 lap('atmosphere');
-const water = createWater(quality);
+const water = createWater();
 const rain = new Rain(quality);
 lap('water+rain');
 scene.add(atmo.group, water.mesh, rain.group);
@@ -84,7 +84,7 @@ function ground() {
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
-  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true }));
   m.receiveShadow = true;
   return m;
 }
@@ -92,9 +92,9 @@ function ground() {
 function town() {
   const L = new Layout();
   const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
-  const walls = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ roughness: 0.9 }), L.lots.length);
+  const walls = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial(), L.lots.length);
   const cone = new THREE.ConeGeometry(0.74, 1, 4).rotateY(Math.PI / 4).translate(0, 0.5, 0);
-  const roofs = new THREE.InstancedMesh(cone, new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true }), L.lots.length);
+  const roofs = new THREE.InstancedMesh(cone, new THREE.MeshStandardMaterial({ flatShading: true }), L.lots.length);
   const crown = new THREE.IcosahedronGeometry(1, 2);
   const trees = new THREE.InstancedMesh(crown, new THREE.MeshLambertMaterial({ color: 0x2f7a35 }), L.trees.length);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
@@ -121,9 +121,9 @@ function town() {
 /** White and metal reference solids on the riverfront. */
 function references() {
   const g = new THREE.Group();
-  const white = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
-  const paint = new THREE.MeshPhysicalMaterial({ color: 0xd7141a, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.08 });
-  const steel = new THREE.MeshStandardMaterial({ color: 0xe8ecf0, roughness: 0.12, metalness: 1 });
+  const white = new THREE.MeshStandardMaterial({ color: 0xffffff });
+  const paint = new THREE.MeshStandardMaterial({ color: 0xd7141a });
+  const steel = new THREE.MeshStandardMaterial({ color: 0xe8ecf0 });
   const put = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number) => {
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, terrainHeight(x, z) + y, z);
@@ -136,7 +136,7 @@ function references() {
   put(new THREE.SphereGeometry(1.1, 40, 24), steel, -49, 1.1, 14);
   put(new THREE.CylinderGeometry(0.12, 0.12, 8, 8), white, -45, 4, 15);
   // A pier and a hull to test shadows and contact on the water.
-  const wood = new THREE.MeshStandardMaterial({ color: 0x8a7358, roughness: 0.9 });
+  const wood = new THREE.MeshStandardMaterial({ color: 0x8a7358 });
   const deck = new THREE.Mesh(new THREE.BoxGeometry(5, 0.3, 46), wood);
   deck.position.set(-20, 2.2, -28);
   const hull = new THREE.Mesh(new THREE.CapsuleGeometry(2, 14, 6, 16).rotateZ(Math.PI / 2), white);
@@ -236,8 +236,6 @@ function view(p: number[], l: number[], o: View[2] = {}) {
   camera.getWorldDirection(forward);
   ctx.player.copy(camera.position).addScaledVector(forward, 9);
   ctx.player.y = terrainHeight(ctx.player.x, ctx.player.z);
-  // Time passes, so the environment map catches up with the new hour.
-  tick(3.1);
   if (strike) atmo.strike(camera);
   tick(1 / 60);
   renderer.toneMappingExposure = atmo.exposure;

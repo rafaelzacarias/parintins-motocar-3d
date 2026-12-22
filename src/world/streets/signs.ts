@@ -1,6 +1,7 @@
 /** All lettering on the streets lives in one canvas atlas; boards are plain quads batched per chunk. */
 import * as THREE from 'three';
 import type { Batcher } from '../../gfx/batcher';
+import { releaseCanvas } from '../../gfx/canvas';
 import { Rng } from '../../core/rng';
 import { ChunkSet, rgb } from './meshbuf';
 
@@ -289,8 +290,9 @@ export class Signs {
       map = new THREE.CanvasTexture(this.canvas);
       map.colorSpace = THREE.SRGBColorSpace;
       map.anisotropy = 8;
+      releaseCanvas(map);
     }
-    const m = new THREE.MeshStandardMaterial({ map, roughness: 0.62, vertexColors: true });
+    const m = new THREE.MeshStandardMaterial({ map, vertexColors: true });
     m.name = 'streetSigns';
     return this.boards.build(() => m, { receive: true });
   }

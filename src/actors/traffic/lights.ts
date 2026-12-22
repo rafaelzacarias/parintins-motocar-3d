@@ -1,6 +1,7 @@
 /** Night lights without real light sources: soft pools on the road and halos around the lamps. */
 import * as THREE from 'three';
 import { G } from '../../gfx/globals';
+import { GLARE } from '../../gfx/ink';
 import type { Lamp } from './models';
 
 const v = new THREE.Vector3();
@@ -16,7 +17,7 @@ export class NightLights {
   private nh = 0;
 
   constructor(private capacity: number) {
-    const common = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: true };
+    const common = { transparent: true, depthWrite: false, ...GLARE, toneMapped: true };
 
     const quad = new THREE.PlaneGeometry(2, 1, 1, 6).rotateX(-Math.PI / 2);
     this.poolShape = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;

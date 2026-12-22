@@ -100,7 +100,7 @@ void main() {
 const fragmentShader = /* glsl */ `
 ${skyGlsl}
 varying vec3 vDir;
-uniform vec3 uSunDir, uDisc, uMoonDir, uGround;
+uniform vec3 uSunDir, uDisc, uMoonDir;
 uniform float uMoon, uStars;
 uniform vec2 uSpin;
 
@@ -158,30 +158,26 @@ void main() {
 	vec3 sky = skyGradient( up );
 	float mu = dot( d, uSunDir );
 
-	#ifndef SKY_PROBE
-		float night = uStars * smoothstep( 0.0, 0.22, d.y );
-		vec3 m = d - uMoonDir * dot( d, uMoonDir );
-		float mr = length( m ) / 0.0245;
-		float disc = dot( d, uMoonDir ) > 0.0 ? smoothstep( 1.0 + px * 45.0, 1.0 - px * 45.0, mr ) * uMoon : 0.0;
-		if ( night > 0.0 ) sky += nightSky( d, px ) * night * ( 1.0 - disc );
-		if ( disc > 0.0 ) {
-			vec3 right = normalize( cross( vec3( 0.0, 1.0, 0.0 ), uMoonDir ) );
-			vec2 q = vec2( dot( m, right ), m.y ) / 0.0245;
-			float maria = smoothstep( 0.42, 0.72, textureLod( uNoise, q * 0.16 + vec2( 0.27, 0.61 ), 0.0 ).r );
-			float pits = textureLod( uNoise, q * 0.42, 0.0 ).g;
-			vec3 face = vec3( 1.5, 1.52, 1.5 ) * ( 0.74 + 0.36 * pits ) * mix( 1.0, 0.5, maria ) * sqrt( max( 1.0 - mr * mr * 0.55, 0.0 ) );
-			sky = mix( sky, face, disc );
-		}
-	#endif
+	float night = uStars * smoothstep( 0.0, 0.22, d.y );
+	vec3 m = d - uMoonDir * dot( d, uMoonDir );
+	float mr = length( m ) / 0.0245;
+	float disc = dot( d, uMoonDir ) > 0.0 ? smoothstep( 1.0 + px * 45.0, 1.0 - px * 45.0, mr ) * uMoon : 0.0;
+	if ( night > 0.0 ) sky += nightSky( d, px ) * night * ( 1.0 - disc );
+	if ( disc > 0.0 ) {
+		vec3 right = normalize( cross( vec3( 0.0, 1.0, 0.0 ), uMoonDir ) );
+		vec2 q = vec2( dot( m, right ), m.y ) / 0.0245;
+		float maria = smoothstep( 0.42, 0.72, textureLod( uNoise, q * 0.16 + vec2( 0.27, 0.61 ), 0.0 ).r );
+		float pits = textureLod( uNoise, q * 0.42, 0.0 ).g;
+		vec3 face = vec3( 1.5, 1.52, 1.5 ) * ( 0.74 + 0.36 * pits ) * mix( 1.0, 0.5, maria ) * sqrt( max( 1.0 - mr * mr * 0.55, 0.0 ) );
+		sky = mix( sky, face, disc );
+	}
 
 	vec3 glow = fogGlow( up );
-	#ifndef SKY_PROBE
-		// Faint shafts fanning out from a low sun.
-		vec3 aside = normalize( cross( vec3( 0.0, 1.0, 0.0 ), fogSun[ 0 ].xyz ) );
-		vec2 polar = vec2( dot( d, aside ), dot( d, cross( fogSun[ 0 ].xyz, aside ) ) );
-		float shafts = textureLod( uNoise, vec2( atan( polar.y, polar.x ) / TAU * 3.0, 0.23 + uTime * 0.0012 ), 0.0 ).r;
-		glow *= 1.0 + ( shafts - 0.5 ) * 0.9 * smoothstep( 0.03, 0.22, length( polar ) );
-	#endif
+	// Faint shafts fanning out from a low sun.
+	vec3 aside = normalize( cross( vec3( 0.0, 1.0, 0.0 ), fogSun[ 0 ].xyz ) );
+	vec2 polar = vec2( dot( d, aside ), dot( d, cross( fogSun[ 0 ].xyz, aside ) ) );
+	float shafts = textureLod( uNoise, vec2( atan( polar.y, polar.x ) / TAU * 3.0, 0.23 + uTime * 0.0012 ), 0.0 ).r;
+	glow *= 1.0 + ( shafts - 0.5 ) * 0.9 * smoothstep( 0.03, 0.22, length( polar ) );
 	vec3 behind = sky + glow;
 
 	// Cirrus: combed streaks on a high plane.
@@ -194,12 +190,10 @@ void main() {
 	float cirrus = patches * smoothstep( 0.3, 0.85, comb * 0.66 + hair * 0.34 ) * smoothstep( 0.05, 0.3, up.y );
 	behind = mix( behind, uCirrus * ( 0.78 + 0.5 * pow( max( mu, 0.0 ), 10.0 ) ), cirrus * 0.6 );
 
-	#ifndef SKY_PROBE
-		float ang = acos( clamp( mu, - 1.0, 1.0 ) );
-		behind += uDisc * ( smoothstep( 0.0125, 0.0105, ang ) + 0.012 * exp( - ang * 55.0 ) + 0.0035 * exp( - ang * 14.0 ) );
-	#endif
+	float ang = acos( clamp( mu, - 1.0, 1.0 ) );
+	behind += uDisc * ( smoothstep( 0.0125, 0.0105, ang ) + 0.012 * exp( - ang * 55.0 ) + 0.0035 * exp( - ang * 14.0 ) );
 
-	vec4 cl = cumulus( up, sky + glow * 0.6, SKY_LOD, 1.0 );
+	vec4 cl = cumulus( up, sky + glow * 0.6, 0.0, 1.0 );
 	vec3 c = behind * ( 1.0 - cl.a ) + cl.rgb;
 
 	if ( uStorm > 0.0 ) {
@@ -207,21 +201,17 @@ void main() {
 		c = mix( c, stormDeck( up, skyGradient( up ) ), cover );
 	}
 
-	#ifdef SKY_PROBE
-		c = mix( uGround, c, smoothstep( - 0.05, 0.02, d.y ) );
-	#else
-		if ( uBolt.w > 0.0 ) {
-			float a = atan( d.z, d.x ) - uBolt.x;
-			a -= TAU * floor( a / TAU + 0.5 );
-			float path = ( textureLod( uNoise, vec2( d.y * 1.1 + uBolt.y, uBolt.y * 3.1 ), 0.0 ).r - 0.5 ) * 0.3
-				+ ( textureLod( uNoise, vec2( d.y * 5.0 + uBolt.y, uBolt.y * 7.7 ), 0.0 ).b - 0.5 ) * 0.055;
-			float off = abs( a - path );
-			float core = smoothstep( 0.0035 + px, 0.0, off ) + 0.09 * exp( - off * 42.0 );
-			c += uBolt.w * core * smoothstep( 0.44, 0.36, d.y ) * vec3( 5.0, 5.6, 8.0 );
-		}
-		// Breaks up 8-bit banding in the smooth gradients.
-		c *= 1.0 + ( hash21( gl_FragCoord.xy + fract( uTime ) * 61.0 ) - 0.5 ) * 0.016;
-	#endif
+	if ( uBolt.w > 0.0 ) {
+		float a = atan( d.z, d.x ) - uBolt.x;
+		a -= TAU * floor( a / TAU + 0.5 );
+		float path = ( textureLod( uNoise, vec2( d.y * 1.1 + uBolt.y, uBolt.y * 3.1 ), 0.0 ).r - 0.5 ) * 0.3
+			+ ( textureLod( uNoise, vec2( d.y * 5.0 + uBolt.y, uBolt.y * 7.7 ), 0.0 ).b - 0.5 ) * 0.055;
+		float off = abs( a - path );
+		float core = smoothstep( 0.0035 + px, 0.0, off ) + 0.09 * exp( - off * 42.0 );
+		c += uBolt.w * core * smoothstep( 0.44, 0.36, d.y ) * vec3( 5.0, 5.6, 8.0 );
+	}
+	// Breaks up 8-bit banding in the smooth gradients.
+	c *= 1.0 + ( hash21( gl_FragCoord.xy + fract( uTime ) * 61.0 ) - 0.5 ) * 0.016;
 
 	gl_FragColor = vec4( max( c, 0.0 ), 1.0 );
 	#include <tonemapping_fragment>
@@ -229,18 +219,13 @@ void main() {
 }
 `;
 
-export const groundColor = { value: new THREE.Color() };
-
-/** `probe`: variant rendered into the environment map. No sun disc or stars (lights cover them), ground below the horizon. */
-export function createSkyMesh(probe = false): THREE.Mesh {
+export function createSkyMesh(): THREE.Mesh {
   const material = new THREE.ShaderMaterial({
-    name: probe ? 'SkyProbe' : 'Sky',
+    name: 'Sky',
     vertexShader,
     fragmentShader,
-    defines: probe ? { SKY_PROBE: 1, SKY_LOD: '3.0' } : { SKY_LOD: '0.0' },
-    uniforms: { ...S, uTime: G.uTime, uGround: groundColor },
+    uniforms: { ...S, uTime: G.uTime },
     depthWrite: false,
-    depthTest: !probe,
     side: THREE.DoubleSide,
   });
   const mesh = new THREE.Mesh(screenTriangle(), material);

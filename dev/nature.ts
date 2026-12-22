@@ -9,7 +9,6 @@ import { acaiPalm, coconutPalm, imperialPalm } from '../src/world/nature/palms';
 import { banana, bigLeaf, fern, grassTuft, heliconia, lilyRaft, meadowTuft, shrub } from '../src/world/nature/understory';
 import { canopyPatch, farGeometries } from '../src/world/nature/farTrees';
 import { createTerrain } from '../src/world/nature/ground';
-import { groundTextures } from '../src/world/nature/groundTextures';
 import { createVegetation } from '../src/world/nature/vegetation';
 import { terrainHeight } from '../src/world/terrain';
 import { Animals } from '../src/world/nature/animals';
@@ -52,7 +51,7 @@ function standIns(layout: Layout): THREE.Group {
     b.at(l.x, y, l.z, l.heading).box('plaster', 0, 0, -l.depth / 2, l.width, h, l.depth, { color: COLORS[l.id % COLORS.length], top: 'roofTile' });
   }
   out.add(b.build());
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshStandardMaterial({ color: 0x4a3a22, roughness: 0.16, metalness: 0 }));
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshStandardMaterial({ color: 0x4a3a22 }));
   water.rotation.x = -Math.PI / 2;
   water.receiveShadow = true;
   out.add(water);
@@ -146,7 +145,6 @@ if (mode === 'atlas') {
       return r;
     };
     h.scene.add(standIns(h.layout));
-    timed('ground textures', groundTextures);
     h.add(timed('terrain', () => createTerrain(h.layout, h.ctx.quality)));
     h.add(timed('vegetation', () => createVegetation(h.layout, h.ctx.quality)));
     const animals = new Animals(h.layout, h.ctx.quality), birds = new Birds(h.layout, h.ctx.quality), botos = new Botos();

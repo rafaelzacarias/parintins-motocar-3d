@@ -62,9 +62,9 @@ harness(async (h) => {
     p.setY(i, terrainHeight(x, z) - (near || L.blockAt(x, z) || (z < 45 && z > -40) ? 0.3 : 0.02));
   }
   ground.computeVertexNormals();
-  const turf = new THREE.Mesh(ground, new THREE.MeshStandardMaterial({ color: 0x5b7a35, roughness: 1 }));
+  const turf = new THREE.Mesh(ground, new THREE.MeshStandardMaterial({ color: 0x5b7a35 }));
   turf.receiveShadow = true;
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(2400, 900).rotateX(-Math.PI / 2).translate(0, 0, -440), new THREE.MeshStandardMaterial({ color: 0x6b4f30, roughness: 0.15 }));
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(2400, 900).rotateX(-Math.PI / 2).translate(0, 0, -440), new THREE.MeshStandardMaterial({ color: 0x6b4f30 }));
   h.scene.add(turf, water);
   for (const k of L.blocks) b.at(k.cx, 0, k.cz).poly(k.kind === 'park' ? 'grass' : 'dirt', k.inner.map(([x, z]) => [x - k.cx, z - k.cz]), (x, z) => terrainHeight(x + k.cx, z + k.cz) + CURB_H - 0.05);
   const paint = [0xe9b44c, 0xd9674a, 0x6fa8a0, 0xf0e2c4, 0x8fb8d8, 0xc85a6a, 0x9fbf6a, 0xe8d8b8];

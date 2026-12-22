@@ -24,25 +24,24 @@ export const REG = {
 export const paintUv = (r: keyof typeof REG, s: number, t: number) => uvOf(REG[r], PAINT_W, PAINT_H, s, t);
 
 interface Finish {
-  rough: number;
+  /** 1 for polished metal. */
   metal: number;
-  coat: number;
   rust: number;
   /** Lettering: fill, outline, shadow. */
   ink: readonly [string, string, string];
 }
 
 export const FINISH: Record<PaintId, Finish> = {
-  ferrugem: { rough: 0.72, metal: 0, coat: 0, rust: 1, ink: ['#efe2bd', '#3b2316', 'rgba(20,10,5,.5)'] },
-  vermelho: { rough: 0.34, metal: 0, coat: 1, rust: 0, ink: ['#ffffff', '#6d0a0e', 'rgba(50,0,0,.55)'] },
-  azul: { rough: 0.34, metal: 0, coat: 1, rust: 0, ink: ['#ffffff', '#07235f', 'rgba(0,8,40,.55)'] },
-  amarelo: { rough: 0.34, metal: 0, coat: 1, rust: 0, ink: ['#1a1714', '#fff2c4', 'rgba(120,70,0,.4)'] },
-  verde: { rough: 0.34, metal: 0, coat: 1, rust: 0, ink: ['#f7ecc9', '#0b3d1d', 'rgba(0,25,8,.55)'] },
-  boto: { rough: 0.3, metal: 0, coat: 1, rust: 0, ink: ['#ffffff', '#c22a72', 'rgba(110,10,60,.45)'] },
-  onca: { rough: 0.4, metal: 0, coat: 1, rust: 0, ink: ['#fff3d0', '#25140a', 'rgba(20,8,0,.6)'] },
-  arara: { rough: 0.36, metal: 0, coat: 1, rust: 0, ink: ['#ffffff', '#121b3c', 'rgba(0,0,20,.55)'] },
-  festival: { rough: 0.32, metal: 0.15, coat: 1, rust: 0, ink: ['#ffe27a', '#30084f', 'rgba(20,0,40,.6)'] },
-  ouro: { rough: 0.24, metal: 1, coat: 1, rust: 0, ink: ['#7a1410', '#fff0b8', 'rgba(70,30,0,.45)'] },
+  ferrugem: { metal: 0, rust: 1, ink: ['#efe2bd', '#3b2316', 'rgba(20,10,5,.5)'] },
+  vermelho: { metal: 0, rust: 0, ink: ['#ffffff', '#6d0a0e', 'rgba(50,0,0,.55)'] },
+  azul: { metal: 0, rust: 0, ink: ['#ffffff', '#07235f', 'rgba(0,8,40,.55)'] },
+  amarelo: { metal: 0, rust: 0, ink: ['#1a1714', '#fff2c4', 'rgba(120,70,0,.4)'] },
+  verde: { metal: 0, rust: 0, ink: ['#f7ecc9', '#0b3d1d', 'rgba(0,25,8,.55)'] },
+  boto: { metal: 0, rust: 0, ink: ['#ffffff', '#c22a72', 'rgba(110,10,60,.45)'] },
+  onca: { metal: 0, rust: 0, ink: ['#fff3d0', '#25140a', 'rgba(20,8,0,.6)'] },
+  arara: { metal: 0, rust: 0, ink: ['#ffffff', '#121b3c', 'rgba(0,0,20,.55)'] },
+  festival: { metal: 0, rust: 0, ink: ['#ffe27a', '#30084f', 'rgba(20,0,40,.6)'] },
+  ouro: { metal: 1, rust: 0, ink: ['#7a1410', '#fff0b8', 'rgba(70,30,0,.45)'] },
 };
 
 const SLOGANS = ['Foi Deus que me deu', 'Devagar é pressa', 'Levo até saudade', 'Só alegria'];

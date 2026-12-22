@@ -60,7 +60,7 @@ export class Fleet {
   define(name: string, draw: (b: Batcher) => void) {
     const b = new Batcher(0);
     draw(b);
-    this.models.set(name, b.geometries());
+    this.models.set(name, b.geometries(true));
   }
 
   add(model: string, o: Mooring, course?: Course) {
@@ -84,7 +84,7 @@ export class Fleet {
       mesh.sortObjects = false;
       // Instances are culled one by one; the shared bounds would go stale as boats move.
       mesh.frustumCulled = false;
-      mesh.castShadow = name === 'metalPaint';
+      mesh.castShadow = name === 'flat';
       mesh.receiveShadow = true;
       const gid = new Map<string, number>();
       for (const [model, parts] of this.models) {
@@ -185,7 +185,7 @@ function wakeGeometry(): THREE.BufferGeometry {
 }
 
 function wakeMaterial(night: NightLights): THREE.MeshStandardMaterial {
-  const mat = new THREE.MeshStandardMaterial({ color: 0xf2ece0, transparent: true, depthWrite: false, roughness: 0.6 });
+  const mat = new THREE.MeshStandardMaterial({ color: 0xf2ece0, transparent: true, depthWrite: false });
   mat.name = 'river-wake';
   mat.side = THREE.DoubleSide;
   mat.onBeforeCompile = (s) => {
@@ -208,7 +208,8 @@ float across = abs( vWake.x ), aft = vWake.y;
 float n = kNoise( vec2( vWake.x * 9.0, aft * 46.0 + uTime * 1.4 ) ) * 0.6 + kNoise( vec2( vWake.x * 23.0, aft * 110.0 + uTime * 2.1 ) ) * 0.4;
 float arms = smoothstep( 0.7, 0.93, across ) * smoothstep( 1.0, 0.95, across ) * ( 1.0 - aft );
 float churn = smoothstep( 0.42, 0.0, across ) * smoothstep( 0.24, 0.32, aft ) * ( 1.0 - aft ) * 1.1;
-diffuseColor.a = clamp( ( arms * 0.9 + churn ) * smoothstep( 0.28, 0.72, n + 0.22 * ( 1.0 - aft ) ), 0.0, 0.85 );`);
+// Foam is there or it is not.
+diffuseColor.a = 0.85 * toonStep( ( arms * 0.9 + churn ) * smoothstep( 0.28, 0.72, n + 0.22 * ( 1.0 - aft ) ) - 0.3 );`);
   };
   mat.customProgramCacheKey = () => 'river-wake';
   return night.inject(mat);

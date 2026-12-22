@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { TAU } from '../../core/math';
 import type { Quality } from '../../core/contracts';
 import { G } from '../../gfx/globals';
+import { GLARE } from '../../gfx/ink';
 import { Rng } from '../../core/rng';
 import { alongPoly, type Layout } from '../layout';
 import { terrainHeight } from '../terrain';
@@ -59,7 +60,7 @@ export function createButterflies(layout: Layout, quality: Quality): THREE.Mesh 
   g.setAttribute('iHome', new THREE.InstancedBufferAttribute(home, 4));
   g.setAttribute('iWing', new THREE.InstancedBufferAttribute(tint, 4));
   g.instanceCount = spots.length;
-  const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.4, metalness: 0 });
+  const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uTime: G.uTime, uNight: G.uNight, uRain: G.uRain });
     s.vertexShader = s.vertexShader
@@ -120,7 +121,7 @@ void main() {
 }`,
     transparent: true,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    ...GLARE,
   });
   const p = new THREE.Points(g, m);
   p.frustumCulled = false;

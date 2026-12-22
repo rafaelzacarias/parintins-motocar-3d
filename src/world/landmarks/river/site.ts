@@ -9,15 +9,12 @@ import type { MatName } from '../../../gfx/materials';
 import type { Lamp, NightLights } from './lights';
 import type { Signs } from './signs';
 
-/** The Batcher only knows registry materials: painted signs travel under this alias and get the atlas on build. */
-export const SIGN: MatName = 'cardboard';
+/** Painted signs travel through the Batcher under this name and get the atlas on build. */
+export const SIGN: MatName = 'sign';
 
 const NO_SHADOW = new Set<MatName>(['calcadao', 'grass', 'dirt', 'tileWall', 'woodDeck', 'plastic', 'flag', 'lampGlow', 'windowDark', SIGN]);
 /** Of the small things only lamp posts, benches, awnings and cloth are missed when they throw no shadow. */
 const FINE_SHADOW = new Set<MatName>(['metalPaint', 'woodPainted', 'fabric']);
-
-/** Brick courses are baked 20 cm tall; stretched like this they read as slim facing bricks. */
-const BRICK_V = 2.5;
 
 export interface SolidOpts {
   rotY?: number;
@@ -107,10 +104,6 @@ export function dress(g: THREE.Group, signs: Signs, night: NightLights, floodlit
   for (const o of g.children) {
     const mesh = o as THREE.Mesh;
     const name = mesh.name.split('|')[1] as MatName;
-    if (name === 'brick') {
-      const uv = mesh.geometry.getAttribute('uv') as THREE.BufferAttribute;
-      for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * BRICK_V);
-    }
     mesh.material = name === SIGN ? signs.material : night.material(name, floodlit);
   }
   return g;

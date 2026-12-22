@@ -58,7 +58,7 @@ function choose(list: Option[], s: Site, b: Block, last: string[]): Option {
   return list[0];
 }
 
-const DETAIL_RADIUS: Record<Quality, number> = { low: 45, medium: 70, high: 95, ultra: 150 };
+const DETAIL_RADIUS: Record<Quality, number> = { low: 45, medium: 60, high: 95, ultra: 150 };
 
 export function createBuildings(layout: Layout, quality: Quality): WorldModule {
   const k = new Kit(), ground = new Batcher(CHUNK * 2), deck = new SignDeck(new Rng(layout.seed + 99));

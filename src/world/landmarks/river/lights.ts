@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import type { Quality } from '../../../core/contracts';
 import { smoothstep } from '../../../core/math';
 import { G } from '../../../gfx/globals';
+import { GLARE } from '../../../gfx/ink';
 import { mat, matClone, type MatName } from '../../../gfx/materials';
 
 export interface Lamp {
@@ -104,7 +105,7 @@ export class NightLights {
     geo.setAttribute('aTint', new THREE.BufferAttribute(tint, 4));
     const m = new THREE.ShaderMaterial({
       uniforms: { uNight: G.uNight, uView: this.uView },
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      transparent: true, depthWrite: false, ...GLARE,
       vertexShader: /* glsl */ `
 attribute vec4 aTint;
 uniform float uNight, uView;

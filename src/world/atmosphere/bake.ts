@@ -1,4 +1,4 @@
-/** One-off GPU baking: tiling noise, tiling wave normals and a tiny fullscreen-pass helper. */
+/** One-off GPU baking: tiling noise and a tiny fullscreen-pass helper. */
 import * as THREE from 'three';
 
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -113,34 +113,4 @@ void main() {
 }
 `;
 
-/**
- * River chop: a sum of sharp-crested waves with whole periods across the tile, most of them running down the current.
- * rg = slope, b = height 0..1, a = squared slope, so mip levels keep the lost slope variance for the glitter.
- */
-const waveFragment = /* glsl */ `
-${tileable}
-void main() {
-	vec2 slope = vec2( 0.0 );
-	float height = 0.0, total = 0.0;
-	for ( int i = 0; i < 56; i ++ ) {
-		float t = ( float( i ) + 0.5 ) / 56.0;
-		float a = ( hash( ivec2( i, 1 ), 9 ) - 0.5 ) * mix( 1.5, 3.6, t );
-		float k = 3.0 * pow( 15.0, t );
-		vec2 dir = round( vec2( cos( a ), sin( a ) ) * k );
-		float len = max( length( dir ), 1.0 );
-		float amp = 1.0 / pow( len, 1.12 );
-		float x = 6.2831853 * ( dot( dir, vUv ) + hash( ivec2( i, 2 ), 9 ) );
-		// A little domain push keeps crests from being ruler straight.
-		x += 1.1 * sin( 6.2831853 * ( vUv.y * 2.0 + vUv.x ) + float( i ) ) + 0.8 * sin( 6.2831853 * ( vUv.x * 3.0 - vUv.y * 2.0 ) + float( i ) * 1.7 );
-		float w = exp( sin( x ) - 1.0 );
-		height += w * amp;
-		slope += dir / len * cos( x ) * w * amp * len;
-		total += amp;
-	}
-	slope *= 0.115;
-	outColor = vec4( slope, height / total, dot( slope, slope ) );
-}
-`;
-
 export const bakeNoise = (r: THREE.WebGLRenderer) => bakeTile(r, 512, THREE.UnsignedByteType, noiseFragment);
-export const bakeWaves = (r: THREE.WebGLRenderer) => bakeTile(r, 512, THREE.HalfFloatType, waveFragment);

@@ -6,7 +6,6 @@
  */
 import * as THREE from 'three';
 import { mat, type MatName } from '../../gfx/materials';
-import { grimeMaterial, wearMaterial } from './wear';
 import { BOUNDS, type P2 } from '../layout';
 import { terrainHeight } from '../terrain';
 import { ChunkSet, type MeshBuf, type Rgb, rgb } from './meshbuf';
@@ -115,14 +114,9 @@ export function gridCuts(ax: number, az: number, bx: number, bz: number, keep: r
   return out;
 }
 
-/** Material names plus two translucent, lit overlays: soft stains, and the lateral wear pattern of a carriageway. */
-export type SheetKey = MatName | 'grime' | 'wear';
-
-const WEAR_LIFT = 0.021;
-
 export interface DrapeOpts {
   color?: number;
-  /** Per-vertex 0..1 weight: blends color -> color2, or acts as opacity on 'grime'. */
+  /** Per-vertex 0..1 weight: blends color -> color2. */
   s?: readonly number[];
   color2?: number;
   uvScale?: number;
@@ -157,7 +151,7 @@ export class Ground {
   readonly chunks = new ChunkSet(80 * CELL, X0, Z0);
 
   /** Lays a CONVEX polygon on the ground, `lift` metres above it (optionally per vertex). UVs are planar world metres. */
-  drape(key: SheetKey, poly: readonly P2[], lift: number | readonly number[], o: DrapeOpts = {}): void {
+  drape(key: MatName, poly: readonly P2[], lift: number | readonly number[], o: DrapeOpts = {}): void {
     const count = poly.length;
     let area = 0, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (let i = 0, j = count - 1; i < count; j = i++) {
@@ -174,7 +168,6 @@ export class Ground {
       A[i * ST + 2] = typeof lift === 'number' ? lift : lift[k];
       A[i * ST + 3] = o.s ? o.s[k] : 0;
     }
-    const mode = key === 'grime' ? 1 : key === 'wear' ? 2 : 0;
     const c0 = rgb(o.color ?? 0xffffff);
     const c1 = o.color2 === undefined ? c0 : rgb(o.color2);
     const uvs = o.uvScale ?? 1;
@@ -186,8 +179,8 @@ export class Ground {
       if (k < 3) return;
       const buf = this.chunks.at(key, xa + 1, za + 1);
       const d = xa + za + w;
-      emit(buf, B, clip(D, k, B, -1, -1, d), i, j, n, false, mode, c0, c1, uvs);
-      emit(buf, B, clip(D, k, B, 1, 1, -d), i, j, n, true, mode, c0, c1, uvs);
+      emit(buf, B, clip(D, k, B, -1, -1, d), i, j, n, false, c0, c1, uvs);
+      emit(buf, B, clip(D, k, B, 1, 1, -d), i, j, n, true, c0, c1, uvs);
     };
     const row = (j: number, n: number) => clip(B, clip(A, count, B, 0, 1, -(Z0 + j * CELL)), C, 0, -1, Z0 + (j + n) * CELL);
     for (let j2 = j0; j2 < j1; j2++) {
@@ -205,22 +198,14 @@ export class Ground {
     }
   }
 
-  /**
-   * Overlay across a whole carriageway. `lateral` is the signed distance from the centre line and `fade` 0..1 the
-   * strength at each corner; the shader derives dust, oil, tyre tracks or ruts from them.
-   */
-  wear(poly: readonly P2[], lateral: readonly number[], fade: readonly number[], half: number, clay: boolean, color: number) {
-    this.drape('wear', poly, clay ? fade.map((f) => f + 2) : fade, { color, s: lateral, uvScale: half / 16 });
-  }
-
   /** Lays any simple polygon (triangulated first). */
-  drapeAny(key: SheetKey, poly: readonly P2[], lift: number, o: DrapeOpts = {}): void {
+  drapeAny(key: MatName, poly: readonly P2[], lift: number, o: DrapeOpts = {}): void {
     const v = poly.map(([x, z]) => new THREE.Vector2(x, z));
     for (const f of THREE.ShapeUtils.triangulateShape(v, [])) this.drape(key, f.map((i) => poly[i]), lift, { ...o, s: undefined });
   }
 
   /** Quad strip between two matched polylines. */
-  strip(key: SheetKey, a: readonly P2[], b: readonly P2[], liftA: number, liftB: number, o: DrapeOpts & { sa?: number; sb?: number } = {}): void {
+  strip(key: MatName, a: readonly P2[], b: readonly P2[], liftA: number, liftB: number, o: DrapeOpts & { sa?: number; sb?: number } = {}): void {
     for (let i = 0; i < a.length - 1; i++) {
       const s = o.sa === undefined ? undefined : [o.sa, o.sa, o.sb!, o.sb!];
       this.drape(key, [a[i], a[i + 1], b[i + 1], b[i]], liftA === liftB ? liftA : [liftA, liftA, liftB, liftB], { ...o, s });
@@ -228,14 +213,11 @@ export class Ground {
   }
 
   build(): THREE.Mesh[] {
-    const overlay: Record<string, THREE.Material> = { grime: grimeMaterial(), wear: wearMaterial() };
-    const meshes = this.chunks.build((k) => overlay[k] ?? mat(k as MatName));
-    for (const m of meshes) m.renderOrder = m.name === 'wear' ? 1 : m.name === 'grime' ? 2 : 0;
-    return meshes;
+    return this.chunks.build((k) => mat(k as MatName));
   }
 }
 
-function emit(buf: MeshBuf, p: Float64Array, n: number, i: number, j: number, w: number, upper: boolean, mode: number, c0: Rgb, c1: Rgb, uvs: number) {
+function emit(buf: MeshBuf, p: Float64Array, n: number, i: number, j: number, w: number, upper: boolean, c0: Rgb, c1: Rgb, uvs: number) {
   if (n < 3) return;
   let area = 0;
   for (let a = 0, b = n - 1; a < n; b = a++) area += p[b * ST] * p[a * ST + 1] - p[a * ST] * p[b * ST + 1];
@@ -254,14 +236,13 @@ function emit(buf: MeshBuf, p: Float64Array, n: number, i: number, j: number, w:
     const x = p[k * ST], z = p[k * ST + 1], s = p[k * ST + 3];
     const fu = (x - ox) * sg, fw = (z - oz) * sg, f0 = 1 - fu - fw;
     const lift = p[k * ST + 2];
-    const c: Rgb = mode || s === 0 ? c0 : [c0[0] + (c1[0] - c0[0]) * s, c0[1] + (c1[1] - c0[1]) * s, c0[2] + (c1[2] - c0[2]) * s];
+    const c: Rgb = s === 0 ? c0 : [c0[0] + (c1[0] - c0[0]) * s, c0[1] + (c1[1] - c0[1]) * s, c0[2] + (c1[2] - c0[2]) * s];
     buf.v(
-      x, h0 + fu * (hu - h0) + fw * (hw - h0) + (mode === 2 ? WEAR_LIFT : lift), z,
+      x, h0 + fu * (hu - h0) + fw * (hw - h0) + lift, z,
       normals[n0] * f0 + normals[nu] * fu + normals[nw] * fw,
       normals[n0 + 1] * f0 + normals[nu + 1] * fu + normals[nw + 1] * fw,
       normals[n0 + 2] * f0 + normals[nu + 2] * fu + normals[nw + 2] * fw,
-      // The wear overlay carries (lateral, fade) in its UVs and the half width in its alpha.
-      mode === 2 ? s : x * uvs, mode === 2 ? lift : z * uvs, c, mode === 1 ? s : mode === 2 ? uvs : 1,
+      x * uvs, z * uvs, c,
     );
   }
   for (let k = 1; k < n - 1; k++) buf.t(first, first + k, first + k + 1);

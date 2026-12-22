@@ -1,6 +1,7 @@
 /** Show effects: LED strips, video walls, sky beams, floor gobos and stage pyrotechnics. All animated on the GPU. */
 import * as THREE from 'three';
 import { Rng } from '../../core/rng';
+import { GLARE } from '../../gfx/ink';
 import { type LightRig, NOISE, patch } from './lit';
 
 /** Runtime level of the light show, shared by every effect of one landmark. */
@@ -139,7 +140,7 @@ export function beams(list: BeamSpec[], rig: LightRig, show: ShowUniforms): THRE
   const spread = (list[0]?.spread ?? 0.055).toFixed(4);
   const m = new THREE.ShaderMaterial({
     uniforms: { uBeat: rig.u.uBeat, uBeam: show.uBeam },
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    transparent: true, depthWrite: false, ...GLARE, side: THREE.DoubleSide,
     vertexShader: /* glsl */ `
       attribute vec4 aBase, aDir, aCol;
       uniform float uBeat;
@@ -187,7 +188,7 @@ export function floorGobos(ring: [number, number][], rig: LightRig, show: ShowUn
   const g = new THREE.ShapeGeometry(new THREE.Shape(ring.map(([x, z]) => new THREE.Vector2(x, z))));
   const m = new THREE.ShaderMaterial({
     uniforms: { uBeat: rig.u.uBeat, uBeam: show.uBeam, uShow: rig.u.uShow },
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    transparent: true, depthWrite: false, ...GLARE, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     vertexShader: 'varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position.x, 0., position.y, 1.); }',
     fragmentShader: /* glsl */ `
       varying vec2 vP; uniform float uBeat, uBeam, uShow;

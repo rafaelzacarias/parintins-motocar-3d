@@ -27,7 +27,11 @@ vec3 rigLight(vec3 wp, vec3 wn) {
 `;
 const LIGHT_MAIN = /* glsl */ `
 #include <lights_fragment_end>
-if (uLOn > .001) totalEmissiveRadiance += diffuseColor.rgb * uLOn * rigLight(cameraPosition - vViewPosition * mat3(viewMatrix), normal * mat3(viewMatrix));
+if (uLOn > .001) {
+  // In here the rig takes over from the street lamps: both together would burn the colours out.
+  toonLight = mix(toonLight, min(toonLight, vec3(.28)), uLOn);
+  totalEmissiveRadiance += diffuseColor.rgb * uLOn * .7 * rigLight(cameraPosition - vViewPosition * mat3(viewMatrix), normal * mat3(viewMatrix));
+}
 `;
 
 type Shader = THREE.WebGLProgramParametersWithUniforms;
@@ -105,7 +109,7 @@ export class LightRig {
   /** Painted foam, fabric, feathers and gold leaf of the sculptures: driven by vertex colour and the aFx attribute. */
   sculpt(): THREE.MeshStandardMaterial {
     if (this.sculptMat) return this.sculptMat;
-    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0, side: THREE.DoubleSide });
+    const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide });
     m.name = 'sculpt';
     patch(m, 'sculpt|', (s) => {
       this.attach(s);
@@ -116,9 +120,7 @@ export class LightRig {
       s.fragmentShader = s.fragmentShader
         .replace('void main() {', `varying vec4 vFx;\nvarying vec2 vSUv;\nvarying vec3 vObj;\nuniform float uGlow;\nuniform float uBeat;\nuniform float uTime;\n${NOISE}\nvoid main() {`)
         .replace('#include <color_fragment>', `#include <color_fragment>\n${PATTERNS}`)
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .3, vFx.y);\nif (pat == 1) roughnessFactor = .35;')
-        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, .9, vFx.y);')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * (vFx.x * uGlow * (.78 + .22 * sin(uBeat * 5. - vSUv.y * 1.1 + vObj.x * .35)) + sparkle);');
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (vFx.y > .5) diffuseColor.rgb *= toonMetal(normal);\ntotalEmissiveRadiance += diffuseColor.rgb * (vFx.x * uGlow * (.78 + .22 * sin(uBeat * 5. - vSUv.y * 1.1 + vObj.x * .35)) + sparkle);');
     });
     return (this.sculptMat = m);
   }
@@ -161,27 +163,21 @@ const PATTERNS = /* glsl */ `
 int pat = int(vFx.z + .5);
 vec3 sparkle = vec3(0.);
 if (pat == 2) {
+  // Feather barbs.
   float q = vSUv.y * 7. - abs(vSUv.x) * 2.4;
-  float k = 1. - smoothstep(.12, .42, fwidth(q));
-  float e = abs(fract(q) - .5) * 2.;
-  diffuseColor.rgb *= mix(.93, .76 + .3 * e, k) * (.86 + .14 * smoothstep(0., .25, abs(vSUv.x)));
+  diffuseColor.rgb *= mix(.93, .8 + .26 * step(.5, fract(q)), 1. - smoothstep(.12, .42, fwidth(q))) * (.84 + .16 * step(.06, abs(vSUv.x)));
 } else if (pat == 1) {
+  // Sequins: every little cube flashes in its own time.
   vec3 c = vObj * 7.;
-  float h = h31(floor(c));
-  float k = 1. - smoothstep(.3, .9, length(fwidth(c)));
-  diffuseColor.rgb *= mix(1., .72 + .56 * h, k);
-  sparkle = vec3(pow(.5 + .5 * sin(uTime * (1.5 + h * 4.) + h * 60. + dot(cameraPosition, vec3(.7, .3, .5))), 24.) * k * (.35 + uGlow * .8));
-} else if (pat == 3) {
-  diffuseColor.rgb *= .84 + .22 * n3(vObj * 5.) + .1 * n3(vObj * 21.) * (1. - smoothstep(.2, .8, length(fwidth(vObj * 21.))));
-  vec3 vv = normalize(vViewPosition);
-  diffuseColor.rgb += (diffuseColor.rgb * .5 + .025) * pow(1. - abs(dot(normalize(vNormal), vv)), 3.);
+  float h = h31(floor(c)), k = 1. - smoothstep(.3, .9, length(fwidth(c)));
+  diffuseColor.rgb *= mix(1., .8 + .4 * step(.5, h), k);
+  sparkle = vec3(step(.93, sin(uTime * (1.5 + h * 4.) + h * 60. + dot(cameraPosition, vec3(.7, .3, .5)))) * k * (.35 + uGlow * .8));
 } else if (pat == 4) {
+  // Scales.
   vec2 q = vec2(vSUv.x * 9., vSUv.y * 2.6);
   q.x += .5 * mod(floor(q.y), 2.);
   vec2 f = fract(q) - .5;
-  float k = 1. - smoothstep(.2, .7, max(fwidth(q.x), fwidth(q.y)));
-  float e = smoothstep(.62, .3, abs(f.x) + abs(f.y) * .9);
-  diffuseColor.rgb *= mix(.85, .55 + .55 * e, k);
+  diffuseColor.rgb *= mix(.85, .62 + .43 * step(abs(f.x) + abs(f.y) * .9, .46), 1. - smoothstep(.2, .7, max(fwidth(q.x), fwidth(q.y))));
 } else if (pat == 5) {
   // Jaguar coat: broken rings around jittered cell centres.
   vec3 q = vObj * .92, c0 = floor(q);
@@ -192,11 +188,8 @@ if (pat == 2) {
     float d = dot(o, o);
     if (d < best) { best = d; rel = o; id = h31(c + 3.); }
   }
-  float r = sqrt(best), w = .04 + fwidth(r);
-  float ring = smoothstep(w, 0., abs(r - .31) - .05 - .05 * n3(q * 5.));
-  float gap = smoothstep(.42, .5, n3(rel * 7. + id * 40.) + .12);
-  float inside = smoothstep(.36, .2, r);
-  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.72, .5, .32), inside);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.018, .01, .008), ring * gap);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.018, .01, .008), smoothstep(.09, .05, r) * step(.55, id));
+  float r = sqrt(best);
+  float ring = step(abs(r - .31), .07 + .05 * n3(q * 5.)) * step(.36, n3(rel * 7. + id * 40.));
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.72, .5, .32), step(r, .28));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.018, .01, .008), max(ring, step(r, .07) * step(.55, id)));
 }`;

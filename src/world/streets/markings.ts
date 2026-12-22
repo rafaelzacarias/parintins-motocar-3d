@@ -181,7 +181,7 @@ function airstrip(layout: Layout, g: Ground) {
     for (let k = 0; k < 9; k++) {
       const u = (hash(k, x) - 0.5) * 6, v = 34 + hash(x, k) * 34, len = 16 + 22 * hash(k, 3);
       const a = p.at(u - 0.35, v), b = p.at(u + 0.35, v), c = p.at(u + 0.25, v + len), d = p.at(u - 0.25, v + len);
-      g.drape('grime', [a, b, c, d], 0.03, { color: 0x101012, s: [0.5, 0.5, 0, 0] });
+      g.drape('roadPaint', [a, b, c, d], 0.006, { color: 0x6f624e });
     }
   }
   const mid = new Painter(g, r.x0, r.z, Math.PI / 2);
@@ -198,7 +198,7 @@ function airstrip(layout: Layout, g: Ground) {
       const b: P2 = [u, v + (hash(u, v) - 0.5) * 1.1];
       const [p, q] = [mid.at(a[0], a[1]), mid.at(b[0], b[1])];
       const [p2, q2] = [mid.at(a[0], a[1] + 0.09), mid.at(b[0], b[1] + 0.09)];
-      g.drape('grime', [p, q, q2, p2], 0.028, { color: 0x0f0f11, s: [0.95, 0.95, 0.95, 0.95] });
+      g.drape('roadPaint', [p, q, q2, p2], 0.007, { color: 0x5f5444 });
       a = b;
     }
   }

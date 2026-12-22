@@ -92,14 +92,14 @@ function front(k: Kit, l: Loadout) {
   const w = [0.024, 0.026, 0.03, 0.032][t];
   k.lathe([0, 0, 0], [1, 0, 0], [[rim + 0.014, w], [rim + 0.006, w + 0.0035], [rim - 0.006, w * 0.72], [rim - 0.011, 0], [rim - 0.006, -w * 0.72], [rim + 0.006, -w - 0.0035], [rim + 0.014, -w]], { seg: 44, crease: 1.2 });
   if (t === 3) for (const s of [1, -1]) k.use(S.coat, 0xd6161d).lathe([s * (w + 0.0038), 0, 0], [s, 0, 0], [[rim + 0.0125, -0.001], [rim + 0.007, 0.0006]], { seg: 44 });
-  // Crossed wire spokes with their nipples.
+  // Crossed wire spokes with their nipples: few and thick, because thinner ones only shimmer between their outlines.
   k.use(t === 0 ? S.steel : t === 3 ? S.gloss : S.chrome, undefined, { wear: t === 0 ? 0.35 : 0 });
-  const n = 36;
+  const n = 20;
   for (let i = 0; i < n; i++) {
     const s = i % 2 ? 1 : -1, d = i % 4 < 2 ? 1 : -1, a = ((i + 0.5) / n) * TAU, b = a + d * 0.34;
     const h0 = [s * 0.03, Math.cos(b) * 0.042, Math.sin(b) * 0.042] as const, r0 = [s * 0.005, Math.cos(a) * (rim - 0.009), Math.sin(a) * (rim - 0.009)] as const;
-    k.cyl(h0, r0, 0.0019, undefined, { seg: 5, b: 0, open: true });
-    k.cyl([s * 0.0065, r0[1] * 0.93, r0[2] * 0.93], r0, 0.0034, undefined, { seg: 5, b: 0, open: true });
+    k.cyl(h0, r0, 0.0036, undefined, { seg: 5, b: 0, open: true });
+    k.cyl([s * 0.0065, r0[1] * 0.93, r0[2] * 0.93], r0, 0.006, undefined, { seg: 5, b: 0, open: true });
   }
   // Hub, plus drum or discs.
   const drum = l.brakes < 2 ? (l.brakes ? 0.075 : 0.062) : 0;

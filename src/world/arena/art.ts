@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { Team } from '../../core/contracts';
 import { Rng } from '../../core/rng';
+import { releaseCanvas } from '../../gfx/canvas';
 
 type G2 = CanvasRenderingContext2D;
 const S = 2048;
@@ -486,8 +487,9 @@ function canvasTexture(w: number, h: number, draw: (g: G2) => void): THREE.Canva
       g.clearRect(0, 0, w, h);
       draw(g);
       t.needsUpdate = true;
+      releaseCanvas(t);
     });
-  }
+  } else releaseCanvas(t);
   return t;
 }
 

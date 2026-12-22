@@ -3,6 +3,7 @@
  * Rectangles are packed without touching the DOM; pixels are drawn the first time the texture is needed.
  */
 import * as THREE from 'three';
+import { releaseCanvas } from '../../gfx/canvas';
 
 type Ctx = CanvasRenderingContext2D;
 type Def = [w: number, h: number, draw: (c: Ctx, w: number, h: number) => void];
@@ -672,7 +673,8 @@ export function labelTexture(): THREE.CanvasTexture {
     void Promise.all([document.fonts.load(HEAD(40), 'GÁSÇÃO'), document.fonts.load(TEXT(40), 'gásção')]).then(() => {
       paint();
       t.needsUpdate = true;
+      releaseCanvas(t);
     });
-  }
+  } else releaseCanvas(t);
   return t;
 }

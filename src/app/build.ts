@@ -84,7 +84,7 @@ export async function buildWorld(engine: Engine, layout: Layout, ui: GameUi, inp
   const atmosphere = new Atmosphere(renderer, scene, quality);
   scene.add(atmosphere.group);
   await mark('river');
-  const water = createWater(quality);
+  const water = createWater();
   scene.add(water.mesh);
   add(createTerrain(layout, quality), 'terrain');
   await mark('streets');

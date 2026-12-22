@@ -24,7 +24,7 @@ import { Occupancy } from './util';
 export type { Ramp } from './ramps';
 
 /** Draw distance of each layer, scaled by quality. */
-const REACH: Record<Quality, number> = { low: 0.65, medium: 0.85, high: 1, ultra: 1.3 };
+const REACH: Record<Quality, number> = { low: 0.65, medium: 0.76, high: 1, ultra: 1.3 };
 
 interface Lod {
   mesh: THREE.Object3D;

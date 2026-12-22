@@ -4,7 +4,6 @@
  *
  *   __view(...)       see harness.ts
  *   ?tone=agx         tone mapping of the shipped game instead of the harness default
- *   __flat('brick')   full-screen look at the baked textures: albedo | normal | roughness | alpha
  */
 import * as THREE from 'three';
 import { Batcher } from '../src/gfx/batcher';
@@ -12,7 +11,6 @@ import { mat, matClone, type MatName } from '../src/gfx/materials';
 import { Rng } from '../src/core/rng';
 import { harness, type Harness } from './harness';
 
-// Requested before initMaterials has run: must still receive its textures.
 const early = matClone('brick', { color: 0xfff0e0 });
 
 harness((h) => {
@@ -115,45 +113,6 @@ harness((h) => {
   const clone = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), matClone('metalPaint', { color: 0x22cc66 }));
   clone.position.set(-13.5, 0.5, Z0 - 57);
   h.scene.add(clone);
-
-  const tex = (n: MatName) => {
-    const s = { uniforms: {} as Record<string, THREE.IUniform>, vertexShader: '', fragmentShader: '' };
-    mat(n).onBeforeCompile(s as never, h.renderer);
-    return [s.uniforms.ptA.value, s.uniforms.ptB.value] as THREE.Texture[];
-  };
-  const flat = new THREE.Mesh(
-    new THREE.PlaneGeometry(2, 2),
-    new THREE.ShaderMaterial({
-      uniforms: { a: { value: null }, b: { value: null } },
-      vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-      fragmentShader: `varying vec2 u; uniform sampler2D a, b;
-        void main(){ vec4 A = texture2D(a, vec2(u.x * 1.7778, u.y)), B = texture2D(b, vec2(u.x * 1.7778, u.y));
-          gl_FragColor = vec4(u.x < .6 ? pow(A.rgb, vec3(1. / 2.2)) : u.x < .8 ? B.rgb : vec3(A.a), 1.); }`,
-      depthTest: false,
-    }),
-  );
-  flat.frustumCulled = false;
-  const flatScene = new THREE.Scene().add(flat);
-  const w = window as unknown as Record<string, unknown>;
-  w.__flat = (n: MatName) => {
-    [flat.material.uniforms.a.value, flat.material.uniforms.b.value] = tex(n);
-    h.renderer.render(flatScene, h.camera);
-  };
-  /** Wrap-around contrast of each texture relative to its interior contrast: about 1 when it tiles seamlessly. */
-  w.__seams = (names: MatName[]) => names.map((n) => tex(n).map((t, index) => {
-    const N = (t.image as { width: number }).width, px = new Uint8Array(N * N * 4);
-    h.renderer.readRenderTargetPixels(t.renderTarget as THREE.WebGLRenderTarget, 0, 0, N, N, px, undefined, index);
-    const diff = (a: number, b: number, col: boolean) => {
-      let s = 0;
-      for (let i = 0; i < N; i++) for (let c = 0; c < 3; c++) s += Math.abs(px[(col ? i * N + a : a * N + i) * 4 + c] - px[(col ? i * N + b : b * N + i) * 4 + c]);
-      return s;
-    };
-    return [true, false].map((col) => {
-      let m = 0;
-      for (let k = 1; k <= 32; k++) m += diff(Math.floor((k * N) / 34), Math.floor((k * N) / 34) + 1, col) / 32;
-      return +(diff(N - 1, 0, col) / m).toFixed(2);
-    });
-  }).flat().join(' ')).map((v, i) => `${names[i]}: ${v}`);
 });
 
 /** Every material on instanced, attribute-less, flat-shaded and curved geometry, first drawn from inside a render call. */

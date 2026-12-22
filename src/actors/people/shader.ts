@@ -1,4 +1,4 @@
-/** GLSL for the people: skeletal vertex stage and procedurally painted skin, faces, hair and clothes. */
+/** GLSL for the people: skeletal vertex stage and procedurally drawn skin, faces, hair and clothes in flat colours. */
 import { CLIP_LIST, FRAMES } from './clips';
 import { P, S } from './parts';
 import { J, RIG, ROWS } from './rig';
@@ -187,35 +187,12 @@ varying vec2 vSt;
 flat varying vec4 vPk, vF0, vF1;
 flat varying float vSolid;
 uniform float uTime, uNight;
-float pRough = .8, pMetal = 0., pBump = 0., pSkin = 0.;
 vec3 pGlow = vec3(0.);
 // Metres of the rest pose covered by one pixel.
 float pPx;
 
 ${sharedGlsl}
 float hash2(vec2 p) { return fract(sin(dot(p, vec2(41.317, 289.13))) * 43758.5453); }
-float noise2(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f *= f * (3. - 2. * f);
-  return mix(mix(hash2(i), hash2(i + vec2(1., 0.)), f.x), mix(hash2(i + vec2(0., 1.)), hash2(i + vec2(1., 1.)), f.x), f.y);
-}
-float noise3(vec3 p) {
-  float z = floor(p.z), t = fract(p.z);
-  t *= t * (3. - 2. * t);
-  return mix(noise2(p.xy + z * vec2(37.1, 17.7)), noise2(p.xy + (z + 1.) * vec2(37.1, 17.7)), t);
-}
-// Distance to the nearest of a jittered set of points: tight round curls.
-float curls3(vec3 p) {
-  vec3 i = floor(p - .5), f = p - i;
-  float d = 9.;
-  for (int k = 0; k < 8; k++) {
-    vec3 o = vec3(float(k & 1), float((k >> 1) & 1), float(k >> 2));
-    float h = hash2(i.xy + o.xy + (i.z + o.z) * vec2(13.7, 5.3));
-    vec3 q = o + .06 + .88 * vec3(h, fract(h * 57.), fract(h * 113.)) - f;
-    d = min(d, dot(q, q));
-  }
-  return sqrt(d);
-}
 float fill(float d, float w) { return clamp(.5 - d / max(w, 1e-5), 0., 1.); }
 float gauss2(vec2 p, vec2 s) { p /= s; return exp(-dot(p, p)); }
 float seg(vec2 p, vec2 a, vec2 b) { p -= a; b -= a; return length(p - b * clamp(dot(p, b) / dot(b, b), 0., 1.)); }
@@ -232,13 +209,10 @@ vec3 paintFace(vec3 f, vec3 skin, vec3 hair, vec3 team) {
   float open = vF0.x, mouth = vF0.w, smile = vF1.x, brow = vF1.y;
   float front = smoothstep(.0, .03, f.z);
 
-  // Blood under the skin: cheeks, nose, chin; darker sockets and temples.
-  float blush = gauss2(vec2(ax - .055, f.y + .04 - smile * .006), vec2(.023, .018)) + .55 * gauss2(vec2(f.x, f.y + .037), vec2(.017, .014)) + .3 * gauss2(vec2(f.x, f.y + .122), vec2(.02, .014));
-  float burn = paint == 5. ? .9 : 0.;
-  c = mix(c, c * vec3(1.1, .68, .62), clamp(front * blush * (.42 + .16 * fem + burn), 0., .95));
-  if (burn > 0.) c = mix(c, c * vec3(1.08, .7, .66), .5 * front * gauss2(vec2(f.x, f.y - .062), vec2(.06, .025)));
-  c *= 1. - front * .17 * gauss2(vec2(ax - .041, f.y - .001), vec2(.027, .02));
-  c *= mix(vec3(1.), vec3(.93, .87, .85), front * gauss2(vec2(f.x, f.y + .056), vec2(.016, .005)));
+  // Rosy cheeks, sunburnt on some.
+  float cheek = fill(length(vec2(ax - .055, f.y + .04 - smile * .006) / vec2(.02, .015)) - 1., .12);
+  c = mix(c, c * vec3(1.1, .68, .62), front * cheek * (paint == 5. ? .95 : .34 + .14 * fem));
+  if (paint == 5.) c = mix(c, c * vec3(1.08, .7, .66), .6 * front * fill(length(vec2(f.x, f.y + .037) / vec2(.017, .014)) - 1., .12));
   if (front <= 0.) return c;
 
   // Years of sun and laughter.
@@ -259,9 +233,7 @@ vec3 paintFace(vec3 f, vec3 skin, vec3 hair, vec3 team) {
     float d = max(f.y - edge, -lipHole * .012);
     d = max(d, .0095 - length(vec2(f.x * .55, f.y + .0495)));
     if (beard > 4. && beard < 10.) d = max(d, ax - .034 + smoothstep(-.09, -.06, f.y) * .004);
-    float n = noise2(f.xy * 900.) * .5 + noise2(f.xy * 380.) * .5;
-    float k = smoothstep(.004, -.007, d + (n - .5) * .006);
-    c = mix(c, hair * (.75 + .6 * n), k * (beard < 5. ? .2 + beard * .055 : .9));
+    c = mix(c, hair, fill(d, max(px, .002)) * (beard < 5. ? .16 + beard * .045 : .95));
   }
 
   // Festival face paint.
@@ -285,9 +257,8 @@ vec3 paintFace(vec3 f, vec3 skin, vec3 hair, vec3 team) {
       a2 = max(a2, fill(seg(vec2(ax, f.y), vec2(.041, -.063), vec2(.085, -.043)) - .0017, px));
       a1 = max(a1, fill(abs(f.x) - .0045, px) * step(f.y, -.092));
     }
-    float rub = .86 + .14 * noise2(f.xy * 300.);
-    c = mix(c, team, a1 * rub);
-    c = mix(c, white, a2 * rub);
+    c = mix(c, team, a1);
+    c = mix(c, white, a2);
   }
 
   // Eyebrows.
@@ -320,7 +291,6 @@ vec3 paintFace(vec3 f, vec3 skin, vec3 hair, vec3 team) {
     float teeth = max(yT - min(.0066, .2 * (yT - yB) + .0035) - m.y, ax - mw * .86);
     inner = mix(inner, vec3(.84, .82, .77) * (1. - .22 * smoothstep(.55, 1., mt)), fill(teeth, px));
     c = mix(c, inner, fill(gap, px));
-    pRough = mix(pRough, .3, fill(gap, px));
   }
   float seam = abs(m.y - (mouth > .015 ? yT : ys)) - .00085 * (1. - .4 * mt);
   c = mix(c, skin * vec3(.26, .11, .1), fill(max(seam, ax - mw * 1.03), max(px, .001)) * (mouth > .015 ? .5 : .85));
@@ -353,7 +323,7 @@ vec3 paintFace(vec3 f, vec3 skin, vec3 hair, vec3 team) {
   vec3 white = vec3(.83, .80, .76) * mix(.55, 1., smoothstep(0., .0062, -dU)) * mix(vec3(1.), vec3(.93, .72, .66), smoothstep(.62, 1., abs(x)));
   vec3 irisC = mix(vec3(.115, .043, .014), vec3(.21, .1, .032), step(.8, hash2(vec2(D, 7.7))));
   float glowI = smoothstep(.2, 1.1, (ic.y - g.y) / rI + .35);
-  vec3 iris = irisC * (.42 + 1.9 * glowI) * (.85 + .3 * noise2(vec2(atan(g.y - ic.y, g.x - ic.x) * 6., 1.)));
+  vec3 iris = irisC * (.42 + 1.9 * glowI);
   iris *= mix(.35, 1., fill(di - rI * .84, .0018));
   vec3 ball = mix(white, iris * mix(.45, 1., smoothstep(0., .005, -dU)), fill(di - rI, max(px, .0009)));
   ball = mix(ball, vec3(.006), fill(di - rI * .47, max(px, .0007)));
@@ -362,8 +332,6 @@ vec3 paintFace(vec3 f, vec3 skin, vec3 hair, vec3 team) {
   float hi = fill(length(g - ic - vec2(.0036, .0044) * es) - .0031 * es, px) + .55 * fill(length(g - ic + vec2(.0037, .0040) * es) - .0015 * es, px);
   c = mix(c, ball, inEye);
   pGlow += vec3(1., .97, .92) * hi * inEye * mix(.55, .2, uNight);
-  pRough = mix(pRough, .16, inEye);
-  pSkin *= 1. - inEye;
   // Lash line, thicker and winged on women.
   float lash = mix(.0015, .0025, fem) * es * smoothstep(-1.1, -.3, x);
   float wing = fem > .5 ? fill(seg(e, vec2(r.x * .8, r.y * .30 * o1), vec2(r.x * 1.22, r.y * (.42 * o1 + .02))) - .0011, px) : 0.;
@@ -420,7 +388,7 @@ vec3 paintShirt(vec3 p, vec3 c, vec3 c2, vec3 skin, bool sleeve) {
       float k = max(abs(q.x) - .05, abs(q.y) - .04);
       c = mix(c, c2 * 1.7 + .02, fill(abs(k) - .0008, px));
       float btn = length(vec2(ax - .078, p.y - 1.217)) - .0085;
-      if (btn < .001) { c = vec3(.75, .5, .16); pMetal = .8; pRough = .35; }
+      if (btn < .001) { c = vec3(.75, .5, .16); }
     }
   } else if (pat == 8. && !sleeve) {
     float vest = max(p.y - 1.4, front ? (.012 + max(0., p.y - 1.13) * .33) - ax : -1.);
@@ -431,7 +399,6 @@ vec3 paintShirt(vec3 p, vec3 c, vec3 c2, vec3 skin, bool sleeve) {
     v = mix(v, vec3(.95, .85, .05), fill(band - .009, px));
     v = mix(v, vec3(.72, .74, .76), fill(band, px));
     c = mix(c, v, k);
-    pRough = mix(pRough, .5, k);
   } else if (pat == 9.) {
     // Vest top: straps over bare shoulders.
     float dip = front ? 1.285 : 1.32;
@@ -440,12 +407,8 @@ vec3 paintShirt(vec3 p, vec3 c, vec3 c2, vec3 skin, bool sleeve) {
     float skinK = max(fill(-neckHole, px), fill(armHole, px));
     if (sleeve) skinK = 1.;
     c = mix(mix(c, c * .6, fill(abs(max(-neckHole, armHole) - .006) - .001, px) * (1. - skinK)), skin, skinK);
-    pSkin = max(pSkin, skinK);
-    pRough = mix(pRough, .56, skinK);
   } else if (pat == 10.) {
     c = skin;
-    pSkin = 1.;
-    pRough = .55;
     if (front) {
       c = mix(c, skin * vec3(.6, .38, .35), fill(length(vec2(ax - .072, p.y - 1.21)) - .0085, .004));
       c *= 1. - .5 * gauss2(vec2(p.x, p.y - .985), vec2(.005, .007));
@@ -463,7 +426,6 @@ vec3 paintShirt(vec3 p, vec3 c, vec3 c2, vec3 skin, bool sleeve) {
   if ((pat == 12. || pat == 13.) && !sleeve && front) {
     float k = fill(1.29 + ax * ax * 12. - p.y, px);
     c = mix(c, skin, k);
-    pSkin = max(pSkin, k);
   }
   return c;
 }
@@ -475,7 +437,6 @@ vec3 paintLower(vec3 p, vec3 c, vec3 c2, bool skirt) {
     else if (pat == 2.) {
       float k = mod(p.y, .11);
       c = mix(c, c2, fill(abs(k - .012) - .006, px));
-      pBump += .003 * smoothstep(.0, .11, k);
     } else if (pat == 3.) {
       vec2 q = vec2(u * 24., p.y * 24.);
       q.x += .5 * mod(floor(q.y), 2.);
@@ -485,8 +446,7 @@ vec3 paintLower(vec3 p, vec3 c, vec3 c2, bool skirt) {
   }
   if (pat == 1.) c = mix(c, c2, fill(abs(u - .25) * .42 - .014, px));
   else if (pat == 2.) {
-    c *= .86 + .3 * noise2(vec2(u * 170., p.y * 26.));
-    c = mix(c, c * 1.55 + .01, .5 * gauss2(vec2((abs(u - .5) - .5) * .42, p.y - .6), vec2(.05, .14)));
+    c = mix(c, c * 1.35 + .01, .6 * fill(length(vec2((abs(u - .5) - .5) * .42, p.y - .6) / vec2(.055, .13)) - 1., .06));
     c = mix(c, vec3(.62, .36, .1), .8 * fill(abs(abs(u - .25) * .42 - .004) - .0006, px));
   } else if (pat == 3.) {
     c = mix(c, c2, fill(abs(p.y - .545) - .01, px));
@@ -499,14 +459,9 @@ void paintPeople(inout vec3 col) {
   vec3 p = vRest.xyz;
   vec3 c1 = hexc(vPk.x), c2 = hexc(vPk.y), c3 = hexc(vPk.z);
   vec3 c = c1;
-  float cloth = 0.;
   if (${slot('face')}) {
-    pSkin = 1.;
-    pRough = .54;
     c = paintFace(p, c1, c2, c3);
   } else if (${slot('skin')}) {
-    pSkin = 1.;
-    pRough = .56;
     if (vSt.y >= 4.) c *= vec3(1., .82, .78);
     else if (vSt.y >= 2.) {
       float nail = max(abs(vSt.x - .25) - .115, .82 - (vSt.y - 2.));
@@ -514,8 +469,6 @@ void paintPeople(inout vec3 col) {
     } else if (p.y < .19 && abs(p.x) < .2 && mod(floor(vF1.w / 2048.), 2.) > .5) {
       // White socks. With sandals. On purpose.
       c = mix(vec3(.82, .8, .76), vec3(.7, .1, .08), fill(abs(p.y - .165) - .006, pPx));
-      cloth = 1.;
-      pSkin = 0.;
     } else {
       c *= 1. - .1 * gauss2(vec2(p.y - .46, max(0., -p.z)), vec2(.035, .05));
       float toe = abs(p.x) - .094;
@@ -525,92 +478,62 @@ void paintPeople(inout vec3 col) {
       }
     }
   } else if (${slot('hair')}) {
+    // One flat tone with a jagged gleam across the crown; curls stay matt.
     bool curls = vSt.y > 5.;
-    float v = curls ? vSt.y - 10. : vSt.y, s;
-    if (curls) {
-      s = 1. - smoothstep(.1, .85, curls3(p * 62.)) * smoothstep(.012, .004, pPx);
-      c = c1 * (.55 + .75 * s) + .008 * s;
-      pBump = s * .0065;
-      pRough = .66;
-    } else {
-      float fine = smoothstep(.0032, .0012, pPx), broad = smoothstep(.009, .003, pPx);
-      s = .5 + (noise2(vec2(vSt.x * 2.4, v * 2.6)) - .5) * .75 * broad + (noise2(vec2(vSt.x * 7., v * 1.7)) - .5) * .45 * fine;
-      c = c1 * (.6 + .85 * s) + .007 * s;
-      pBump = s * .0016;
-      pRough = .46;
-    }
-    c = mix(c, c * .6 + c3 * .22, .55 * smoothstep(.93, 1., v) * step(v, 1.));
+    float v = curls ? vSt.y - 10. : vSt.y;
+    float gleam = abs(v - .3 - .05 * abs(fract(vSt.x * 9.) * 2. - 1.)) - .035;
+    if (!curls) c = mix(c1, c1 * 1.7 + .025, fill(gleam, .012));
+    c = mix(c, c * .6 + c3 * .22, .55 * step(.95, v) * step(v, 1.));
   } else if (${slot('shirt')} || ${slot('sleeve')}) {
-    cloth = 1.;
     c = paintShirt(p, c1, c2, c3, ${slot('sleeve')});
   } else if (${slot('trim')}) {
     float pat = mod(vF1.w, 32.);
     c = pat == 2. || pat == 4. || pat == 6. ? c2 : pat == 9. || pat == 10. || pat > 11. ? c3 : c1 * .84;
-    if (pat == 9. || pat == 10. || pat > 11.) pSkin = 1.;
-    cloth = 1.;
   } else if (${slot('lower')} || ${slot('skirt')}) {
-    cloth = 1.;
     c = paintLower(p, c1, c2, ${slot('skirt')});
-  } else if (${slot('cloth')}) cloth = 1.;
-  else if (${slot('shoe')}) {
-    pRough = .5;
+  } else if (${slot('shoe')}) {
     c = mix(c1, c2, .85 * fill(abs(p.z - .02 - (p.y - .06) * .6) - .009, pPx) * step(.03, p.y) * step(p.y, .085));
     float lace = max(abs(mod(p.z, .017) - .0085) - .0022, abs(abs(p.x) - .094) - .02);
     c = mix(c, vec3(.85), fill(lace, pPx) * step(.045, p.z) * step(p.z, .105) * step(.06, p.y));
   } else if (${slot('sole')}) {
-    pRough = .75;
     c *= p.y < .003 ? .5 : 1.;
   } else if (${slot('straw')}) {
     float r = vSt.y > 2.5 ? vSt.y - 3. : vSt.y;
-    float w = sin(vSt.x * 565. + floor(r * 34.) * 3.14159) * sin(r * 107.);
-    float fade = smoothstep(.006, .002, pPx);
-    c = vec3(.66, .46, .2) * (.88 + .22 * w * fade) * (.9 + .2 * noise2(vec2(vSt.x * 60., r * 9.)));
-    pBump = w * fade * .0012;
+    c = vec3(.72, .5, .22) * (1. - .16 * fill(abs(fract(r * 5.) - .5) - .07, .05));
     float rib = fill(abs(p.y - .073) - .0135, pPx) * step(r, 1.05) * step(vSt.y, 2.5);
     c = mix(c, c1, rib);
-    pRough = .85;
   } else if (${slot('feather')}) {
     bool odd = vSt.x > 2.;
     float x = odd ? vSt.x - 4. : vSt.x, v = vSt.y;
     c = odd ? vec3(.86, .82, .74) : c1;
     c = mix(c, odd ? c1 : vec3(.95, .55, .05), smoothstep(.70, .74, v + abs(x) * .06));
-    c *= .82 + .18 * sin((v * 1.2 - abs(x) * .22) * 150.) * smoothstep(.004, .0015, pPx);
     c = mix(c, vec3(.9, .85, .7), fill(abs(x) - .09 * (1. - v), .08));
-    pRough = .6;
-  } else if (${slot('dark')}) { c = vec3(.018, .018, .021); pRough = .38; }
-  else if (${slot('glass')}) { c = vec3(.012, .016, .024) + .05 * smoothstep(.2, 1., p.y * 12.); pRough = .07; pMetal = .25; }
+  } else if (${slot('dark')}) { c = vec3(.018, .018, .021); }
+  else if (${slot('glass')}) { c = vec3(.012, .016, .024) + .05 * smoothstep(.2, 1., p.y * 12.); }
   else if (${slot('screen')}) {
     vec2 q = vec2(p.x * 40., p.z * 60.);
     vec3 s = mix(vec3(.2, .5, .9), vec3(.95, .8, .5), step(.5, hash2(floor(q))));
     c = s * .5;
     pGlow = s * mix(.25, 1.1, uNight);
-    pRough = .15;
-  } else if (${slot('metal')}) { c = vec3(.78, .72, .6); pRough = .28; pMetal = .9; }
-  else if (${slot('wood')}) { c = vec3(.27, .12, .045) * (.75 + .5 * noise2(vec2(vSt.x * 9., p.y * 40. + p.z * 40.))); pRough = .5; }
+  } else if (${slot('metal')}) { c = vec3(.78, .72, .6); }
+  else if (${slot('wood')}) { c = vec3(.27, .12, .045); }
   else if (${slot('flag')}) {
     vec2 q = vec2(vSt.x * .5, vSt.y * .34);
     float w = fwidth(q.x) + 1e-5;
     c = mix(c1, vec3(.9, .87, .82), fill(abs(q.y - .17) - .032, w));
     float k = crest(q - vec2(.25, .17), .088, iTeam());
     c = mix(mix(c, vec3(.9, .87, .82), fill(k - .013, w)), c1, fill(k, w));
-    cloth = .6;
   } else if (${slot('tinsel')}) {
     float h = hash2(floor(vSt * 2.));
-    c = mix(c1, vec3(.92, .9, .86), step(.66, h)) * (.7 + .6 * hash2(floor(vSt * vec2(9., 5.))));
-    pRough = .3;
-    pMetal = .35;
+    c = mix(c1, vec3(.92, .9, .86), step(.66, h)) * (h < .33 ? .75 : 1.1);
   } else if (${slot('cardboard')}) {
     float k = abs(mod(p.y - .935, .067) - .0335);
-    c = vec3(.47, .27, .11) * (.75 + .45 * noise3(p * vec3(16., 130., 16.)));
+    c = vec3(.47, .27, .11);
     c *= 1. - .75 * fill(k - .0035, pPx);
-    pRough = .8;
   } else if (${slot('fruit')}) {
     float i = mod(vSt.x, 4.);
     c = i < .9 ? vec3(.85, .3, .03) : i < 1.9 ? vec3(.8, .56, .04) : i < 2.9 ? vec3(.22, .4, .05) : vec3(.62, .07, .04);
-    c *= .85 + .3 * noise3(p * 70.);
-    pRough = .45;
   } else if (${slot('cap')}) {
-    cloth = 1.;
     if (vSt.y < 1.5) {
       float k = abs(fract(vSt.x * 6. + .5) - .5) / 6. * .6;
       c *= 1. - .35 * fill(k - .0008, pPx);
@@ -628,24 +551,15 @@ void paintPeople(inout vec3 col) {
     float i = floor(vSt.x * 40.);
     float h = mod(i, 5.);
     c = h < 1. ? vec3(.8, .06, .03) : h < 2. ? vec3(.9, .85, .75) : h < 3. ? c1 : h < 4. ? vec3(.02) : vec3(.9, .6, .06);
-    c *= .55 + .45 * smoothstep(.0, .25, .5 - abs(fract(vSt.x * 40.) - .5));
-    pRough = .35;
-  } else if (${slot('petal')}) { c = mix(c1 * vec3(.55, .3, .4), c1 * 1.1 + .04, smoothstep(0., .6, vSt.y)); pRough = .6; }
-  else if (${slot('plastic')}) { c = vec3(.88, .5, .02); pRough = .3; }
+    c *= .6 + .4 * step(.12, .5 - abs(fract(vSt.x * 40.) - .5));
+  } else if (${slot('petal')}) { c = mix(c1 * vec3(.6, .35, .45), c1 * 1.1 + .04, step(.28, vSt.y)); }
+  else if (${slot('plastic')}) { c = vec3(.88, .5, .02); }
   else if (${slot('pack')}) {
-    cloth = 1.;
     if (vSt.x < 2.) {
       float k = max(abs(p.x) - .085, abs(p.y - 1.1) - .06);
       c *= 1. - .55 * fill(abs(k) - .002, pPx) * step(p.z, -.2);
       c = mix(c, vec3(.05), .8 * fill(abs(p.y - 1.215 + p.x * p.x * 1.5) - .004, pPx));
     } else c *= .55;
-  }
-  if (cloth > 0. && pSkin < .5) {
-    // Soft creases plus a hint of weave.
-    float n = noise3(p * vec3(15., 11., 15.)) + .5 * noise3(p * vec3(31., 19., 31.) + 5.);
-    pBump += n * .0052 * cloth;
-    c *= .93 + .1 * n + .05 * (hash2(floor(p.xy * 900.)) - .5) * smoothstep(.002, .0008, pPx);
-    pRough = max(pRough, .84);
   }
   col = c;
 }

@@ -28,13 +28,13 @@ interface Model {
 const lamp = (x: number, y: number, z: number, head: boolean, size: number): Lamp => ({ x, y, z, head, size });
 
 export const MODELS: readonly Model[] = [
-  { build: motorbike, cell: 0.045, rig: { rake: RAKE, band: [1, 0.62, 0.9, 0.955], dust: 0.75 }, lamps: [lamp(0, 0.87, 0.58, true, 0.55), lamp(0, 0.77, -0.9, false, 0.34)] },
-  { build: motocar, cell: 0.05, rig: { rake: RAKE, band: [1, 0.62, 1.185, 1.24], dust: 0.9 }, lamps: [lamp(0, 0.87, 1.04, true, 0.55), lamp(0.6, 0.69, -1.76, false, 0.32)] },
-  { build: tricycle, cell: 0.05, rig: { leg: PEDALLER.leg, crank: PEDALLER.crank, dust: 0.6 }, lamps: [lamp(0.3, 0.5, 0.63, true, 0.22), lamp(0, 0.7, -1.1, false, 0.22)] },
-  { build: bicycle, cell: 0.045, rig: { rake: CYCLIST.rake, leg: CYCLIST.leg, crank: CYCLIST.crank, dust: 0.55 }, lamps: [lamp(0, 0.93, 0.4, true, 0.24), lamp(0, 0.63, -0.92, false, 0.18)] },
-  { build: hatchback, cell: 0.07, rig: { dust: 0.85 }, lamps: [lamp(0.52, 0.655, 1.88, true, 0.6), lamp(0.66, 0.74, -1.84, false, 0.4)] },
-  { build: pickup, cell: 0.08, rig: { band: [1, 0, 0.42, 0.875], dust: 1 }, lamps: [lamp(0.6, 0.815, 2.34, true, 0.62), lamp(0.88, 0.86, -2.37, false, 0.36)] },
-  { build: minibus, cell: 0.1, rig: { band: [1, 0, 0.72, 1.16], dust: 1.1 }, lamps: [lamp(0.66, 0.79, 3.17, true, 0.68), lamp(0.82, 0.88, -3.15, false, 0.45)] },
+  { build: motorbike, cell: 0.045, rig: { rake: RAKE, band: [1, 0.62, 0.9, 0.955] }, lamps: [lamp(0, 0.87, 0.58, true, 0.55), lamp(0, 0.77, -0.9, false, 0.34)] },
+  { build: motocar, cell: 0.05, rig: { rake: RAKE, band: [1, 0.62, 1.185, 1.24] }, lamps: [lamp(0, 0.87, 1.04, true, 0.55), lamp(0.6, 0.69, -1.76, false, 0.32)] },
+  { build: tricycle, cell: 0.05, rig: { leg: PEDALLER.leg, crank: PEDALLER.crank }, lamps: [lamp(0.3, 0.5, 0.63, true, 0.22), lamp(0, 0.7, -1.1, false, 0.22)] },
+  { build: bicycle, cell: 0.045, rig: { rake: CYCLIST.rake, leg: CYCLIST.leg, crank: CYCLIST.crank }, lamps: [lamp(0, 0.93, 0.4, true, 0.24), lamp(0, 0.63, -0.92, false, 0.18)] },
+  { build: hatchback, cell: 0.07, rig: {}, lamps: [lamp(0.52, 0.655, 1.88, true, 0.6), lamp(0.66, 0.74, -1.84, false, 0.4)] },
+  { build: pickup, cell: 0.08, rig: { band: [1, 0, 0.42, 0.875] }, lamps: [lamp(0.6, 0.815, 2.34, true, 0.62), lamp(0.88, 0.86, -2.37, false, 0.36)] },
+  { build: minibus, cell: 0.1, rig: { band: [1, 0, 0.72, 1.16] }, lamps: [lamp(0.66, 0.79, 3.17, true, 0.68), lamp(0.82, 0.88, -3.15, false, 0.45)] },
 ];
 
 /** Drawn separately, and only for the vehicles that carry them. */

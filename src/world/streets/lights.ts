@@ -67,6 +67,9 @@ export class LightField {
       blending: THREE.CustomBlending,
       blendSrc: THREE.OneFactor,
       blendDst: THREE.SrcAlphaFactor,
+      // The alpha of the frame belongs to the ink.
+      blendSrcAlpha: THREE.ZeroFactor,
+      blendDstAlpha: THREE.OneFactor,
       side: THREE.DoubleSide,
       vertexShader: /* glsl */ `
 attribute vec4 color;

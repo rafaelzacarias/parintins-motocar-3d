@@ -6,9 +6,9 @@
  */
 import * as THREE from 'three';
 import '../src/gfx/fog';
+import '../src/gfx/toon';
 import type { FrameCtx, Quality, WorldModule } from '../src/core/contracts';
 import { G } from '../src/gfx/globals';
-import { initMaterials } from '../src/gfx/materials';
 import { Layout } from '../src/world/layout';
 
 export interface Harness {
@@ -35,7 +35,6 @@ export async function harness(build: (h: Harness) => void | Promise<void>, o: { 
   renderer.toneMappingExposure = 1;
   document.body.appendChild(renderer.domElement);
   const quality = (params.get('q') as Quality) || 'high';
-  initMaterials(renderer, quality);
 
   const scene = new THREE.Scene();
   const sky = new THREE.Color(o.sky ?? 0x9cc7e8);
@@ -46,19 +45,8 @@ export async function harness(build: (h: Harness) => void | Promise<void>, o: { 
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.04;
-  const hemi = new THREE.HemisphereLight(0xbfe0ff, 0x8a7355, 1.1);
+  const hemi = new THREE.HemisphereLight(0xd6e6f5, 0x9a8468, 2.2);
   scene.add(sun, sun.target, hemi);
-
-  // Cheap image-based light: a vertical gradient so metals have something to reflect.
-  const envScene = new THREE.Scene();
-  envScene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 16, 12), new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-    fragmentShader: 'varying vec3 d; void main(){ float h = normalize(d).y; vec3 c = mix(vec3(.75,.7,.6), vec3(.25,.45,.8), smoothstep(0.,.7,h)); c = mix(vec3(.22,.18,.13), c, smoothstep(-.08,.04,h)); gl_FragColor = vec4(c,1.); }',
-  })));
-  const pm = new THREE.PMREMGenerator(renderer);
-  scene.environment = pm.fromScene(envScene).texture;
-  scene.environmentIntensity = 0.5;
 
   const layout = new Layout();
   const ctx: FrameCtx = { time: 0, dt: 0, camera, player: new THREE.Vector3(), playerVel: new THREE.Vector3(), hour: 10, night: 0, rain: 0, wind: 0.35, festival: 0, quality };
@@ -72,7 +60,7 @@ export async function harness(build: (h: Harness) => void | Promise<void>, o: { 
     onTick: (fn) => ticks.push(fn),
   };
   if (o.ground) {
-    const g = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: 0x8f8a80, roughness: 0.95 }));
+    const g = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: 0x8f8a80 }));
     g.rotation.x = -Math.PI / 2;
     g.receiveShadow = true;
     scene.add(g);
@@ -104,8 +92,7 @@ export async function harness(build: (h: Harness) => void | Promise<void>, o: { 
     Object.assign(sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 320 });
     sun.shadow.camera.updateProjectionMatrix();
     sun.intensity = 3.4 * (1 - 0.97 * ctx.night);
-    hemi.intensity = 1.1 * (1 - 0.8 * ctx.night);
-    scene.environmentIntensity = 0.5 * (1 - 0.8 * ctx.night);
+    hemi.intensity = 2.2 * (1 - 0.8 * ctx.night);
     sky.set(o.sky ?? 0x9cc7e8).lerp(new THREE.Color(0x0a1226), ctx.night);
     tick(1 / 30);
     renderer.render(scene, camera);

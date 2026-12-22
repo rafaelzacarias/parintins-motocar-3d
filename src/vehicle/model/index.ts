@@ -126,11 +126,8 @@ class Motocar implements MotocarModel {
     }
     if (!old || old.team !== l.team || old.paint !== l.paint || old.bed !== l.bed) {
       withFonts(() => this.loadout && drawPaint(this.paint, this.loadout.paint, this.loadout.team, this.loadout.bed), () => this.alive);
-      const f = FINISH[l.paint], m = this.skins.paint;
-      m.roughness = f.rough;
-      m.metalness = f.metal;
-      // Never exactly zero: that would switch shader programs.
-      m.clearcoat = Math.max(0.001, f.coat);
+      const f = FINISH[l.paint];
+      this.look.uShine.value = f.metal;
       this.look.uRust.value = f.rust;
     }
   }

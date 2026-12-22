@@ -35,7 +35,7 @@ export class TrafficView {
   constructor(quality: Quality) {
     this.detail = DETAIL[quality];
     this.fleet = new Fleet(KINDS.map((k) => Math.ceil(MAX_VEHICLES * k.share * 1.3) + 4));
-    this.people = new Batch(complainerGeometry(), vehicleMaterials({ dust: 0.3 }), 24, 'thrown-riders', { start: 0, count: Infinity });
+    this.people = new Batch(complainerGeometry(), vehicleMaterials(), 24, 'thrown-riders', { start: 0, count: Infinity });
     this.lights = new NightLights(MAX_VEHICLES);
     this.group.add(this.fleet.group, this.people.mesh, this.lights.group);
   }

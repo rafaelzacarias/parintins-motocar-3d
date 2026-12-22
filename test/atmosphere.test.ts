@@ -60,7 +60,7 @@ describe('colour script', () => {
 
 describe('sun and moon', () => {
   // With the textures in place nothing is baked, and no GL context is needed until the first update().
-  for (const u of [S.uNoise, S.uWaves, S.uCloudA, S.uCloudB]) u.value = new THREE.Texture();
+  for (const u of [S.uNoise, S.uCloudA, S.uCloudB]) u.value = new THREE.Texture();
   const atmo = new Atmosphere({} as THREE.WebGLRenderer, new THREE.Scene(), 'high');
   const origin = new THREE.Vector3(), south = new THREE.Vector3(0, 0, 1);
   const at = (hour: number, storm = 0) => {

@@ -27,7 +27,7 @@ function streets(h: Harness, ids: string[]) {
 
 function spectators(h: Harness, pts: CrowdPoint[]) {
   const g = new THREE.CapsuleGeometry(0.2, 0.55, 1, 5).translate(0, 0.62, 0);
-  const mesh = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ roughness: 0.9, emissive: 0x222222 }), pts.length);
+  const mesh = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ emissive: 0x222222 }), pts.length);
   const m = new THREE.Matrix4(), c = new THREE.Color();
   pts.forEach((p, i) => {
     mesh.setMatrixAt(i, m.makeRotationY(p.heading).setPosition(p.x, p.y, p.z));

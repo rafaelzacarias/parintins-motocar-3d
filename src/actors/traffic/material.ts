@@ -1,5 +1,5 @@
 /**
- * One shader for the whole fleet. Per-vertex attributes carry the finish (roughness, metalness, paint slot, glow) and
+ * One shader for the whole fleet. Per-vertex attributes carry the finish (polish, metal, paint slot, glow) and
  * the rig (which wheel / fork / leg a vertex belongs to); per-instance attributes carry colours and motion:
  *   iPalA  packed sRGB: paint, second paint, shirt, helmet
  *   iPalB  packed sRGB: trousers, skin, second shirt; w = mask of the optional parts shown
@@ -17,8 +17,6 @@ export interface RigParams {
   crank?: [number, number, number, number];
   /** Two-tone paint: second colour where lo < y * a + z * b < hi. */
   band?: [a: number, b: number, lo: number, hi: number];
-  /** Height at which road dust fades out. */
-  dust?: number;
 }
 
 /** Bits of the integer part of iState.z. */
@@ -97,7 +95,7 @@ varying vec3 vTint;
 varying vec3 vTint2;
 varying vec3 vGlow;
 varying vec3 vObj;
-varying vec4 vSurf;
+varying vec2 vSurf; // metal, occlusion
 vec3 unpackColor(float f) {
   vec3 c = vec3(floor(f / 65536.0), floor(mod(f, 65536.0) / 256.0), mod(f, 256.0)) / 255.0;
   return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878);
@@ -115,10 +113,9 @@ void dress(int kind, vec3 p) {
   else if (slot == 7) dye = unpackColor(iPalB.z);
   vTint = aCol.rgb * dye;
   vTint2 = slot == 1 ? aCol.rgb * unpackColor(iPalA.y) : vTint;
-  bool wheel = kind == 1 || kind == 2 || kind == 4;
-  vObj = wheel ? vec3(p.x * 2.0, 0.34, seedOf(iState.z) * 9.0) : p;
+  vObj = p;
   float seed = seedOf(iState.z);
-  vSurf = vec4(aMat.xy, aCol.a, seed * seed);
+  vSurf = vec2(aMat.y, aCol.a);
   int glow = int(aMat.w * 255.0 + 0.5);
   int flags = int(floor(iState.z));
   float on = float(flags & 1), brake = float((flags >> 1) & 1);
@@ -134,30 +131,16 @@ void dress(int kind, vec3 p) {
 
 const FRAG_PARS = /* glsl */ `
 uniform vec4 uBand;
-uniform float uDust;
-uniform float uRain;
 varying vec3 vTint;
 varying vec3 vTint2;
 varying vec3 vGlow;
 varying vec3 vObj;
-varying vec4 vSurf;
-float cellHash(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
-float grimeNoise(vec3 p) {
-  vec3 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(mix(cellHash(i), cellHash(i + vec3(1, 0, 0)), f.x), mix(cellHash(i + vec3(0, 1, 0)), cellHash(i + vec3(1, 1, 0)), f.x), f.y),
-    mix(mix(cellHash(i + vec3(0, 0, 1)), cellHash(i + vec3(1, 0, 1)), f.x), mix(cellHash(i + vec3(0, 1, 1)), cellHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
-}
+varying vec2 vSurf;
 `;
 
 const FRAG_COLOR = /* glsl */ `
   float bandAt = vObj.y * uBand.x + vObj.z * uBand.y;
-  float bandW = fwidth(bandAt) + 1e-4;
-  float band = smoothstep(uBand.z - bandW, uBand.z + bandW, bandAt) * (1.0 - smoothstep(uBand.w - bandW, uBand.w + bandW, bandAt));
-  float grime = grimeNoise(vObj * 7.0 + vSurf.w * 40.0);
-  float dust = clamp((0.08 + 0.85 * vSurf.w) * (1.0 - smoothstep(uDust * 0.15, uDust, vObj.y)) * (0.35 + 1.1 * grime), 0.0, 0.72);
-  diffuseColor.rgb = mix(mix(vTint, vTint2, band), vec3(0.35, 0.165, 0.08), dust);
+  diffuseColor.rgb = mix(vTint, vTint2, toonStep(bandAt - uBand.z) * toonStep(uBand.w - bandAt));
 `;
 
 type Patchable = THREE.Material & { onBeforeCompile: THREE.Material['onBeforeCompile'] };
@@ -170,17 +153,16 @@ export function vehicleMaterials(p: RigParams = {}): { main: THREE.MeshStandardM
     uLeg: { value: new THREE.Vector4(...(p.leg ?? [1, 0, 0.4, 0.4])) },
     uCrank: { value: new THREE.Vector4(...(p.crank ?? [0, 0, 0, 0])) },
     uBand: { value: new THREE.Vector4(...(p.band ?? [0, 0, 1, 2])) },
-    uDust: { value: p.dust ?? 0.9 },
   };
   const attach = (m: Patchable, key: string, edit: (s: THREE.WebGLProgramParametersWithUniforms) => void) => {
     m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, own, { uTime: G.uTime, uNight: G.uNight, uRain: G.uRain });
+      Object.assign(s.uniforms, own, { uTime: G.uTime, uNight: G.uNight });
       edit(s);
     };
     m.customProgramCacheKey = () => key;
   };
 
-  const main = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1 });
+  const main = new THREE.MeshStandardMaterial();
   main.name = 'traffic';
   attach(main, 'traffic-main', (s) => {
     s.vertexShader = s.vertexShader
@@ -190,15 +172,7 @@ export function vehicleMaterials(p: RigParams = {}): { main: THREE.MeshStandardM
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAG_PARS}`)
       .replace('#include <color_fragment>', FRAG_COLOR)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp((vSurf.x + dust * 0.65 + (grime - 0.5) * 0.09) * (1.0 - 0.45 * uRain), 0.035, 1.0);')
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurf.y * (1.0 - 0.85 * dust);')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vGlow;')
-      .replace('#include <aomap_fragment>', /* glsl */ `
-        float occ = vSurf.z;
-        reflectedLight.indirectDiffuse *= occ;
-        reflectedLight.indirectSpecular *= clamp(occ * occ * 1.15, 0.0, 1.0);
-        reflectedLight.directDiffuse *= mix(0.62, 1.0, occ);
-        reflectedLight.directSpecular *= mix(0.3, 1.0, occ);`);
+      .replace('#include <emissivemap_fragment>', 'toonOcclusion = vSurf.y;\nif (vSurf.x > 0.5) diffuseColor.rgb *= toonMetal(normal);\ntotalEmissiveRadiance += vGlow;');
   });
 
   const depth = new THREE.MeshDepthMaterial();

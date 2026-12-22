@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import type { MarkerSpec } from '../core/contracts';
+import { releaseCanvas } from '../gfx/canvas';
 
 type IconName = MarkerSpec['icon'];
 export const ICONS: IconName[] = [
@@ -393,8 +394,9 @@ export function createIconAtlas(cell: number): IconAtlas {
       if (faces.length === 0) return;
       banner();
       texture.needsUpdate = true;
+      releaseCanvas(texture);
     }, () => undefined);
-  }
+  } else releaseCanvas(texture);
   return {
     texture,
     cols: COLS,

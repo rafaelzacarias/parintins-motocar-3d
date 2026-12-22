@@ -1,0 +1,65 @@
+/**
+ * Ink outlines drawn from the depth buffer alone, so they cost one full-screen pass whatever is on screen.
+ * The alpha of the frame says how much ink a surface takes: 1 unless its material writes less (see `inkShare`).
+ */
+import { BlendFunction, Effect, EffectAttribute } from 'postprocessing';
+import * as THREE from 'three';
+
+/**
+ * Fragment code for opaque materials that take less ink; `share` is GLSL. Full lines would bury fine detail such as
+ * leaves, and whatever dissolves in a screen pattern needs none at all, or every hole in it gets an outline.
+ */
+export const inkShare = (share: string) => `#include <dithering_fragment>\n\tgl_FragColor.a = ${share};`;
+
+/** Blending for glows: they add light and leave the ink of whatever is behind them alone. */
+export const GLARE = {
+  blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+} as const;
+
+/** Blending for whatever hangs in the air, premultiplied: the outlines behind it fade as much as the surface does. */
+export const VEIL = {
+  blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+  blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+} as const;
+
+export class InkEffect extends Effect {
+  constructor() {
+    super('Ink', /* glsl */ `
+      uniform vec2 uStep;
+      float inkNear(vec2 uv) { return 1.0 - readDepth(uv); }
+      void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor) {
+        // 1 - depth is proportional to 1 / distance, which is linear across any flat surface: its second difference
+        // vanishes inside a face and jumps where something stands in front of something else.
+        vec2 q = vec2(uStep.x, -uStep.y);
+        float c = 1.0 - depth;
+        vec4 n = vec4(inkNear(uv + uStep), inkNear(uv - uStep), inkNear(uv + q), inkNear(uv - q));
+        float k = 1.0 / max(c, 1e-7);
+        // Small steps get a thin line on their far side; a silhouette against something distant also gets one on its own
+        // side, which doubles its weight.
+        float line = max(
+          smoothstep(0.02, 0.07, (max(n.x + n.y, n.z + n.w) - 2.0 * c) * k),
+          smoothstep(0.3, 0.55, (2.0 * c - min(n.x + n.y, n.z + n.w)) * k));
+        line *= smoothstep(110.0, 25.0, cameraNear * k);
+        // Both sides have a say: what this pixel shows, and the nearest thing around it.
+        vec2 at = n.x > max(n.y, max(n.z, n.w)) ? uStep : n.y > max(n.z, n.w) ? -uStep : n.z > n.w ? q : -q;
+        line *= min(1.0, min(inputColor.a, texture2D(inputBuffer, uv + at).a));
+        // Everything around it is closer: a hairline crack between two tiles. Heal it instead of inking it. The sky is at
+        // zero, and so is everything around it: the margin keeps it from counting as one big crack.
+        float crack = step(c * 1.03 + 1e-6, min(min(n.x, n.y), min(n.z, n.w)));
+        vec3 base = crack > 0.5 ? min(texture2D(inputBuffer, uv + uStep).rgb, vec3(48.0)) : inputColor.rgb;
+        // Blue-black on anything bright, and always darker than what it outlines, so it never glows at night.
+        vec3 ink = min(vec3(0.008, 0.009, 0.018), base * 0.4);
+        outputColor = vec4(mix(base, ink, line * (1.0 - crack)), 1.0);
+      }`, {
+      blendFunction: BlendFunction.SRC,
+      attributes: EffectAttribute.DEPTH | EffectAttribute.CONVOLUTION,
+      uniforms: new Map([['uStep', new THREE.Uniform(new THREE.Vector2())]]),
+    });
+  }
+
+  /** Lines keep their weight at any resolution: two texels on a phone, more on a large monitor. */
+  override setSize(width: number, height: number) {
+    const texels = Math.max(1.6, height / 420);
+    (this.uniforms.get('uStep')!.value as THREE.Vector2).set(texels / width, texels / height);
+  }
+}

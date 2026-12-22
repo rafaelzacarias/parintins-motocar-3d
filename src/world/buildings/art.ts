@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import type { Quality } from '../../core/contracts';
 import { Rng } from '../../core/rng';
+import { releaseCanvas } from '../../gfx/canvas';
 import { G } from '../../gfx/globals';
 import { disc, type G2, heartPath, icon, type IconName, starPath } from './icons';
 import { BAND_PAINTERS, MURAL_PAINTERS, SHELF_PAINTERS } from './murals';
@@ -292,7 +293,7 @@ function paintAtlas(g: G2) {
 export const UNLIT = 0xeeeeee;
 
 export function createSignMaterial(quality: Quality): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ roughness: 0.66, metalness: 0, vertexColors: true });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true });
   m.name = 'signs';
   // Collision tests build the city in Node, where there is no canvas.
   if (typeof document !== 'undefined') {
@@ -312,8 +313,9 @@ export function createSignMaterial(quality: Quality): THREE.MeshStandardMaterial
       void Promise.allSettled(fonts.map((f) => document.fonts.load(f, 'AÇÃO'))).then(() => {
         paintAtlas(g);
         tex.needsUpdate = true;
+        releaseCanvas(tex);
       });
-    }
+    } else releaseCanvas(tex);
   }
   m.onBeforeCompile = (s) => {
     s.uniforms.uNight = G.uNight;

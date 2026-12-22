@@ -33,7 +33,7 @@ harness(async (h) => {
   const extras = new THREE.Group();
   const stats: Record<string, string> = {};
   const box = new THREE.Box3(), size = new THREE.Vector3();
-  const board = new THREE.MeshStandardMaterial({ color: 0x9a7650, roughness: 0.85 });
+  const board = new THREE.MeshStandardMaterial({ color: 0x9a7650 });
   const slab = (w: number, y: number, d: number, z: number) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, y, d), board);
     m.position.set(0, y / 2, z);
@@ -71,7 +71,7 @@ harness(async (h) => {
     floor.receiveShadow = floor.castShadow = true;
     extras.add(floor);
     for (const [x, z, a, b] of [[w / 2, 0, 0.03, l], [-w / 2, 0, 0.03, l], [0, l / 2, w, 0.03]]) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(a, 0.05, b), new THREE.MeshStandardMaterial({ color: 0xb02a20, roughness: 0.4, metalness: 0.3 }));
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(a, 0.05, b), new THREE.MeshStandardMaterial({ color: 0xb02a20 }));
       rail.position.set(x, railH, z);
       rail.castShadow = true;
       extras.add(rail);

@@ -149,7 +149,7 @@ let shared: { color: THREE.MeshStandardMaterial; depth: THREE.MeshDepthMaterial 
 
 function materials() {
   if (shared) return shared;
-  const color = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0, side: THREE.DoubleSide });
+  const color = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide });
   color.name = 'critter';
   color.onBeforeCompile = patch;
   color.customProgramCacheKey = () => 'critter';

@@ -38,7 +38,7 @@ export class Kit {
   readonly base = new Batcher(CHUNK);
   /** Hidden beyond the detail radius. */
   readonly det = new Batcher(CHUNK);
-  /** Atlas quads seen from any distance. The material name is a placeholder replaced after the build. */
+  /** Atlas quads seen from any distance. Their `sign` material is replaced after the build. */
   readonly board = new Batcher(CHUNK);
   /** Atlas quads that fade with the details. */
   readonly mural = new Batcher(CHUNK);
@@ -84,7 +84,7 @@ export class Kit {
   art(far: boolean, c: Cell, x0: number, y0: number, z: number, w: number, h: number, color = 0xffffff, uv: [number, number, number, number] = [c.u0, c.v0, c.u1, c.v1]) {
     const b = far ? this.board : this.mural;
     const p = this.base.world(x0, y0, z);
-    b.at(p.x, p.y, p.z, this.yaw).quad('matte', [0, 0, 0], [w, 0, 0], [w, h, 0], [0, h, 0], { color, uv });
+    b.at(p.x, p.y, p.z, this.yaw).quad('sign', [0, 0, 0], [w, 0, 0], [w, h, 0], [0, h, 0], { color, uv });
   }
 }
 

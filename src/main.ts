@@ -191,7 +191,7 @@ async function main() {
   ui.loading(0.96, tr(LOADING.lights));
   g.rig.orbitAround(g.sim.pos, 9, 3);
   present(1 / 60, false);
-  await engine.renderer.compileAsync(engine.scene, engine.camera).catch(() => {});
+  await engine.preload().catch(() => {});
   ui.loading(1, '');
   g.toTitle();
 

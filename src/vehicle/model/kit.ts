@@ -12,7 +12,7 @@ export type P2 = readonly [number, number];
 export type Layer = 'solid' | 'paint' | 'glass' | 'roof';
 export const LAYERS: readonly Layer[] = ['solid', 'paint', 'glass', 'roof'];
 
-/** Layers of the detail texture array. Box-projected, unless UVD is added: then the authored UVs (metres) are used. */
+/** What a surface is made of. The shader draws prints from the atlas and lets wood rot instead of rust; UVD marks authored UVs (metres). */
 export const D = { fine: 0, brushed: 1, cast: 2, wood: 3, chequer: 4, weave: 5, leather: 6, rope: 7, atlas: 16 } as const;
 export const UVD = 8;
 
@@ -20,10 +20,10 @@ export const GLOW = { none: 0, head: 1, tail: 2, reverse: 3, indL: 4, indR: 5, l
 export const SOFT = { none: 0, hang: 1, flag: 2, cone: 3, curtain: 4 } as const;
 
 export interface Surf {
-  /** Roughness and metalness. */
+  /** Roughness, which the flat look ignores, and metalness. */
   r: number;
   m: number;
-  /** Detail texture id, see D. */
+  /** Kind of surface, see D. */
   d: number;
   /** Default sRGB colour. */
   c: number;

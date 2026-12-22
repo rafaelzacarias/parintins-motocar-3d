@@ -8,8 +8,8 @@ import { groundMaterial } from './groundMaterial';
 import { EXTENT, SiteMap, lakeRing } from './siteMap';
 
 const NX = 182, NZ = 136;
-/** Base cells per chunk side; chunks are about 112 m. */
-const CHUNK = 14;
+/** Base cells per chunk side; chunks are about 224 m. Few and large: triangles are cheaper than draw calls. */
+const CHUNK = 28;
 /** Finest subdivision of a base cell. */
 const Q = 4;
 const DX = (EXTENT.maxX - EXTENT.minX) / NX, DZ = (EXTENT.maxZ - EXTENT.minZ) / NZ;

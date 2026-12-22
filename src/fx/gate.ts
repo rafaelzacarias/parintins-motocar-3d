@@ -17,7 +17,7 @@ export class Gates {
   private pose = new THREE.Object3D();
 
   constructor(u: FxUniforms, icons: IconAtlas) {
-    const material = new THREE.MeshStandardMaterial({ map: icons.texture, vertexColors: true, roughness: 0.4 });
+    const material = new THREE.MeshStandardMaterial({ map: icons.texture, vertexColors: true });
     material.name = 'fx-gate';
     material.onBeforeCompile = (s) => {
       s.uniforms.uNight = u.uNight;

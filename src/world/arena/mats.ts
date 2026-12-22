@@ -7,7 +7,7 @@ import { type LightRig, patch } from './lit';
 
 /** Atlas print; aFx.x = back-light strength at night. */
 export function signMaterial(rig: LightRig): THREE.Material {
-  const m = new THREE.MeshStandardMaterial({ map: artAtlas(), vertexColors: true, roughness: 0.6 });
+  const m = new THREE.MeshStandardMaterial({ map: artAtlas(), vertexColors: true });
   patch(m, 'sign|', (s) => {
     rig.attach(s);
     s.uniforms.uNight = rig.u.uNight;
@@ -21,7 +21,7 @@ export function signMaterial(rig: LightRig): THREE.Material {
 
 /** Concrete with the big festival painting on top. `cx`, `cz` place arena space in the world. */
 export function floorMaterial(rig: LightRig, art: THREE.Texture, cx: number, cz: number): THREE.Material {
-  const m = matClone('concrete');
+  const m = matClone('flat');
   patch(m, 'arenaFloor|', (s) => {
     rig.attach(s);
     Object.assign(s.uniforms, { uArt: { value: art }, uFloor: { value: new THREE.Vector4(cx + FLOOR_ART.hx, cz + FLOOR_ART.z0, 1 / (2 * FLOOR_ART.hx), 1 / (FLOOR_ART.z1 - FLOOR_ART.z0)) } });
@@ -30,9 +30,7 @@ export function floorMaterial(rig: LightRig, art: THREE.Texture, cx: number, cz:
       .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
         vec3 fw = cameraPosition - vViewPosition * mat3(viewMatrix);
         vec4 art = texture2D(uArt, vec2((uFloor.x - fw.x) * uFloor.z, (fw.z - uFloor.y) * uFloor.w));
-        float grime = dot(diffuseColor.rgb, vec3(.333));
-        diffuseColor.rgb = mix(diffuseColor.rgb, art.rgb * (.45 + .72 * grime), art.a * .94);`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor *= mix(1., .62, art.a);');
+        diffuseColor.rgb = mix(diffuseColor.rgb, art.rgb * .72, min(art.a * 1.1, 1.));`);
   });
   return m;
 }

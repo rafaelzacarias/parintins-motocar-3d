@@ -71,11 +71,11 @@ harness((h) => {
     }
     g.setAttribute('color', new THREE.BufferAttribute(c, 3));
     g.computeVertexNormals();
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true }));
     m.receiveShadow = true;
     scene.add(m);
   }
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(2400, 1600).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x4a6b78, roughness: 0.25, metalness: 0.1 }));
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(2400, 1600).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x4a6b78 }));
   scene.add(water);
 
   const t0 = performance.now();

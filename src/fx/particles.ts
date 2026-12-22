@@ -1,5 +1,7 @@
 /** One pooled, instanced draw call for every particle. Motion is solved in closed form in the vertex shader. */
 import * as THREE from 'three';
+import { VEIL } from '../gfx/ink';
+import { toonGlsl } from '../gfx/toon';
 import { CLOCK, type FxUniforms, InstanceRing, fxMaterial, fxMesh, spriteGeometry, trackViewport } from './shared';
 import { SPAWN, STYLE, type StyleName, createStyleTexture } from './styles';
 
@@ -35,8 +37,10 @@ export class Particles {
       vertex: VERTEX,
       fragment: FRAGMENT,
       lights: true,
-      defines: { CLOCK: CLOCK.toFixed(1) },
+      // Sprites are 64 or 128 texels wide: the level that leaves about 20 of them.
+      defines: { CLOCK: CLOCK.toFixed(1), CLOUD_LOD: Math.log2(atlas.image.width / 20).toFixed(2) },
     });
+    material.setValues(VEIL);
     this.mesh = fxMesh('fx-particles', g, material, 20);
     this.mesh.onBeforeRender = trackViewport(u);
   }
@@ -183,7 +187,7 @@ void main() {
   float roll = aForm.z + aForm.w * turn;
   float cr = cos(roll), sr = sin(roll);
   // Clouds may drift through the chase camera: cap what one can cover on screen, and drop it before the lens.
-  if (body.z > 0.5 && orient == 0) size = min(size, dist * 0.27);
+  if (abs(body.z) > 0.5 && orient == 0) size = min(size, dist * 0.27);
   float layer = kind.x + floor(seed * kind.y);
   float opacity = aTint.a * smoothstep(0.0, max(env.x, 1e-4), t);
   vec2 extent = vec2(size);
@@ -268,6 +272,7 @@ void main() {
 `;
 
 const FRAGMENT = /* glsl */ `
+${toonGlsl}
 uniform mediump sampler2DArray uAtlas;
 in vec2 vUv;
 in vec4 vPos;
@@ -277,9 +282,9 @@ flat in vec4 vLook, vBody, vCoin;
 
 /** Comic-book fire: white-gold core, orange body, deep red fringe. */
 vec3 fire(float k) {
-  vec3 c = mix(vec3(0.22, 0.012, 0.004), vec3(1.5, 0.2, 0.012), smoothstep(0.08, 0.4, k));
-  c = mix(c, vec3(2.7, 0.92, 0.05), smoothstep(0.36, 0.72, k));
-  return mix(c, vec3(3.8, 2.7, 0.75), smoothstep(0.72, 1.15, k));
+  vec3 c = mix(vec3(0.22, 0.012, 0.004), vec3(1.5, 0.2, 0.012), toonStep(k - 0.24));
+  c = mix(c, vec3(2.7, 0.92, 0.05), toonStep(k - 0.54));
+  return mix(c, vec3(3.8, 2.7, 0.75), toonStep(k - 0.9));
 }
 
 void main() {
@@ -298,11 +303,19 @@ void main() {
     uv.x *= sign(vCoin.y);
     uv = mix(uv, vec2(0.0, 0.86), onRim);
   }
-  vec4 tx = texture(uAtlas, vec3(uv * 0.5 + 0.5, vShade.w));
+  bool cloud = vBody.z < 0.0;
+  vec3 at = vec3(uv * 0.5 + 0.5, vShade.w);
+  float lod = log2(max(max(fwidth(at.x), fwidth(at.y)) * float(textureSize(uAtlas, 0).x), 1e-4));
+  // Clouds are cut out of a blurred level, where only the large lobes are left.
+  vec4 tx = textureLod(uAtlas, at, cloud ? max(lod, CLOUD_LOD) : lod);
 
   float w = max(fwidth(tx.a) * 0.8, 0.004);
-  float shape = vCoin.x > 0.5 ? edge : mix(smoothstep(0.5 - w, 0.5 + w, tx.a), tx.a, vBody.z);
-  shape *= smoothstep(vBody.x - 0.03, vBody.x + 0.26, tx.b + 0.03 + 0.3 * step(vBody.x, 0.0));
+  float shape;
+  if (cloud) shape = toonStep(mix(tx.a, tx.b, 0.4) - 0.27 - 0.5 * vBody.x);
+  else {
+    shape = vCoin.x > 0.5 ? edge : mix(smoothstep(0.5 - w, 0.5 + w, tx.a), tx.a, vBody.z);
+    shape *= smoothstep(vBody.x - 0.03, vBody.x + 0.26, tx.b + 0.03 + 0.3 * step(vBody.x, 0.0));
+  }
   float cover = shape * vTint.a;
   if (vCoin.w > 0.0) cover *= smoothstep(-0.02, vCoin.w, vPos.w);
   if (cover < 0.004) discard;
@@ -326,7 +339,9 @@ void main() {
   }
   n = normalize(right * n.x + vUp * n.y + face * max(n.z, 0.05));
 
-  vec3 albedo = mix(vShade.rgb, vTint.rgb, tx.b);
+  // A cloud has a bright side and a shaded one, nothing else.
+  float day = cloud ? toonStep(dot(n, fxSun().direction) - 0.12) : 0.0;
+  vec3 albedo = mix(vShade.rgb, vTint.rgb, cloud ? 0.45 + 0.55 * day : tx.b);
   if (onRim > 0.5) albedo = mix(vShade.rgb, vTint.rgb, 0.45 + 0.4 * step(0.5, fract(vUv.y * 9.0)));
   vec3 color;
   float add = vLook.x;
@@ -336,7 +351,7 @@ void main() {
   } else {
     FxLamp sun = fxSun();
     float facing = dot(n, sun.direction);
-    float diffuse = fxSat((facing + vLook.w) / (1.0 + vLook.w));
+    float diffuse = cloud ? 0.7 : fxSat((facing + vLook.w) / (1.0 + vLook.w));
     // Thin things glow when the sun is behind them.
     float behind = pow(fxSat(dot(-eye, sun.direction)), 4.0) * vLook.w * (1.0 - 0.6 * tx.b);
     vec3 light = (sun.color * (diffuse + behind) + fxSky(n)) * 0.3183;

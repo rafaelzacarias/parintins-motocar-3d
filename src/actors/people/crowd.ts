@@ -11,6 +11,7 @@ import type { CrowdHandle, CrowdPoint, FrameCtx, Quality, Team } from '../../cor
 import { clamp } from '../../core/math';
 import { hash } from '../../core/rng';
 import { G } from '../../gfx/globals';
+import { inkShare } from '../../gfx/ink';
 import { type Design, sketch, spectator, TEAM_COLOR } from './looks';
 import { crestGlsl, sharedGlsl } from './shader';
 
@@ -205,7 +206,7 @@ void paintFan(inout vec3 c) {
 }
 `;
 
-const NEAR: Record<Quality, number> = { low: 14, medium: 24, high: 34, ultra: 48 };
+const NEAR: Record<Quality, number> = { low: 14, medium: 20, high: 34, ultra: 48 };
 const REACH = 260;
 /** Floats per spectator: iPos, iFan, iLook. */
 export const STRIDE = 12;
@@ -278,7 +279,7 @@ export class Crowd implements CrowdHandle {
     const sphere = (this.sphere = points.length ? box.getBoundingSphere(new THREE.Sphere()) : new THREE.Sphere());
     sphere.radius += 3;
 
-    const mat = new THREE.MeshStandardMaterial({ roughness: 0.85, side: THREE.DoubleSide });
+    const mat = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide });
     mat.name = 'crowd';
     const uniforms = {
       uTime: G.uTime, uNight: G.uNight, uFestival: G.uFestival, uHype: this.hype, uSeated: { value: seated ? 1 : 0 }, uSpan: { value: span }, uTall: { value: tall },
@@ -295,7 +296,7 @@ export class Crowd implements CrowdHandle {
         .replace('#include <common>', `#include <common>\n${fragmentPars}`)
         .replace('#include <color_fragment>', 'paintFan(diffuseColor.rgb);')
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * vKind.y;')
-        .replace('#include <dithering_fragment>', '#include <dithering_fragment>\nif (dissolve(gl_FragCoord.xy) < vKind.z) discard;');
+        .replace('#include <dithering_fragment>', `${inkShare('vKind.z > 0. ? 0. : 1.')}\nif (dissolve(gl_FragCoord.xy) < vKind.z) discard;`);
     };
     mat.customProgramCacheKey = () => 'crowd';
     shapes ??= [figure(true), figure(false)];

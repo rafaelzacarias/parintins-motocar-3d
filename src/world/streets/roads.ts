@@ -1,8 +1,7 @@
-/** Carriageways: asphalt, clay and concrete ribbons, junction patches, soft shoulders, ruts, grime and verge grass. */
+/** Carriageways: asphalt, clay and concrete ribbons, junction patches, soft shoulders, ruts, repairs and verge grass. */
 import { hash, Rng } from '../../core/rng';
 import { clamp } from '../../core/math';
 import { type Layout, type P2, type RoadEdge, type RoadNode, alongPoly } from '../layout';
-import { teamBias } from '../terrain';
 import type { Ground } from './ground';
 import { groundY } from './ground';
 import { type ChunkSet, rgb } from './meshbuf';
@@ -11,6 +10,10 @@ import { type Station, frontage, hull, junctionInset, offsetLine, roadUnder, sam
 /** Asphalt continues this far under the raised sidewalks. */
 const UNDER = 0.45;
 const DIRT_Y = -0.015;
+
+/** Flat patches are drawn as the first coat of road paint: always over the street, always under its markings. */
+const PATCH_LIFT = 0.006;
+const TONE = { repair: 0x83735d, trench: 0xa6967e, oil: 0x74664f, sand: 0xb39a76, rut: 0xa3683f, hollow: 0x8f5833 } as const;
 
 export function buildRoads(layout: Layout, g: Ground, plants: ChunkSet, dense: boolean) {
   for (const e of layout.edges) {
@@ -37,16 +40,18 @@ const flanked = (layout: Layout, e: RoadEdge, q: Station, sd: number) => {
 /** The promenade closes the river side of Av. Beira-Rio. */
 const riverside = (e: RoadEdge, sd: number) => e.name === 'Av. Beira-Rio' && sd < 0;
 
-/** Dust, oil and tracks across the full width, fading out where the street enters a junction. */
-function wear(layout: Layout, g: Ground, e: RoadEdge, color: number, strength: number, step: number) {
-  const clay = e.surface === 'dirt';
+/** Two meandering tracks worn into a clay street, tapering off where it enters a junction. */
+function ruts(layout: Layout, g: Ground, e: RoadEdge) {
   const a = junctionInset(layout, e, layout.nodes[e.a]) + 0.5, b = e.length - junctionInset(layout, e, layout.nodes[e.b]) - 0.5;
   if (b - a < 12) return;
-  const st = [...stations(e.pts, a, a + 5, 5), ...stations(e.pts, a + 5, b - 5, step).slice(1), ...stations(e.pts, b - 5, b, 5).slice(1)];
-  const f = (i: number) => (i === 0 || i === st.length - 1 ? 0 : strength);
-  const w = e.width / 2 + (e.city ? 0.05 : 0.3);
-  for (let i = 0; i < st.length - 1; i++) {
-    g.wear([side(st[i], -w), side(st[i], w), side(st[i + 1], w), side(st[i + 1], -w)], [-w, w, w, -w], [f(i), f(i), f(i + 1), f(i + 1)], e.width / 2, clay, color);
+  const st = stations(e.pts, a, b, 3.2);
+  const seed = e.id * 2.3;
+  for (const sd of [-1, 1]) {
+    const edge = (i: number, k: number) => {
+      const w = i === 0 || i === st.length - 1 ? 0.03 : 0.2 + 0.16 * wob(seed + sd * 5, st[i].s / 4);
+      return side(st[i], sd * e.width * 0.21 + (wob(seed, st[i].s / 9) - 0.5) * 0.7 + k * w);
+    };
+    for (let i = 0; i < st.length - 1; i++) g.drape('roadPaint', [edge(i, -1), edge(i, 1), edge(i + 1, 1), edge(i + 1, -1)], (e.city ? DIRT_Y : 0.02) + PATCH_LIFT, { color: TONE.rut });
   }
 }
 
@@ -68,9 +73,6 @@ function asphaltRoad(layout: Layout, g: Ground, plants: ChunkSet, e: RoadEdge, d
     shoulder(layout, g, plants, e, st, sd, runway ? 1.4 : 1.9, dense);
   }
   if (e.length < 20 || runway) return;
-  // Clay dust colours the gutters of the Baixa, grey grit those of the centre.
-  wear(layout, g, e, teamBias(mid.x) < -0.6 || !e.city ? 0x9a6b48 : 0x8c7a62, e.median ? 0.5 : 1, 17);
-
   const rng = new Rng(e.id * 97 + 5);
   const lane = layout.laneOffset(e);
   // Repairs: rectangles of newer, blacker asphalt and pale trench cuts.
@@ -81,36 +83,35 @@ function asphaltRoad(layout: Layout, g: Ground, plants: ChunkSet, e: RoadEdge, d
     if (e.median && Math.abs(o) < 3.6) continue;
     const trench = rng.chance(0.3) && !e.median;
     const lx = trench ? e.width / 2 : rng.range(0.7, 1.9), ls = trench ? 0.45 : rng.range(0.8, 2.6);
-    blotch(g, 'asphalt', e, s, trench ? 0 : o, ls, lx, 0.005, rng, trench ? 0xe9e4dc : 0x9a9aa0, trench ? 0.04 : 0.12);
+    blotch(g, e, s, trench ? 0 : o, ls, lx, rng, trench ? TONE.trench : TONE.repair, trench ? 0.04 : 0.12);
   }
-  for (let i = rng.int(0, 1); i < 2; i++) stain(g, e, rng.range(10, e.length - 10), rng.sign() * lane + rng.range(-0.5, 0.5), rng.range(0.4, 0.95), 0x15120f, 0.62, rng);
+  for (let i = rng.int(0, 1); i < 2; i++) stain(g, e, rng.range(10, e.length - 10), rng.sign() * lane + rng.range(-0.5, 0.5), rng.range(0.3, 0.7), TONE.oil, rng);
   // Sand washes out of the gutters at every corner.
-  if (e.city) for (const s0 of [6.5, e.length - 6.5]) stain(g, e, s0 + rng.range(-1, 1), rng.sign() * (e.width / 2 - 0.5), rng.range(1.1, 1.9), 0xa58560, 0.75, rng);
+  if (e.city) for (const s0 of [6.5, e.length - 6.5]) stain(g, e, s0 + rng.range(-1, 1), rng.sign() * (e.width / 2 - 0.5), rng.range(0.8, 1.4), TONE.sand, rng);
 }
 
 /** Irregular filled polygon around arc length s, lateral offset o. */
-function blotch(g: Ground, key: 'asphalt' | 'dirt' | 'grass', e: RoadEdge, s: number, o: number, rs: number, ro: number, lift: number, rng: Rng, color: number, rough: number) {
+function blotch(g: Ground, e: RoadEdge, s: number, o: number, rs: number, ro: number, rng: Rng, color: number, rough: number) {
   const q = { s, ...alongPoly(e.pts, s) };
   const pts: P2[] = [];
   for (const [u, v] of [[-1, -1], [-0.33, -1], [0.33, -1], [1, -1], [1, 0], [1, 1], [0.33, 1], [-0.33, 1], [-1, 1], [-1, 0]]) {
     const du = u * rs * (1 + rng.range(-rough, rough)), dv = clamp(o + v * ro * (1 + rng.range(-rough, rough)), -e.width / 2, e.width / 2);
     pts.push([q.x + q.dx * du - q.dz * dv, q.z + q.dz * du + q.dx * dv]);
   }
-  g.drape(key, hull(pts), lift, { color });
+  g.drape('roadPaint', hull(pts), PATCH_LIFT, { color });
 }
 
-/** Soft translucent spot. */
-export function stain(g: Ground, e: RoadEdge, s: number, o: number, r: number, color: number, alpha: number, rng: Rng, stretch = 1.6) {
+/** Irregular spot. `lift` is the height of the street it lies on. */
+function stain(g: Ground, e: RoadEdge, s: number, o: number, r: number, color: number, rng: Rng, stretch = 1.6, lift = 0) {
   const q = { s, ...alongPoly(e.pts, clamp(s, 0, e.length)) };
-  const N = 6;
+  const N = 9;
   const ring = Array.from({ length: N }, (_, i): P2 => {
     const a = (i / N) * Math.PI * 2;
     const k = r * rng.range(0.75, 1.2);
     const u = Math.cos(a) * k * stretch, v = o + Math.sin(a) * k;
     return [q.x + q.dx * u - q.dz * v, q.z + q.dz * u + q.dx * v];
   });
-  const c: P2 = side(q, o);
-  for (let i = 0; i < N; i++) g.drape('grime', [c, ring[i], ring[(i + 1) % N]], 0.024, { color, s: [alpha, 0, 0] });
+  g.drape('roadPaint', hull(ring), lift + PATCH_LIFT, { color });
 }
 
 /** Broken asphalt edge, clay strip and grass where there is no sidewalk. The outer lip dives below the terrain mesh. */
@@ -156,9 +157,9 @@ function dirtRoad(layout: Layout, g: Ground, plants: ChunkSet, e: RoadEdge, dens
     }
   }
 
-  wear(layout, g, e, 0xa5623a, 1, e.city ? 17 : 8);
+  ruts(layout, g, e);
   const rng = new Rng(e.id * 31 + 7);
-  for (let i = 0; i < e.length / 22; i++) stain(g, e, rng.range(s0 + 5, s1 - 5), rng.sign() * w * rng.range(0.3, 0.55), rng.range(0.4, 0.95), 0x33190c, 0.9, rng, 2);
+  for (let i = 0; i < e.length / 22; i++) stain(g, e, rng.range(s0 + 5, s1 - 5), rng.sign() * w * rng.range(0.3, 0.55), rng.range(0.3, 0.75), TONE.hollow, rng, 2, e.city ? DIRT_Y : 0.02);
 
   // Grass fringe: flat ragged mats plus standing tufts.
   for (const sd of [-1, 1]) {
@@ -194,16 +195,14 @@ function dirtRoad(layout: Layout, g: Ground, plants: ChunkSet, e: RoadEdge, dens
     const q = { s, ...alongPoly(e.pts, s) };
     const at = (u: number, v: number): P2 => [q.x + q.dx * dir * u - q.dz * v, q.z + q.dz * dir * u + q.dx * v];
     const N = 10;
-    const inner: P2[] = [], outer: P2[] = [], far: P2[] = [];
+    const inner: P2[] = [], outer: P2[] = [];
     for (let i = 0; i <= N; i++) {
       const v = (i / N - 0.5) * (e.width + 5);
       const bulge = 1 - (2 * i / N - 1) ** 2;
       inner.push(at(-0.6, v));
       outer.push(at(0.25 + bulge * (0.5 + 1.1 * hash(e.id, i, dir)), v));
-      far.push(at(1.6 + bulge * (2.6 + 1.6 * hash(i, dir, e.id)), v * 1.15));
     }
     g.strip('dirt', inner, outer, 0.006, 0.006);
-    g.strip('grime', outer.map((p, i): P2 => [p[0] * 0.7 + inner[i][0] * 0.3, p[1] * 0.7 + inner[i][1] * 0.3]), far, 0.02, 0.02, { color: 0xa5623a, sa: 0.9, sb: 0 });
   }
 }
 

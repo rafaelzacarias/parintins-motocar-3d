@@ -54,7 +54,7 @@ interface Style {
   erode?: number;
   /** Initial fireball temperature. */
   heat?: number;
-  /** 0 = crisp outline from the distance field, 1 = soft coverage. */
+  /** 0 = crisp outline from the distance field, 1 = soft coverage, -1 = cartoon cloud: round lobes with a clean edge. */
   soften?: number;
   /** Clear centre with bright rims. */
   glassy?: number;
@@ -69,12 +69,12 @@ interface Style {
   twinkle?: number;
 }
 
-const puff = { tile: TILE.puff, variants: 4, soften: 1, wrap: 0.55, relative: true, shade: [0.52, 0.44, 0.42] } satisfies Partial<Style>;
+const puff = { tile: TILE.puff, variants: 4, soften: -1, wrap: 0.55, relative: true, shade: [0.52, 0.44, 0.42] } satisfies Partial<Style>;
 const light = { add: 1, wrap: -1, soften: 1 } satisfies Partial<Style>;
 
 const TABLE = {
   // clouds
-  dust: { ...puff, life: [1.1, 2.1], size: [0.28, 0.46], grow: 2.9, curve: 2.2, spin: 0.55, gravity: -0.16, drag: 2.1, wind: 0.7, sway: [0.22, 1.7], fadeIn: 0.05, fadeOut: 0.2, erode: 0.95, soft: 0.45 },
+  dust: { ...puff, life: [1.1, 2.1], size: [0.26, 0.42], grow: 2.4, curve: 2.2, spin: 0.55, gravity: -0.16, drag: 2.1, wind: 0.7, sway: [0.22, 1.7], fadeIn: 0.05, fadeOut: 0.2, erode: 0.95, soft: 0.45 },
   smoke: { ...puff, life: [1.7, 2.9], size: [0.2, 0.32], grow: 5.2, curve: 1.7, spin: 0.7, gravity: -1.5, drag: 1.1, wind: 0.8, sway: [0.28, 1.5], fadeIn: 0.05, fadeOut: 0.25, erode: 0.95, soft: 0.2, shade: [0.4, 0.4, 0.44] },
   exhaust: { ...puff, life: [0.45, 0.85], size: [0.05, 0.08], grow: 5.5, curve: 1.8, spin: 1.4, gravity: -0.7, drag: 2.6, wind: 0.5, sway: [0.08, 3], fadeIn: 0.05, fadeOut: 0.1, erode: 0.8, soft: 0.1, shade: [0.6, 0.62, 0.7] },
   mist: { ...puff, life: [0.5, 1], size: [0.16, 0.3], grow: 3.6, curve: 2, spin: 0.8, gravity: 1.1, drag: 2.4, wind: 0.6, fadeIn: 0.04, fadeOut: 0.12, erode: 0.9, soft: 0.25, wrap: 0.8, shade: [0.74, 0.78, 0.84] },

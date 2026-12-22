@@ -38,7 +38,6 @@ export const S = {
   uNoise: texture(),
   uCloudA: texture(),
   uCloudB: texture(),
-  uWaves: texture(),
   /** Light the scene receives: sun or moon, colour times intensity, and its direction. */
   uLight: color(),
   uLightDir: { value: new THREE.Vector3(0, 1, 0) },

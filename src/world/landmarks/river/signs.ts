@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { TAU } from '../../../core/math';
 import { Rng } from '../../../core/rng';
 import type { Batcher, V3 } from '../../../gfx/batcher';
+import { releaseCanvas } from '../../../gfx/canvas';
 import { G } from '../../../gfx/globals';
 import type { Quality } from '../../../core/contracts';
 import type { NightLights } from './lights';
@@ -674,7 +675,7 @@ export class Signs {
   constructor(quality: Quality, night: NightLights) {
     const { slots, split } = pack();
     this.slots = slots;
-    const m = new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0, vertexColors: true, alphaTest: 0.45 });
+    const m = new THREE.MeshStandardMaterial({ vertexColors: true, alphaTest: 0.45 });
     m.name = 'river-signs';
     const glow = { value: 1 - split / SIZE };
     m.onBeforeCompile = (s) => {
@@ -717,8 +718,11 @@ export class Signs {
     draw();
     // Paint again once the web fonts are in, in case they arrive after the city.
     if (!document.fonts.check(`40px Bungee`) || !document.fonts.check(`700 40px 'Baloo 2 Variable'`)) {
-      Promise.all([document.fonts.load('40px Bungee'), document.fonts.load(`700 40px 'Baloo 2 Variable'`)]).then(draw, () => {});
-    }
+      Promise.all([document.fonts.load('40px Bungee'), document.fonts.load(`700 40px 'Baloo 2 Variable'`)]).then(() => {
+        draw();
+        releaseCanvas(tex);
+      }, () => {});
+    } else releaseCanvas(tex);
   }
 
   uv(key: SignKey): Uv {

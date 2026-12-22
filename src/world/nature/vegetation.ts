@@ -26,7 +26,7 @@ interface Ranges {
 
 const RANGES: Record<Quality, Ranges> = {
   low: { near: 18, mid: 66, tile: 210, under: [12, 42], grass: 32, shadow: 50 },
-  medium: { near: 30, mid: 110, tile: 320, under: [19, 66], grass: 46, shadow: 75 },
+  medium: { near: 28, mid: 92, tile: 280, under: [18, 60], grass: 42, shadow: 66 },
   high: { near: 38, mid: 140, tile: 420, under: [25, 84], grass: 60, shadow: 100 },
   ultra: { near: 70, mid: 230, tile: 600, under: [40, 120], grass: 80, shadow: 140 },
 };
@@ -50,7 +50,7 @@ interface Slot {
   h: number;
   /** Ground cover thins out plant by plant. */
   thin: number;
-  /** Forest species, as opposed to the trees of the town. */
+  /** Forest species and patches of canopy, as opposed to the trees of the town. */
   woods: boolean;
 }
 
@@ -123,7 +123,7 @@ export function createVegetation(layout: Layout, quality: Quality): WorldModule 
   const slots: Slot[] = KIND_NAMES.map((name) => {
     const k = KINDS[name];
     const n = count.get(name) ?? 0;
-    const s: Slot = { near: null, mid: null, far: null, n2: 0, m2: 0, f2: 0, farR: k.r, farH: k.h, r: k.r, h: k.h, thin: 0, woods: /^(canopy|bush|acai|embauba)/.test(name) };
+    const s: Slot = { near: null, mid: null, far: null, n2: 0, m2: 0, f2: 0, farR: k.r, farH: k.h, r: k.r, h: k.h, thin: 0, woods: /^(canopy|bush|acai|embauba|patch)/.test(name) };
     if (k.role === 'patch') {
       s.far = batch(canopyPatch(k.seed), 1600, name, false);
       s.farR = s.farH = 1;

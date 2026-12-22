@@ -1,5 +1,5 @@
 /**
- * Sky, sun, moon, ambient light, fog, environment map and shadow framing for any hour and weather.
+ * Sky, sun, moon, ambient light, fog and shadow framing for any hour and weather.
  *
  *   const atmo = new Atmosphere(renderer, scene, quality);
  *   scene.add(atmo.group);
@@ -9,10 +9,10 @@ import * as THREE from 'three';
 import type { FrameCtx, Quality } from '../../core/contracts';
 import { clamp, lerp, smoothstep } from '../../core/math';
 import { fogParams } from '../../gfx/fog';
-import { bakeNoise, bakeWaves } from './bake';
+import { bakeNoise } from './bake';
 import { bakeClouds } from './clouds';
 import { F, newSample, sampleKeys } from './keys';
-import { createSkyMesh, groundColor } from './sky';
+import { createSkyMesh } from './sky';
 import { S } from './state';
 
 export { Rain } from './rain';
@@ -21,7 +21,7 @@ export { createWater } from './water';
 /** Half-width of the area with shadows in metres. Everything inside is drawn a second time, so it is kept tight. */
 const SHADOWS: Record<Quality, { size: number; extent: number }> = {
   low: { size: 1024, extent: 50 },
-  medium: { size: 2048, extent: 64 },
+  medium: { size: 1536, extent: 58 },
   high: { size: 2048, extent: 76 },
   ultra: { size: 4096, extent: 105 },
 };
@@ -71,11 +71,6 @@ export class Atmosphere {
 
   private readonly fog = new THREE.FogExp2(0xffffff, 0.0003);
   private readonly key = newSample();
-  private readonly pmrem: THREE.PMREMGenerator;
-  private readonly probeScene = new THREE.Scene();
-  private probe: THREE.WebGLRenderTarget | null = null;
-  private probeLook = new Float32Array(8).fill(-1);
-  private probeWait = 0;
   private storm = 0;
   private strikeIn = 3;
   private strikeAge = 10;
@@ -83,11 +78,11 @@ export class Atmosphere {
   private readonly castDir = new THREE.Vector3();
   private readonly grey = new THREE.Color();
   private readonly hemiBase = { sky: new THREE.Color(), ground: new THREE.Color() };
+  private readonly bounce = new THREE.Color();
 
-  constructor(renderer: THREE.WebGLRenderer, private readonly scene: THREE.Scene, quality: Quality) {
+  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, quality: Quality) {
     this.group.name = 'atmosphere';
     S.uNoise.value ??= bakeNoise(renderer);
-    S.uWaves.value ??= bakeWaves(renderer);
     if (!S.uCloudA.value) {
       const maps = bakeClouds(renderer, quality);
       S.uCloudA.value = maps.a;
@@ -105,8 +100,6 @@ export class Atmosphere {
 
     scene.background = null;
     scene.fog = this.fog;
-    this.probeScene.add(createSkyMesh(true));
-    this.pmrem = new THREE.PMREMGenerator(renderer);
     this.setTime(16.8, 0);
     this.follow(centre.set(0, 0, 0), bx.set(0, 0, 1));
   }
@@ -179,14 +172,17 @@ export class Atmosphere {
     S.fogDensity.value = density;
     this.fog.density = density;
     this.fog.color.copy(S.fogColor.value);
-    this.scene.environmentIntensity = env;
     this.sun.intensity = Math.max(S.uLight.value.r, S.uLight.value.g, S.uLight.value.b);
     this.sun.color.copy(S.uLight.value).multiplyScalar(1 / Math.max(this.sun.intensity, 1e-4));
-    // Distant ground as seen by reflections: warm dusty green lit by the sun and the sky.
-    groundColor.value.copy(S.uLight.value).multiplyScalar(Math.max(dir.y, 0)).add(S.uAmbient.value);
-    groundColor.value.r *= 0.062;
-    groundColor.value.g *= 0.056;
-    groundColor.value.b *= 0.036;
+    // The dome lights the shaded side of things with its own mean colour, and the sunlit ground answers from below.
+    const dome = env * Math.PI;
+    this.bounce.copy(S.uLight.value).multiplyScalar(Math.max(dir.y, 0) * 0.32).add(S.uAmbient.value).multiplyScalar(0.09 * dome);
+    addScaled(hemi.sky, S.uLow.value, 0.3 * dome);
+    addScaled(hemi.sky, S.uMid.value, 0.4 * dome);
+    addScaled(hemi.sky, S.uCloudShade.value, 0.3 * dome);
+    // Flat shade shows its tint much more than textured shade: take most of the blue out of it.
+    hemi.sky.lerp(this.grey.setScalar(luma(hemi.sky)), 0.5);
+    addScaled(hemi.ground, this.bounce, 1);
     this.applyFlash();
   }
 
@@ -245,8 +241,6 @@ export class Atmosphere {
     // Swings back and forth over ~40 minutes: a steady drift that never spoils the composition of the skyline.
     S.uDrift.value = 0.035 * Math.sin(ctx.time * 0.0026);
     this.updateLightning(ctx);
-    this.probeWait -= ctx.dt;
-    if (!this.probe || (this.probeWait <= 0 && this.probeDrift() > 0.09)) this.refreshProbe();
   }
 
   /** Lightning somewhere in front of the camera; `bolt` draws the channel, otherwise only the clouds light up. */
@@ -283,43 +277,7 @@ export class Atmosphere {
     hemi.intensity = 1;
   }
 
-  /** How far the lighting has moved, relative to its brightness, since the environment map was captured. */
-  private probeDrift(): number {
-    const p = this.probeLook;
-    const now = this.look();
-    let d = 0;
-    for (let i = 0; i < 7; i++) d = Math.max(d, Math.abs(now[i] - p[i]) / (Math.max(now[i], p[i]) + 0.004));
-    return Math.max(d, Math.abs(now[7] - p[7]) * 0.5);
-  }
-
-  private readonly lookNow = new Float32Array(8);
-
-  private look(): Float32Array {
-    const l = this.lookNow;
-    l[0] = S.fogColor.value.r;
-    l[1] = S.fogColor.value.b;
-    l[2] = fogParams[4];
-    l[3] = S.uMid.value.g;
-    l[4] = S.uCloudSun.value.g;
-    l[5] = S.uZenith.value.b;
-    l[6] = luma(S.uLight.value) + 0.05;
-    l[7] = Math.atan2(fogParams[2], fogParams[0]) + fogParams[1];
-    return l;
-  }
-
-  private refreshProbe(): void {
-    this.probeLook.set(this.look());
-    // A capture costs a few milliseconds of GPU time: rare enough to disappear.
-    this.probeWait = 3;
-    const next = this.pmrem.fromScene(this.probeScene, 0, 0.1, 10);
-    this.scene.environment = next.texture;
-    this.probe?.dispose();
-    this.probe = next;
-  }
-
   dispose(): void {
-    this.probe?.dispose();
-    this.pmrem.dispose();
     this.sun.shadow.dispose();
   }
 }

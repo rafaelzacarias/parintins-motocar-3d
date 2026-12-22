@@ -1,6 +1,6 @@
 /**
- * Sculpting toolkit for cargo props. Every part is appended to ONE geometry whose vertices carry their own PBR values
- * (roughness, metalness, glow, sheen) and a per-pixel detail pattern, so a whole prop renders in a single draw call.
+ * Sculpting toolkit for cargo props. Every part is appended to ONE geometry whose vertices carry their own finish
+ * (metalness, glow, sheen; the flat look ignores roughness) and a pattern, so a whole prop renders in a single draw call.
  */
 import * as THREE from 'three';
 import { clamp, lerp, TAU } from '../../core/math';
