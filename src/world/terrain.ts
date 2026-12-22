@@ -95,6 +95,13 @@ export function terrainNormal(x: number, z: number): [number, number, number] {
   return [-dx * l, l, -dz * l];
 }
 
+/** Walking surface of the Francesa boardwalk: leaves the street level and runs flat over the lagoon. */
+export const DECK_Y = 2.4;
+export const deckHeight = (x: number, z: number) => {
+  const t = smoothstep(444, 470, x);
+  return terrainHeight(Math.min(x, 446), z) * (1 - t) + DECK_Y * t;
+};
+
 export const isWater = (x: number, z: number) => terrainHeight(x, z) < WATER_Y - 0.15;
 
 /** -1 deep in Garantido (red) territory, +1 deep in Caprichoso (blue) territory. */

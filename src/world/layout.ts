@@ -8,7 +8,7 @@
 import type { Surface, Team } from '../core/contracts';
 import { clamp, headingOf, smoothstep } from '../core/math';
 import { Rng } from '../core/rng';
-import { bankZ, isWater, orlaZ, teamBias, terrainHeight } from './terrain';
+import { bankZ, deckHeight, isWater, orlaZ, teamBias, terrainHeight } from './terrain';
 
 export type P2 = [number, number];
 
@@ -125,6 +125,9 @@ export interface GroundHit {
 
 export const SIDEWALK_W = 2.6;
 export const CURB_H = 0.14;
+/** Planted median of Av. Amazonas; it stops MEDIAN_GAP metres short of each junction. */
+export const MEDIAN_W = 2.4;
+export const MEDIAN_GAP = 12;
 export const BOUNDS = { minX: -575, maxX: 545, minZ: -62, maxZ: 830 };
 
 const CX = [-440, -350, -262, -175, -88, 0, 88, 175, 262, 350, 440];
@@ -819,7 +822,10 @@ export class Layout {
       return { y: h + CURB_H, surface: soft ? (b.kind === 'pitch' ? 'dirt' : 'grass') : 'concrete', zone: inner ? 'yard' : 'sidewalk' };
     }
     const n = this.nearestEdge(x, z);
-    if (n.edge >= 0 && n.d <= this.edges[n.edge].width / 2 + 0.4) return { y: h, surface: this.edges[n.edge].surface, zone: 'road' };
+    if (n.edge >= 0 && n.d <= this.edges[n.edge].width / 2 + 0.4) {
+      const s = this.edges[n.edge].surface;
+      return { y: s === 'wood' ? deckHeight(x, z) : h, surface: s, zone: 'road' };
+    }
     if (z < orlaZ(x) && z > bankZ(x) && x > CX[0] - 20 && x < CX[10] + 20) return { y: h + CURB_H, surface: 'concrete', zone: 'sidewalk' };
     return { y: h, surface: h < -0.1 ? 'water' : h < 1.6 ? 'sand' : 'grass', zone: 'wild' };
   }
@@ -829,6 +835,11 @@ export class Layout {
     if (isWater(x, z) || this.blockAt(x, z)) return false;
     const n = this.nearestEdge(x, z);
     return n.edge < 0 || n.d > this.edges[n.edge].width / 2 + r;
+  }
+
+  /** Distance from the centre line to the middle of the right-hand lane. */
+  laneOffset(e: RoadEdge): number {
+    return e.median ? e.width / 4 + MEDIAN_W / 4 : e.width / 4;
   }
 
   streetName(x: number, z: number): string {
