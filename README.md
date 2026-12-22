@@ -8,7 +8,9 @@ Um jogo de direção 3D arcade na ilha que se divide em duas todo mês de junho.
 
 ## Jogar / Play
 
-Precisa de [Node.js](https://nodejs.org) 20.19 ou mais novo e um navegador com WebGL 2.
+**Direto no navegador / In your browser:** https://rafaelzacarias.github.io/parintins-motocar-3d/ (atualizado a cada push na `main`)
+
+Para rodar localmente, precisa de [Node.js](https://nodejs.org) 20.19 ou mais novo e um navegador com WebGL 2.
 
 ```bash
 npm install
