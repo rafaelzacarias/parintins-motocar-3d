@@ -1,0 +1,156 @@
+/** Assembles the whole interface behind the `GameUi` contract. */
+import '@fontsource/bungee';
+import '@fontsource-variable/baloo-2';
+import './styles.css';
+import './hud.css';
+import './menus.css';
+import './phone.css';
+import './shop.css';
+import './overlays.css';
+import './touch.css';
+import { getLang, setLang } from '../core/lang';
+import type { Settings } from '../game/types';
+import type { Layout } from '../world/layout';
+import { CityBase } from './citymap';
+import type { GameUi, HudState, UiCallbacks } from './contracts';
+import { chapterCard, Dialogue } from './dialogue';
+import { $, el, html } from './dom';
+import { Hud } from './hud';
+import { Overlays } from './overlays';
+import { ControlsScreen, Pause, SettingsScreen } from './pause';
+import { Phone } from './phone';
+import { Shop } from './shop';
+import { Stage } from './stage';
+import { Ending, Summary } from './summary';
+import { Loading, Title } from './title';
+import { Touch } from './touch';
+
+export function createUi(root: HTMLElement, layout: Layout, cb: UiCallbacks, settings: Settings): GameUi {
+  setLang(settings.lang);
+  const coarse = matchMedia('(pointer: coarse)');
+  // Until a pointer moves, show which button Enter or (A) would press.
+  const host = el(html`<div class="mpui ${coarse.matches ? '' : 'kb'}"></div>`);
+  root.append(host);
+  // A full-screen wrapper would otherwise swallow the mouse drags meant for the 3D view.
+  if (root !== document.body) root.style.pointerEvents = 'none';
+  let sawTouch = coarse.matches;
+  let cinema = false;
+  let hudOn = false;
+
+  const base = new CityBase(layout, coarse.matches ? 1.3 : 1.7);
+  const hud = new Hud(base, layout);
+  const touch = new Touch();
+  host.append(hud.root, touch.root);
+  touch.bindAction($(hud.root, '.prompt'));
+
+  const applySettings = (s: Settings, fromUser: boolean) => {
+    stage.settings = s;
+    syncTouch();
+    if (s.lang !== getLang() || host.lang !== s.lang) {
+      setLang(s.lang);
+      host.lang = s.lang;
+      document.documentElement.lang = s.lang === 'pt' ? 'pt-BR' : 'en';
+      hud.relabel();
+      touch.relabel();
+      // Bottom to top, so the focused surface is mounted last.
+      for (const x of [loading, title, pause, phone, shop, dialogue, summary, ending, controls, settingsScreen]) x.relang();
+    }
+    if (fromUser) cb.onSettings(s);
+  };
+  const stage = new Stage(host, cb, settings, applySettings);
+  const overlays = new Overlays(stage);
+  const settingsScreen = new SettingsScreen(stage);
+  const controls = new ControlsScreen(stage);
+  const loading = new Loading(stage);
+  const title = new Title(stage, () => settingsScreen.open(), () => controls.open());
+  const pause = new Pause(stage, () => settingsScreen.open(), () => controls.open(), () => hud.last?.fuel ?? 1);
+  const phone = new Phone(stage, base, layout, () => hud.last);
+  const shop = new Shop(stage);
+  const dialogue = new Dialogue(stage);
+  const summary = new Summary(stage);
+  const ending = new Ending(stage);
+
+  const syncTouch = () => {
+    const m = stage.settings.touch;
+    const want = m === 'on' || (m === 'auto' && sawTouch);
+    host.classList.toggle('touching', want);
+    const live = want && !stage.blocking && !cinema && hudOn;
+    touch.setActive(live);
+    touch.root.classList.toggle('on', live);
+  };
+  const syncHud = () => {
+    // The phone leaves the left half of the HUD on screen; everything else owns the view.
+    const open = host.dataset.open ?? '';
+    host.dataset.hud = cinema || (open !== '' && open !== 'phone') ? 'off' : 'on';
+    syncTouch();
+  };
+  stage.onChange = syncHud;
+
+  addEventListener('touchstart', () => {
+    if (sawTouch) return;
+    sawTouch = true;
+    syncTouch();
+  }, { passive: true });
+  let sizing = 0;
+  addEventListener('resize', () => {
+    cancelAnimationFrame(sizing);
+    sizing = requestAnimationFrame(() => hud.measure());
+  });
+
+  host.lang = settings.lang;
+  document.documentElement.lang = settings.lang === 'pt' ? 'pt-BR' : 'en';
+  syncHud();
+
+  return {
+    touch: touch.pad,
+    get blocking() {
+      return stage.blocking;
+    },
+    loading: (p, label) => loading.set(p, label),
+    setHud(h: HudState) {
+      if (h.visible !== hudOn) {
+        hudOn = h.visible;
+        if (hudOn) loading.hide();
+        syncTouch();
+      }
+      if (touch.pad.active) touch.tick();
+      hud.update(h);
+    },
+    showTitle(o) {
+      pause.hide();
+      phone.hide();
+      shop.hide();
+      overlays.clear();
+      title.show(o);
+      loading.hide();
+    },
+    showPause: (s) => pause.show(s),
+    hidePause: () => pause.hide(),
+    showPhone: (o) => phone.show(o),
+    hidePhone: () => phone.hide(),
+    showShop: (s) => shop.show(s),
+    hideShop: () => shop.hide(),
+    dialogue(lines, vars) {
+      // Story jobs are briefed straight from the phone.
+      phone.hide();
+      return dialogue.play(lines, vars);
+    },
+    chapter: (k, t, s) => chapterCard(host, k, t, s),
+    jobResult: (r) => void overlays.result(r),
+    levelUp: (o) => void overlays.levelUp(o),
+    summary: (s) => summary.show(s),
+    ending: (o) => ending.show(o),
+    pop: (t, tone) => overlays.pop(t, tone),
+    toast: (t, i) => overlays.toast(t, i),
+    say: (n, t, c) => overlays.say(n, t, c),
+    countdown: (n) => overlays.countdown(n),
+    fade: (to, s) => overlays.fade(to, s),
+    cinema(on) {
+      cinema = on;
+      overlays.cinema(on);
+      syncHud();
+    },
+    setSettings: (s) => applySettings(s, false),
+    nav: (d) => stage.focus.nav(d),
+  };
+}

@@ -1,0 +1,145 @@
+import type { HornType, MarkerSpec, Quality, Team } from '../core/contracts';
+import type { Lang, Txt } from '../core/lang';
+import type { CargoKind, Loadout, PaintId } from '../vehicle/contracts';
+
+export type JobKind = 'gas' | 'express' | 'fish' | 'ice' | 'pax' | 'acai' | 'race' | 'tourist' | 'move' | 'float' | 'boi';
+
+export interface JobKindDef {
+  kind: JobKind;
+  icon: MarkerSpec['icon'];
+  /** Accent colour for markers, minimap blips and cards. */
+  color: number;
+  name: Txt;
+  blurb: Txt;
+  /** Fame level at which it unlocks. */
+  level: number;
+  /** Upgrade tiers the motocar needs. */
+  needs?: Partial<Record<UpgradeId, number>>;
+}
+
+/** An entry on the job board. */
+export interface JobOffer {
+  id: string;
+  kind: JobKind;
+  title: string;
+  client: string;
+  from: string;
+  to: string;
+  stops: number;
+  /** Total route length in metres. */
+  distance: number;
+  pay: number;
+  /** Seconds allowed. */
+  time: number;
+  cargo: { kind: CargoKind; n: number }[];
+  passengers: number;
+  /** Short tags: fragile, heavy, wide... already localised. */
+  tags: string[];
+  story: boolean;
+  /** Localised reason when it cannot be accepted yet (missing upgrade). */
+  locked: string | null;
+  /** Pickup position, for the map. */
+  x: number;
+  z: number;
+}
+
+export type UpgradeId = 'engine' | 'tires' | 'brakes' | 'suspension' | 'tank' | 'bed' | 'straps' | 'canopy' | 'guarana' | 'sound' | 'lights';
+
+export interface UpgradeTier {
+  name: Txt;
+  effect: Txt;
+  cost: number;
+}
+
+export interface UpgradeDef {
+  id: UpgradeId;
+  icon: string;
+  name: Txt;
+  /** What this part does, in one sentence. */
+  desc: Txt;
+  /** tiers[0] is the stock part (cost 0). */
+  tiers: UpgradeTier[];
+}
+
+export interface PaintDef {
+  id: PaintId;
+  name: Txt;
+  cost: number;
+  /** Two swatch colours. */
+  swatch: [string, string];
+}
+
+export interface HornDef {
+  id: HornType;
+  name: Txt;
+  cost: number;
+}
+
+/** 0..100 bars shown in the garage. */
+export interface VehicleStats {
+  speed: number;
+  accel: number;
+  grip: number;
+  braking: number;
+  stability: number;
+  capacity: number;
+  protection: number;
+  comfort: number;
+}
+
+export interface Settings {
+  lang: Lang;
+  quality: Quality | 'auto';
+  master: number;
+  music: number;
+  sfx: number;
+  /** Mouse / right-stick camera sensitivity multiplier. */
+  cameraShake: boolean;
+  invertY: boolean;
+  /** 'kmh' only for now; kept for saves. */
+  units: 'kmh';
+  fov: number;
+  touch: 'auto' | 'on' | 'off';
+}
+
+export interface DayGoal {
+  text: string;
+  value: number;
+  target: number;
+  done: boolean;
+  reward: number;
+}
+
+export interface SaveData {
+  v: 1;
+  team: Team;
+  day: number;
+  money: number;
+  fame: number;
+  level: number;
+  storyDone: number;
+  loadout: Loadout;
+  ownedPaints: PaintId[];
+  ownedHorns: HornType[];
+  fuel: number;
+  health: number;
+  feathers: number[];
+  stats: LifeStats;
+  finished: boolean;
+  /** Tutorial hints already learned. */
+  hints: string[];
+}
+
+export interface LifeStats {
+  jobs: number;
+  perfect: number;
+  earned: number;
+  distance: number;
+  bestCombo: number;
+  bestAir: number;
+  topSpeed: number;
+  smashed: number;
+  gas: number;
+  pax: number;
+  playSeconds: number;
+}

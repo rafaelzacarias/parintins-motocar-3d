@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#0d1a14" />
+    <meta name="description" content="Motocar Parintins: entregue gás, leve a galera pro Bumbódromo e vire lenda do Festival. Um jogo de direção 3D na ilha mais animada do Amazonas." />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <title>Motocar Parintins</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%23d7141a' d='M0 0h32v64H0z'/%3E%3Cpath fill='%230f4fc4' d='M32 0h32v64H32z'/%3E%3Cpath fill='%23ffc21c' d='M10 12c2 12 8 15 14 16-3 10 0 24 8 24s11-14 8-24c6-1 12-4 14-16-4 6-9 8-14 8a14 14 0 0 0-16 0c-5 0-10-2-14-8z'/%3E%3C/svg%3E" />
+    <style>
+      html, body { margin: 0; height: 100%; background: #0d1a14; overflow: hidden; overscroll-behavior: none; touch-action: none; }
+      #view, #view canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+      #ui { position: fixed; inset: 0; }
+      #fatal { position: fixed; inset: 0; display: none; place-items: center; padding: 32px; text-align: center; color: #fff6e6; font: 600 18px/1.5 system-ui, sans-serif; background: #0d1a14; z-index: 99; }
+    </style>
+  </head>
+  <body>
+    <div id="view"></div>
+    <div id="ui"></div>
+    <div id="fatal" role="alert"></div>
+    <noscript>Motocar Parintins precisa de JavaScript e WebGL 2. / This game needs JavaScript and WebGL 2.</noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

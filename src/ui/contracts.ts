@@ -1,0 +1,183 @@
+/** Boundary between game logic and the DOM interface. */
+import type { HornType, MarkerSpec, SfxName, Team } from '../core/contracts';
+import type { Line } from '../game/data';
+import type { DayGoal, JobKind, JobOffer, LifeStats, Settings, UpgradeId, VehicleStats } from '../game/types';
+import type { Loadout, PaintId } from '../vehicle/contracts';
+
+export interface Blip {
+  x: number;
+  z: number;
+  icon: MarkerSpec['icon'];
+  color: number;
+  /** Pulses and sticks to the minimap rim when out of range. */
+  major?: boolean;
+}
+
+export interface JobHud {
+  kind: JobKind;
+  title: string;
+  client: string;
+  timeLeft: number;
+  timeTotal: number;
+  /** Money you would get right now. */
+  pay: number;
+  stops: { label: string; done: boolean }[];
+  cargo: { total: number; aboard: number; delivered: number; /** 0..1 */ integrity: number } | null;
+  /** Passenger mood 0..1 */
+  mood: number | null;
+  /** Freshness / melting 0..1 */
+  fresh: number | null;
+  race: { place: number; of: number; gate: number; gates: number } | null;
+}
+
+/** Snapshot pushed every frame. Treat as read-only; diff before touching the DOM. */
+export interface HudState {
+  visible: boolean;
+  money: number;
+  level: number;
+  title: string;
+  fame: number;
+  fameFrom: number;
+  /** Infinity at max level. */
+  fameTo: number;
+  day: number;
+  /** "14:35" */
+  clock: string;
+  /** 0..1 through the working day. */
+  dayProgress: number;
+  speed: number;
+  /** 0..1 */
+  rpm: number;
+  fuel: number;
+  health: number;
+  boost: number;
+  boosting: boolean;
+  street: string;
+  /** What to do right now, always filled in while driving. */
+  objective: { icon: MarkerSpec['icon']; color: number; title: string; detail: string; distance: number | null } | null;
+  job: JobHud | null;
+  /** Contextual button hint. */
+  prompt: { key: string; text: string; /** 0..1 when held / loading */ progress?: number } | null;
+  combo: { points: number; mult: number; timeLeft: number; label: string } | null;
+  goals: DayGoal[];
+  map: { x: number; z: number; heading: number; blips: Blip[]; route: { x: number; z: number }[] | null };
+  warning: 'fuel' | 'damage' | 'time' | 'wrongWay' | 'cargo' | null;
+}
+
+export interface JobResult {
+  ok: boolean;
+  kind: JobKind;
+  title: string;
+  /** 0..5 */
+  stars: number;
+  lines: { label: string; amount: number }[];
+  total: number;
+  fame: number;
+  comment: string;
+}
+
+export interface ShopState {
+  money: number;
+  level: number;
+  loadout: Loadout;
+  ownedPaints: PaintId[];
+  ownedHorns: HornType[];
+  health: number;
+  repairCost: number;
+  stats: VehicleStats;
+  /** Stats if the given upgrade's next tier were bought, for preview bars. */
+  preview(id: UpgradeId): VehicleStats;
+  canEndDay: boolean;
+}
+
+export interface DaySummary {
+  day: number;
+  jobs: number;
+  avgStars: number;
+  earned: number;
+  tips: number;
+  fuelCost: number;
+  repairCost: number;
+  upkeep: number;
+  goals: DayGoal[];
+  net: number;
+  money: number;
+  bestCombo: number;
+  fameGained: number;
+  headline: string;
+}
+
+export interface UiCallbacks {
+  onNewGame(team: Team): void;
+  onContinue(): void;
+  onPause(): void;
+  onResume(): void;
+  onQuit(): void;
+  onSettings(s: Settings): void;
+  onPhone(open: boolean): void;
+  onAcceptJob(id: string): void;
+  onAbandonJob(): void;
+  onRescue(): void;
+  onBuy(id: UpgradeId): void;
+  onPaint(id: PaintId): void;
+  onHorn(id: HornType): void;
+  onRepair(): void;
+  onCloseShop(): void;
+  onEndDay(): void;
+  onPhotoMode(on: boolean): void;
+  sfx(name: SfxName): void;
+}
+
+/** Virtual pad written by the on-screen controls; merged with keyboard and gamepad by src/core/input.ts */
+export interface TouchPad {
+  active: boolean;
+  /** -1 right .. +1 left */
+  steer: number;
+  throttle: number;
+  brake: number;
+  handbrake: boolean;
+  boost: boolean;
+  horn: boolean;
+  /** Edge-triggered, cleared by the reader. */
+  action: boolean;
+  phone: boolean;
+  pause: boolean;
+  camera: boolean;
+}
+
+export interface GameUi {
+  readonly touch: TouchPad;
+  /** A full-screen or modal surface is open and the simulation should hold. */
+  readonly blocking: boolean;
+  loading(progress: number, label: string): void;
+  setHud(h: HudState): void;
+  showTitle(o: { hasSave: boolean; day?: number; level?: number }): void;
+  showPause(stats: LifeStats): void;
+  hidePause(): void;
+  showPhone(o: { offers: JobOffer[]; active: JobHud | null; money: number }): void;
+  hidePhone(): void;
+  showShop(s: ShopState): void;
+  hideShop(): void;
+  /** Resolves when the player advances past the last line. */
+  dialogue(lines: Line[], vars: Record<string, string>): Promise<void>;
+  /** Cinematic title card; resolves when it has faded. */
+  chapter(kicker: string, title: string, sub?: string): Promise<void>;
+  /** Non-blocking result card. */
+  jobResult(r: JobResult): void;
+  levelUp(o: { level: number; title: string; unlocks: string[] }): void;
+  summary(s: DaySummary): Promise<void>;
+  ending(o: { team: Team; stats: LifeStats; days: number }): Promise<void>;
+  /** Stunt / combo pop near the vehicle: short, stacked, self-dismissing. */
+  pop(text: string, tone?: 'good' | 'great' | 'bad' | 'money' | 'info'): void;
+  toast(text: string, icon?: string): void;
+  /** Passenger / NPC chatter, bottom centre with speaker name. */
+  say(name: string, text: string, color?: string): void;
+  countdown(n: number | 'go'): void;
+  /** Full-screen fade to black (1) or back (0). */
+  fade(to: 0 | 1, seconds: number): Promise<void>;
+  /** Letterbox bars for cinematics; also hides the HUD. */
+  cinema(on: boolean): void;
+  setSettings(s: Settings): void;
+  /** Keyboard / gamepad navigation inside menus. */
+  nav(dir: 'up' | 'down' | 'left' | 'right' | 'ok' | 'back'): void;
+}

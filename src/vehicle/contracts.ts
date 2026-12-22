@@ -1,0 +1,123 @@
+import type * as THREE from 'three';
+import type { HornType, Team } from '../core/contracts';
+
+/** What is bolted onto the motocar. Tiers are 0-based; the model must show every one of them. */
+export interface Loadout {
+  /** 0..4: rusty 125cc .. turbo 300cc (exhaust, intake, engine block, swing-arm). */
+  engine: number;
+  /** 0..3: bald, mixed, knobbly, racing. */
+  tires: number;
+  /** 0..3 */
+  brakes: number;
+  /** 0..3: taller coloured springs / shocks. */
+  suspension: number;
+  /** 0..3: bigger tank, side jerrycans. */
+  tank: number;
+  /** 0..3: short wooden bed, steel bed, wide bed with racks, long chromed bed. */
+  bed: number;
+  /** 0..3: loose rope, elastic net, ratchet straps, steel cage. */
+  straps: number;
+  /** 0..3: none, tarp + wooden benches, padded + striped canvas, VIP roof with fringe and LEDs. */
+  canopy: number;
+  /** 0..3: none .. twin guarana bottles strapped behind the saddle with glowing hoses. */
+  guarana: number;
+  /** 0..3: none, small box, big box, "paredao" speaker wall. */
+  sound: number;
+  /** 0..2: none, underglow, full LED + spotlights. */
+  lights: number;
+  horn: HornType;
+  paint: PaintId;
+  team: Team;
+}
+
+export type PaintId = 'ferrugem' | 'vermelho' | 'azul' | 'amarelo' | 'verde' | 'boto' | 'onca' | 'arara' | 'festival' | 'ouro';
+
+/** Live state fed to the model every frame. */
+export interface MotocarPose {
+  /** Front wheel steering angle in radians, positive turns LEFT (towards +x when facing +z). */
+  steer: number;
+  /** front, rear-left, rear-right */
+  wheels: [WheelPose, WheelPose, WheelPose];
+  /** m/s along the body's forward axis. */
+  speed: number;
+  throttle: number;
+  brake: number;
+  reverse: boolean;
+  boost: boolean;
+  headlight: boolean;
+  /** 0..1 lateral g; the rider leans into it. Positive = turning left. */
+  lean: number;
+  airborne: boolean;
+  /** 0 pristine .. 1 wrecked: smoke, dents, dangling parts. */
+  damage: number;
+  /** 0 clean .. 1 caked in mud. */
+  dirt: number;
+  horn: boolean;
+  /** 0..1 engine revs: vibration. */
+  rpm: number;
+}
+
+export interface WheelPose {
+  /** Accumulated roll angle, radians. */
+  spin: number;
+  /** Wheel-centre offset from its rest height: + is compressed (up), - is drooping. */
+  travel: number;
+  contact: boolean;
+}
+
+export interface MotocarModel {
+  /** Root; the owner sets its position / quaternion. */
+  root: THREE.Group;
+  /** Empty group in bed space: origin at the centre of the bed floor. Cargo and passengers hang from it. */
+  bed: THREE.Group;
+  setLoadout(l: Loadout): void;
+  update(p: MotocarPose, dt: number, night: number): void;
+  /** Local-space seat transforms for passengers for the current canopy tier (relative to `bed`). */
+  seats(): { x: number; y: number; z: number; heading: number }[];
+  exhaustPos(out: THREE.Vector3): THREE.Vector3;
+  setRiderVisible(v: boolean): void;
+  dispose(): void;
+}
+
+// ---------------------------------------------------------------- cargo
+
+export type CargoKind =
+  | 'botijao' | 'galao' | 'caixaPeixe' | 'pirarucu' | 'acai' | 'gelo' | 'caixa' | 'farinha' | 'frutas' | 'remedio' | 'mala'
+  | 'geladeira' | 'sofa' | 'tv' | 'colchao' | 'fogao' | 'tambor' | 'caixaSom'
+  | 'alegoriaOnca' | 'alegoriaArara' | 'alegoriaCobra' | 'boiGarantido' | 'boiCaprichoso';
+
+export interface CargoSpec {
+  /** Bounding size: width (x), height (y), depth (z). Models have their origin at the centre of the base. */
+  size: [number, number, number];
+  mass: number;
+  /** Shape used once it falls off the motocar. */
+  shape: 'box' | 'cyl';
+  /** Bed slots it occupies. */
+  slots: number;
+}
+
+export const CARGO: Record<CargoKind, CargoSpec> = {
+  botijao: { size: [0.36, 0.5, 0.36], mass: 26, shape: 'cyl', slots: 1 },
+  galao: { size: [0.28, 0.5, 0.28], mass: 20, shape: 'cyl', slots: 1 },
+  caixaPeixe: { size: [0.6, 0.36, 0.42], mass: 22, shape: 'box', slots: 1 },
+  pirarucu: { size: [0.42, 0.34, 2.1], mass: 60, shape: 'box', slots: 3 },
+  acai: { size: [0.44, 0.44, 0.44], mass: 18, shape: 'cyl', slots: 1 },
+  gelo: { size: [0.5, 0.3, 0.36], mass: 20, shape: 'box', slots: 1 },
+  caixa: { size: [0.46, 0.4, 0.46], mass: 10, shape: 'box', slots: 1 },
+  farinha: { size: [0.42, 0.62, 0.36], mass: 30, shape: 'box', slots: 1 },
+  frutas: { size: [0.56, 0.36, 0.4], mass: 16, shape: 'box', slots: 1 },
+  remedio: { size: [0.42, 0.32, 0.32], mass: 5, shape: 'box', slots: 1 },
+  mala: { size: [0.5, 0.68, 0.26], mass: 14, shape: 'box', slots: 1 },
+  geladeira: { size: [0.62, 1.6, 0.62], mass: 55, shape: 'box', slots: 3 },
+  sofa: { size: [1.3, 0.8, 0.72], mass: 40, shape: 'box', slots: 4 },
+  tv: { size: [0.9, 0.6, 0.18], mass: 12, shape: 'box', slots: 1 },
+  colchao: { size: [1.2, 0.2, 1.7], mass: 15, shape: 'box', slots: 2 },
+  fogao: { size: [0.52, 0.88, 0.56], mass: 35, shape: 'box', slots: 2 },
+  tambor: { size: [0.56, 0.52, 0.56], mass: 9, shape: 'cyl', slots: 1 },
+  caixaSom: { size: [0.6, 1.05, 0.55], mass: 38, shape: 'box', slots: 2 },
+  alegoriaOnca: { size: [1.7, 1.75, 2.0], mass: 70, shape: 'box', slots: 6 },
+  alegoriaArara: { size: [2.2, 2.0, 1.7], mass: 60, shape: 'box', slots: 6 },
+  alegoriaCobra: { size: [1.6, 2.1, 2.1], mass: 75, shape: 'box', slots: 6 },
+  boiGarantido: { size: [1.1, 1.65, 2.1], mass: 60, shape: 'box', slots: 6 },
+  boiCaprichoso: { size: [1.1, 1.65, 2.1], mass: 60, shape: 'box', slots: 6 },
+};

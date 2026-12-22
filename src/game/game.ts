@@ -1,0 +1,1328 @@
+/** The game: modes, day cycle, open-world zones, story and the glue between simulation, UI, audio and effects. */
+import * as THREE from 'three';
+import type { MarkerSpec, Team } from '../core/contracts';
+import { tr, type Txt } from '../core/lang';
+import { clamp, damp, dist2, headingOf, smoothstep } from '../core/math';
+import { Rng } from '../core/rng';
+import type { Action } from '../core/input';
+import { STEP } from '../physics/physics';
+import type { DaySummary, HudState, JobResult, ShopState } from '../ui/contracts';
+import { CargoBay } from '../vehicle/cargobay';
+import { MotocarSim } from '../vehicle/sim';
+import type { Place } from '../world/layout';
+import { BOUNDS } from '../world/layout';
+import { WATER_Y } from '../world/terrain';
+import { Cabin } from './cabin';
+import { CameraRig } from './camera';
+import { CLIENTS, CROWD_HONK, NEWS, PAX, RADIO } from './chatter';
+import { JOBS, SPEAKERS, STORY, TEAM_INFO, type Line, type StoryMission } from './data';
+import { DayGoals } from './goals';
+import { JobBoard, makeJob, type Job, type JobContext } from './jobs';
+import type { World } from './ports';
+import { newSave, Progress } from './progress';
+import { Runner } from './runner';
+import { Stunts } from './stunts';
+import { Tutorial, type Device } from './tutorial';
+import { UPGRADES } from './data';
+import type { UpgradeId } from './types';
+
+export type Mode = 'title' | 'drive' | 'shop' | 'cut' | 'summary';
+
+const T = (pt: string, en: string): Txt => ({ pt, en });
+const TX = {
+  day: T('Dia {n}', 'Day {n}'),
+  pick: T('Escolhe um frete', 'Pick a job'),
+  pickD: T('Siga a linha até um marcador ou abra o celular', 'Follow the line to a marker or open your phone'),
+  mission: T('Missão: {t}', 'Mission: {t}'),
+  take: T('Pegar: {t} · R$ {p}', 'Take: {t} · R$ {p}'),
+  garage: T('Entrar na oficina', 'Enter the workshop'),
+  fuel: T('Segure para abastecer · R$ {p}/L', 'Hold to refuel · R$ {p}/L'),
+  full: T('Tanque cheio!', 'Tank full!'),
+  noMoney: T('Sem grana pra isso', "Can't afford that"),
+  empty: T('Acabou a gasolina! Aperta {k} pra chamar socorro (R$ {p})', 'Out of fuel! Press {k} to call for help (R$ {p})'),
+  rescue: T('Chamar socorro · R$ {p}', 'Call for help · R$ {p}'),
+  rescued: T('O Bodó chegou com um galão. Bora!', 'Bodó showed up with a jerrycan. Go!'),
+  lowFuel: T('Tanque na reserva! Tem posto no mapa', 'Running on fumes! Fuel stations are on the map'),
+  broke: T('O motocar tá um caco. Conserta na oficina!', 'The motocar is a wreck. Get it repaired!'),
+  river: T('Resgatado do rio! O boto mandou lembrança', 'Fished out of the river! The dolphin says hi'),
+  late: T('Fim do expediente!', 'End of the working day!'),
+  storm: T('Lá vem temporal! Cuidado com a pista molhada', 'Storm coming! Watch the wet road'),
+  feather: T('Pena encontrada! {n}/{m}', 'Feather found! {n}/{m}'),
+  feathersAll: T('Todas as penas! Pintura Ouro liberada', 'All feathers found! Gold paint unlocked'),
+  unlock: T('Novo frete: {t}', 'New job: {t}'),
+  missionNew: T('Nova missão: {t}', 'New mission: {t}'),
+  dropped: T('Caiu carga! Volta pra pegar', 'Cargo fell off! Go back for it'),
+  lost: T('Essa já era...', "That one's gone..."),
+  combo: T('Show de rua! +{p}', 'Street show! +{p}'),
+  comboLost: T('Perdeu o combo!', 'Combo lost!'),
+  headline1: T('CURUMIM HERDA MOTOCAR DO AVÔ', "KID INHERITS GRANDPA'S MOTOCAR"),
+  finaleKick: T('Noite do Festival', 'Festival night'),
+  finaleT: T('{boi} na arena', '{boi} in the arena'),
+  finaleS: T('O sonho do teu avô', "Your grandpa's dream"),
+  goalDone: T('Meta do dia cumprida! +R$ {p}', 'Daily goal done! +R$ {p}'),
+  needPart: T('Falta equipamento', 'Missing part'),
+};
+
+/** Real seconds in one game hour. */
+const HOUR_S = 29;
+const DAY_START = 6.4;
+const DAY_END = 23.6;
+const FUEL_PRICE = 3;
+const RESCUE = 25;
+export const FEATHERS = 30;
+
+export class Game {
+  readonly sim: MotocarSim;
+  readonly bay: CargoBay;
+  readonly cabin: Cabin;
+  readonly stunts = new Stunts();
+  readonly rig: CameraRig;
+  readonly board = new JobBoard();
+  readonly rng = new Rng((Date.now() & 0xffffff) | 1);
+  progress: Progress;
+  mode: Mode = 'title';
+  runner: Runner | null = null;
+  story: Job | null = null;
+  goals = new DayGoals();
+  raceLosses = 0;
+  nearMisses = 0;
+  private bulletin = 0;
+  readonly tutorial = new Tutorial(this);
+
+  hour = 16.7;
+  night = 0;
+  rain = 0;
+  festival = 0;
+  festivalNight = false;
+  flash = 0;
+  photo = false;
+  paused = false;
+  /** Interpolated transform for rendering. */
+  readonly viewPos = new THREE.Vector3();
+  readonly viewQuat = new THREE.Quaternion();
+  readonly feathers: { id: number; x: number; z: number; y: number; taken: boolean; shown: boolean }[] = [];
+
+  private storm = { at: 99, len: 0 };
+  private wetness = 0;
+  private honkCd = 0;
+  private markers = new Set<string>();
+  private route: { x: number; z: number }[] | null = null;
+  private routeLen = 0;
+  private routeGoal = { x: 1e9, z: 1e9 };
+  private routeT = 0;
+  private zone: { kind: 'offer' | 'garage' | 'fuel'; job?: Job; place?: Place } | null = null;
+  private zoneT = 0;
+  private refuelAcc = 0;
+  private refuelSpent = 0;
+  private lowFuelWarned = false;
+  private timers: { t: number; fn: () => void }[] = [];
+  private lastPos = new THREE.Vector3();
+  private titleShot = -1;
+  private stats = { jobs: 0, stars: 0, earned: 0, tips: 0, fuel: 0, repair: 0, fame: 0, combo: 0, crashes: 0 };
+  private busy = false;
+  private hud: HudState;
+  private stormWarned = false;
+  private showLevel = 0;
+  private finaleT = 0;
+  private fuelStops: Place[];
+
+  constructor(readonly w: World) {
+    this.progress = new Progress(w.store);
+    this.sim = new MotocarSim(w.physics, this.progress.tune);
+    this.bay = new CargoBay(w.physics, w.model.bed, w.dynamic, w.makeCargo);
+    this.cabin = new Cabin(w.people, w.model, (x, z) => this.groundY(x, z));
+    this.rig = new CameraRig(w.camera, w.physics);
+    this.fuelStops = w.layout.places.filter((p) => p.kind === 'fuel');
+    this.placeFeathers();
+    this.wire();
+    this.hud = {
+      visible: false, money: 0, level: 1, title: '', fame: 0, fameFrom: 0, fameTo: 1, day: 1, clock: '', dayProgress: 0, speed: 0, rpm: 0, fuel: 1, health: 1, boost: 0,
+      boosting: false, street: '', objective: null, job: null, prompt: null, combo: null, goals: [], map: { x: 0, z: 0, heading: 0, blips: [], route: null }, warning: null,
+    };
+    const s = w.layout.place('oficina').stop;
+    this.sim.teleport(s.x, this.groundY(s.x, s.z), s.z, s.heading);
+  }
+
+  get team(): Team {
+    return this.progress.s.team;
+  }
+  get boiName() {
+    return TEAM_INFO[this.team].name;
+  }
+
+  /** Hour used for lighting: the workshop always gets flattering afternoon light. */
+  get lookHour() {
+    return this.mode === 'shop' ? 15.6 : this.hour;
+  }
+
+  /** Rain on screen: the workshop has a roof. */
+  get lookRain() {
+    return this.mode === 'shop' ? 0 : this.rain;
+  }
+
+  groundY(x: number, z: number) {
+    return Math.max(WATER_Y - 0.2, this.w.layout.groundAt(x, z).y);
+  }
+
+  get device(): Device {
+    return this.w.ui.touch?.active ? 'touch' : this.w.input.usingPad ? 'pad' : 'keys';
+  }
+
+  nearTarget(r: number) {
+    const t = this.runner?.target;
+    return !!t && dist2(t.x, t.z, this.sim.pos.x, this.sim.pos.z) < r;
+  }
+
+  canUpgrade() {
+    return UPGRADES.some((u) => {
+      const c = this.progress.nextCost(u.id);
+      return c !== null && c <= this.progress.s.money - 20;
+    });
+  }
+
+  private vars() {
+    return { boi: tr(this.boiName), cor: this.team === 'garantido' ? tr(T('vermelho', 'red')) : tr(T('azul', 'blue')) };
+  }
+
+  private after(seconds: number, fn: () => void) {
+    this.timers.push({ t: seconds, fn });
+  }
+
+  say(name: string, lines: readonly Txt[], color?: string) {
+    this.w.ui.say(name, tr(this.rng.pick(lines)), color);
+  }
+
+  // ------------------------------------------------------------ events
+
+  private wire() {
+    const { audio, fx, ui } = this.w;
+    this.sim.events.on('impact', (e) => {
+      const p = this.sim.pos;
+      if (e.tag === 'prop') {
+        this.rig.shake(0.12);
+        this.w.input.rumble(0.3, 0.3, 90);
+        return;
+      }
+      const s = e.tag === 'terrain' || e.tag === 'sidewalk' ? e.speed * 0.45 : e.speed;
+      if (s < 1.2) {
+        if (s > 0.5) audio.play('scrape', { gain: s * 0.4 });
+        return;
+      }
+      audio.play(s > 4 ? 'crash' : 'bump', { gain: clamp(s / 8, 0.25, 1) });
+      this.rig.shake(clamp(s * 0.075, 0.1, 0.85));
+      this.w.input.rumble(clamp(s / 9), clamp(s / 6), 180);
+      fx.emit('sparks', new THREE.Vector3(p.x + Math.sin(this.sim.heading) * 1.4, p.y + 0.6, p.z + Math.cos(this.sim.heading) * 1.4), { n: Math.round(6 + s * 3) });
+      // Hit by traffic while standing still: not the driver's fault.
+      if (e.tag === 'traffic' && Math.abs(this.sim.speed) < 3) return;
+      this.bay.shock(s, this.sim);
+      this.cabin.crash(s);
+      this.stunts.crash(s);
+      if (s > 2.6) {
+        this.stats.crashes++;
+        this.progress.s.health = clamp(this.progress.s.health - (s - 2.6) * 0.0105);
+        if (e.tag === 'rival') this.runner?.rival?.bump(s);
+      }
+    });
+    this.sim.events.on('land', (e) => {
+      if (e.air < 0.16) return;
+      audio.play('land', { gain: clamp(e.speed / 6, 0.2, 1) });
+      fx.emit('dust', this.sim.pos, { n: Math.round(6 + e.speed * 3), color: this.sim.surface === 'asphalt' ? 0x9a948a : 0xb5764a });
+      this.rig.shake(clamp(e.speed * 0.05, 0.05, 0.5));
+      this.bay.shock(e.speed * 0.62, this.sim);
+      this.stunts.land(e.air);
+      if (e.air > 0.55) this.cabin.thrill(0.07);
+      this.progress.s.stats.bestAir = Math.max(this.progress.s.stats.bestAir, e.air);
+    });
+    this.sim.events.on('flipped', (e) => this.respawn(e.x, e.z, false));
+    this.sim.events.on('splash', (e) => {
+      if (this.busy) return;
+      audio.play('splash');
+      fx.emit('splash', this.sim.pos, { n: 40, size: 2 });
+      this.respawn(e.x, e.z, true);
+    });
+
+    this.bay.events.on('drop', (e) => {
+      audio.play('cargoDrop', { pos: e.pos });
+      ui.pop(tr(TX.dropped), 'bad');
+      if (e.item.kind === 'acai') fx.emit('acai', e.pos, { n: 30 });
+      if (e.item.kind === 'gelo') fx.emit('ice', e.pos, { n: 20 });
+      if (e.item.kind === 'botijao') fx.emit('gasleak', e.pos, { n: 14 });
+      this.refreshRoute(true);
+    });
+    this.bay.events.on('catch', () => {
+      audio.play('cargoCatch');
+      this.stunts.caught();
+      this.refreshRoute(true);
+    });
+    this.bay.events.on('lost', (e) => {
+      ui.pop(tr(TX.lost), 'bad');
+      audio.play('jobFail', { gain: 0.5 });
+      if (e.item.kind === 'botijao') this.boom(e.pos);
+      this.refreshRoute(true);
+    });
+    this.bay.events.on('broken', (e) => {
+      if (e.item.kind === 'botijao') this.boom(e.pos);
+      else fx.emit(e.item.kind === 'acai' ? 'acai' : e.item.kind.startsWith('alegoria') || e.item.kind.startsWith('boi') ? 'feathers' : 'debris', e.pos, { n: 26, team: this.team });
+    });
+
+    this.stunts.events.on('trick', (e) => {
+      ui.pop(`${e.label} +${e.points}`, e.tier);
+      audio.play('combo', { rate: 1 + Math.min(9, this.stunts.mult) * 0.07 });
+      if (e.tier === 'great') this.cabin.thrill(0.05);
+    });
+    this.stunts.events.on('bank', (e) => {
+      const st = this.progress.s.stats;
+      st.bestCombo = Math.max(st.bestCombo, e.total);
+      this.stats.combo = Math.max(this.stats.combo, e.total);
+      this.goals.add('style', e.total);
+      if (e.total >= 300) {
+        // Even without a job, showing off feeds the family.
+        const cash = this.runner ? 0 : Math.min(25, Math.round(e.total * 0.004));
+        ui.toast(tr(TX.combo, { p: `${e.total.toLocaleString()}${cash ? ` · R$ ${cash}` : ''}` }), 'star');
+        if (cash) {
+          this.progress.earn(cash);
+          this.stats.earned += cash;
+          audio.play('cash', { gain: 0.5 });
+        }
+      }
+    });
+    this.stunts.events.on('lost', () => ui.pop(tr(TX.comboLost), 'bad'));
+
+    this.cabin.onReact = (r) => {
+      const job = this.runner?.job;
+      if (!job) return;
+      this.say(job.client, r === 'thrill' ? PAX.thrill : r === 'slow' ? PAX.slow : PAX.crash);
+      if (r === 'thrill') audio.play('shout', { gain: 0.6, rate: 1.1 });
+    };
+
+    const t = this.w.traffic;
+    t?.events.on('nearMiss', (e) => {
+      if (this.mode !== 'drive') return;
+      this.stunts.nearMiss(e.dist);
+      this.nearMisses++;
+      this.goals.add('near', 1);
+      audio.play('nearMiss', { pos: e.pos });
+      this.cabin.thrill(0.025);
+    });
+    this.w.peds?.events.on('dodge', (e) => {
+      audio.play('shout', { pos: e.pos });
+      this.stunts.crash(4);
+    });
+    this.w.peds?.events.on('cheer', (e) => {
+      audio.play('whistle', { pos: e.pos, gain: 0.4 });
+      this.stunts.boost = clamp(this.stunts.boost + 0.02);
+      if (this.honkCd <= 0 && e.team === this.team) {
+        this.honkCd = 9;
+        this.say(this.rng.pick(CLIENTS), CROWD_HONK, TEAM_INFO[this.team].color);
+      }
+    });
+    if (this.w.props) {
+      this.w.props.onSmash = (_k, pos, force, byPlayer) => {
+        audio.play('smash', { pos, gain: clamp(force / 9000, 0.3, 0.9) });
+        fx.emit('debris', pos, { n: 8 });
+        if (!byPlayer || this.mode !== 'drive' || Math.abs(this.sim.speed) < 2) return;
+        this.progress.s.stats.smashed++;
+        this.goals.add('smash', 1);
+        this.stunts.smash();
+      };
+    }
+  }
+
+  private boom(pos: THREE.Vector3) {
+    this.w.fx.emit('explosion', pos, { n: 60, size: 1.6 });
+    this.w.audio.play('explosion', { pos });
+    const d = this.sim.pos.distanceTo(pos);
+    this.rig.shake(clamp(1 - d / 40, 0.15, 0.9));
+    this.flash = clamp(0.5 - d / 80);
+    if (d < 9) this.sim.body.applyImpulse({ x: (this.sim.pos.x - pos.x) * 60, y: 900, z: (this.sim.pos.z - pos.z) * 60 }, true);
+  }
+
+  private placeFeathers() {
+    const L = this.w.layout;
+    const r = new Rng(77);
+    const add = (x: number, z: number) => this.feathers.push({ id: this.feathers.length, x, z, y: 0, taken: false, shown: false });
+    // Hand-picked secrets first, then a spread over the whole network.
+    for (const [x, z] of [[0, 160], [-170, -20], [496, 150], [-430, 690], [26, 690], [330, 700], [-306, 455], [120, 6], [0, 560], [-470, 742]] as const) add(x, z);
+    let guard = 0;
+    while (this.feathers.length < FEATHERS && guard++ < 4000) {
+      const e = r.pick(L.edges);
+      if (e.surface === 'wood') continue;
+      const p = e.pts[r.int(1, e.pts.length - 1)];
+      const s = r.sign() * (e.width / 2 - 1.4);
+      if (this.feathers.some((f) => dist2(f.x, f.z, p[0], p[1]) < 95)) continue;
+      add(p[0] + s * 0.7, p[1] + s * 0.7);
+    }
+    for (const f of this.feathers) f.y = this.groundY(f.x, f.z);
+  }
+
+  // ------------------------------------------------------------ flow
+
+  toTitle() {
+    this.mode = 'title';
+    this.paused = false;
+    this.photo = false;
+    this.dropJob();
+    this.hour = 16.75;
+    this.rain = 0;
+    this.festivalNight = false;
+    this.clearMarkers();
+    this.w.fx.setRoute(null);
+    const save = Progress.peek(this.w.store);
+    if (save) this.progress.start(save);
+    this.applyLoadout();
+    const s = this.w.layout.place('oficina').stop;
+    this.sim.teleport(s.x, this.groundY(s.x, s.z), s.z, s.heading);
+    this.sim.locked = true;
+    this.titleShot = -1;
+    // The menu covers the left of the screen.
+    this.rig.shift = this.w.camera.aspect > 1 ? 0.21 : 0;
+    this.w.ui.cinema(false);
+    this.w.ui.showTitle({ hasSave: !!save, day: save?.day, level: save?.level });
+    this.w.audio.music('menu');
+  }
+
+  newGame(team: Team) {
+    if (this.busy) return;
+    this.progress.start(newSave(team));
+    this.progress.save();
+    void this.startDay();
+  }
+
+  continueGame() {
+    if (this.busy) return;
+    const s = Progress.peek(this.w.store);
+    if (!s) return;
+    this.progress.start(s);
+    void this.startDay();
+  }
+
+  private applyLoadout() {
+    const l = this.progress.s.loadout;
+    this.w.model.setLoadout(l);
+    this.sim.tune = this.progress.tune;
+    this.cabin.comfort = this.progress.tune.comfort;
+  }
+
+  private jobContext = (): JobContext => ({
+    layout: this.w.layout, rng: this.rng, level: this.progress.s.level, team: this.team, tune: this.progress.tune, tiers: (id: UpgradeId) => this.progress.tier(id),
+    x: this.sim.pos.x, z: this.sim.pos.z,
+  });
+
+  get mission(): StoryMission | null {
+    const m = STORY[this.progress.s.storyDone];
+    return m && m.level <= this.progress.s.level ? m : null;
+  }
+
+  /** (Re)creates the open story offer after level-ups, purchases and new days. */
+  private refreshStory() {
+    const m = this.mission;
+    this.story = m ? makeJob(this.jobContext(), m.kind, m) : null;
+  }
+
+  async startDay() {
+    if (this.busy) return;
+    this.busy = true;
+    const { ui, audio } = this.w;
+    const s = this.progress.s;
+    await ui.fade(1, 0.45);
+    this.mode = 'cut';
+    this.dropJob();
+    this.applyLoadout();
+    this.rig.shift = 0;
+    this.hour = DAY_START;
+    this.festivalNight = false;
+    this.festival = 0;
+    this.stats = { jobs: 0, stars: 0, earned: 0, tips: 0, fuel: 0, repair: 0, fame: 0, combo: 0, crashes: 0 };
+    this.storm = s.day > 1 && this.rng.chance(0.42) ? { at: this.rng.range(11.5, 16), len: this.rng.range(1.6, 2.6) } : { at: 99, len: 0 };
+    this.stormWarned = false;
+    this.bulletin = 0;
+    this.goals.roll(s, this.rng);
+    for (const f of this.feathers) f.taken = s.feathers.includes(f.id);
+    this.board.clear();
+    this.board.refill(this.jobContext());
+    this.refreshStory();
+    this.w.props?.reset();
+    this.parkAtGarage();
+    this.rig.play(this.dayShot());
+    audio.music('city', 0.25);
+    ui.cinema(true);
+    void ui.fade(0, 0.8);
+    const first = s.day === 1 && s.storyDone === 0;
+    await ui.chapter(tr(TX.day, { n: s.day }), tr(first ? TX.headline1 : this.rng.pick(NEWS.ok)), tr(this.progress.title));
+    this.busy = false;
+    if (first && this.story) {
+      await this.talk(STORY[0].brief);
+      this.enterDrive();
+      this.accept(this.story, true);
+      return;
+    }
+    this.enterDrive();
+    if (this.story) ui.toast(tr(TX.missionNew, { t: this.story.title }), 'star');
+  }
+
+  private dayShot() {
+    const p = this.sim.pos, h = this.sim.heading;
+    const at = (f: number, s: number, y: number) => new THREE.Vector3(p.x + Math.sin(h) * f + Math.cos(h) * s, p.y + y, p.z + Math.cos(h) * f - Math.sin(h) * s);
+    return { from: at(13, 7, 5.5), to: at(6.2, 3.4, 1.7), lookFrom: at(0, 0, 2.4), lookTo: at(0, 0, 0.95), seconds: 5.2, fov: 46 };
+  }
+
+  private parkAtGarage() {
+    const s = this.w.layout.place('oficina').stop;
+    this.w.traffic?.clearAround(s.x, s.z, 30);
+    this.sim.teleport(s.x, this.groundY(s.x, s.z), s.z, s.heading);
+    this.lastPos.copy(this.sim.pos);
+  }
+
+  private enterDrive() {
+    this.rig.shift = 0;
+    this.mode = 'drive';
+    this.sim.locked = false;
+    this.w.ui.cinema(false);
+    this.rig.play(null);
+    this.rig.orbitAround(null);
+    this.rig.ease(1.1);
+    this.syncMarkers();
+    this.refreshRoute(true);
+    this.w.audio.music(this.festivalNight ? 'festival' : 'city', 0.5);
+  }
+
+  /** Dialogue over a slow orbit of the motocar. */
+  async talk(lines: Line[]) {
+    const back = this.mode;
+    this.mode = 'cut';
+    this.sim.locked = true;
+    this.w.ui.cinema(true);
+    this.rig.ease(0.8);
+    this.rig.orbitAround(this.sim.pos, 5.6, 1.7, 0.09, this.sim.heading + 0.7, 0.9);
+    await this.w.ui.dialogue(lines, this.vars());
+    this.w.ui.cinema(false);
+    this.sim.locked = false;
+    this.rig.orbitAround(null);
+    this.rig.ease(0.9);
+    this.mode = back === 'cut' ? 'drive' : back;
+  }
+
+  // ------------------------------------------------------------ jobs
+
+  acceptById(id: string) {
+    const job = this.story?.id === id ? this.story : this.board.offers.find((o) => o.id === id);
+    if (job) void this.accept(job);
+  }
+
+  async accept(job: Job, briefed = false) {
+    if (this.runner || this.busy) return;
+    if (job.locked) {
+      this.w.ui.toast(`${tr(TX.needPart)}: ${job.locked}`, 'wrench');
+      this.w.audio.play('uiDeny');
+      return;
+    }
+    if (job.story && !briefed) {
+      this.busy = true;
+      await this.talk(STORY[this.progress.s.storyDone].brief);
+      this.busy = false;
+    }
+    if (job.story) this.story = null;
+    else this.board.take(job.id);
+    if (job.kind === 'boi') {
+      const f = this.w.arena.finish;
+      Object.assign(job.plan[job.plan.length - 1], { x: f.x, z: f.z, heading: f.heading, px: f.x, pz: f.z + 7 });
+      this.festivalNight = true;
+      this.hour = Math.max(this.hour, 19.3);
+      this.w.audio.music('festival', 0.8);
+    }
+    this.runner = new Runner(this, job);
+    this.w.audio.play('jobAccept');
+    this.w.ui.hidePhone();
+    this.syncMarkers();
+    this.refreshRoute(true);
+  }
+
+  abandonJob() {
+    this.runner?.abandon();
+  }
+
+  private dropJob() {
+    this.runner?.dispose();
+    this.runner = null;
+    this.cabin.clear();
+    this.bay.clear();
+    this.sim.setCargo(0, 0.9);
+    this.w.audio.gasJingle(false);
+  }
+
+  finishJob(r: Runner, res: JobResult) {
+    const { ui, audio, fx } = this.w;
+    const s = this.progress.s;
+    const job = r.job;
+    r.dispose();
+    this.runner = null;
+    audio.gasJingle(false);
+    if (job.kind === 'race' || job.kind === 'boi') audio.music(this.festivalNight ? 'festival' : 'city', 0.5);
+
+    if (res.ok) {
+      this.progress.earn(res.total);
+      s.stats.jobs++;
+      this.stats.jobs++;
+      this.stats.stars += res.stars;
+      this.stats.earned += res.total;
+      this.stats.tips += Math.max(0, res.total - job.pay);
+      this.stats.fame += res.fame;
+      if (res.stars === 5) s.stats.perfect++;
+      if (job.kind === 'gas') { s.stats.gas += r.delivered; this.goals.add('gas', r.delivered); }
+      if (job.riders.length) { s.stats.pax += r.delivered; this.goals.add('pax', r.delivered); }
+      this.goals.add('jobs', 1);
+      this.goals.add('earn', res.total);
+      if (res.stars === 5) this.goals.add('stars', 1);
+      if (job.kind === 'race' && r.place === 1) this.goals.add('race', 1);
+      audio.play('jobDone');
+      audio.play('cash');
+      fx.emit('confetti', new THREE.Vector3(this.sim.pos.x, this.sim.pos.y + 2.2, this.sim.pos.z), { n: 20 + res.stars * 14, team: this.team });
+      if (job.story) s.storyDone++;
+      if (job.kind === 'boi') return void this.finale(res);
+      const ups = this.progress.addFame(res.fame);
+      for (const level of ups) this.after(2.6, () => this.announceLevel(level));
+      if (job.story) {
+        const m = STORY[s.storyDone - 1];
+        this.after(ups.length ? 6.4 : 3.2, () => void this.talk(m.outro).then(() => this.afterStory()));
+      }
+    } else {
+      audio.play('jobFail');
+      if (job.story) this.refreshStory();
+    }
+    ui.jobResult(res);
+    this.board.refill(this.jobContext());
+    this.refreshStory();
+    this.syncMarkers();
+    this.refreshRoute(true);
+    this.progress.save();
+  }
+
+  private afterStory() {
+    this.refreshStory();
+    this.syncMarkers();
+    this.refreshRoute(true);
+  }
+
+  private announceLevel(level: number) {
+    const { ui, audio } = this.w;
+    const unlocks = Object.values(JOBS).filter((j) => j.level === level && j.kind !== 'boi').map((j) => tr(TX.unlock, { t: tr(j.name) }));
+    const m = STORY.find((x) => x.level === level);
+    if (m) unlocks.push(tr(TX.missionNew, { t: tr(m.title) }));
+    ui.levelUp({ level, title: tr(this.progress.title), unlocks });
+    audio.play('levelUp');
+    this.w.fx.emit('stars', new THREE.Vector3(this.sim.pos.x, this.sim.pos.y + 1.6, this.sim.pos.z), { n: 40 });
+    this.board.refill(this.jobContext());
+    this.refreshStory();
+    this.syncMarkers();
+    this.refreshRoute(true);
+  }
+
+  // ------------------------------------------------------------ finale
+
+  private async finale(res: JobResult) {
+    const { ui, audio, arena, fx } = this.w;
+    this.busy = true;
+    this.mode = 'cut';
+    this.sim.locked = true;
+    this.clearMarkers();
+    fx.setRoute(null);
+    ui.cinema(true);
+    this.finaleT = 0.001;
+    audio.music('festival', 1);
+    audio.play('crowdCheer');
+    const f = arena.finish;
+    const c = new THREE.Vector3(f.x, f.y, f.z);
+    const boi = this.w.makeCargo(this.team === 'garantido' ? 'boiGarantido' : 'boiCaprichoso', 1);
+    boi.position.set(f.x, f.y, f.z + 7);
+    boi.scale.setScalar(1.35);
+    this.w.dynamic.add(boi);
+    this.dancer = boi;
+    this.rig.play({ from: new THREE.Vector3(c.x + 16, c.y + 3, c.z - 16), to: new THREE.Vector3(c.x + 4.5, c.y + 1.9, c.z - 3), lookFrom: new THREE.Vector3(c.x, c.y + 5, c.z + 20), lookTo: new THREE.Vector3(c.x, c.y + 1.7, c.z + 7), seconds: 6.5, fov: 48 });
+    await ui.chapter(tr(TX.finaleKick), tr(TX.finaleT, { boi: tr(this.boiName) }), tr(TX.finaleS));
+    this.rig.orbitAround(new THREE.Vector3(c.x, c.y, c.z + 7), 11.5, 2.6, 0.13, 2.7, 1.5);
+    this.rig.ease(1.6);
+    await ui.dialogue(STORY[STORY.length - 1].outro, this.vars());
+    const s = this.progress.s;
+    s.finished = true;
+    this.progress.addFame(res.fame);
+    this.progress.save();
+    await ui.ending({ team: this.team, stats: s.stats, days: s.day });
+    await ui.fade(1, 0.8);
+    this.finaleT = 0;
+    this.dancer = null;
+    boi.removeFromParent();
+    ui.cinema(false);
+    this.busy = false;
+    this.mode = 'drive';
+    void ui.fade(0, 0.8);
+    await this.endDay();
+  }
+  private dancer: THREE.Object3D | null = null;
+
+  // ------------------------------------------------------------ shop and days
+
+  async openShop() {
+    if (this.busy || this.runner) return;
+    this.busy = true;
+    const { ui, audio, garage } = this.w;
+    await ui.fade(1, 0.3);
+    this.mode = 'shop';
+    this.clearMarkers();
+    this.w.fx.setRoute(null);
+    const g = garage.spot;
+    this.sim.teleport(g.x, g.y, g.z, g.heading);
+    this.sim.locked = true;
+    const [px, , pz] = garage.camera.pos;
+    const c = new THREE.Vector3(g.x, g.y, g.z);
+    // Hero turntable: a slow sway around the workshop's best angle, and the player can drag to look around.
+    this.rig.orbitAround(c, 4.7, 1.75, 0.32, headingOf(px - g.x, pz - g.z), 0.78, 0.3);
+    this.rig.shift = 0.2;
+    audio.music('garage');
+    ui.showShop(this.shopState());
+    await ui.fade(0, 0.35);
+    this.busy = false;
+  }
+
+  shopState(): ShopState {
+    const s = this.progress.s;
+    return {
+      money: s.money, level: s.level, loadout: s.loadout, ownedPaints: s.ownedPaints, ownedHorns: s.ownedHorns, health: s.health, repairCost: this.progress.repairCost,
+      stats: this.progress.stats, preview: (id) => this.progress.preview(id), canEndDay: true,
+    };
+  }
+
+  private shopChanged(ok: boolean) {
+    this.w.audio.play(ok ? 'buy' : 'uiDeny');
+    if (ok) {
+      this.applyLoadout();
+      const p = this.sim.pos;
+      this.w.fx.emit('stars', new THREE.Vector3(p.x, p.y + 1.2, p.z), { n: 18 });
+      this.progress.save();
+    } else this.w.ui.toast(tr(TX.noMoney), 'coin');
+    if (this.mode === 'shop') this.w.ui.showShop(this.shopState());
+  }
+  buy(id: UpgradeId) { this.shopChanged(this.progress.buy(id)); }
+  paint(id: Parameters<Progress['paint']>[0]) { this.shopChanged(this.progress.paint(id)); }
+  hornBuy(id: Parameters<Progress['horn']>[0]) {
+    const ok = this.progress.horn(id);
+    this.shopChanged(ok);
+    if (ok) {
+      this.w.audio.horn(true, id);
+      this.after(0.7, () => this.w.audio.horn(false, id));
+    }
+  }
+  repair() {
+    const s = this.progress.s;
+    const cost = this.progress.repairCost;
+    if (cost <= 0) return;
+    // Broke drivers get partial repairs: never a dead end.
+    const paid = Math.min(cost, s.money);
+    if (paid <= 0) return this.shopChanged(false);
+    s.money -= paid;
+    this.stats.repair += paid;
+    s.health = clamp(s.health + (1 - s.health) * (paid / cost));
+    this.w.audio.play('repair');
+    this.shopChanged(true);
+  }
+
+  async closeShop() {
+    if (this.busy || this.mode !== 'shop') return;
+    this.busy = true;
+    await this.w.ui.fade(1, 0.3);
+    this.w.ui.hideShop();
+    this.parkAtGarage();
+    this.rig.snap(this.sim);
+    this.refreshStory();
+    this.relock();
+    this.enterDrive();
+    this.zoneT = 1.2;
+    await this.w.ui.fade(0, 0.35);
+    this.busy = false;
+  }
+
+  /** Upgrades may have unlocked offers that were rolled earlier. */
+  private relock() {
+    this.board.offers = this.board.offers.filter((o) => !o.locked);
+    this.board.refill(this.jobContext());
+  }
+
+  async endDay() {
+    if (this.busy) return;
+    this.busy = true;
+    const { ui } = this.w;
+    const s = this.progress.s;
+    await ui.fade(1, 0.5);
+    ui.hideShop();
+    this.dropJob();
+    this.mode = 'summary';
+    this.clearMarkers();
+    this.w.fx.setRoute(null);
+    this.sim.locked = true;
+    const upkeep = Math.min(s.money, 6 + s.level * 4);
+    s.money -= upkeep;
+    const avg = this.stats.jobs ? this.stats.stars / this.stats.jobs : 0;
+    const news = avg >= 4.2 ? NEWS.great : this.stats.crashes > 9 || (this.stats.jobs && avg < 2.8) ? NEWS.bad : NEWS.ok;
+    const sum: DaySummary = {
+      day: s.day, jobs: this.stats.jobs, avgStars: avg, earned: this.stats.earned, tips: this.stats.tips, fuelCost: Math.round(this.stats.fuel), repairCost: this.stats.repair, upkeep,
+      goals: this.goals.list(), net: Math.round(this.stats.earned - this.stats.fuel - this.stats.repair - upkeep), money: s.money, bestCombo: this.stats.combo, fameGained: this.stats.fame,
+      headline: tr(this.rng.pick(news)),
+    };
+    s.day++;
+    s.fuel = Math.max(s.fuel, 0.3);
+    this.progress.save();
+    void ui.fade(0, 0.5);
+    await ui.summary(sum);
+    this.busy = false;
+    await this.startDay();
+  }
+
+  respawn(x: number, z: number, water: boolean) {
+    if (this.busy) return;
+    this.busy = true;
+    const s = this.progress.s;
+    if (water) this.sim.locked = true;
+    void this.w.ui.fade(1, 0.25).then(() => {
+      const e = this.w.layout.nearestEdge(x, z, (r) => r.surface !== 'wood' || !water);
+      const h = headingOf(e.dx, e.dz);
+      const flip = Math.cos(h - this.sim.heading) < 0;
+      this.w.traffic?.clearAround(e.x, e.z, 14);
+      this.sim.teleport(e.x, this.groundY(e.x, e.z), e.z, flip ? h + Math.PI : h);
+      this.rig.snap(this.sim);
+      this.lastPos.copy(this.sim.pos);
+      this.sim.locked = false;
+      if (water) {
+        this.w.ui.toast(tr(TX.river), 'drop');
+        this.bay.shock(5, this.sim);
+        this.cabin.crash(6);
+        s.health = clamp(s.health - 0.05);
+      }
+      this.busy = false;
+      this.refreshRoute(true);
+      return this.w.ui.fade(0, 0.3);
+    });
+  }
+
+  rescue() {
+    const s = this.progress.s;
+    if (this.mode !== 'drive' || s.fuel > 0.06) return;
+    s.money = Math.max(0, s.money - RESCUE);
+    this.stats.fuel += RESCUE;
+    s.fuel = Math.max(s.fuel, 0.35);
+    this.lowFuelWarned = false;
+    this.w.audio.play('refuel');
+    this.w.ui.toast(tr(TX.rescued), 'fuel');
+  }
+
+  // ------------------------------------------------------------ input actions
+
+  action(a: Action, inMenu = false) {
+    const { ui, audio } = this.w;
+    if (a === 'pause') {
+      if (this.photo) return this.setPhoto(false);
+      if (this.paused) return this.resume();
+      if (this.mode === 'drive' && !inMenu && !ui.blocking) this.pause();
+      return;
+    }
+    if (this.mode !== 'drive' || this.busy) return;
+    switch (a) {
+      case 'interact':
+        if (this.progress.s.fuel <= 0.005 && this.zone?.kind !== 'fuel') return this.rescue();
+        if (this.zone?.kind === 'garage') void this.openShop();
+        else if (this.zone?.kind === 'offer') void this.accept(this.zone.job!);
+        break;
+      case 'phone':
+        if (inMenu || ui.blocking) ui.hidePhone();
+        else this.openPhone();
+        break;
+      case 'camera':
+        this.rig.cycle();
+        this.w.model.setRiderVisible(this.rig.mode !== 'hood');
+        break;
+      case 'reset':
+        if (Math.abs(this.sim.speed) < 4) this.respawn(this.sim.pos.x, this.sim.pos.z, false);
+        break;
+      case 'photo':
+        this.setPhoto(!this.photo);
+        break;
+      case 'radio':
+        this.radio = !this.radio;
+        audio.music(this.radio ? (this.festivalNight ? 'festival' : 'city') : 'none', 0.5);
+        break;
+      case 'lights':
+        this.lights = this.lights === null ? this.night < 0.4 : null;
+        break;
+    }
+  }
+  private radio = true;
+  get radioOn() {
+    return this.radio;
+  }
+  private lights: boolean | null = null;
+
+  openPhone() {
+    this.w.audio.play('phone');
+    this.w.ui.showPhone({ offers: this.offersForPhone(), active: this.runner?.hud() ?? null, money: this.progress.s.money });
+  }
+
+  private offersForPhone(): Job[] {
+    return [...(this.story ? [this.story] : []), ...this.board.offers];
+  }
+
+  pause() {
+    this.paused = true;
+    this.w.audio.setPaused(true);
+    this.w.ui.showPause(this.progress.s.stats);
+  }
+  resume() {
+    this.paused = false;
+    this.w.audio.setPaused(false);
+    this.w.ui.hidePause();
+  }
+
+  setPhoto(on: boolean) {
+    this.photo = on;
+    this.rig.ease(0.6);
+    this.rig.orbitAround(on ? this.sim.pos : null, 6.2, 1.6, 0, this.sim.heading + 0.6, 0.95);
+  }
+
+  // ------------------------------------------------------------ guidance
+
+  /** Offer the GPS leads to when nothing is active. */
+  get suggestion(): Job | null {
+    if (this.story && !this.story.locked) return this.story;
+    let best: Job | null = null, cost = Infinity;
+    for (const o of this.board.offers) {
+      if (o.locked) continue;
+      const c = dist2(o.x, o.z, this.sim.pos.x, this.sim.pos.z) - o.pay * 0.8;
+      if (c < cost) { cost = c; best = o; }
+    }
+    return best;
+  }
+
+  refreshRoute(force = false) {
+    if (this.mode !== 'drive' && this.mode !== 'cut') return;
+    const goal = this.runner ? this.runner.goal : this.suggestion;
+    if (!goal) {
+      this.route = null;
+      this.w.fx.setRoute(null);
+      return;
+    }
+    const moved = dist2(goal.x, goal.z, this.routeGoal.x, this.routeGoal.z) > 3;
+    const p = this.sim.pos;
+    let off = Infinity;
+    if (this.route && !moved && !force) {
+      for (let i = 1; i < this.route.length; i++) {
+        const a = this.route[i - 1], b = this.route[i];
+        const dx = b.x - a.x, dz = b.z - a.z;
+        const t = clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1));
+        off = Math.min(off, Math.hypot(a.x + dx * t - p.x, a.z + dz * t - p.z));
+      }
+    }
+    const L = this.w.layout;
+    const r = L.route(p.x, p.z, goal.x, goal.z);
+    this.routeLen = r.length;
+    if (!force && !moved && off < 13) return;
+    this.routeGoal = { x: goal.x, z: goal.z };
+    // Paint it on the right-hand lane.
+    const pts: THREE.Vector3[] = [];
+    const raw = r.points;
+    const lane = (i: number, j: number) => {
+      const p = raw[Math.max(0, i)], q = raw[Math.min(raw.length - 1, j)];
+      const e = L.edges[L.nearestEdge((p.x + q.x) / 2, (p.z + q.z) / 2).edge];
+      return e.name === 'Pista de Pouso' ? 2 : L.laneOffset(e);
+    };
+    for (let i = 0; i < raw.length; i++) {
+      const a = raw[Math.max(0, i - 1)], b = raw[Math.min(raw.length - 1, i + 1)];
+      const dx = b.x - a.x, dz = b.z - a.z;
+      const l = Math.hypot(dx, dz) || 1;
+      const o = (lane(i - 1, i) + lane(i, i + 1)) / 2;
+      const x = raw[i].x - (dz / l) * o, z = raw[i].z + (dx / l) * o;
+      const last = pts[pts.length - 1];
+      if (last && Math.hypot(last.x - x, last.z - z) < 1.5) continue;
+      pts.push(new THREE.Vector3(x, L.groundAt(raw[i].x, raw[i].z).y, z));
+    }
+    if (pts.length < 2) pts.push(new THREE.Vector3(goal.x, this.groundY(goal.x, goal.z), goal.z));
+    this.route = pts.map((v) => ({ x: v.x, z: v.z }));
+    const job = this.runner?.job ?? this.suggestion;
+    this.w.fx.setRoute(pts, this.bay.loose.length ? 0xff5a3c : this.runner ? this.runner.color : job?.story ? 0xffd23c : 0x7fe0ff);
+  }
+
+  private clearMarkers() {
+    for (const id of this.markers) this.w.fx.setMarker(id, null);
+    this.markers.clear();
+  }
+
+  private syncMarkers() {
+    const want = new Map<string, MarkerSpec>();
+    const put = (id: string, x: number, z: number, icon: MarkerSpec['icon'], color: number, o: Partial<MarkerSpec> = {}) => want.set(id, { x, y: this.groundY(x, z), z, radius: 4.6, icon, color, ...o });
+    if (this.mode === 'drive' || this.mode === 'cut') {
+      const r = this.runner;
+      for (const p of this.fuelStops) put(p.id, p.stop.x, p.stop.z, 'fuel', 0x5fe08a, { radius: 4.2 });
+      if (!r) {
+        const g = this.w.layout.place('oficina');
+        put('garage', g.stop.x, g.stop.z, 'garage', 0xffb52e);
+        for (const o of this.board.offers) put(o.id, o.x, o.z, JOBS[o.kind].icon, o.locked ? 0x8a8f98 : JOBS[o.kind].color);
+        if (this.story) put(this.story.id, this.story.x, this.story.z, 'star', 0xffd23c, { beam: true, radius: 5 });
+      } else if (r.phase === 'race' || r.phase === 'countdown') {
+        const gates = r.job.gates;
+        for (let i = r.gate; i < Math.min(r.gate + 2, gates.length); i++) put(`gate${i}`, gates[i].x, gates[i].z, 'flag', i === r.gate ? 0xffd23c : 0xffffff, { radius: 6, beam: i === r.gate });
+      } else {
+        const t = r.target;
+        if (t) put('target', t.x, t.z, r.phase === 'go' || r.phase === 'load' ? r.icon : r.job.kind === 'boi' ? 'boi' : 'drop', r.color, { beam: true, radius: 5, progress: r.progress });
+      }
+      this.bay.loose.forEach((i) => put(`loose${i.id}`, i.obj.position.x, i.obj.position.z, 'drop', 0xff5a3c, { radius: 2.4, beam: true }));
+      for (const f of this.feathers) if (f.shown && !f.taken) put(`f${f.id}`, f.x, f.z, 'feather', f.id % 2 ? 0xff3b30 : 0x2f7bff, { radius: 1.2 });
+    }
+    for (const id of this.markers) if (!want.has(id)) this.w.fx.setMarker(id, null);
+    this.markers = new Set(want.keys());
+    for (const [id, m] of want) this.w.fx.setMarker(id, m);
+  }
+
+  // ------------------------------------------------------------ simulation
+
+  /** One 1/60 s tick. */
+  fixed(input = this.w.input.drive) {
+    const dt = STEP;
+    const w = this.w;
+    const live = this.mode === 'drive' || this.mode === 'cut';
+    const honk = w.input.horn && this.mode === 'drive';
+    const s = this.progress.s;
+    this.sim.power = s.fuel <= 0.004 ? 0.22 : s.health < 0.25 ? 0.72 : 1;
+    const drive = this.mode === 'drive' && !this.photo ? input : IDLE;
+    BOOST.steer = drive.steer;
+    BOOST.throttle = drive.throttle;
+    BOOST.brake = drive.brake;
+    BOOST.handbrake = drive.handbrake;
+    BOOST.boost = drive.boost && this.stunts.boost > 0.02;
+    if (BOOST.boost && !this.sim.boosting && this.mode === 'drive') w.audio.play('boost');
+    this.sim.wet = this.wetness;
+    this.sim.step(BOOST);
+    const probe = { pos: this.sim.pos, vel: this.sim.vel, heading: this.sim.heading, honking: honk, hornPower: 0.5 + (s.loadout.horn === 'bibi' ? 0 : 0.5) };
+    w.traffic?.step(dt, probe);
+    w.peds?.step(dt, probe);
+    w.physics.step();
+    this.sim.after();
+    this.bay.step(dt, this.sim, this.cabin.mass);
+    this.cabin.step(dt, this.sim);
+    if (!live) return;
+
+    for (let i = this.timers.length - 1; i >= 0; i--) {
+      this.timers[i].t -= dt;
+      if (this.timers[i].t <= 0) this.timers.splice(i, 1)[0].fn();
+    }
+    if (this.mode !== 'drive') return;
+
+    this.stunts.step(dt, this.sim);
+    this.runner?.step(dt);
+    this.tutorial.step(dt);
+    this.honkCd -= dt;
+
+    // Clock and weather.
+    this.hour += dt / HOUR_S;
+    if (this.hour > DAY_END && !this.runner && !this.busy) {
+      w.ui.toast(tr(TX.late), 'moon');
+      void this.endDay();
+      return;
+    }
+    this.hour = Math.min(this.hour, 23.95);
+    const news = RADIO[this.bulletin];
+    if (news && this.hour >= news.hour) {
+      this.bulletin++;
+      if (this.radio && this.hour - news.hour < 0.4 && this.runner?.phase !== 'race') w.ui.say(tr(SPEAKERS.radio.name), tr(news.text), SPEAKERS.radio.color);
+    }
+
+    // Fuel, distance, records.
+    const d = this.sim.pos.distanceTo(this.lastPos);
+    this.lastPos.copy(this.sim.pos);
+    if (d < 3) s.stats.distance += d;
+    s.stats.topSpeed = Math.max(s.stats.topSpeed, this.sim.speed * 3.6);
+    s.stats.playSeconds += dt;
+    const litres = (0.002 + input.throttle * 0.0145 + (this.sim.boosting ? 0.012 : 0)) * dt;
+    s.fuel = Math.max(0, s.fuel - litres / this.sim.tune.fuelLitres);
+    if (s.fuel < 0.16 && !this.lowFuelWarned) {
+      this.lowFuelWarned = true;
+      w.ui.toast(tr(TX.lowFuel), 'fuel');
+      w.audio.play('uiDeny');
+    }
+
+    this.zoneT -= dt;
+    if (this.zoneT <= 0) {
+      this.zoneT = 0.12;
+      this.findZone();
+      this.syncMarkers();
+      this.checkFeathers();
+      if (this.sim.pos.x < BOUNDS.minX || this.sim.pos.x > BOUNDS.maxX || this.sim.pos.z > BOUNDS.maxZ || this.sim.pos.z < BOUNDS.minZ - 10) this.respawn(this.sim.pos.x, this.sim.pos.z, false);
+    }
+    this.refuel(dt);
+    this.routeT -= dt;
+    if (this.routeT <= 0) {
+      this.routeT = 0.5;
+      this.refreshRoute();
+      if (this.board.update(0.5, this.jobContext)) this.syncMarkers();
+    }
+    const reward = this.goals.claim();
+    if (reward) {
+      this.progress.earn(reward);
+      this.stats.earned += reward;
+      w.ui.toast(tr(TX.goalDone, { p: reward }), 'star');
+      w.audio.play('starPing');
+    }
+  }
+
+  private findZone() {
+    this.zone = null;
+    if (this.busy) return;
+    const p = this.sim.pos;
+    const near = (x: number, z: number, r = 5.4) => dist2(p.x, p.z, x, z) < r;
+    for (const f of this.fuelStops) if (near(f.stop.x, f.stop.z, 6) && this.progress.s.fuel < 0.985) { this.zone = { kind: 'fuel', place: f }; return; }
+    if (this.runner) return;
+    const list = this.story ? [this.story, ...this.board.offers] : this.board.offers;
+    for (const o of list) if (near(o.x, o.z)) { this.zone = { kind: 'offer', job: o }; return; }
+    const g = this.w.layout.place('oficina').stop;
+    if (near(g.x, g.z)) this.zone = { kind: 'garage' };
+  }
+
+  private refuel(dt: number) {
+    if (this.zone?.kind !== 'fuel' || !this.w.input.interactHeld || Math.abs(this.sim.speed) > 1.5) return;
+    const s = this.progress.s;
+    const cap = this.sim.tune.fuelLitres;
+    const want = Math.min(3.4 * dt, (1 - s.fuel) * cap);
+    if (s.money < 1 && s.fuel > 0.12) {
+      if (this.refuelAcc <= 0) this.w.ui.toast(tr(TX.noMoney), 'coin');
+      this.refuelAcc = 1;
+      return;
+    }
+    s.fuel = clamp(s.fuel + want / cap);
+    this.refuelSpent += want * FUEL_PRICE;
+    const whole = Math.floor(this.refuelSpent);
+    if (whole > 0) {
+      const pay = Math.min(whole, Math.floor(s.money));
+      s.money -= pay;
+      this.stats.fuel += pay;
+      this.refuelSpent -= whole;
+    }
+    this.refuelAcc -= dt;
+    if (this.refuelAcc <= 0) {
+      this.refuelAcc = 0.55;
+      this.w.audio.play('refuel');
+    }
+    if (s.fuel > 0.3) this.lowFuelWarned = false;
+    if (s.fuel >= 0.995) {
+      s.fuel = 1;
+      this.w.ui.toast(tr(TX.full), 'fuel');
+      this.progress.save();
+    }
+  }
+
+  private checkFeathers() {
+    const p = this.sim.pos;
+    for (const f of this.feathers) {
+      if (f.taken) continue;
+      const d = dist2(p.x, p.z, f.x, f.z);
+      f.shown = d < 110;
+      if (d < 3 && Math.abs(p.y - f.y) < 4) {
+        f.taken = true;
+        const s = this.progress.s;
+        s.feathers.push(f.id);
+        this.progress.earn(12);
+        this.stats.earned += 12;
+        this.goals.add('feather', 1);
+        this.w.audio.play('feather');
+        this.w.fx.emit('feathers', new THREE.Vector3(f.x, f.y + 1.2, f.z), { n: 22 });
+        this.w.ui.toast(tr(TX.feather, { n: s.feathers.length, m: FEATHERS }), 'feather');
+        for (const l of this.progress.addFame(4)) this.after(1.5, () => this.announceLevel(l));
+        if (s.feathers.length === FEATHERS && !s.ownedPaints.includes('ouro')) {
+          s.ownedPaints.push('ouro');
+          this.w.ui.toast(tr(TX.feathersAll), 'star');
+        }
+        this.progress.save();
+      }
+    }
+  }
+
+  // ------------------------------------------------------------ per frame
+
+  /** Smooth values, camera and HUD. `alpha` blends the last two physics states. */
+  frame(dt: number, alpha: number) {
+    const w = this.w;
+    const h = this.lookHour;
+    this.night = h < 12 ? 1 - smoothstep(5.1, 6.2, h) : smoothstep(17.6, 18.9, h);
+    const inStorm = this.hour > this.storm.at && this.hour < this.storm.at + this.storm.len;
+    if (this.mode === 'drive' && !this.stormWarned && this.hour > this.storm.at - 0.35) {
+      this.stormWarned = true;
+      w.ui.toast(tr(TX.storm), 'drop');
+      w.audio.play('thunder');
+    }
+    this.rain = damp(this.rain, inStorm && this.mode !== 'title' ? 1 : 0, 0.32, dt);
+    this.wetness = damp(this.wetness, this.rain > 0.2 ? 1 : 0, this.rain > 0.2 ? 0.35 : 0.06, dt);
+    const base = this.night * clamp(0.18 + 0.075 * this.progress.s.level + (this.progress.s.finished ? 0.6 : 0));
+    this.festival = damp(this.festival, this.festivalNight ? 1 : base, 0.8, dt);
+    this.showLevel = damp(this.showLevel, this.finaleT > 0 ? 1 : this.festivalNight ? 0.45 : this.festival * 0.25, 0.7, dt);
+    w.arena.setShow(this.showLevel);
+    this.flash = damp(this.flash, 0, 5, dt);
+
+    this.viewPos.lerpVectors(this.sim.prevPos, this.sim.pos, alpha);
+    this.viewQuat.slerpQuaternions(this.sim.prevQuat, this.sim.quat, alpha);
+    w.model.root.position.copy(this.viewPos);
+    w.model.root.quaternion.copy(this.viewQuat);
+    const pose = this.sim.pose;
+    pose.headlight = this.finaleT <= 0 && (this.lights ?? (this.night > 0.25 || this.rain > 0.5));
+    pose.damage = 1 - this.progress.s.health;
+    pose.horn = w.input.horn && this.mode === 'drive';
+    const dirt = this.sim.surface === 'dirt' && this.sim.speed > 3 ? 1 : this.rain > 0.4 ? 0 : -1;
+    pose.dirt = clamp(pose.dirt + dirt * dt * (dirt > 0 ? 0.02 : 0.004) - this.rain * dt * 0.03);
+    w.model.update(pose, dt, this.night);
+    this.bay.render();
+    this.cabin.render();
+    this.runner?.rival?.render(dt, this.night);
+
+    if (this.finaleT > 0) this.stepShow(dt);
+    else if (this.festivalNight && this.mode === 'drive') {
+      this.fireT -= dt;
+      if (this.fireT < 0) {
+        this.fireT = 0.7 + Math.random() * 1.6;
+        const a = Math.random() * 6.3, r = 60 + Math.random() * 70;
+        this.launch(this.sim.pos.x + Math.cos(a) * r, this.sim.pos.y + 34 + Math.random() * 26, this.sim.pos.z + Math.sin(a) * r, 1);
+      }
+    }
+
+    if (this.mode === 'title') this.cycleTitle();
+    this.rig.update(dt, this.viewPos, this.viewQuat, this.sim, w.input.lookX, w.input.lookY, w.input.lookBack);
+    this.fillHud();
+    w.ui.setHud(this.hud);
+  }
+  private fireT = 1;
+
+  private launch(x: number, y: number, z: number, size: number) {
+    const c = this.team === 'garantido' ? [0xff2a2a, 0xff5a5a, 0xffd23c, 0xffffff] : [0x2f7bff, 0x59b0ff, 0xffd23c, 0xffffff];
+    const at = new THREE.Vector3(x, y, z);
+    this.w.fx.firework(at, this.rng.pick(c), size);
+    // The shell bursts 0.95 s after launch; the sample opens with half a second of whistle.
+    this.after(0.45, () => this.w.audio.play('firework', { pos: at }));
+  }
+
+  private stepShow(dt: number) {
+    this.finaleT += dt;
+    const f = this.w.arena.finish;
+    const d = this.dancer;
+    if (d) {
+      const t = this.finaleT;
+      d.position.y = f.y + Math.abs(Math.sin(t * 4.1)) * 0.28;
+      d.rotation.y = Math.PI + Math.sin(t * 1.05) * 0.8;
+      d.rotation.z = Math.sin(t * 4.1) * 0.07;
+      d.position.x = f.x + Math.sin(t * 0.7) * 1.6;
+    }
+    this.fireT -= dt;
+    if (this.fireT < 0) {
+      this.fireT = 0.28 + Math.random() * 0.45;
+      const a = Math.random() * 6.3, r = 26 + Math.random() * 55;
+      this.launch(f.x + Math.cos(a) * r, f.y + 36 + Math.random() * 30, f.z + Math.sin(a) * r + 20, 1.2 + Math.random() * 0.6);
+      if (Math.random() < 0.25) this.w.audio.play('crowdCheer', { gain: 0.7 });
+      this.w.fx.emit('confetti', new THREE.Vector3(f.x + (Math.random() - 0.5) * 24, f.y + 9, f.z + (Math.random() - 0.5) * 24), { n: 24, team: this.team });
+    }
+  }
+
+  private cycleTitle() {
+    if (!this.rig.shotDone) return;
+    this.titleShot = (this.titleShot + 1) % 6;
+    const L = this.w.layout;
+    const v = (x: number, h: number, z: number) => new THREE.Vector3(x, this.groundY(x, z) + h, z);
+    const p = this.sim.pos, h = this.sim.heading;
+    const at = (f: number, s: number, y: number) => new THREE.Vector3(p.x + Math.sin(h) * f + Math.cos(h) * s, p.y + y, p.z + Math.cos(h) * f - Math.sin(h) * s);
+    const cg = L.place('curral_garantido');
+    const shots = [
+      { from: at(6.4, 3.8, 1.25), to: at(5.2, 5.2, 1.9), lookFrom: at(0.4, 1.6, 1.1), lookTo: at(0.2, 1.5, 1.15), seconds: 9, fov: 42 },
+      { from: v(3.4, 7, 345), to: v(3.4, 3.4, 262), lookFrom: v(0, 13, 150), lookTo: v(0, 18, 130), seconds: 10, fov: 46 },
+      { from: v(-262, 16, -60).setY(17), to: v(-206, 9, -74).setY(9), lookFrom: v(-160, 5, -30), lookTo: v(-150, 4, -26), seconds: 10, fov: 48 },
+      { from: v(34, 30, 352), to: v(-22, 15, 386), lookFrom: v(0, 9, 480), lookTo: v(0, 8, 470), seconds: 10, fov: 52 },
+      { from: v(470, 9, 96).setY(9), to: v(486, 5.5, 128).setY(6), lookFrom: v(520, 3, 160).setY(3), lookTo: v(510, 3, 176).setY(3), seconds: 9, fov: 50 },
+      { from: v(cg.x - 40, 7, cg.z + 58), to: v(cg.x + 6, 4, cg.z + 50), lookFrom: v(cg.x, 6, cg.z), lookTo: v(cg.x + 4, 6, cg.z), seconds: 9, fov: 50 },
+    ];
+    this.rig.play(shots[this.titleShot]);
+  }
+
+  private fillHud() {
+    const h = this.hud;
+    const s = this.progress.s;
+    const r = this.runner;
+    h.visible = this.mode === 'drive' && !this.photo;
+    h.money = Math.floor(s.money);
+    h.level = s.level;
+    h.title = tr(this.progress.title);
+    h.fame = s.fame;
+    h.fameFrom = this.progress.fameFrom;
+    h.fameTo = this.progress.fameTo;
+    h.day = s.day;
+    const hh = Math.floor(this.hour), mm = Math.floor(((this.hour % 1) * 60) / 5) * 5;
+    h.clock = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+    h.dayProgress = clamp((this.hour - DAY_START) / (DAY_END - DAY_START));
+    h.speed = Math.abs(this.sim.speed) * 3.6;
+    h.rpm = this.sim.pose.rpm;
+    h.fuel = s.fuel;
+    h.health = s.health;
+    h.boost = this.stunts.boost;
+    h.boosting = this.sim.boosting;
+    if (!h.visible) return;
+    h.street = this.w.layout.streetName(this.sim.pos.x, this.sim.pos.z);
+    h.goals = this.goals.list();
+    h.combo = this.stunts.active ? { points: this.stunts.points, mult: this.stunts.mult, timeLeft: clamp(this.stunts.timer / 3.4), label: this.stunts.label } : null;
+    h.job = r ? r.hud() : null;
+    if (r) {
+      const o = r.objective();
+      h.objective = { icon: r.phase === 'run' || r.phase === 'drop' ? (r.job.kind === 'boi' ? 'boi' : 'drop') : r.icon, color: r.color, title: o.title, detail: o.detail, distance: this.routeLen };
+    } else {
+      const j = this.suggestion;
+      h.objective = j
+        ? { icon: j.story ? 'star' : JOBS[j.kind].icon, color: j.story ? 0xffd23c : JOBS[j.kind].color, title: j.story ? tr(TX.mission, { t: j.title }) : tr(TX.pick), detail: j.story ? `${j.client} · R$ ${j.pay}` : tr(TX.pickD), distance: this.routeLen }
+        : null;
+    }
+    h.prompt = this.prompt();
+    h.warning = s.fuel < 0.12 ? 'fuel' : s.health < 0.25 ? 'damage' : this.bay.loose.length ? 'cargo' : r && r.phase === 'run' && r.timeLeft < 10 ? 'time' : null;
+    const m = h.map;
+    m.x = this.viewPos.x;
+    m.z = this.viewPos.z;
+    m.heading = this.sim.heading;
+    m.route = this.route;
+    this.fillBlips(m.blips);
+  }
+
+  private fillBlips(out: HudState['map']['blips']) {
+    out.length = 0;
+    for (const p of this.fuelStops) out.push({ x: p.stop.x, z: p.stop.z, icon: 'fuel', color: 0x5fe08a });
+    const r = this.runner;
+    if (r) {
+      const g = r.goal;
+      if (g) out.push({ x: g.x, z: g.z, icon: this.bay.loose.length ? 'drop' : r.phase === 'race' ? 'flag' : r.phase === 'go' ? r.icon : 'drop', color: this.bay.loose.length ? 0xff5a3c : r.color, major: true });
+      if (r.rival) out.push({ x: r.rival.pos.x, z: r.rival.pos.z, icon: 'race', color: 0xffffff });
+    } else {
+      const g = this.w.layout.place('oficina').stop;
+      out.push({ x: g.x, z: g.z, icon: 'garage', color: 0xffb52e, major: true });
+      for (const o of this.board.offers) out.push({ x: o.x, z: o.z, icon: JOBS[o.kind].icon, color: o.locked ? 0x8a8f98 : JOBS[o.kind].color });
+      if (this.story) out.push({ x: this.story.x, z: this.story.z, icon: 'star', color: 0xffd23c, major: true });
+    }
+  }
+
+  private prompt(): HudState['prompt'] {
+    const s = this.progress.s;
+    if (this.busy) return null;
+    if (s.fuel <= 0.005 && this.zone?.kind !== 'fuel') return { key: PROMPT_KEYS.act[this.device], text: tr(TX.rescue, { p: RESCUE }) };
+    const r = this.runner;
+    if (r) {
+      const hint = r.stopHint;
+      if (hint) return { key: PROMPT_KEYS.stop[this.device], text: hint };
+      const p = r.progress;
+      if (p !== undefined) return { key: '', text: r.objective().title, progress: p };
+    }
+    const act = PROMPT_KEYS.act[this.device];
+    const z = this.zone;
+    if (!z || Math.abs(this.sim.speed) > 9) return this.tutorial.prompt;
+    if (z.kind === 'fuel') return { key: act, text: tr(TX.fuel, { p: FUEL_PRICE }), progress: s.fuel };
+    if (z.kind === 'garage') return { key: act, text: tr(TX.garage) };
+    const o = z.job!;
+    return { key: act, text: o.locked ?? tr(TX.take, { t: o.title, p: o.pay }) };
+  }
+}
+
+const PROMPT_KEYS = { act: { keys: 'E', pad: 'X', touch: 'OK' }, stop: { keys: 'S', pad: 'LT', touch: '▼' } };
+const IDLE = { steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false };
+const BOOST = { steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false };

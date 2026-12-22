@@ -1,0 +1,58 @@
+import * as THREE from 'three';
+import type { AudioSystem, FxSystem, PeopleSystem, PersonHandle } from '../src/core/contracts';
+import type { World } from '../src/game/ports';
+import type { Store } from '../src/game/progress';
+import { Physics } from '../src/physics/physics';
+import type { GameUi } from '../src/ui/contracts';
+import type { MotocarModel } from '../src/vehicle/contracts';
+import { MOTOCAR } from '../src/vehicle/spec';
+import { Layout } from '../src/world/layout';
+
+/** Object whose every method is a no-op returning undefined (or a resolved promise for `async` names). */
+function noop<T extends object>(over: Partial<T>, asyncNames: string[] = []): T {
+  return new Proxy(over as Record<string, unknown>, {
+    get: (t, k: string) => (k in t ? t[k] : (t[k] = asyncNames.includes(k) ? () => Promise.resolve() : () => undefined)),
+  }) as unknown as T;
+}
+
+export class MemoryStore implements Store {
+  data = new Map<string, string>();
+  getItem(k: string) { return this.data.get(k) ?? null; }
+  setItem(k: string, v: string) { this.data.set(k, v); }
+  removeItem(k: string) { this.data.delete(k); }
+}
+
+export function stubMotocar(): MotocarModel {
+  const root = new THREE.Group();
+  const bed = new THREE.Group();
+  bed.position.set(0, MOTOCAR.bed.floorY, MOTOCAR.bed.z);
+  root.add(bed);
+  return {
+    root, bed, setLoadout() {}, update() {}, exhaustPos: (o) => o, setRiderVisible() {}, dispose() {},
+    seats: () => [0, 1, 2, 3].map((i) => ({ x: i % 2 ? 0.4 : -0.4, y: 0.4, z: i > 1 ? 0.4 : -0.4, heading: 0 })),
+  };
+}
+
+export async function makeWorld(log: string[] = []): Promise<World> {
+  const layout = new Layout();
+  const physics = await Physics.create();
+  physics.addGround(layout);
+  let pid = 0;
+  const people: PeopleSystem = {
+    group: new THREE.Group(),
+    spawn: (look) => ({ id: pid++, look, pos: new THREE.Vector3(), heading: 0, anim: 'idle', speed: 0, visible: true, matrix: null }) as PersonHandle,
+    remove() {}, addCrowd: () => ({ excitement: 0, density: 1, visible: true }), update() {},
+  };
+  const o = layout.place('oficina');
+  const b = layout.place('bumbodromo');
+  return {
+    layout, physics, people, dynamic: new THREE.Group(), camera: new THREE.PerspectiveCamera(),
+    fx: noop<FxSystem>({ group: new THREE.Group() }), audio: noop<AudioSystem>({}, ['unlock']),
+    ui: noop<GameUi>({ blocking: false, touch: { active: false } as GameUi['touch'], toast: (t: string) => void log.push(`toast ${t}`), jobResult: (r) => void log.push(`${r.ok ? 'OK' : 'FAIL'} ${r.kind} ${r.stars}* R$${r.total} fame ${r.fame} | ${r.comment}`), levelUp: (l) => void log.push(`LEVEL ${l.level} ${l.title}`), pop: () => {} } as Partial<GameUi>, ['dialogue', 'chapter', 'summary', 'ending', 'fade']),
+    input: { drive: { steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false }, horn: false, lookBack: false, interactHeld: false, lookX: 0, lookY: 0, usingPad: false, rumble() {} },
+    model: stubMotocar(), makeMotocar: stubMotocar, makeCargo: () => new THREE.Object3D(), traffic: null, peds: null, props: null,
+    arena: { finish: { x: 0, y: b.y, z: b.z - 6, heading: 0 }, stage: new THREE.Vector3(0, b.y, b.z + 40), setShow() {} },
+    garage: { spot: { x: o.x, y: o.y, z: o.z, heading: o.heading }, camera: { pos: [o.stop.x, o.y + 2, o.stop.z], look: [o.x, o.y + 1, o.z] } },
+    store: new MemoryStore(),
+  };
+}
