@@ -123,6 +123,7 @@ export class Runner {
     this.g.bay.clear();
     this.g.sim.speedCap = Infinity;
     this.g.rig.loadSize = 0;
+    this.g.w.model.root.userData.canopy = true;
   }
 
   private inZone(p: StopPlan, r = ZONE_R) {
@@ -190,6 +191,8 @@ export class Runner {
           j.load.forEach((k, i) => g.bay.load(k, from, this.seed++ * 7 + j.seed, fixed, i * 0.24));
           const big = Math.max(...j.load.map((k) => Math.max(CARGO[k].size[1] * 0.55, CARGO[k].size[0] * 0.5)));
           g.rig.loadSize = clamp((big - 0.45) * 1.1);
+          // Fridges, floats and oxen need the roof and benches out of the way.
+          g.w.model.root.userData.canopy = !(j.kind === 'move' || j.kind === 'float' || j.kind === 'boi');
         }
         break;
       }

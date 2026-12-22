@@ -12,6 +12,9 @@ import { arcature, archPath, ball, loft, ngon, type P2, panel, pipe, railing, sa
 import type { Site } from './site';
 import type { SignKey } from './signs';
 
+/** Collision height of the edge beams: taller than they look so the chassis meets them instead of climbing over. */
+const KERB_STOP = 0.95;
+
 /** Half width of the decking, and where the edge beams sit. */
 const W = 3.4, BEAM = 3.22;
 /** Half width of a pedestrian opening in the kerb. */
@@ -90,7 +93,7 @@ function edgeBeam(s: Site, p: V3, q: V3, i: number) {
   b.box('woodPlank', 0, 0.03, 0, 0.22, 0.22, len - 0.06, { color: i % 2 ? 0xe0cba8 : 0xcdb48e });
   for (const e of [-1, 1]) b.box('woodPlank', 0, -0.02, e * (len / 2 - 0.5), 0.3, 0.06, 0.24, { color: 0x8a7050 });
   b.pop();
-  s.solid((p[0] + q[0]) / 2, (p[1] + q[1]) / 2 - 0.05, (p[2] + q[2]) / 2, 0.24, 0.34, len, { rotY: rot, surface: 'wood', tag: 'beam' });
+  s.solid((p[0] + q[0]) / 2, (p[1] + q[1]) / 2 - 0.05, (p[2] + q[2]) / 2, 0.24, KERB_STOP, len, { rotY: rot, surface: 'wood', tag: 'beam' });
 }
 
 /** Waist-high posts with two slack ropes; purely on the lagoon side. */

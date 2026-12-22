@@ -46,7 +46,7 @@ const FRAGILITY: Partial<Record<CargoKind, number>> = {
 
 const tmp = new THREE.Vector3();
 const tmpQ = new THREE.Quaternion();
-const RECOVER_R = 3;
+const RECOVER_R = 3.7;
 /** Sideways acceleration (m/s^2) an old rope can hold indefinitely. */
 const HOLD_G = 8.6;
 export const LOOSE_SECONDS = 32;

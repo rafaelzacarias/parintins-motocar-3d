@@ -265,7 +265,8 @@ export class Birds {
 
     this.updateBurst(ctx.dt, t);
     this.updateColonies(ctx);
-    for (const h of this.herds) h.commit();
+    // Silhouettes against the sky carry much further than dogs on a pavement.
+    for (const h of this.herds) h.commit(330);
   }
 
   private updateBurst(dt: number, t: number) {

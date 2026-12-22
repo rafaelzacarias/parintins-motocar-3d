@@ -152,7 +152,14 @@ function fit(load: CargoKind[], slots: number): CargoKind[] {
   return load.slice(0, Math.max(2, slots));
 }
 
+/** Rolls a job, retrying the odd one whose stops ended up next door to each other. */
 export function makeJob(c: JobContext, kind: JobKind, story: StoryMission | null = null): Job {
+  let j = rollJob(c, kind, story);
+  for (let i = 0; i < 8 && !story && j.distance < 150; i++) j = rollJob(c, kind, story);
+  return j;
+}
+
+function rollJob(c: JobContext, kind: JobKind, story: StoryMission | null): Job {
   const { layout: L, rng } = c;
   const client = rng.pick(CLIENTS);
   const own = c.team === 'garantido' ? 'garantido' : 'caprichoso';
@@ -374,7 +381,6 @@ export class JobBoard {
         if (kind !== 'gas' && kind !== 'ice') continue;
         if (same) continue;
       }
-      if (j.distance < 90) continue;
       this.offers.push(j);
     }
   }

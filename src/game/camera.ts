@@ -40,7 +40,10 @@ export class CameraRig {
   private lookPos = new THREE.Vector3();
   private shot: Shot | null = null;
   private shotT = 0;
-  private orbit: { center: THREE.Vector3; radius: number; height: number; speed: number; a: number; lookY: number } | null = null;
+  private orbit: { center: THREE.Vector3; radius: number; height: number; speed: number; a: number; lookY: number; sway: number; t: number } | null = null;
+  /** Fraction of the screen width the subject is pushed to the right (a menu covers the left). */
+  shift = 0;
+  private shifted = 0;
   private blend = 1;
   private fromPos = new THREE.Vector3();
   private fromQuat = new THREE.Quaternion();
@@ -75,8 +78,9 @@ export class CameraRig {
     return !this.shot || this.shotT >= this.shot.seconds;
   }
 
-  orbitAround(center: THREE.Vector3 | null, radius = 7, height = 2.4, speed = 0.25, start = 0, lookY = 1) {
-    this.orbit = center ? { center: center.clone(), radius, height, speed, a: start, lookY } : null;
+  /** Circles a point; with `sway` it swings that many radians either side of `start` instead. Dragging always adds to it. */
+  orbitAround(center: THREE.Vector3 | null, radius = 7, height = 2.4, speed = 0.25, start = 0, lookY = 1, sway = 0) {
+    this.orbit = center ? { center: center.clone(), radius, height, speed, a: start, lookY, sway, t: 0 } : null;
     if (center) this.shot = null;
   }
 
@@ -86,6 +90,7 @@ export class CameraRig {
 
   /** Jumps behind the vehicle without interpolation. */
   snap(sim: MotocarSim) {
+    this.shift = 0;
     this.yaw = sim.heading;
     this.shot = null;
     this.orbit = null;
@@ -114,9 +119,11 @@ export class CameraRig {
       fov = s.fov ?? 50;
     } else if (this.orbit) {
       const o = this.orbit;
-      o.a += o.speed * dt - lookX;
+      o.t += dt;
+      o.a += (o.sway ? 0 : o.speed * dt) - lookX;
       o.height = clamp(o.height + lookY * 4, 0.3, o.radius * 0.9);
-      cam.position.set(o.center.x + Math.sin(o.a) * o.radius, o.center.y + o.height, o.center.z + Math.cos(o.a) * o.radius);
+      const a = o.a + (o.sway ? Math.sin(o.t * o.speed) * o.sway : 0);
+      cam.position.set(o.center.x + Math.sin(a) * o.radius, o.center.y + o.height, o.center.z + Math.cos(a) * o.radius);
       look.copy(o.center);
       look.y += o.lookY;
       cam.up.set(0, 1, 0);
@@ -157,8 +164,9 @@ export class CameraRig {
       const elev = 0.17 + this.pitch + this.orbitY;
       dir.set(-Math.sin(yaw) * Math.cos(elev), Math.sin(elev), -Math.cos(yaw) * Math.cos(elev));
       want.set(this.lookPos.x, this.lookPos.y + height * 0.62, this.lookPos.z);
-      const hit = this.physics.raycast(want.x, want.y, want.z, dir.x, dir.y, dir.z, base + 0.4, sim.body, GROUP.STATIC);
-      const free = hit ? Math.max(1.6, hit.dist - 0.35) : base;
+      // A fat probe when slow keeps trunks and poles out of the shot; a thin one at speed ignores what flies past.
+      const reach = this.physics.sweep(want.x, want.y, want.z, dir.x, dir.y, dir.z, base + 0.3, v < 9 ? 0.36 : 0.1, GROUP.STATIC);
+      const free = reach < base + 0.3 ? Math.max(1.7, reach - 0.12) : base;
       this.dist = free < this.dist ? damp(this.dist, free, 22, dt) : damp(this.dist, free, 3, dt);
       cam.position.copy(want).addScaledVector(dir, this.dist);
       cam.position.y = Math.max(cam.position.y + height * 0.22, terrainHeight(cam.position.x, cam.position.z) + 0.55);
@@ -180,8 +188,12 @@ export class CameraRig {
       const n = (f: number, o: number) => Math.sin(this.t * f + o) * Math.sin(this.t * f * 0.63 + o * 2.1);
       cam.quaternion.multiply(qShake.setFromEuler(euler.set(n(47, 1) * 0.05 * s, n(41, 4) * 0.05 * s, n(53, 9) * 0.07 * s)));
     }
-    if (Math.abs(cam.fov - this.fov) > 0.01) {
+    const shift = damp(this.shifted, this.shift, 5, dt);
+    if (Math.abs(cam.fov - this.fov) > 0.01 || Math.abs(shift - this.shifted) > 1e-4) {
       cam.fov = this.fov;
+      this.shifted = shift;
+      if (Math.abs(shift) > 0.002) cam.setViewOffset(1000 * cam.aspect, 1000, -shift * 1000 * cam.aspect, 0, 1000 * cam.aspect, 1000);
+      else cam.clearViewOffset();
       cam.updateProjectionMatrix();
     }
   }

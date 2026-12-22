@@ -160,18 +160,31 @@ function materials() {
   return shared;
 }
 
-/** Instanced herd whose members are posed from the CPU every frame. */
+const frustum = new THREE.Frustum();
+const viewProj = new THREE.Matrix4();
+const ball = new THREE.Sphere(new THREE.Vector3(), 2.6);
+const eye = new THREE.Vector3();
+
+/** Sets the camera every herd is culled against. Call once per frame, before the commits. */
+export function aimHerds(camera: THREE.Camera) {
+  frustum.setFromProjectionMatrix(viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  eye.setFromMatrixPosition(camera.matrixWorld);
+}
+
+/** Instanced herd whose members are posed from the CPU every frame; only the ones on screen reach the GPU. */
 export class Herd {
   readonly mesh: THREE.InstancedMesh;
+  /** Poses and matrices of every member, on screen or not. */
   readonly anim: Float32Array;
-  private readonly attr: THREE.InstancedBufferAttribute;
   private readonly m: Float32Array;
+  private readonly attr: THREE.InstancedBufferAttribute;
+  private tint: Float32Array | null = null;
 
   constructor(geo: THREE.BufferGeometry, readonly count: number, name: string, cast = true) {
     const { color, depth } = materials();
     this.mesh = new THREE.InstancedMesh(geo, color, count);
     this.anim = new Float32Array(count * 4);
-    this.attr = new THREE.InstancedBufferAttribute(this.anim, 4);
+    this.attr = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4);
     this.attr.setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute('iAnim', this.attr);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -180,7 +193,7 @@ export class Herd {
     this.mesh.castShadow = cast;
     this.mesh.receiveShadow = true;
     this.mesh.name = name;
-    this.m = this.mesh.instanceMatrix.array as Float32Array;
+    this.m = new Float32Array(count * 16);
     for (let i = 0; i < count; i++) this.hide(i);
   }
 
@@ -216,9 +229,29 @@ export class Herd {
     this.anim[o + 3] = head;
   }
 
-  commit() {
+  /** Uploads the members within `reach` metres that the camera can see. */
+  commit(reach = 170) {
+    const colors = this.mesh.instanceColor;
+    // Colours are painted once by the owner; keep them so members can swap slots.
+    if (colors && !this.tint) this.tint = (colors.array as Float32Array).slice();
+    const matrices = this.mesh.instanceMatrix.array as Float32Array, poses = this.attr.array as Float32Array;
+    let k = 0;
+    for (let i = 0; i < this.count; i++) {
+      const o = i * 16;
+      if (this.m[o] === 0 && this.m[o + 2] === 0 && this.m[o + 5] === 0) continue;
+      ball.center.set(this.m[o + 12], this.m[o + 13], this.m[o + 14]);
+      if (ball.center.distanceToSquared(eye) > reach * reach || !frustum.intersectsSphere(ball)) continue;
+      for (let j = 0; j < 16; j++) matrices[k * 16 + j] = this.m[o + j];
+      for (let j = 0; j < 4; j++) poses[k * 4 + j] = this.anim[i * 4 + j];
+      if (this.tint) for (let j = 0; j < 3; j++) (colors!.array as Float32Array)[k * 3 + j] = this.tint[i * 3 + j];
+      k++;
+    }
+    this.mesh.count = k;
+    this.mesh.visible = k > 0;
+    if (!k) return;
     this.mesh.instanceMatrix.needsUpdate = true;
     this.attr.needsUpdate = true;
+    if (colors) colors.needsUpdate = true;
   }
 }
 

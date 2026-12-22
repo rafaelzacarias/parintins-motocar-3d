@@ -485,34 +485,8 @@ export class Layout {
     this.addEdge(f2, grid[2][10], walk);
 
     // Port ramp down to the floating dock.
-    const p0 = this.addNode(-170, orlaZ(-170));
-    this.splitEdgeAt(p0);
     const p1 = this.addNode(-170, -8);
-    this.addEdge(p0, p1, { name: 'Rampa do Porto', width: 12, surface: 'concrete', city: false });
-  }
-
-  /** Splits the street running through a node's position so the node joins the graph. */
-  private splitEdgeAt(nodeId: number) {
-    const n = this.nodes[nodeId];
-    let best = -1, bestD = Infinity, bestI = 0;
-    for (const e of this.edges) {
-      for (let i = 1; i < e.pts.length; i++) {
-        const q = closestOnSeg(n.x, n.z, e.pts[i - 1], e.pts[i]);
-        if (q.d < bestD) { bestD = q.d; best = e.id; bestI = i; }
-      }
-    }
-    const e = this.edges[best];
-    const q = closestOnSeg(n.x, n.z, e.pts[bestI - 1], e.pts[bestI]);
-    n.x = q.x;
-    n.z = q.z;
-    const tail: P2[] = [[n.x, n.z], ...e.pts.slice(bestI)];
-    const oldB = e.b;
-    this.nodes[oldB].edges = this.nodes[oldB].edges.filter((k) => k !== e.id);
-    e.pts = [...e.pts.slice(0, bestI), [n.x, n.z]];
-    e.b = nodeId;
-    e.length = polyLength(e.pts);
-    n.edges.push(e.id);
-    this.addEdge(nodeId, oldB, { ...e, pts: tail });
+    this.addEdge(grid[0][3], p1, { name: 'Rampa do Porto', width: 12, surface: 'concrete', city: false });
   }
 
   private key(cx: number, cz: number) {

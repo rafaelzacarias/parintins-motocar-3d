@@ -5,6 +5,7 @@ import type { Layout } from '../layout';
 import { Animals } from './animals';
 import { Birds } from './birds';
 import { Botos } from './botos';
+import { aimHerds } from './critterKit';
 import { createButterflies, createFireflies } from './insects';
 
 export type Fauna = WorldModule & {
@@ -28,6 +29,7 @@ export function createFauna(layout: Layout, quality: Quality): Fauna {
     update(ctx: FrameCtx) {
       butterflies.visible = ctx.night < 0.6 && ctx.rain < 0.5;
       fireflies.visible = ctx.night > 0.45 && ctx.rain < 0.95;
+      aimHerds(ctx.camera);
       birds.update(ctx);
       animals.update(ctx);
       botos.update(ctx);

@@ -43,6 +43,7 @@ export interface Contact {
   bCollider: RAPIER.Collider;
 }
 
+const NO_ROT = { x: 0, y: 0, z: 0, w: 1 };
 const DEFAULT_INFO: ColliderInfo = { surface: 'concrete', tag: 'static' };
 let ready: Promise<void> | null = null;
 
@@ -162,6 +163,15 @@ export class Physics {
     return { dist: y - h, x, y: h, z, nx, ny, nz, info: { surface: this.layout.groundAt(x, z).surface, tag: 'terrain' }, collider: this.terrain };
   }
   private terrain: RAPIER.Collider | null = null;
+
+  /** Distance a ball can travel before touching something, or `max`. */
+  sweep(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number, radius: number, filter: number): number {
+    this.ball ??= new RAPIER.Ball(radius);
+    this.ball.radius = radius;
+    const hit = this.world.castShape({ x: ox, y: oy, z: oz }, NO_ROT, { x: dx, y: dy, z: dz }, this.ball, 0, max, true, undefined, groups(0xffff, filter));
+    return hit ? hit.time_of_impact : max;
+  }
+  private ball: RAPIER.Ball | null = null;
 
   /** Reports contacts whose colliders opted in with ActiveEvents.CONTACT_FORCE_EVENTS. */
   onContact(fn: (c: Contact) => void) {

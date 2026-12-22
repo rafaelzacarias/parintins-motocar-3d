@@ -23,13 +23,14 @@ class GradeEffect extends Effect {
         vec3 high = vec3(1.035, 1.0, 0.955);
         c *= mix(shadow, high, smoothstep(0.08, 0.75, l));
         float sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
-        c = mix(vec3(l), c, 1.0 + 0.22 * (1.0 - smoothstep(0.25, 0.85, sat)));
-        c = mix(c, c * c * (3.0 - 2.0 * c), 0.2);
+        c = mix(vec3(l), c, 1.0 + 0.1 * (1.0 - smoothstep(0.25, 0.85, sat)));
+        // Lift the deepest shadows a touch so shaded facades keep their paint.
+        c = c + 0.055 * (1.0 - smoothstep(0.0, 0.34, l)) * c / max(l, 0.04) * 0.6;
         vec2 q = (uv - 0.5) * vec2(1.0, 0.86);
         float v = dot(q, q);
         c *= 1.0 - (0.62 + 0.9 * uFocus) * v * smoothstep(0.02, 0.5, v + 0.12);
         c += uFlashColor * uFlash;
-        c += (gradeHash(uv * 913.0 + uTimeSeed) - 0.5) * 0.014;
+        c += (gradeHash(uv * 913.0 + uTimeSeed) - 0.5) * 0.008;
         outputColor = vec4(clamp(c, 0.0, 1.0), inputColor.a);
       }`, {
       blendFunction: BlendFunction.SRC,
@@ -143,7 +144,7 @@ export class Engine {
     }
     this.composer.addPass(new EffectPass(this.camera, new SafeEffect()));
     this.bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: 1.05, luminanceSmoothing: 0.25, intensity: 0.9, radius: 0.72, levels: this.quality === 'low' ? 5 : 7 });
-    this.tone = new ToneMappingEffect({ mode: ToneMappingMode.AGX });
+    this.tone = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
     this.composer.addPass(new EffectPass(this.camera, this.bloom, this.tone, this.grade));
     this.speedPass = new EffectPass(this.camera, this.speed);
     this.speedPass.enabled = false;

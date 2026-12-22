@@ -156,7 +156,7 @@ async function main() {
     g.frame(dt, acc / STEP);
     ctx.dt = dt;
     ctx.time += dt;
-    ctx.hour = g.hour;
+    ctx.hour = g.lookHour;
     ctx.night = g.night;
     ctx.rain = g.rain;
     ctx.festival = g.festival;
@@ -174,7 +174,7 @@ async function main() {
       focus.y = terrainHeight(focus.x, focus.z);
     } else focus.copy(g.viewPos);
     const a = built.atmosphere;
-    a.setTime(g.hour, g.rain);
+    a.setTime(g.lookHour, g.mode === 'shop' ? 0 : g.rain);
     a.follow(focus, dir);
     a.update(ctx);
     engine.exposure = a.exposure;

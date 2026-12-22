@@ -150,6 +150,11 @@ export class Game {
     return TEAM_INFO[this.team].name;
   }
 
+  /** Hour used for lighting: the workshop always gets flattering afternoon light. */
+  get lookHour() {
+    return this.mode === 'shop' ? 15.6 : this.hour;
+  }
+
   groundY(x: number, z: number) {
     return Math.max(WATER_Y - 0.2, this.w.layout.groundAt(x, z).y);
   }
@@ -456,6 +461,7 @@ export class Game {
   }
 
   private enterDrive() {
+    this.rig.shift = 0;
     this.mode = 'drive';
     this.sim.locked = false;
     this.w.ui.cinema(false);
@@ -653,9 +659,11 @@ export class Game {
     const g = garage.spot;
     this.sim.teleport(g.x, g.y, g.z, g.heading);
     this.sim.locked = true;
-    const [px, py, pz] = garage.camera.pos, [lx, ly, lz] = garage.camera.look;
-    const p = new THREE.Vector3(px, py, pz), l = new THREE.Vector3(lx, ly, lz);
-    this.rig.play({ from: p.clone().add(new THREE.Vector3(0.7, 0.35, 0.5)), to: p, lookFrom: l, lookTo: l, seconds: 2.4, fov: 46 });
+    const [px, , pz] = garage.camera.pos;
+    const c = new THREE.Vector3(g.x, g.y, g.z);
+    // Hero turntable: a slow sway around the workshop's best angle, and the player can drag to look around.
+    this.rig.orbitAround(c, 4.7, 1.75, 0.32, headingOf(px - g.x, pz - g.z), 0.78, 0.3);
+    this.rig.shift = 0.2;
     audio.music('garage');
     ui.showShop(this.shopState());
     await ui.fade(0, 0.35);
@@ -678,7 +686,7 @@ export class Game {
       this.w.fx.emit('stars', new THREE.Vector3(p.x, p.y + 1.2, p.z), { n: 18 });
       this.progress.save();
     } else this.w.ui.toast(tr(TX.noMoney), 'coin');
-    this.w.ui.showShop(this.shopState());
+    if (this.mode === 'shop') this.w.ui.showShop(this.shopState());
   }
   buy(id: UpgradeId) { this.shopChanged(this.progress.buy(id)); }
   paint(id: Parameters<Progress['paint']>[0]) { this.shopChanged(this.progress.paint(id)); }
@@ -1120,7 +1128,8 @@ export class Game {
   /** Smooth values, camera and HUD. `alpha` blends the last two physics states. */
   frame(dt: number, alpha: number) {
     const w = this.w;
-    this.night = this.hour < 12 ? 1 - smoothstep(5.1, 6.2, this.hour) : smoothstep(17.6, 18.9, this.hour);
+    const h = this.lookHour;
+    this.night = h < 12 ? 1 - smoothstep(5.1, 6.2, h) : smoothstep(17.6, 18.9, h);
     const inStorm = this.hour > this.storm.at && this.hour < this.storm.at + this.storm.len;
     if (this.mode === 'drive' && !this.stormWarned && this.hour > this.storm.at - 0.35) {
       this.stormWarned = true;
