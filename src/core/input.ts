@@ -33,6 +33,7 @@ export class Input {
   private mx = 0;
   private my = 0;
   private stickNav = 0;
+  private tapped = false;
 
   constructor(target: HTMLElement, private touch: TouchPad | null) {
     addEventListener('keydown', (e) => {
@@ -123,11 +124,13 @@ export class Input {
         boost ||= t.boost;
         horn ||= t.horn;
         held ||= t.action;
-        if (t.action) this.onAction('interact', false);
+        // A resting finger keeps refuelling, but it only presses once.
+        if (t.action && !this.tapped) this.onAction('interact', false);
         if (t.camera) this.onAction('camera', false);
       }
       if (t.phone) this.onAction('phone', this.menu);
       if (t.pause) this.onAction('pause', this.menu);
+      this.tapped = t.action;
       t.action = t.phone = t.pause = t.camera = false;
     }
 

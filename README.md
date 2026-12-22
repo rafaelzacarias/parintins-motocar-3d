@@ -50,11 +50,13 @@ Versão final: `npm run build` gera um site estático em `dist/`, que roda em qu
 | Buzina | H | B |
 | Celular: fretes e mapa | Tab ou M | Select |
 | Câmera / olhar para trás | C / V | Y / LB |
-| Desvirar | R | R3 |
+| Desvirar / voltar pra rua | R | R3 |
 | Farol / rádio / modo foto | L / T / F | direcional cima: rádio |
 | Pausa | Esc | Start |
 
-No celular e no tablet os botões aparecem na tela.
+No celular e no tablet os botões aparecem na tela, e a interface fica enxuta para deixar a rua livre: avisos curtos no canto, um de cada vez.
+
+Ficou preso? Segure a ré: o motocar volta pelo caminho por onde entrou. Se nem assim, toque em **Volta pra rua** ou use **Pausa → Chamar o guincho**.
 
 ## Por dentro / Under the hood
 

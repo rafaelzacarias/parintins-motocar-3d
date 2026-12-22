@@ -112,7 +112,13 @@ export class Touch {
       p.horn = on.has('horn');
       r.querySelectorAll<HTMLElement>('[data-hold]').forEach((b) => b.classList.toggle('down', on.has(b.dataset.hold as Hold)));
     };
-    const under = (e: PointerEvent) => (document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-hold]') as HTMLElement | null)?.dataset.hold as Hold | undefined;
+    /** Pedal a sliding thumb has moved onto. Brushing the rim of a neighbour, or the horn, must not let go of the brake. */
+    const under = (e: PointerEvent) => {
+      const b = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-hold]') as HTMLElement | null;
+      if (!b || b.dataset.hold === 'horn') return;
+      const q = b.getBoundingClientRect();
+      if (Math.hypot(e.clientX - q.x - q.width / 2, e.clientY - q.y - q.height / 2) < q.width * 0.34) return b.dataset.hold as Hold;
+    };
     const pedals = $(r, '.pedals');
     pedals.addEventListener('pointerdown', (e) => {
       const h = (e.target as HTMLElement).closest<HTMLElement>('[data-hold]')?.dataset.hold as Hold | undefined;

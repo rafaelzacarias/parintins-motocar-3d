@@ -115,10 +115,7 @@
 
 @media (max-height: 520px) {
   .dlg-box { min-height: 7.6rem; padding: 1.5rem 1.5rem .7rem 10rem; } .dlg-box::before { left: 9.6rem; } .dlg-face { width: 8.2rem; height: 8.2rem; left: .9rem; bottom: .9rem; } .dlg-name { left: 9.6rem; top: -1.3rem; font-size: 1.1rem; } .dlg-t { font-size: 1.22rem; line-height: 1.18; }
-  .result { top: calc(var(--st) + 4.6rem); width: 18.5rem; } .result ul { display: none; } .rs-stars { font-size: 1.9rem; padding: .4rem 0 0; } .stamp { top: 3.9rem; font-size: 1.3rem; } .rs-total { padding-top: .3rem; }
   .chapter { height: 11rem; } .ch-t { font-size: 2.7rem; margin: .4rem 0 .3rem; } .ch-s { font-size: 1.1rem; }
-  .lvlup { height: 8rem; top: 22%; } .lu-n b { font-size: 3.8rem; } .lu-t { font-size: 1.8rem; } .lvlup li { font-size: .9rem; } .lvlup ul { margin-top: .4rem; }
-  .toasts { bottom: auto; top: calc(var(--st) + 9.4rem); } .chat { font-size: 1.05rem; } .count b, .count .go { font-size: 7rem; }
   .nw-scroll { padding: .7rem 1.2rem .3rem; } .nw-mast small { display: none; } .nw-mast h2 { font-size: 2.1rem; } .nw-line { margin-top: .2rem; } .nw-head { font-size: 1.4rem; padding: .35rem 0; } .nw-photo { height: 8.4rem; } .nw-photo .mc { width: 12rem; } .news footer { padding: .4rem 1rem .6rem; } .news table, .nw-goals li { font-size: .92rem; } .news td { padding: .12rem 0; } .nw-cols { gap: .9rem; } .nw-cols > section { padding-left: .9rem; } .nw-nums { margin-bottom: .4rem; } .nw-nums b { font-size: 1.15rem; } .news { max-height: 98vh; }
   .en-hero .ox { width: 9.500rem; } .en-hero h2 { font-size: 2.7rem; margin: .4rem 0; } .en-hero p { font-size: 1.2rem; }
 }

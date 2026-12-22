@@ -1,5 +1,6 @@
 /** Pause menu, settings, controls page and photo mode. */
 import { getLang, tr } from '../core/lang';
+import { RESCUE } from '../game/data';
 import type { LifeStats, Settings } from '../game/types';
 import { motocarSvg } from './art';
 import { $, dec, el, hours, html, money, num, type Raw } from './dom';
@@ -22,9 +23,6 @@ export function lifeRows(s: LifeStats): [icon: string, label: string, value: str
     ['clock', t('stTime'), hours(s.playSeconds)],
   ];
 }
-
-/** The tow truck only answers when the tank is this low (0..1). */
-const RESCUE_FUEL = 0.06;
 
 export class Pause {
   private stats: LifeStats | null = null;
@@ -53,18 +51,16 @@ export class Pause {
   };
 
   private render() {
-    const item = (a: string, ic: string, k: StrKey, off = '') => html`<button class="mbtn" data-a="${a}" ${off ? html`aria-disabled="true"` : ''}><span class="mb-ic">${icon(ic)}</span><span class="mb-t"><b>${t(k)}</b>${off ? html`<small>${off}</small>` : ''}</span></button>`;
-    const stranded = this.fuel() <= RESCUE_FUEL;
+    const item = (a: string, ic: string, k: StrKey, note = '') => html`<button class="mbtn" data-a="${a}"><span class="mb-ic">${icon(ic)}</span><span class="mb-t"><b>${t(k)}</b>${note ? html`<small>${note}</small>` : ''}</span></button>`;
     const n = el(html`<section class="scr pause"><div class="ps-col"><h2 class="ps-h">${t('paused')}</h2><nav class="menu">
-        ${item('resume', 'play', 'resume')}${item('settings', 'gear', 'settings')}${item('controls', 'pad', 'controls')}${item('photo', 'tourist', 'photo')}${item('rescue', 'tow', 'rescue', stranded ? '' : t('rescueNo'))}${item('quit', 'home', 'quit')}</nav></div>
+        ${item('resume', 'play', 'resume')}${item('settings', 'gear', 'settings')}${item('controls', 'pad', 'controls')}${item('photo', 'tourist', 'photo')}${item('rescue', 'tow', 'rescue', this.fuel() > RESCUE.below ? t('rescueRoad') : t('rescueFuel', { p: RESCUE.price }))}${item('quit', 'home', 'quit')}</nav></div>
       <aside class="ps-card paper"><div class="ps-top"><h3>${t('statsTitle')}</h3>${motocarSvg('mc')}</div><dl class="scroll">${lifeRows(this.stats!).map(([ic, l, v]) => html`<div><dt>${icon(ic)}${l}</dt><dd>${v}</dd></div>`)}</dl></aside></section>`);
     actions(n, {
       resume: this.resume,
       settings: this.openSettings,
       controls: this.openControls,
       photo: () => this.photo(),
-      rescue: (b) => {
-        if (!stranded) return this.stage.deny(b);
+      rescue: () => {
         this.stage.sfx('uiSelect');
         this.hide();
         this.stage.cb.onRescue();

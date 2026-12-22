@@ -1,0 +1,90 @@
+/* ---------------------------------------------------------------- phones and small windows
+   The road stays clear. Top left: what to do, the job on one line, then news, one at a time. Top right: money, combo, map.
+   Advice is a thin line at the top; only things to press come near the motocar. */
+.compact .goals, .compact .sign, .compact .warn, .compact .chat { display: none; }
+
+/* objective */
+.compact .h-tl { width: min(20rem, calc(50vw - var(--sl) - 7rem)); }
+.compact .obj { gap: .6rem; min-height: 3.6rem; padding: .4rem .8rem .8rem 4.5rem; }
+.compact .obj::after { left: 4rem; height: .36rem; }
+.compact .med { width: 4.4rem; height: 4.4rem; margin-top: -2.4rem; }
+.compact .med .mi { font-size: 2.1rem; } .compact .med:not(.free) .mi { margin-top: -.45rem; font-size: 1.9rem; }
+.compact .med .tm { min-width: 3.1rem; font-size: .9rem; }
+.compact .ot { font-size: .92rem; }
+.compact .om b { font-size: 1.4rem; } .compact .om small { font-size: .95rem; }
+.compact .od { display: none; }
+.compact .dare .ot { display: none; }
+.compact .dare .od { display: block; margin: 0; font-size: .95rem; font-weight: 800; line-height: 1.1; color: var(--gold); white-space: normal; text-wrap: balance; animation: in-left .4s var(--spring); }
+
+/* job: everything but the numbers is already in the objective */
+.compact .job { width: max-content; margin: .3rem 0 0 3.9rem; padding: .3rem .8rem .36rem .6rem; grid-template-columns: auto auto; align-items: center; gap: .25rem .8rem; border-radius: .3rem .3rem 1rem .3rem; }
+.compact .jc, .compact .jp small, .compact .js, .compact .jr .lab { display: none; }
+.compact .jh { grid-area: 1 / 2; } .compact .jr { grid-column: 1; }
+.compact .jr .bar { min-width: 4.4rem; } .compact .cg .bar { min-width: 2.8rem; }
+.compact .pips { gap: .12rem; } .compact .pips span { width: 1.1rem; height: 1.25rem; font-size: .8rem; border-radius: .25rem; }
+.compact .md svg { width: 1.5rem; height: 1.5rem; } .compact .fr .fi { font-size: 1.2rem; } .compact .rc .pl b { font-size: 1.3rem; } .compact .rc .bar { display: none; }
+
+/* clock, money and level in one row */
+.compact .purse { gap: .8rem; padding: .32rem .9rem .74rem .8rem; }
+.compact .sky { display: flex; align-items: center; gap: .35rem; width: auto; height: auto; }
+.compact .sky > svg, .compact .sky .dd, .compact .lt { display: none; }
+.compact .sky .hh, .compact .sky .orb { position: static; } .compact .sky .orb { transform: none !important; }
+.compact .sky .hh { font-size: 1.05rem; }
+.compact .pv { display: flex; align-items: center; gap: .8rem; min-width: 0; }
+.compact .mn { gap: .35rem; font-size: 1.3rem; } .compact .mv { font-size: 1.35rem; }
+.compact .lv { gap: .4rem; width: 4.4rem; margin: 0; } .compact .lb { width: 1.45rem; height: 1.45rem; font-size: .84rem; } .compact .fb { height: .42rem; }
+/* What was just earned flashes over the level, not over the buttons next door. */
+.compact .floats { left: auto; right: .8rem; top: .5rem; } .compact .floats b { left: auto; right: 0; font-size: 1.15rem; }
+
+/* combo: one line, the clock runs along its foot */
+.compact .h-tc { left: auto; right: var(--sr); top: calc(var(--st) + 3.5rem); transform: none; }
+.compact .combo { position: relative; gap: .5rem; padding: .2rem .8rem .36rem .5rem; background: #0b1511d0; border-radius: .3rem .9rem .3rem .9rem; overflow: hidden; }
+.compact .combo .cx { font-size: 1.3rem; -webkit-text-stroke: 0; text-shadow: none; }
+.compact .combo .ci { display: contents; }
+.compact .combo .cl { font-size: .8rem; white-space: nowrap; } .compact .combo .cp { font-size: .98rem; }
+.compact .combo .cb { position: absolute; left: 0; right: 0; bottom: 0; height: .2rem; margin: 0; border-radius: 0; }
+
+/* advice at the top, buttons within reach */
+.compact .tip { bottom: auto; top: calc(var(--st) + 4.3rem); }
+.compact .tip .prompt { gap: .5rem; max-width: 21rem; padding: .12rem .9rem .12rem .16rem; font-size: .95rem; border-width: .12rem; box-shadow: 0 .16rem 0 var(--ink); pointer-events: none; }
+.compact .tip .key { width: 2rem; height: 2rem; } .compact .tip .key::before { inset: .16rem; } .compact .tip .key b { font-size: .85rem; } .compact .tip .key .ki { font-size: 1.1rem; }
+.compact .tip .key.bare + .pt { display: none; } .compact .tip .prompt:has(.bare) { padding: .1rem; }
+.compact .tip .key.word { width: auto; padding: 0 .7rem; } .compact .tip .key.word::before { inset: .16rem 0; } .compact .tip .key.word b { font-size: .8rem; }
+
+/* news */
+.compact .toasts { bottom: auto; top: calc(var(--st) + 9.2rem); }
+.compact[data-open~='shop'] .toasts { bottom: auto; top: calc(var(--st) + 5rem); }
+.compact .toast { gap: .5rem; padding: .18rem .8rem .18rem .22rem; border-width: .12rem; }
+.compact .toast span { width: 1.6rem; height: 1.6rem; font-size: 1.1rem; } .compact .toast b { font-size: .92rem; }
+
+/* result: takes the place of the job it closes */
+.compact .result { left: var(--sl); right: auto; bottom: auto; top: calc(var(--st) + 4.3rem); display: grid; grid-template-columns: auto auto; align-items: center; justify-content: space-between; width: max-content; max-width: 20rem; padding: 0 0 .3rem; border-radius: .4rem 1.2rem .4rem .4rem; animation: in-left .4s var(--spring); }
+.compact .result::after { display: none; } .compact .result.bye { transform: translateX(-120%); }
+.compact .result header { grid-column: 1 / -1; padding: .3rem .8rem .5rem .4rem; gap: .5rem; border-radius: .3rem 1rem 0 0; }
+.compact .result header .disc { width: 1.7rem; height: 1.7rem; font-size: 1.05rem; } .compact .result header b { font-size: 1rem; }
+.compact .result header span:last-child, .compact .result ul, .compact .rs-total span, .compact .result .stamp { display: none; }
+.compact .rs-stars { padding: .2rem .3rem 0 .6rem; gap: .1rem; font-size: 1.35rem; }
+.compact .rs-total { padding: .2rem .8rem 0 .3rem; } .compact .rs-total b { font-size: 1.3rem; }
+.compact .result.ok footer, .compact .result.fail .rs-stars, .compact .result.fail .rs-total { display: none; }
+.compact .result.fail footer { grid-column: 1 / -1; padding: .3rem .8rem .1rem; }
+
+/* new level: a tag, not a banner */
+.compact .lvlup { left: 0; right: 0; top: calc(var(--st) + 4.3rem); width: max-content; max-width: 26rem; height: auto; margin: 0 auto; }
+.compact .lu-rays, .compact .lu-n small { display: none; }
+.compact .lu-band { position: static; flex-direction: row; gap: .8rem; padding: .3rem 1.1rem .4rem .7rem; text-align: left; border: .14rem solid var(--ink); border-radius: var(--leaf); box-shadow: .16rem .24rem 0 #0006; background: linear-gradient(100deg, #d7141a 3.4rem, #1463d8 3.5rem); -webkit-mask: none; mask: none; }
+.compact .lu-n b { font-size: 1.8rem; -webkit-text-stroke-width: .3rem; }
+.compact .lu-t { font-size: 1.05rem; -webkit-text-stroke-width: .24rem; }
+.compact .lvlup ul { gap: .1rem .5rem; margin-top: .16rem; justify-content: flex-start; } .compact .lvlup li { padding: 0; font-size: .82rem; background: none; border: 0; color: var(--paper); }
+
+.compact .count { top: 17%; } .compact .count b, .compact .count .go { font-size: 5rem; -webkit-text-stroke-width: .7rem; }
+
+@media (max-aspect-ratio: 1/1) {
+  /* First row money and buttons, then objective and map side by side: the view starts right under them. */
+  .compact .sky { display: none; }
+  .compact .h-tl { top: calc(var(--st) + 3.9rem); width: min(20rem, calc(100vw - var(--sl) - var(--sr) - 9.2rem)); }
+  .compact .result { top: calc(var(--st) + 8.2rem); }
+  .compact:not([data-open~='shop']) .toasts { top: calc(var(--st) + 13rem); max-width: 19rem; }
+  .compact .h-tc { top: calc(var(--st) + 13rem); } .compact .combo .cl { display: none; }
+  .compact .tip, .compact .lvlup { top: calc(var(--st) + 15.4rem); }
+  .compact .count { top: 32%; }
+}

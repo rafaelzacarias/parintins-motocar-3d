@@ -125,6 +125,9 @@ export const LEVELS: { fame: number; title: Txt }[] = [
 ];
 export const MAX_LEVEL = LEVELS.length;
 
+/** The tow truck brings petrol, for a price, when the tank (0..1) is below this. Otherwise it only pulls the motocar out. */
+export const RESCUE = { below: 0.06, price: 25 };
+
 export type Speaker = 'zeca' | 'socorro' | 'nazare' | 'rival' | 'pajé' | 'capitao' | 'mano' | 'radio' | 'boi';
 export const SPEAKERS: Record<Speaker, { name: Txt; color: string; face: string }> = {
   zeca: { name: T('Seu Zeca', 'Seu Zeca'), color: '#ffb52e', face: '👨🏽‍🔧' },

@@ -17,6 +17,8 @@ export class Overlays {
   private bars: HTMLElement;
   private cd: HTMLElement;
   private chatTimer = 0;
+  /** Compact only: messages waiting for their turn, the first one is on screen. */
+  private queue: { text: string; ic: string }[] = [];
   private resultRun = 0;
 
   constructor(private stage: Stage) {
@@ -39,7 +41,8 @@ export class Overlays {
     const run = ++this.resultRun;
     this.stage.root.querySelectorAll('.result').forEach((n) => n.remove());
     const def = JOBS[r.kind];
-    const lines = r.lines.slice(0, 6);
+    const slim = this.stage.compact;
+    const lines = slim ? [] : r.lines.slice(0, 6);
     const n = el(html`<aside class="result ${r.ok ? 'ok' : 'fail'}" role="status" style="--jc:${hexOf(def.color)}"><header>${disc(def.icon, def.color)}<div><b>${t(r.ok ? 'jobDone' : 'jobFail')}</b><span>${r.title}</span></div></header>
       <div class="rs-stars">${[0, 1, 2, 3, 4].map((i) => html`<span class="${i < Math.floor(r.stars + 0.01) ? 'on' : i < r.stars - 0.2 ? 'on half' : ''}">${icon('star')}<i>${icon('star')}</i></span>`)}</div>
       <ul>${lines.map((l, i) => html`<li style="--i:${i}"><span>${l.label}</span><b class="${l.amount < 0 ? 'neg' : ''}">${signed(l.amount)}</b></li>`)}</ul>
@@ -61,7 +64,7 @@ export class Overlays {
     await wait(700 + lines.length * 90);
     if (!live()) return;
     n.classList.add('stamped');
-    await wait(3100);
+    await wait(slim ? 2000 : 3100);
     if (!live()) return;
     n.classList.add('bye');
     await wait(420);
@@ -74,7 +77,7 @@ export class Overlays {
     this.stage.root.querySelectorAll('.lvlup').forEach((n) => n.remove());
     const n = el(html`<div class="lvlup" role="status"><div class="lu-rays">${rays(14, 'transparent', '#ffc21c')}</div><div class="lu-band"><span class="lu-n"><small>${t('levelUp')}</small><b class="paint">${o.level}</b></span><div><b class="lu-t paint">${o.title}</b>${o.unlocks.length ? html`<ul><li class="lu-l">${icon('star')}${t('unlocked')}</li>${o.unlocks.slice(0, 4).map((u, i) => html`<li style="--i:${i}">${u}</li>`)}</ul>` : ''}</div></div></div>`);
     this.stage.root.append(n);
-    await wait(4600 + o.unlocks.length * 250);
+    await wait(this.stage.compact ? 3200 : 4600 + o.unlocks.length * 250);
     n.classList.add('bye');
     await wait(420);
     n.remove();
@@ -83,6 +86,11 @@ export class Overlays {
   // ---- pops
 
   pop(text: string, tone: 'good' | 'great' | 'bad' | 'money' | 'info' = 'good') {
+    if (this.stage.compact) {
+      // The combo counter and the job card tell the rest.
+      if (tone === 'money') this.toast(text, 'coin');
+      return;
+    }
     const n = el(html`<b class="pop ${tone}" style="--r:${((Math.random() - 0.5) * 9).toFixed(1)}deg">${text}</b>`);
     while (this.pops.childElementCount > 3) this.pops.firstElementChild!.remove();
     this.pops.append(n);
@@ -91,17 +99,44 @@ export class Overlays {
 
   // ---- toasts and chatter
 
-  toast(text: string, ic = 'star') {
+  toast(text: string, ic = 'star', minor = false) {
+    if (!this.stage.compact) {
+      while (this.toasts.childElementCount > 2) this.toasts.firstElementChild!.remove();
+      this.post(text, ic, 2600 + text.length * 35);
+      return;
+    }
+    const q = this.queue;
+    if (minor || q.some((m) => m.text === text)) return;
+    // Old news is dropped rather than caught up with.
+    if (q.length > 2) q.splice(1, 1);
+    q.push({ text, ic });
+    if (q.length === 1) this.next();
+  }
+
+  private next() {
+    const m = this.queue[0];
+    if (!m) return;
+    this.post(m.text, m.ic, 1500 + m.text.length * 28, () => {
+      if (this.queue[0] !== m) return;
+      this.queue.shift();
+      this.next();
+    });
+  }
+
+  private post(text: string, ic: string, ms: number, done = () => {}) {
     const n = el(html`<div class="toast"><span>${icon(ic)}</span><b>${text}</b></div>`);
-    while (this.toasts.childElementCount > 2) this.toasts.firstElementChild!.remove();
     this.toasts.append(n);
     setTimeout(() => {
       n.classList.add('bye');
-      setTimeout(() => n.remove(), 320);
-    }, 2600 + text.length * 35);
+      setTimeout(() => {
+        n.remove();
+        done();
+      }, 320);
+    }, ms);
   }
 
   say(name: string, text: string, color = '#ffc21c') {
+    if (this.stage.compact) return;
     const c = this.chat;
     clearTimeout(this.chatTimer);
     $(c, 'b').textContent = name;
@@ -138,6 +173,7 @@ export class Overlays {
     this.resultRun++;
     this.pops.replaceChildren();
     this.toasts.replaceChildren();
+    this.queue = [];
     this.cd.replaceChildren();
     this.chat.classList.add('hide');
     this.stage.root.querySelectorAll('.result,.lvlup,.chapter').forEach((n) => n.remove());

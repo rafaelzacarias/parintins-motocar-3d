@@ -157,7 +157,7 @@ export class Runner {
         this.late += dt;
         if (!this.warned) {
           this.warned = true;
-          g.w.ui.toast(tr(TX.late1), 'clock');
+          g.w.ui.toast(tr(TX.late1), 'clock', true);
           g.w.audio.play('uiDeny');
         }
         if (this.late > GRACE && !j.story) return this.fail(tr(TX.cancel));
@@ -200,7 +200,8 @@ export class Runner {
       }
       case 'load': {
         g.sim.locked = true;
-        const ready = j.riders.length ? !g.cabin.boarding : g.bay.items.every((i) => i.state === 'aboard');
+        // Whatever got knocked off meanwhile is picked up like any other loose cargo, not waited for.
+        const ready = j.riders.length ? !g.cabin.boarding : !g.bay.items.some((i) => i.state === 'transit');
         if (ready && this.t > 0.6) {
           g.sim.locked = false;
           this.phase = 'run';
@@ -514,7 +515,7 @@ export class Runner {
     };
   }
 
-  objective(): { title: string; detail: string; drop: boolean } {
+  objective(): { title: string; detail: string; drop: boolean; dare?: boolean } {
     const j = this.job;
     const p = this.job.plan[this.idx];
     if (this.g.bay.loose.length) return { title: tr(TX.recover), detail: j.title, drop: false };
@@ -528,7 +529,7 @@ export class Runner {
       default:
         return {
           title: tr(j.kind === 'tourist' ? TX.tour : j.riders.length ? TX.take : p?.photo || j.kind === 'boi' ? TX.parade : TX.deliver, { p: p?.label ?? '' }),
-          detail: j.kind === 'boi' ? tr(TX.boi) : this.dare ? tr(TX.asked, { t: `${this.dare.text} (${Math.ceil(this.dare.t)}s)` }) : j.client, drop: true,
+          detail: j.kind === 'boi' ? tr(TX.boi) : this.dare ? tr(TX.asked, { t: `${this.dare.text} (${Math.ceil(this.dare.t)}s)` }) : j.client, drop: true, dare: !!this.dare,
         };
     }
   }

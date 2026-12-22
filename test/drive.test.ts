@@ -78,6 +78,49 @@ describe('motocar dynamics', () => {
     kill(s);
   });
 
+  it.each([0, 1])('backs up a grassy slope (gas pedal at %i)', (throttle) => {
+    const tilt = 0.17, at = { x: -300, y: 40, z: 690 };
+    const [ramp] = phys.addStatic([{ kind: 'box', half: [5, 0.5, 30], pos: [at.x, at.y, at.z], quat: [Math.sin(tilt / 2), 0, 0, Math.cos(tilt / 2)], surface: 'grass' }]);
+    const s = new MotocarSim(phys, tuneFor({ ...STOCK, team: 'garantido' }));
+    // Nose downhill: reverse has to climb.
+    s.teleport(at.x, at.y + 0.6, at.z, 0);
+    run(s, 0.6, { ...idle, brake: 0.05 });
+    const z = s.pos.z;
+    run(s, 3, { ...idle, throttle, brake: 1 });
+    expect(s.speed).toBeLessThan(-1.5);
+    expect(z - s.pos.z).toBeGreaterThan(3);
+    kill(s);
+    phys.world.removeCollider(ramp, true);
+  });
+
+  it('follows the handlebar when it backs away from a wall', () => {
+    const s = spawn();
+    const [wall] = phys.addStatic([{ kind: 'box', half: [0.3, 1.5, 6], pos: [s.pos.x + 9, s.pos.y + 1, s.pos.z] }]);
+    run(s, 4, { ...idle, throttle: 1 });
+    expect(Math.abs(s.speed)).toBeLessThan(0.3);
+    const h = s.heading;
+    // Thumb straight from one pedal to the other.
+    run(s, 1, { ...idle, brake: 1, steer: 1 });
+    expect(s.speed).toBeLessThan(-2.5);
+    expect(Math.abs(s.heading - h)).toBeGreaterThan(0.15);
+    kill(s);
+    phys.world.removeCollider(wall, true);
+  });
+
+  it('is not pulled back through a ledge it dropped from', () => {
+    const edge = 690, y = terrainHeight(-300, edge);
+    const [ledge] = phys.addStatic([{ kind: 'box', half: [4, 1, 6], pos: [-300, y + 0.15, edge - 6] }]);
+    const s = new MotocarSim(phys, tuneFor({ ...STOCK, team: 'garantido' }));
+    s.teleport(-300, y + 1.15, edge - 4, 0);
+    run(s, 0.3, idle);
+    for (let t = 0; t < 6 && s.pos.z < edge + 1; t += STEP) run(s, STEP, { ...idle, throttle: 0.6 });
+    let nearest = Infinity;
+    run(s, 7, { ...idle, brake: 1 }, (t) => { if (t > 1) nearest = Math.min(nearest, s.pos.z - edge); });
+    expect(nearest).toBeGreaterThan(1);
+    kill(s);
+    phys.world.removeCollider(ledge, true);
+  });
+
   it('drifts under handbrake', () => {
     const s = spawn(1);
     let drift = 0;

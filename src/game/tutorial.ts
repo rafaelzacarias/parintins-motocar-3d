@@ -12,7 +12,7 @@ interface Hint {
   when(g: Game): boolean;
   /** Counts as learned. */
   done(g: Game): boolean;
-  /** Seconds on screen before it gives up. */
+  /** Seconds on screen before it gives up; less on a phone, where it is in the way. */
   max: number;
 }
 
@@ -42,7 +42,7 @@ export class Tutorial {
     if (this.current) {
       this.t += dt;
       const h = this.current;
-      if (h.done(this.g) || this.t > h.max) {
+      if (h.done(this.g) || this.t > h.max * (this.g.device === 'touch' ? 0.6 : 1)) {
         seen.push(h.id);
         this.current = null;
         this.rest = 1.2;
@@ -56,6 +56,12 @@ export class Tutorial {
     if (this.rest > 0) return;
     this.current = HINTS.find((h) => !seen.includes(h.id) && h.when(this.g)) ?? null;
     this.t = 0;
+  }
+
+  /** Bigger news is on screen: advice steps aside and starts over afterwards. */
+  hush(seconds: number) {
+    this.current = null;
+    this.rest = seconds;
   }
 
   get prompt(): { key: string; text: string } | null {

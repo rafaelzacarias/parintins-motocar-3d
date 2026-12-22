@@ -4,6 +4,7 @@ import { STORY } from '../src/game/data';
 import { Game } from '../src/game/game';
 import type { UpgradeId } from '../src/game/types';
 import { STEP } from '../src/physics/physics';
+import type { HudState } from '../src/ui/contracts';
 import { makeWorld } from './stubs';
 
 /** Plays like a sensible human: takes the suggested job, refuels, buys what the story needs. */
@@ -68,12 +69,63 @@ class Player {
   }
 }
 
+const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
+
+describe('never trapped', () => {
+  const idle = { steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false };
+  /** First minute of a new game on a phone, with the first job under way. */
+  async function phone() {
+    const w = await makeWorld();
+    const seen: { hud?: HudState } = {};
+    w.ui.setHud = (h) => { seen.hud = h; };
+    Object.assign(w.ui.touch, { active: true });
+    const g = new Game(w);
+    g.toTitle();
+    g.newGame('garantido');
+    await flush();
+    const run = (seconds: number, input: Partial<typeof idle> = {}) => { for (let t = 0; t < seconds; t += STEP) g.fixed({ ...idle, ...input }); };
+    const prompt = () => { g.frame(1 / 60, 1); return seen.hud!.prompt; };
+    return { g, w, run, prompt };
+  }
+
+  it('loading goes on when something is knocked out of reach meanwhile', async () => {
+    const { g, run } = await phone();
+    const t = g.runner!.target!;
+    g.sim.teleport(t.x, g.groundY(t.x, t.z), t.z, t.heading);
+    for (let i = 0; i < 600 && !g.bay.items.some((x) => x.state === 'aboard'); i++) run(STEP);
+    const item = g.bay.items.find((x) => x.state === 'aboard')!;
+    g.bay['eject'](item, g.sim);
+    item.body!.setTranslation({ x: t.x + 12, y: g.sim.pos.y + 1, z: t.z }, true);
+    run(3);
+    expect(item.state).toBe('loose');
+    expect([g.runner!.phase, g.sim.locked]).toEqual(['run', false]);
+  });
+
+  it('offers a way out when no pedal helps, and one tap takes it', async () => {
+    const { g, w, run, prompt } = await phone();
+    // Boxed in, well away from the road.
+    const e = w.layout.nearestEdge(g.sim.pos.x, g.sim.pos.z);
+    const x = e.x - e.dz * 14, z = e.z + e.dx * 14, y = g.groundY(x, z);
+    g.sim.teleport(x, y, z, 0);
+    w.physics.addStatic([[0, 2, 1.4, 0.2], [0, -2, 1.4, 0.2], [1.2, 0, 0.2, 2], [-1.2, 0, 0.2, 2]].map(([dx, dz, hx, hz]) => ({ kind: 'box' as const, half: [hx, 1.5, hz] as [number, number, number], pos: [x + dx, y + 1, z + dz] as [number, number, number] })));
+    run(1.5, { brake: 1 });
+    expect(prompt()?.act).toBeFalsy();
+    run(1.5, { brake: 1 });
+    // The thumb leaves the pedal to reach the button.
+    run(1);
+    expect(prompt()).toMatchObject({ key: 'OK', act: true });
+    g.action('interact');
+    await flush();
+    expect(Math.hypot(g.sim.pos.x - x, g.sim.pos.z - z)).toBeGreaterThan(8);
+    expect(prompt()?.act).toBeFalsy();
+  });
+});
+
 describe('full campaign', () => {
   it('a bot can play from day one to the festival finale', async () => {
     const log: string[] = [];
     const w = await makeWorld(log);
     const g = new Game(w);
-    const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
     g.toTitle();
     g.newGame('caprichoso');
     await flush();

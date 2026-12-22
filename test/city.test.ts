@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createParked, Traffic } from '../src/actors/traffic';
 import { RouteBot } from '../src/game/bot';
 import { STEP } from '../src/physics/physics';
-import { MotocarSim } from '../src/vehicle/sim';
+import { MotocarSim, type DriveInput } from '../src/vehicle/sim';
 import { STOCK, tuneFor } from '../src/vehicle/tune';
 import { createArena, createCurrais } from '../src/world/arena';
 import { createBuildings } from '../src/world/buildings';
@@ -35,6 +35,46 @@ describe('the assembled city', () => {
     const outside = L.lots.filter((l) => !pointInPoly(l.x - Math.sin(l.heading) * 2, l.z - Math.cos(l.heading) * 2, L.blocks[l.blockId].inner));
     expect(outside.map((l) => l.id)).toEqual([]);
   });
+
+  it('holding reverse gets out of the tightest crashes, but does not fight what is behind', async () => {
+    const { layout, physics } = await city();
+    const sim = new MotocarSim(physics, tuneFor({ ...STOCK, team: 'garantido' }));
+    const step = (i: Partial<DriveInput>) => {
+      sim.step({ steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false, ...i });
+      physics.step();
+      sim.after();
+    };
+    const moved = (seconds: number, i: Partial<DriveInput>) => {
+      const x = sim.pos.x, z = sim.pos.z;
+      let far = 0;
+      for (let t = 0; t < seconds; t += STEP) {
+        step(i);
+        far = Math.max(far, Math.hypot(sim.pos.x - x, sim.pos.z - z));
+      }
+      return far;
+    };
+    // Start, heading and steering of runs that end wedged: bus stop and wall, riverside railing and pole, food cart, corner pole.
+    const crashes = [[-44, 258.62, 1.863, 0.205], [390.59, 35.06, 3.58, -0.356], [-88, 193.14, 3.763, -0.17], [-192.24, 494, 0.887, -0.189]];
+    const stuck: string[] = [];
+    for (const [x, z, h, steer] of crashes) {
+      sim.teleport(x, layout.groundAt(x, z).y, z, h);
+      moved(0.4, {});
+      moved(2.5, { throttle: 1, steer });
+      moved(5, { throttle: 1 });
+      expect(Math.abs(sim.speed), 'the run ends against something').toBeLessThan(0.6);
+      const far = moved(5, { brake: 1 });
+      if (far < 3) stuck.push(`${sim.pos.x.toFixed(0)},${sim.pos.z.toFixed(0)}: ${far.toFixed(1)} m`);
+    }
+    expect(stuck).toEqual([]);
+
+    // Backing into a wall after a clean stretch just stops there.
+    const o = layout.place('oficina').stop;
+    sim.teleport(o.x, layout.groundAt(o.x, o.z).y, o.z, o.heading);
+    const [sin, cos] = [Math.sin(o.heading), Math.cos(o.heading)];
+    physics.addStatic([{ kind: 'box', half: [2, 1, 0.3], pos: [o.x - sin * 8, sim.pos.y + 1, o.z - cos * 8], rotY: o.heading }]);
+    moved(4, { brake: 1 });
+    expect(moved(4, { brake: 1 })).toBeLessThan(0.3);
+  }, 120000);
 
   it('every place and a sample of addresses can be reached by road', async () => {
     const { layout, physics, traffic } = await city();

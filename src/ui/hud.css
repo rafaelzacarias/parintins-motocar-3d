@@ -172,7 +172,7 @@
 .key > svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
 .key circle { fill: none; stroke: var(--gold2); stroke-width: 10; stroke-dasharray: 282.740; stroke-dashoffset: 282.740; stroke-linecap: round; opacity: 0; }
 .key.load circle { opacity: 1; }
-.key .ki { display: none; font-size: 1.55rem; --ib: #17382a; }
+.key .ki { display: none; font-size: 1.55rem; --ia: var(--paper); --ib: #17382a; }
 .key.bare .ki { display: block; }
 .key.word { width: auto; padding: 0 1rem; }
 .key.word::before { inset: .3rem 0; border-radius: .4rem 1.1rem .4rem 1.1rem; }
@@ -180,20 +180,11 @@
 .key.word b { font-size: 1rem; }
 
 @media (max-height: 520px) {
-  .h-tl { width: 24rem; }
-  .goals .gh, .goals em { display: none; }
-  .goals { width: auto; display: flex; justify-content: flex-end; }
-  .goals ul { display: flex; gap: .3rem; }
-  .goals li { padding: .3rem .5rem .36rem .35rem; }
-  .job { width: 16.5rem; padding: .45rem .8rem .5rem; gap: .35rem; margin-top: .6rem; }
-  .job .js li:not(.cur) { display: none; }
   .mm { width: 9.4rem; height: 9.4rem; }
-  .sign { left: 8.7rem; }
   .dial { width: 11rem; height: 11rem; font-size: .8em; }
   .needle { width: 3.8rem; } .kmh { bottom: 1.45rem; } .kmh b { font-size: 2rem; }
   .gi.f { left: 2.2rem; } .gi.h { right: 2.2rem; }
   .bottle { width: 3.2rem; height: 7.6rem; }
-  .combo .cx { font-size: 2.6rem; }
 }
 @media (max-aspect-ratio: 1/1) {
   .h-tr { left: var(--sl); right: auto; align-items: flex-start; }

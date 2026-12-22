@@ -8,6 +8,7 @@ import './phone.css';
 import './shop.css';
 import './overlays.css';
 import './touch.css';
+import './compact.css';
 import { getLang, setLang } from '../core/lang';
 import type { Settings } from '../game/types';
 import type { Layout } from '../world/layout';
@@ -28,6 +29,7 @@ import { Touch } from './touch';
 export function createUi(root: HTMLElement, layout: Layout, cb: UiCallbacks, settings: Settings): GameUi {
   setLang(settings.lang);
   const coarse = matchMedia('(pointer: coarse)');
+  const small = matchMedia('(max-width: 760px), (max-height: 520px)');
   // Until a pointer moves, show which button Enter or (A) would press.
   const host = el(html`<div class="mpui ${coarse.matches ? '' : 'kb'}"></div>`);
   root.append(host);
@@ -38,7 +40,7 @@ export function createUi(root: HTMLElement, layout: Layout, cb: UiCallbacks, set
   let hudOn = false;
 
   const base = new CityBase(layout, coarse.matches ? 1.3 : 1.7);
-  const hud = new Hud(base, layout);
+  const hud = new Hud(base, layout, (text, ic) => overlays.toast(text, ic));
   const touch = new Touch();
   host.append(hud.root, touch.root);
   touch.bindAction($(hud.root, '.prompt'));
@@ -74,6 +76,7 @@ export function createUi(root: HTMLElement, layout: Layout, cb: UiCallbacks, set
     const m = stage.settings.touch;
     const want = m === 'on' || (m === 'auto' && sawTouch);
     host.classList.toggle('touching', want);
+    stage.compact = hud.compact = host.classList.toggle('compact', want || small.matches);
     const live = want && !stage.blocking && !cinema && hudOn;
     touch.setActive(live);
     touch.root.classList.toggle('on', live);
@@ -86,6 +89,7 @@ export function createUi(root: HTMLElement, layout: Layout, cb: UiCallbacks, set
   };
   stage.onChange = syncHud;
 
+  small.addEventListener('change', () => syncTouch());
   addEventListener('touchstart', () => {
     if (sawTouch) return;
     sawTouch = true;
@@ -141,7 +145,7 @@ export function createUi(root: HTMLElement, layout: Layout, cb: UiCallbacks, set
     summary: (s) => summary.show(s),
     ending: (o) => ending.show(o),
     pop: (t, tone) => overlays.pop(t, tone),
-    toast: (t, i) => overlays.toast(t, i),
+    toast: (t, i, minor) => overlays.toast(t, i, minor),
     say: (n, t, c) => overlays.say(n, t, c),
     countdown: (n) => overlays.countdown(n),
     fade: (to, s) => overlays.fade(to, s),

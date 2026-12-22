@@ -11,6 +11,8 @@ export type Surface = 'loading' | 'title' | 'team' | 'phone' | 'shop' | 'pause' 
 export class Stage {
   readonly focus: Focus;
   private open = new Map<Surface, HTMLElement>();
+  /** Phones and small windows: say less, one thing at a time, and nothing over the road. */
+  compact = false;
   /** Re-renders whatever is on screen; set by the owner. */
   onChange: () => void = () => {};
 

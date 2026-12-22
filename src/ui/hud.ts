@@ -22,6 +22,8 @@ export class Hud {
   readonly gauges = new Gauges();
   readonly map: MiniMap;
   last: HudState | null = null;
+  /** See `Stage.compact`. */
+  compact = false;
   private prev = 0;
   private visible = false;
   private cashShown = NaN;
@@ -47,7 +49,7 @@ export class Hud {
   private mapSize = 0;
   private n;
 
-  constructor(base: CityBase, layout: Layout) {
+  constructor(base: CityBase, layout: Layout, private notify: (text: string, icon: string) => void) {
     this.map = new MiniMap(base, layout);
     const r = (this.root = el(html`<div class="hud off">
       <div class="h-tl">
@@ -94,7 +96,7 @@ export class Hud {
     const orb = q('.orb'), sk1 = $<SVGElement>(r, '.sk1');
     this.n = {
       hide: bindClass(r, 'off'),
-      obj: bindClass(q('.obj'), 'hide'), ot: bindText<string>(q('.ot')), od: bindText<string>(q('.od')), om: bindText<string>(q('.om b')), ou: bindText<string>(q('.om small')), noDist: bindClass(q('.obj'), 'nodist'),
+      obj: bindClass(q('.obj'), 'hide'), ot: bindText<string>(q('.ot')), od: bindText<string>(q('.od')), om: bindText<string>(q('.om b')), ou: bindText<string>(q('.om small')), noDist: bindClass(q('.obj'), 'nodist'), dare: bindClass(q('.obj'), 'dare'),
       tm: bindText<number>(q('.tm'), clock), noTime: bindClass(q('.med'), 'free'), hurry: bindClass(q('.med'), 'hurry'),
       ring: bindNum(0.004, (v) => (ring.style.strokeDashoffset = (RING * (1 - v)).toFixed(1))),
       job: bindClass(q('.job'), 'hide'), jc: bindText<string>(q('.jc')), jp: bindText<number>(q('.jp b'), money),
@@ -110,7 +112,7 @@ export class Hud {
         sk1.style.strokeDasharray = `${(v * 100).toFixed(1)} 200`;
       }),
       combo: bindClass(q('.combo'), 'hide'), cl: bindText<string>(q('.cl')), cp: bindText<number>(q('.cp'), num), cb: w('.cb i', 0.01), cx: bindText<string>(q('.cx')),
-      prompt: bindClass(q('.prompt'), 'hide'), pt: bindText<string>(q('.pt')), pk: bindText<string>(q('.key b')),
+      prompt: bindClass(q('.prompt'), 'hide'), tip: bindClass(q('.h-bc'), 'tip'), pt: bindText<string>(q('.pt')), pk: bindText<string>(q('.key b')),
       pr: bindNum(0.01, (v) => (pr.style.strokeDashoffset = (RING * (1 - v)).toFixed(1))), prOn: bindClass(q('.key'), 'load'), prWord: bindClass(q('.key'), 'word'), prBare: bindClass(q('.key'), 'bare'),
       sign: bindClass(q('.sign'), 'hide'),
     };
@@ -131,7 +133,6 @@ export class Hud {
     this.freshKind = '';
     this.warn = null;
     $(r, '.warn').classList.add('hide');
-    r.classList.remove('warned');
     this.gauges.relabel();
     this.measure();
   }
@@ -213,6 +214,7 @@ export class Hud {
     n.ot(o.title);
     n.od(o.detail);
     n.noDist(o.distance === null);
+    n.dare(!!o.dare);
     if (o.distance !== null) {
       const d = o.distance;
       if (d >= 1000) {
@@ -335,7 +337,8 @@ export class Hud {
   private warning(w: HudState['warning']) {
     if (w === this.warn) return;
     this.warn = w;
-    this.root.classList.toggle('warned', !!w);
+    // Compact has no banner: the timer and the objective already shout, the small lamps on the dial need a word once.
+    if (this.compact && (w === 'fuel' || w === 'damage')) this.notify(t(WARN[w].key), WARN[w].ic);
     const e = $(this.root, '.warn');
     e.classList.toggle('hide', !w);
     if (!w) return;
@@ -382,6 +385,7 @@ export class Hud {
       this.promptKey = p.text;
       anim($(this.root, '.prompt'), [{ transform: 'translateY(.8rem) scale(.9)', opacity: 0 }, { transform: 'none', opacity: 1 }], 260, 'cubic-bezier(.2,1.5,.4,1)');
     }
+    n.tip(!p.act);
     n.pt(p.text);
     n.pk(p.key);
     // One or two characters sit in a round cap, words in a wide one; no key means "hold still, working on it".

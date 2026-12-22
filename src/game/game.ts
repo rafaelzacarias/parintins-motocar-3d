@@ -15,7 +15,7 @@ import { WATER_Y } from '../world/terrain';
 import { Cabin } from './cabin';
 import { CameraRig } from './camera';
 import { CLIENTS, CROWD_HONK, NEWS, PAX, RADIO } from './chatter';
-import { JOBS, SPEAKERS, STORY, TEAM_INFO, type Line, type StoryMission } from './data';
+import { JOBS, RESCUE, SPEAKERS, STORY, TEAM_INFO, type Line, type StoryMission } from './data';
 import { DayGoals } from './goals';
 import { JobBoard, makeJob, type Job, type JobContext } from './jobs';
 import type { World } from './ports';
@@ -42,6 +42,7 @@ const TX = {
   empty: T('Acabou a gasolina! Aperta {k} pra chamar socorro (R$ {p})', 'Out of fuel! Press {k} to call for help (R$ {p})'),
   rescue: T('Chamar socorro · R$ {p}', 'Call for help · R$ {p}'),
   rescued: T('O Bodó chegou com um galão. Bora!', 'Bodó showed up with a jerrycan. Go!'),
+  stuck: T('Preso? Volta pra rua', 'Stuck? Back to the road'),
   lowFuel: T('Tanque na reserva! Tem posto no mapa', 'Running on fumes! Fuel stations are on the map'),
   broke: T('O motocar tá um caco. Conserta na oficina!', 'The motocar is a wreck. Get it repaired!'),
   river: T('Resgatado do rio! O boto mandou lembrança', 'Fished out of the river! The dolphin says hi'),
@@ -68,7 +69,9 @@ const HOUR_S = 29;
 const DAY_START = 6.4;
 const DAY_END = 23.6;
 const FUEL_PRICE = 3;
-const RESCUE = 25;
+/** Seconds of holding a pedal in vain before a way out is offered, and how long the offer stands. */
+const STUCK_AFTER = 2.2;
+const STUCK_OFFER = 5;
 export const FEATHERS = 30;
 
 export class Game {
@@ -115,6 +118,7 @@ export class Game {
   private refuelAcc = 0;
   private refuelSpent = 0;
   private lowFuelWarned = false;
+  private stuckT = 0;
   private timers: { t: number; fn: () => void }[] = [];
   private lastPos = new THREE.Vector3();
   private titleShot = -1;
@@ -278,7 +282,7 @@ export class Game {
       if (e.total >= 300) {
         // Even without a job, showing off feeds the family.
         const cash = this.runner ? 0 : Math.min(25, Math.round(e.total * 0.004));
-        ui.toast(tr(TX.combo, { p: `${e.total.toLocaleString()}${cash ? ` · R$ ${cash}` : ''}` }), 'star');
+        ui.toast(tr(TX.combo, { p: `${e.total.toLocaleString()}${cash ? ` · R$ ${cash}` : ''}` }), 'star', true);
         if (cash) {
           this.progress.earn(cash);
           this.stats.earned += cash;
@@ -474,6 +478,7 @@ export class Game {
   }
 
   private enterDrive() {
+    this.stuckT = 0;
     this.rig.shift = 0;
     this.mode = 'drive';
     this.sim.locked = false;
@@ -581,6 +586,7 @@ export class Game {
       if (job.kind === 'boi') return void this.finale(res);
       const ups = this.progress.addFame(res.fame);
       for (const level of ups) this.after(2.6, () => this.announceLevel(level));
+      if (ups.length) this.tutorial.hush(3);
       if (job.story) {
         const m = STORY[s.storyDone - 1];
         this.after(ups.length ? 6.4 : 3.2, () => void this.talk(m.outro).then(() => this.afterStory()));
@@ -608,6 +614,7 @@ export class Game {
     const unlocks = Object.values(JOBS).filter((j) => j.level === level && j.kind !== 'boi').map((j) => tr(TX.unlock, { t: tr(j.name) }));
     const m = STORY.find((x) => x.level === level);
     if (m) unlocks.push(tr(TX.missionNew, { t: tr(m.title) }));
+    this.tutorial.hush(4.5);
     ui.levelUp({ level, title: tr(this.progress.title), unlocks });
     audio.play('levelUp');
     this.w.fx.emit('stars', new THREE.Vector3(this.sim.pos.x, this.sim.pos.y + 1.6, this.sim.pos.z), { n: 40 });
@@ -776,7 +783,8 @@ export class Game {
     await this.startDay();
   }
 
-  respawn(x: number, z: number, water: boolean) {
+  /** Back on the nearest road, facing roughly the same way. */
+  respawn(x = this.sim.pos.x, z = this.sim.pos.z, water = false) {
     if (this.busy) return;
     this.busy = true;
     const s = this.progress.s;
@@ -787,6 +795,7 @@ export class Game {
       const flip = Math.cos(h - this.sim.heading) < 0;
       this.w.traffic?.clearAround(e.x, e.z, 14);
       this.sim.teleport(e.x, this.groundY(e.x, e.z), e.z, flip ? h + Math.PI : h);
+      this.stuckT = 0;
       this.rig.snap(this.sim);
       this.lastPos.copy(this.sim.pos);
       this.sim.locked = false;
@@ -802,12 +811,15 @@ export class Game {
     });
   }
 
+  /** The tow truck: petrol for an empty tank, otherwise a free lift back to the road. */
   rescue() {
     const s = this.progress.s;
-    if (this.mode !== 'drive' || s.fuel > 0.06) return;
-    s.money = Math.max(0, s.money - RESCUE);
-    this.stats.fuel += RESCUE;
+    if (this.mode !== 'drive') return;
+    if (s.fuel > RESCUE.below) return this.respawn();
+    s.money = Math.max(0, s.money - RESCUE.price);
+    this.stats.fuel += RESCUE.price;
     s.fuel = Math.max(s.fuel, 0.35);
+    this.sim.jam = this.stuckT = 0;
     this.lowFuelWarned = false;
     this.w.audio.play('refuel');
     this.w.ui.toast(tr(TX.rescued), 'fuel');
@@ -827,6 +839,8 @@ export class Game {
     switch (a) {
       case 'interact':
         if (this.progress.s.fuel <= 0.005 && this.zone?.kind !== 'fuel') return this.rescue();
+        // Thumbs have no R key: for them the prompt itself is the button.
+        if (this.stuckT > 0 && this.device === 'touch') return this.respawn();
         if (this.zone?.kind === 'garage') void this.openShop();
         else if (this.zone?.kind === 'offer') void this.accept(this.zone.job!);
         break;
@@ -1015,6 +1029,8 @@ export class Game {
     this.stunts.step(dt, this.sim);
     this.runner?.step(dt);
     this.tutorial.step(dt);
+    // The offer outlives the held pedal: the thumb has to leave it to accept.
+    this.stuckT = this.sim.jam > STUCK_AFTER ? STUCK_OFFER : this.sim.locked || Math.abs(this.sim.speed) > 1.5 ? 0 : this.stuckT - dt;
     this.honkCd -= dt;
 
     // Clock and weather.
@@ -1041,7 +1057,7 @@ export class Game {
     s.fuel = Math.max(0, s.fuel - litres / this.sim.tune.fuelLitres);
     if (s.fuel < 0.16 && !this.lowFuelWarned) {
       this.lowFuelWarned = true;
-      w.ui.toast(tr(TX.lowFuel), 'fuel');
+      w.ui.toast(tr(TX.lowFuel), 'fuel', true);
       w.audio.play('uiDeny');
     }
 
@@ -1269,7 +1285,7 @@ export class Game {
     h.job = r ? r.hud() : null;
     if (r) {
       const o = r.objective();
-      h.objective = { icon: r.phase === 'run' || r.phase === 'drop' ? (r.job.kind === 'boi' ? 'boi' : 'drop') : r.icon, color: r.color, title: o.title, detail: o.detail, distance: this.routeLen };
+      h.objective = { icon: r.phase === 'run' || r.phase === 'drop' ? (r.job.kind === 'boi' ? 'boi' : 'drop') : r.icon, color: r.color, title: o.title, detail: o.detail, distance: this.routeLen, dare: o.dare };
     } else {
       const j = this.suggestion;
       h.objective = j
@@ -1305,7 +1321,8 @@ export class Game {
   private prompt(): HudState['prompt'] {
     const s = this.progress.s;
     if (this.busy) return null;
-    if (s.fuel <= 0.005 && this.zone?.kind !== 'fuel') return { key: PROMPT_KEYS.act[this.device], text: tr(TX.rescue, { p: RESCUE }) };
+    if (s.fuel <= 0.005 && this.zone?.kind !== 'fuel') return { key: PROMPT_KEYS.act[this.device], text: tr(TX.rescue, { p: RESCUE.price }), act: true };
+    if (this.stuckT > 0) return { key: PROMPT_KEYS.reset[this.device], text: tr(TX.stuck), act: true };
     const r = this.runner;
     if (r) {
       const hint = r.stopHint;
@@ -1316,13 +1333,13 @@ export class Game {
     const act = PROMPT_KEYS.act[this.device];
     const z = this.zone;
     if (!z || Math.abs(this.sim.speed) > 9) return this.tutorial.prompt;
-    if (z.kind === 'fuel') return { key: act, text: tr(TX.fuel, { p: FUEL_PRICE }), progress: s.fuel };
-    if (z.kind === 'garage') return { key: act, text: tr(TX.garage) };
+    if (z.kind === 'fuel') return { key: act, text: tr(TX.fuel, { p: FUEL_PRICE }), progress: s.fuel, act: true };
+    if (z.kind === 'garage') return { key: act, text: tr(TX.garage), act: true };
     const o = z.job!;
-    return { key: act, text: o.locked ?? tr(TX.take, { t: o.title, p: o.pay }) };
+    return { key: act, text: o.locked ?? tr(TX.take, { t: o.title, p: o.pay }), act: true };
   }
 }
 
-const PROMPT_KEYS = { act: { keys: 'E', pad: 'X', touch: 'OK' }, stop: { keys: 'S', pad: 'LT', touch: '▼' } };
+const PROMPT_KEYS = { act: { keys: 'E', pad: 'X', touch: 'OK' }, reset: { keys: 'R', pad: 'R3', touch: 'OK' }, stop: { keys: 'S', pad: 'LT', touch: '▼' } };
 const IDLE = { steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false };
 const BOOST = { steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false };

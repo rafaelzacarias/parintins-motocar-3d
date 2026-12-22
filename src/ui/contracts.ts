@@ -53,11 +53,11 @@ export interface HudState {
   boost: number;
   boosting: boolean;
   street: string;
-  /** What to do right now, always filled in while driving. */
-  objective: { icon: MarkerSpec['icon']; color: number; title: string; detail: string; distance: number | null } | null;
+  /** What to do right now, always filled in while driving. `dare`: the detail is a passenger's request, against the clock. */
+  objective: { icon: MarkerSpec['icon']; color: number; title: string; detail: string; distance: number | null; dare?: boolean } | null;
   job: JobHud | null;
-  /** Contextual button hint. */
-  prompt: { key: string; text: string; /** 0..1 when held / loading */ progress?: number } | null;
+  /** Contextual button hint; `act` when there is something to press right now, not just advice. */
+  prompt: { key: string; text: string; /** 0..1 when held / loading */ progress?: number; act?: boolean } | null;
   combo: { points: number; mult: number; timeLeft: number; label: string } | null;
   goals: DayGoal[];
   map: { x: number; z: number; heading: number; blips: Blip[]; route: { x: number; z: number }[] | null };
@@ -167,10 +167,11 @@ export interface GameUi {
   levelUp(o: { level: number; title: string; unlocks: string[] }): void;
   summary(s: DaySummary): Promise<void>;
   ending(o: { team: Team; stats: LifeStats; days: number }): Promise<void>;
-  /** Stunt / combo pop near the vehicle: short, stacked, self-dismissing. */
+  /** Stunt / combo pop near the vehicle: short, stacked, self-dismissing. The compact layout only keeps the money. */
   pop(text: string, tone?: 'good' | 'great' | 'bad' | 'money' | 'info'): void;
-  toast(text: string, icon?: string): void;
-  /** Passenger / NPC chatter, bottom centre with speaker name. */
+  /** `minor`: the screen already tells it some other way, so the compact layout skips it. */
+  toast(text: string, icon?: string, minor?: boolean): void;
+  /** Passenger / NPC chatter, bottom centre with speaker name. Pure flavour: the compact layout has no room for it. */
   say(name: string, text: string, color?: string): void;
   countdown(n: number | 'go'): void;
   /** Full-screen fade to black (1) or back (0). */

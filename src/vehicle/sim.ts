@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import type { Surface } from '../core/contracts';
 import { Emitter } from '../core/events';
-import { clamp, damp, lerp, smoothstep } from '../core/math';
+import { angleDiff, clamp, damp, lerp, smoothstep } from '../core/math';
 import { GROUP, type Physics, RAPIER, STEP, groups } from '../physics/physics';
 import type { MotocarPose } from './contracts';
 import { MOTOCAR, WHEELS } from './spec';
@@ -49,6 +49,11 @@ const COM_Z = -0.12;
 const RAY_UP = 0.55;
 const DROOP = 0.16;
 const MAX_COMPRESS = 0.2;
+/** m/s in reverse. */
+const REVERSE_TOP = 5.4;
+/** Metres between two crumbs of the trail, and how many are kept. */
+const CRUMB = 0.2;
+const CRUMBS = 60;
 
 const v1 = new THREE.Vector3();
 const v2 = new THREE.Vector3();
@@ -102,6 +107,8 @@ export class MotocarSim {
   surface: Surface = 'asphalt';
   /** Hard cap in m/s, used by wide loads and cutscenes. */
   speedCap = Infinity;
+  /** Seconds a pedal has been held without getting anywhere. */
+  jam = 0;
 
   private physics: Physics;
   private steer = 0;
@@ -114,6 +121,15 @@ export class MotocarSim {
   private wasAir = false;
   private impactCd = 0;
   private fallV = 0;
+  /** Poses passed on the way here, oldest first. */
+  private trail: { x: number; y: number; z: number; h: number }[] = [];
+  /** Seconds of full reverse without getting anywhere. */
+  private wedged = 0;
+  /** Seconds left of backing out along the trail, and where that began. */
+  private escape = 0;
+  private jammed = new THREE.Vector3();
+  /** Metres reversed since the driver last went forward. */
+  private backed = 0;
 
   constructor(physics: Physics, tune: Tune) {
     this.physics = physics;
@@ -176,6 +192,8 @@ export class MotocarSim {
     this.airTime = 0;
     this.wasAir = false;
     this.skipAccel = 4;
+    this.trail.length = this.jam = this.wedged = this.backed = 0;
+    this.setEscape(0);
     this.lastVel.set(0, 0, 0);
     this.gLocal.set(0, 0, 0);
     this.sync();
@@ -274,21 +292,23 @@ export class MotocarSim {
     const target = (this.locked ? 0 : clamp(input.steer, -1, 1)) * steerLimit;
     this.steer = damp(this.steer, target, Math.abs(target) > Math.abs(this.steer) ? 8 : 12, dt);
 
-    const reversing = !this.locked && brk > 0.1 && thr < 0.1 && this.speed < 0.8;
+    // Whoever still has a thumb on the gas while asking for reverse wants reverse.
+    const reversing = !this.locked && brk > 0.1 && brk >= thr && (this.speed < 0.8 || this.escape > 0);
     this.boosting = !this.locked && input.boost && this.power > 0.5;
     const top = Math.min(this.speedCap, this.tune.topSpeed * topMul * lerp(0.4, 1, this.power) * (this.boosting ? this.tune.boostTop : 1) * (1 - Math.min(0.14, this.cargoMass * 0.0006)));
     const loadPenalty = BASE_MASS / (BASE_MASS + this.cargoMass * 0.75);
 
     let drive = 0;
     if (reversing) {
-      drive = -this.tune.accel * 0.7 * brk * clamp(1 + this.speed / 4.6);
+      // Pulls like first gear, or it could not climb back out of what first gear drove into.
+      drive = -this.tune.accel * 1.15 * brk * (1 - clamp(-this.speed / REVERSE_TOP) ** 2);
     } else if (thr > 0.01) {
       const x = clamp(this.speed / Math.max(1, top), 0, 1.2);
       drive = this.tune.accel * loadPenalty * thr * this.power * (1 - x ** 2.2);
       // Low-end grunt so starts never feel dead.
       if (this.speed < 5) drive *= 1.15;
     }
-    if (this.boosting) drive += this.tune.boostAccel * clamp(1 - this.speed / top);
+    if (this.boosting && !reversing) drive += this.tune.boostAccel * clamp(1 - this.speed / top);
     if (this.speed > top) drive -= (this.speed - top) * 1.6;
 
     if (contacts > 0) {
@@ -374,6 +394,8 @@ export class MotocarSim {
       this.pose.lean = damp(this.pose.lean, 0, 3, dt);
     }
 
+    this.unjam(dt, thr, reversing, reversing && brk > 0.5 && !hand, planar);
+
     // ---- air / landing bookkeeping
     if (contacts === 0) {
       this.airTime += dt;
@@ -422,6 +444,48 @@ export class MotocarSim {
       const spinV = i > 0 && hand ? 0 : this.speed + (i > 0 && s.slip > 0.2 && thr > 0.5 ? 4 : 0);
       p.wheels[i].spin += (spinV / WHEELS[i].r) * dt;
     }
+  }
+
+  /**
+   * Wedged between a wall and a lamp post, no amount of power helps. Every pose on the way in did fit, so holding reverse
+   * takes the motocar back through them: forward a little if it had already reversed, then out the way it came. Walls and
+   * poles do not count meanwhile, or a mirror's width off the old track would wedge it again. A track that dropped off
+   * something ends there. Whatever stops it after a good stretch in reverse, or a second time, is simply in the way.
+   */
+  private unjam(dt: number, thr: number, reversing: boolean, insists: boolean, planar: number) {
+    const { pos, trail } = this;
+    const still = planar < 0.35;
+    this.jam = still && (thr > 0.5 || reversing) ? this.jam + dt : 0;
+    this.wedged = still && insists ? this.wedged + dt : 0;
+    if (this.escape <= 0) {
+      this.backed = thr > 0.1 && this.speed > 0.3 ? 0 : this.backed + Math.max(0, -this.speed) * dt;
+      const last = trail[trail.length - 1];
+      if (!last || Math.hypot(pos.x - last.x, pos.z - last.z) > CRUMB) {
+        trail.push({ x: pos.x, y: pos.y, z: pos.z, h: this.heading });
+        if (trail.length > CRUMBS) trail.shift();
+      }
+      if (this.wedged < 0.5 || this.backed > 2) return;
+      this.setEscape(4);
+      this.jammed.copy(pos);
+    }
+    this.escape -= dt;
+    let to = trail[trail.length - 1];
+    while (to && Math.hypot(to.x - pos.x, to.z - pos.z) < 0.1 && Math.abs(angleDiff(this.heading, to.h)) < 0.05) {
+      trail.pop();
+      to = trail[trail.length - 1];
+    }
+    const done = !to || Math.abs(to.y - pos.y) > 0.3 || this.escape <= 0 || this.wedged > 1 || pos.distanceTo(this.jammed) > 2.2;
+    if (done) this.backed = Infinity;
+    if (done || !insists) return this.setEscape(0);
+    const dx = to.x - pos.x, dz = to.z - pos.z, d = Math.hypot(dx, dz), v = Math.min(1.8, d * 12) / (d || 1);
+    this.body.setLinvel({ x: dx * v, y: this.vel.y, z: dz * v }, true);
+    this.body.setAngvel({ x: vAng.x * 0.6, y: clamp(angleDiff(this.heading, to.h) * 8, -1.8, 1.8), z: vAng.z * 0.6 }, true);
+  }
+
+  private setEscape(seconds: number) {
+    this.escape = seconds;
+    const filter = 0xffff ^ GROUP.CARGO ^ (seconds > 0 ? GROUP.STATIC : 0);
+    for (let i = 0; i < this.body.numColliders(); i++) this.body.collider(i).setCollisionGroups(groups(GROUP.PLAYER, filter));
   }
 
   /** Reads the solved state back and measures what the cargo just felt. */
