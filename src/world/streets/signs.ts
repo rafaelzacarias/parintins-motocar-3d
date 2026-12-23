@@ -143,7 +143,6 @@ export class Signs {
     banner('one', 'UMA ILHA, DOIS BOIS, UM SÓ CORAÇÃO', RED, CREAM, 0);
     banner('red', 'AQUI É BAIXA! GARANTIDO CAMPEÃO', RED, CREAM, -1);
     banner('blue', 'NAÇÃO AZUL E BRANCA: DÁ-LHE CAPRICHOSO', BLUE, '#fff', 1);
-    banner('arena', 'BUMBÓDROMO  ▼  SIGA A TOADA', RED, GOLD, 0);
     banner('contrario', 'O CONTRÁRIO QUE LUTE!', BLUE, '#fff', 1);
     POSTERS.forEach(([a, b, c, bg, fg], i) => this.cell(`ps:${i}`, 192, 256, (g, w, h) => {
       g.fillStyle = bg;
