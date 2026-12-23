@@ -97,8 +97,8 @@ const MEDIUM: SignDef[] = [
 
 /** Cloth banners stretched over facades: garantido, caprichoso, then neutral ones. */
 const FAIXA_DEFS: [text: string, icon: IconName, bg: string, fg: string, accent: string][] = [
-  ['AQUI É VERMELHO', 'heart', '#d7141a', '#ffffff', '#ffc21c'],
-  ['AQUI É AZUL', 'star', '#0f4fc4', '#ffffff', '#ffc21c'],
+  ['VERMELHO A VIDA TODA', 'heart', '#d7141a', '#ffffff', '#ffc21c'],
+  ['EU ESCOLHI SER CAPRICHOSO', 'star', '#0f4fc4', '#ffffff', '#ffc21c'],
   ['MEU BOI É CAMPEÃO', 'feather', '#ffc21c', '#7a1f0c', '#1f7a3a'],
   ['BEM-VINDO À ILHA', 'fish', '#1f8a4a', '#fff6e6', '#ffc21c'],
 ];

@@ -1,9 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as THREE from 'three';
 import { Input } from '../src/core/input';
+import { CameraRig } from '../src/game/camera';
+import type { Physics } from '../src/physics/physics';
 import type { TouchPad } from '../src/ui/contracts';
 import { Thumbs, type Control } from '../src/ui/thumbs';
+import type { MotocarSim } from '../src/vehicle/sim';
 
-const blank = (): TouchPad => ({ active: true, steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false, horn: false, cruise: false, action: false, phone: false, pause: false, camera: false });
+const blank = (): TouchPad => ({ active: true, steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false, horn: false, cruise: false, looking: false, lookX: 0, lookY: 0, action: false, phone: false, pause: false, camera: false });
 
 describe('thumbs on the glass', () => {
   // The right-hand cluster of a phone held sideways, in pixels.
@@ -12,7 +16,7 @@ describe('thumbs on the glass', () => {
   const hand = new Map<number, { x: number; y: number; on: Control | null }>();
   const sync = (lifted = false) => thumbs.sync([...hand].map(([id, f]) => ({ id, ...f })), lifted);
   /** Puts or moves a finger, `dx`, `dy` pixels from the middle of a control. */
-  const put = (id: number, on: Exclude<Control, 'action'>, dx = 0, dy = 0) => {
+  const put = (id: number, on: Exclude<Control, 'action' | 'look'>, dx = 0, dy = 0) => {
     hand.set(id, { x: AT[on].x + dx, y: AT[on].y + dy, on: hand.get(id)?.on ?? on });
     sync();
   };
@@ -108,6 +112,35 @@ describe('thumbs on the glass', () => {
     expect(pad.cruise).toBe(true);
   });
 
+  it('turn the camera on the open view while the other hand drives', () => {
+    const drag = (x: number, y: number) => { hand.set(3, { x, y, on: 'look' }); sync(); };
+    const seen = () => { const v = [pad.lookX, pad.lookY]; pad.lookX = pad.lookY = 0; return v; };
+    put(1, 'throttle');
+    drag(400, 120);
+    // The jitter of a resting finger, or a thumb that just missed a pedal.
+    drag(404, 123);
+    expect([pad.looking, ...seen()]).toEqual([true, 0, 0]);
+    drag(420, 123);
+    drag(450, 113);
+    expect(seen()).toEqual([46, -10]);
+    // Over a pedal it still turns the camera and presses nothing.
+    drag(AT.brake.x, AT.brake.y);
+    expect(pedals()).toEqual([1, 0]);
+    lift(3);
+    expect([pad.looking, ...pedals()]).toEqual([false, 1, 0]);
+  });
+
+  it('turn the camera where there is nothing to drive, as in photo mode', () => {
+    pad.active = false;
+    hand.set(1, { x: 100, y: 100, on: 'look' });
+    sync();
+    hand.set(1, { x: 160, y: 100, on: 'look' });
+    sync();
+    expect([pad.lookX, pad.looking, pad.throttle]).toEqual([60, true, 0]);
+    thumbs.release();
+    expect([pad.lookX, pad.looking]).toEqual([0, false]);
+  });
+
   it('hold nothing after a menu, even if they never left the glass', () => {
     put(1, 'throttle');
     pad.cruise = true;
@@ -182,6 +215,20 @@ describe('keyboard and gamepad', () => {
     expect(set(LT, 0)).toEqual([0, 0]);
   });
 
+  it('passes the drag of a finger on once, upside down when asked to', () => {
+    Object.assign(pad, { looking: true, lookX: 50, lookY: 20 });
+    drive();
+    expect([input.looking, pad.lookX, pad.lookY]).toEqual([true, 0, 0]);
+    const [x, y] = [input.lookX, input.lookY];
+    expect(Math.min(x, y)).toBeGreaterThan(0);
+    drive();
+    expect([input.lookX, input.lookY]).toEqual([0, 0]);
+    input.invertY = true;
+    Object.assign(pad, { lookX: 50, lookY: 20 });
+    drive();
+    expect([input.lookX, input.lookY]).toEqual([x, -y]);
+  });
+
   it('forgets the keys whose release the system swallows', () => {
     press('KeyS');
     lift('MetaLeft', { key: 'Meta' });
@@ -191,5 +238,26 @@ describe('keyboard and gamepad', () => {
     lift('ShiftRight', { shiftKey: false });
     drive();
     expect(input.drive.boost).toBe(false);
+  });
+});
+
+describe('looking around', () => {
+  it.each(['chase', 'far', 'hood'] as const)('holds the view as long as the finger does, then returns to the road: %s', (mode) => {
+    const cam = new THREE.PerspectiveCamera(), rig = new CameraRig(cam, { sweep: () => Infinity } as unknown as Physics);
+    const pos = new THREE.Vector3(), quat = new THREE.Quaternion(), dir = new THREE.Vector3();
+    const sim = { pos, vel: new THREE.Vector3(0, 0, 10), speed: 10, heading: 0, pose: { steer: 0, airborne: false } } as unknown as MotocarSim;
+    rig.mode = mode;
+    rig.snap(sim);
+    const run = (seconds: number, held: boolean, lookX = 0) => {
+      for (let t = 0; t < seconds; t += 1 / 60) rig.update(1 / 60, pos, quat, sim, lookX, 0, false, held);
+      cam.getWorldDirection(dir);
+      return Math.abs(Math.atan2(dir.x, dir.z));
+    };
+    expect(run(1, false)).toBeLessThan(0.05);
+    // Almost all the way round.
+    const turned = run(0.5, true, 0.1);
+    expect(turned).toBeGreaterThan(1.8);
+    expect(run(4, true)).toBeCloseTo(turned, 1);
+    expect(run(5, false)).toBeLessThan(0.05);
   });
 });

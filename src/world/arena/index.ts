@@ -7,7 +7,7 @@ import { Batcher } from '../../gfx/batcher';
 import { GLARE } from '../../gfx/ink';
 import { CURB_H, type Layout } from '../layout';
 import { buildBowl, type Parts, pickCrowd, seatGeometry } from './bowl';
-import { buildCurral, curralLights, curralUpdate } from './currais';
+import { buildCurral, curralLights, curralUpdate, type Turnout } from './currais';
 import { buildGalpao, galpaoLights } from './galpoes';
 import { buildGate } from './gate';
 import { beams, floorGobos, pyro, stripMaterial } from './fx';
@@ -144,18 +144,29 @@ export function createArena(layout: Layout, quality: Quality): ArenaModule {
   };
 }
 
+/** People who come and go together. */
+export interface Gathering {
+  points: CrowdPoint[];
+  /** Share of them that is there, 0..1. */
+  density(c: FrameCtx): number;
+  /** 0 calm .. 1 euphoric. */
+  mood(c: FrameCtx): number;
+}
+
 /** Rehearsal grounds and float workshops of both sides. */
-export function createCurrais(layout: Layout, quality: Quality): WorldModule & { crowd: CrowdPoint[] } {
+export function createCurrais(layout: Layout, quality: Quality): WorldModule & { gatherings: Gathering[] } {
   const group = new THREE.Group();
   group.name = 'currais';
   const colliders: ColliderSpec[] = [];
-  const crowd: CrowdPoint[] = [];
+  const people: Turnout = { regulars: [], rehearsal: [] };
   const reach = { low: 80, medium: 110, high: 140, ultra: 200 }[quality];
   const updates: ((ctx: FrameCtx) => void)[] = [];
   let beat = 0;
   for (const team of ['garantido', 'caprichoso'] as Team[]) {
     const yard = openSite(layout, `curral_${team}`, 'calcadao', 0xf1ebdf);
-    crowd.push(...buildCurral(yard, team));
+    const { regulars, rehearsal } = buildCurral(yard, team);
+    people.regulars.push(...regulars);
+    people.rehearsal.push(...rehearsal);
     curralLights(yard, team);
     const shed = openSite(layout, `galpao_${team}`, 'concrete', 0xd9d1c4);
     const spark = buildGalpao(shed, team);
@@ -195,7 +206,12 @@ export function createCurrais(layout: Layout, quality: Quality): WorldModule & {
     });
   }
   return {
-    group, colliders, crowd,
+    group, colliders,
+    // A curral is never empty: the regulars stay day and night, rain or shine.
+    gatherings: [
+      { points: people.regulars, density: () => 1, mood: (c) => clamp(0.45 + c.night * 0.2 + c.festival * 0.3) },
+      { points: people.rehearsal, density: (c) => clamp(c.night * 0.8 + c.festival * 0.4), mood: (c) => clamp(0.35 + c.festival * 0.5) },
+    ],
     update(ctx) {
       beat += ctx.dt * (0.45 + 0.4 * ctx.festival);
       for (const f of updates) f(ctx);

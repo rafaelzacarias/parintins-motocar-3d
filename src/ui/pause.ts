@@ -182,7 +182,7 @@ export class ControlsScreen {
     const key = (k: string) => html`<kbd class="keycap">${k === SPACE_KEY.pt ? SPACE_KEY[getLang()] : k}</kbd>`;
     const n = el(html`<section class="scr sheet controls"><div class="sh-card paper"><header><h2>${t('controls')}</h2><button class="xbtn" data-a="x" aria-label="${t('close')}">${icon('close')}</button></header>
       <div class="ct-list scroll"><div class="ct-row hd"><span></span><b>${t('keyboard')}</b><b>${t('gamepad')}</b></div>${CONTROLS.map((c) => html`<div class="ct-row"><span>${tr(c.label)}</span><span>${c.keys.map(key)}</span><span>${c.pad.map((k) => html`<kbd class="keycap pad">${k}</kbd>`)}</span></div>`)}</div>
-      <p class="ct-tip">${icon('lock')}<span>${t('lockTip')}</span></p>
+      <p class="ct-tip">${icon('lock')}<span>${t('lockTip')}</span></p><p class="ct-tip">${icon('tourist')}<span>${t('lookTip')}</span></p>
       <footer><button class="btn" data-a="x">${icon('check')}${t('back')}</button></footer></div></section>`);
     const close = () => {
       this.stage.sfx('uiBack');

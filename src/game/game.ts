@@ -15,7 +15,7 @@ import { BOUNDS } from '../world/layout';
 import { WATER_Y } from '../world/terrain';
 import { Cabin } from './cabin';
 import { CameraRig } from './camera';
-import { CLIENTS, CROWD_HONK, NEWS, PAX, RADIO } from './chatter';
+import { CHANTS, CLIENTS, CROWD_HONK, NEWS, PAX, RADIO } from './chatter';
 import { JOBS, RESCUE, SPEAKERS, STORY, TEAM_INFO, type Line, type StoryMission } from './data';
 import { DayGoals } from './goals';
 import { GOODS } from './goods';
@@ -188,7 +188,8 @@ export class Game {
   }
 
   private vars() {
-    return { boi: tr(this.boiName), cor: this.team === 'garantido' ? tr(T('vermelho', 'red')) : tr(T('azul', 'blue')) };
+    const { home, band } = TEAM_INFO[this.team];
+    return { boi: tr(this.boiName), cor: this.team === 'garantido' ? tr(T('vermelho', 'red')) : tr(T('azul', 'blue')), casa: tr(home), banda: tr(band) };
   }
 
   private after(seconds: number, fn: () => void) {
@@ -323,7 +324,7 @@ export class Game {
       this.stunts.boost = clamp(this.stunts.boost + 0.02);
       if (this.honkCd <= 0 && e.team === this.team) {
         this.honkCd = 9;
-        this.say(this.rng.pick(CLIENTS), CROWD_HONK, TEAM_INFO[this.team].color);
+        this.say(this.rng.pick(CLIENTS), [...CROWD_HONK, ...CHANTS[this.team]], TEAM_INFO[this.team].color);
       }
     });
     if (this.w.props) {
@@ -1216,7 +1217,7 @@ export class Game {
     }
 
     if (this.mode === 'title') this.cycleTitle();
-    this.rig.update(dt, this.viewPos, this.viewQuat, this.sim, w.input.lookX, w.input.lookY, w.input.lookBack);
+    this.rig.update(dt, this.viewPos, this.viewQuat, this.sim, w.input.lookX, w.input.lookY, w.input.lookBack, w.input.looking);
     this.fillHud();
     w.ui.setHud(this.hud);
   }

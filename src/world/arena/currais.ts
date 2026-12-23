@@ -20,8 +20,18 @@ const HALL: Record<Team, [number, number][]> = {
   caprichoso: [[-31, 5.6], [-24, 9.2], [-17, 6.9], [-11.5, 10.6], [-6, 9.4], [0, 15.4], [6, 9.4], [11.5, 10.6], [17, 6.9], [24, 9.2], [31, 5.6]],
 };
 const HALL_Z: [number, number] = [-27, 1.5];
+/** Pedestal of the boi, in the middle of the forecourt. */
+const OX_Z = 16.5;
+const STAGE_H = 1.3;
+/** Two rows of drums on the stage, every third one a big surdo, and the microphones in front of them. */
+const DRUMS = Array.from({ length: 18 }, (_, k) => {
+  const r = k < 9 ? 0 : 1, i = k % 9;
+  return { x: -7.2 + i * 1.8 + r * 0.7, z: HALL_Z[0] + 3.8 + r * 1.7, big: (i + r) % 3 === 0 };
+});
+const MIKES = [-4.5, -1.5, 1.5, 4.5];
+const MIKES_Z = HALL_Z[0] + 8.3;
 
-export function buildCurral(site: Site, team: Team): CrowdPoint[] {
+export function buildCurral(site: Site, team: Team): Turnout {
   const { p, near, ground } = site;
   const red = team === 'garantido';
   /** Mirrors the plan so the two grounds are not clones. */
@@ -72,6 +82,12 @@ export function buildCurral(site: Site, team: Team): CrowdPoint[] {
     p.art.push(k * (OPEN + 0.9), y(k * OPEN, gz) + 7.6, gz).emblem(teamShape(team, 2.5), 0.5, 0.12, { c: main, glow: 1.2 }, { c: HUE.gold, metal: 1, glow: 0.4 }).pop();
     for (const f of [0, Math.PI]) p.sign.push(k * (OPEN + 0.9), y(k * OPEN, gz) + 3.4, gz, f).push(0, 0, 0.63).poster(1.25, 4.9, artUv(red ? 'bannerG' : 'bannerC'), { c: 0xffffff, glow: 0.8 }).pop().pop();
     p.solids.box(k * (OPEN + 0.9), 0, gz, 2, 7, 1.3);
+    // The name again beside the gate: from the street the boi stands in front of the one on the hall.
+    const nx = k * (OPEN + 6.9);
+    b.at(nx, y(nx, gz), gz);
+    b.box('metalPaint', 0, 2.05, 0, 9.3, 1.75, 0.16, { color: HUE.gold, bottom: true });
+    for (const s of [-3.6, 3.6]) b.box('metalPaint', s, -0.3, -0.12, 0.18, 2.6, 0.18, { color: deep });
+    for (const f of [0, Math.PI]) p.sign.push(nx, y(nx, gz) + 2.925, gz, f).push(0, 0, 0.09).poster(9, 1.5, artUv(red ? 'curralG' : 'curralC'), { c: 0xffffff, glow: 1 }).pop().pop();
     b.at(0, 0, 0);
     for (let i = 0; i < 4; i++) flagpole(b, [k * (20 + i * 7), y(k * (20 + i * 7), 28.4), 28.4], (k * Math.PI) / 2, i % 2 ? HUE.white : main, 8.6 + (i % 2) * 0.8, 2.8, 1.65);
     lampPost(p, k * 11.5, 0, 24, deep);
@@ -82,13 +98,16 @@ export function buildCurral(site: Site, team: Team): CrowdPoint[] {
   // Food stalls on one side, tables under parasols on the other, museum house at the back.
   const stalls: ArtName[] = red ? ['tacaca', 'kikao', 'lanche', 'guarana'] : ['acai', 'cafe', 'agua', 'artesanato'];
   const paint = red ? [HUE.green, HUE.gold, 0xc4161c, 0xe86a1a] : [0x5b1a63, 0x6b3f1f, 0x2fa05a, 0x0c7f74];
-  stalls.forEach((n, i) => {
-    const x = M * (37.5 + i * 7.6), z = 9.5 - i * 0.6;
-    kiosk(near, x, ground(x, z), z, i === 3 ? -M * 0.5 : 0, n, paint[i], i % 2 ? HUE.gold : main);
+  const counters = stalls.map((n, i) => {
+    const x = M * (37.5 + i * 7.6), z = 9.5 - i * 0.6, rot = i === 3 ? -M * 0.5 : 0;
+    kiosk(near, x, ground(x, z), z, rot, n, paint[i], i % 2 ? HUE.gold : main);
+    return { x, z, rot };
   });
+  const tables: Spot[] = [];
   for (let i = 0; i < 9; i++) {
     const x = -M * (38 + (i % 3) * 7.5 + rng.range(-0.8, 0.8)), z = 4 + Math.floor(i / 3) * 6.6 + rng.range(-0.8, 0.8);
     table(near, x, ground(x, z), z, i % 2 ? main : HUE.gold, i % 2 ? HUE.white : main, rng);
+    tables.push({ x, z, rot: 0 });
   }
   house(p, M * 52, -19, team, main, deep);
   training(p, near, -M * 54, -17, main, deep, rng);
@@ -101,21 +120,73 @@ export function buildCurral(site: Site, team: Team): CrowdPoint[] {
   for (const k of [-1, 1]) for (const z of [5, 12, 21]) bench(near.b, k * 21, 0, z, -k * Math.PI / 2, z === 12 ? HUE.gold : main);
   bunting(near, team, main, rng);
 
-  // Rehearsal night: a dance floor facing the stage, plus people around the stalls.
-  const crowd: CrowdPoint[] = [];
-  const put = (x: number, yy: number, z: number, h: number) => crowd.push({ x: x + site.ox, y: yy + site.oy, z: z + site.oz, heading: h, team });
+  return gather(site, team, M, counters, tables, rng);
+}
+
+/** Who is at a curral: `regulars` at any hour of any day, `rehearsal` on top of them in the evening. */
+export interface Turnout {
+  regulars: CrowdPoint[];
+  rehearsal: CrowdPoint[];
+}
+
+type Spot = { x: number; z: number; rot: number };
+
+function gather(site: Site, team: Team, M: number, counters: Spot[], tables: Spot[], rng: Rng): Turnout {
+  const { ground } = site;
+  const all: CrowdPoint[] = [];
+  const put = (x: number, y: number, z: number, heading: number) => all.push({ x: x + site.ox, y: y + site.oy, z: z + site.oz, heading, team });
+  const free = (x: number, z: number) => all.every((c) => Math.hypot(c.x - site.ox - x, c.z - site.oz - z) >= 0.72);
+  /** On open ground, turned towards a point. */
+  const facing = (x: number, z: number, tx: number, tz: number) => put(x, ground(x, z), z, Math.atan2(tx - x, tz - z) + rng.range(-0.3, 0.3));
+  const circle = (x: number, z: number, r: [number, number], n: number, y?: number) => {
+    const a0 = rng.range(0, 6.28);
+    for (let i = 0; i < n; i++) {
+      const a = a0 + ((i + rng.range(-0.25, 0.25)) / n) * 6.2832, d = rng.range(...r), px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d;
+      y === undefined ? facing(px, pz, x, z) : put(px, y, pz, a + Math.PI);
+    }
+  };
+
+  // On stage: the Batucada or the Marujada behind its drums, singers at the microphones.
+  for (const d of DRUMS) put(d.x, STAGE_H, d.z - (d.big ? 0.85 : 0.65), 0);
+  for (const x of MIKES) put(x, STAGE_H, MIKES_Z - 0.45, 0);
+  // The dancers rehearse in staggered rows, facing the street.
+  for (let r = 0; r < 5; r++) for (let i = 0; i < 6; i++) put((i - 2.5) * 2.3 + (r % 2 ? 0.55 : -0.55), 0, -11 + r * 2.1, rng.range(-0.12, 0.12));
+  // Everybody wants a picture with the boi; a few wave people in from the gate.
+  circle(0, OX_Z, [5.6, 8.4], 14);
+  for (const k of [-1, 1]) for (let i = 0; i < 4; i++) facing(k * (8 + i * 1.15), 26.6 + (i % 2) * 1.1, k * 6, 60);
+  for (const { x, z, rot } of counters) {
+    put(x - Math.sin(rot) * 0.35, ground(x, z) + 0.14, z - Math.cos(rot) * 0.35, rot);
+    for (const s of [-1.3, 0, 1.3]) {
+      const f = rng.range(2.5, 3.4), px = x + Math.cos(rot) * s + Math.sin(rot) * f, pz = z - Math.sin(rot) * s + Math.cos(rot) * f;
+      facing(px, pz, x, z);
+    }
+  }
+  tables.forEach(({ x, z }, i) => circle(x, z, [1.95, 2.1], i % 3 ? 2 : 1));
+  // Kids around the drums of the hut, visitors in front of the museum.
+  circle(-M * 54, -17, [5.25, 5.45], 8, 0.22);
+  for (let i = 0; i < 4; i++) facing(M * (47 + i * 3), -8.6 - (i % 2), M * 52, -19);
+  const bleachers = (chance: number) => {
+    for (const k of [-1, 1]) for (let r = 0; r < 4; r++) for (let q = 0; q < 20; q++) {
+      const x = k * (24.28 + r * 0.96), z = -22.5 + q * 1.05;
+      if (rng.chance(chance) && free(x, z)) put(x, 0.45 * (r + 1), z, -k * Math.PI / 2 - k * 0.45);
+    }
+  };
+  bleachers(0.1);
+  const regulars = all.slice();
+
+  // Rehearsal night: a packed floor facing the stage, full bleachers and queues at the stalls.
   for (let i = 0, guard = 0; i < 285 && guard < 3000; guard++) {
     const x = rng.range(-20.5, 20.5), z = -13.5 + 17 * Math.pow(rng.next(), 1.35);
-    if (crowd.some((c) => Math.hypot(c.x - site.ox - x, c.z - site.oz - z) < 0.72)) continue;
+    if (!free(x, z)) continue;
     put(x, 0, z, Math.PI + Math.atan2(x, z + 24) + rng.range(-0.3, 0.3));
     i++;
   }
-  for (const k of [-1, 1]) for (let r = 0; r < 4; r++) for (let q = 0; q < 20; q++) if (rng.chance(0.62)) put(k * (23.1 + r * 0.95), 0.45 * (r + 1), -22.5 + q * 1.05, -k * Math.PI / 2 - k * 0.45);
+  bleachers(0.62);
   for (let i = 0; i < 30; i++) {
-    const s = i % 4, a = rng.range(-1, 1);
-    put(M * (37.5 + s * 7.6) + a * 2.4, ground(M * (37.5 + s * 7.6), 12.6), 12.4 - s * 0.6 + rng.range(0, 2), Math.PI + rng.range(-0.6, 0.6));
+    const c = counters[i % 4], x = c.x + rng.range(-2.4, 2.4), z = c.z + rng.range(2.9, 4.9);
+    if (free(x, z)) facing(x, z, c.x, c.z);
   }
-  return crowd;
+  return { regulars, rehearsal: all.slice(regulars.length) };
 }
 
 function splitAt(run: [number, number][][], a: [number, number], q: [number, number], x: number) {
@@ -208,7 +279,7 @@ function hall(p: Parts, team: Team, main: number, deep: number, hot: number) {
       b.box('concrete', s * (25.4 + r * 0.48 + 1.4), 0, -11.8, 6.9 - r * 0.96 - 0.9, 0.45 * (r + 1), 23, { color: r % 2 ? 0xe4dbcb : main });
     }
     p.solids.box(s * 26.8, 0, -11.8, 7.6, 1.7, 23);
-    p.sign.push(s * 31.12, 1.9, -10, (s * Math.PI) / 2).poster(9, 2.25, artUv('toada'), { c: 0xffffff, glow: 0.4 }).pop();
+    p.sign.push(s * 31.2, 1.9, -10, (s * Math.PI) / 2).poster(9, 2.25, artUv(red ? 'toadaG' : 'toadaC'), { c: 0xffffff, glow: 0.4 }).pop();
   }
   // Stage with percussion, backdrop and sound.
   const sz = Z0 + 5;
@@ -222,24 +293,24 @@ function hall(p: Parts, team: Team, main: number, deep: number, hot: number) {
     speaker(b, [k * 10.2, 8.2, sz + 3.4], 0, 6);
     b.box('plastic', k * 12.9, 0, sz + 3.6, 1.5, 2.4, 1.2, { color: 0x15161a });
   }
-  drums(p, 0, 1.3, sz + 0.4, main);
+  drums(p, main);
   p.solids.box(0, 0, sz, 23, 1.3, 9, 0, 'wood');
   p.solids.box(0, 0, Z0 - 0.1, 61, 8, 0.8);
   doorway(p, [16.6 * (red ? 1 : -1), 0, Z0 + 0.12], 0, 2, 2.7, null);
 }
 
 /** Rows of festival drums and a mike line. */
-function drums(p: Parts, x: number, y: number, z: number, main: number) {
+function drums(p: Parts, main: number) {
   const { b } = p;
+  const y = STAGE_H;
   b.at(0, 0, 0);
-  for (let r = 0; r < 2; r++) for (let i = 0; i < 9; i++) {
-    const X = x - 7.2 + i * 1.8 + r * 0.7, Z = z - 1.6 + r * 1.7, big = (i + r) % 3 === 0;
+  for (const { x: X, z: Z, big } of DRUMS) {
     const R = big ? 0.55 : 0.36, h = big ? 0.72 : 0.5, base = y + (big ? 0.1 : 0.42);
     b.cyl('metalPaint', X, base, Z, R, R, h, 14, { color: main, caps: false }).cyl('plastic', X, base + h, Z, R * 0.98, R * 0.98, 0.03, 14, { color: 0xfaf3e4 });
     b.cyl('metalPaint', X, base + h - 0.06, Z, R + 0.03, R + 0.03, 0.09, 14, { color: HUE.gold }).cyl('metalPaint', X, base, Z, R + 0.03, R + 0.03, 0.08, 14, { color: HUE.gold });
     for (let k = 0; k < 3; k++) b.tube('metal', [X, base, Z], [X + Math.cos(k * 2.09) * R * 0.9, y, Z + Math.sin(k * 2.09) * R * 0.9], 0.02, 4);
   }
-  for (let i = 0; i < 4; i++) b.cyl('metal', x - 4.5 + i * 3, y, z + 2.9, 0.16, 0.12, 0.05, 8).cyl('metal', x - 4.5 + i * 3, y, z + 2.9, 0.018, 0.018, 1.5, 5).sphere('rubber', x - 4.5 + i * 3, y + 1.55, z + 2.94, 0.06, 0.06, 0.09, 7);
+  for (const x of MIKES) b.cyl('metal', x, y, MIKES_Z, 0.16, 0.12, 0.05, 8).cyl('metal', x, y, MIKES_Z, 0.018, 0.018, 1.5, 5).sphere('rubber', x, y + 1.55, MIKES_Z + 0.04, 0.06, 0.06, 0.09, 7);
 }
 
 function table(p: Parts, x: number, y: number, z: number, a: number, c: number, rng: Rng) {

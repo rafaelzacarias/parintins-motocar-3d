@@ -1,6 +1,6 @@
 /** Chase, hood and cinematic cameras with spring smoothing, wall avoidance and trauma-based shake. */
 import * as THREE from 'three';
-import { clamp, damp, dampAngle, lerp, smoothstep } from '../core/math';
+import { clamp, damp, dampAngle, lerp, smoothstep, wrapAngle } from '../core/math';
 import { GROUP, type Physics } from '../physics/physics';
 import type { MotocarSim } from '../vehicle/sim';
 import { terrainHeight } from '../world/terrain';
@@ -100,7 +100,19 @@ export class CameraRig {
     this.dist = 6;
   }
 
-  update(dt: number, pos: THREE.Vector3, quat: THREE.Quaternion, sim: MotocarSim, lookX: number, lookY: number, lookBack: boolean) {
+  /** Looking around with mouse, finger or stick. Once let go the view returns to the road, by the shortest way. */
+  private swing(dt: number, lookX: number, lookY: number, held: boolean, v: number) {
+    if (held || Math.abs(lookX) + Math.abs(lookY) > 0.0005) this.orbitIdle = 0;
+    else this.orbitIdle += dt;
+    this.orbitX = wrapAngle(this.orbitX - lookX);
+    this.orbitY = clamp(this.orbitY + lookY, -0.35, 0.8);
+    if (this.orbitIdle > 1.4 && v > 2) {
+      this.orbitX = damp(this.orbitX, 0, 2.6, dt);
+      this.orbitY = damp(this.orbitY, 0, 2.6, dt);
+    }
+  }
+
+  update(dt: number, pos: THREE.Vector3, quat: THREE.Quaternion, sim: MotocarSim, lookX: number, lookY: number, lookBack: boolean, held = false) {
     const cam = this.cam;
     this.t += dt;
     const v = Math.abs(sim.speed);
@@ -130,21 +142,15 @@ export class CameraRig {
       cam.lookAt(look);
       fov = 48;
     } else if (this.mode === 'hood') {
+      this.swing(dt, lookX, lookY, held, v);
       cam.position.set(0, 1.42, 0.05).applyQuaternion(quat).add(pos);
-      look.set(lookBack ? 0 : sim.pose.steer * 1.6, 1.2, lookBack ? -9 : 9).applyQuaternion(quat).add(pos);
+      const a = this.orbitX + (lookBack ? Math.PI : sim.pose.steer * 0.18);
+      look.set(Math.sin(a) * 9, 1.2 - Math.sin(this.orbitY) * 9, Math.cos(a) * 9).applyQuaternion(quat).add(pos);
       cam.up.set(0, 1, 0).applyQuaternion(quat).lerp(want.set(0, 1, 0), 0.5).normalize();
       cam.lookAt(look);
       fov += 8 + v * 0.5;
     } else {
-      // Orbit offsets from mouse / stick decay once the player lets go.
-      if (Math.abs(lookX) + Math.abs(lookY) > 0.0005) this.orbitIdle = 0;
-      else this.orbitIdle += dt;
-      this.orbitX -= lookX;
-      this.orbitY = clamp(this.orbitY + lookY, -0.35, 0.8);
-      if (this.orbitIdle > 1.4 && v > 2) {
-        this.orbitX = damp(this.orbitX, 0, 2.6, dt);
-        this.orbitY = damp(this.orbitY, 0, 2.6, dt);
-      }
+      this.swing(dt, lookX, lookY, held, v);
       // Follow where we are going more than where the nose points: drifts read beautifully.
       const travel = v > 4 && sim.speed > 0 ? Math.atan2(sim.vel.x, sim.vel.z) : sim.heading;
       const aim = dampAngle(sim.heading, travel, 1, sim.drifting ? 0.9 : 0.3);

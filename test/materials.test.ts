@@ -41,7 +41,7 @@ describe('materials', () => {
     const layout = new Layout(), world = new THREE.Group(), q = 'medium';
     const arena = createArena(layout, q), currais = createCurrais(layout, q), people = createPeople(q);
     people.addCrowd(arena.crowd, { seated: true });
-    people.addCrowd(currais.crowd, { near: true });
+    for (const g of currais.gatherings) people.addCrowd(g.points, { near: true });
     const parts = [createStreets, createBuildings, createRiverLandmarks, createCityLandmarks, createTerrain, createVegetation, createFauna].map((make) => make(layout, q));
     world.add(
       ...[...parts, arena, currais, createParked(layout), people, createFx(q)].map((m) => m.group),

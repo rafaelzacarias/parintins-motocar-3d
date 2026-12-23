@@ -55,7 +55,7 @@ harness(async (h) => {
     const c = createCurrais(h.layout, h.ctx.quality);
     streets(h, ['curral_garantido', 'curral_caprichoso', 'galpao_garantido', 'galpao_caprichoso']);
     h.add(c);
-    if (h.params.has('crowd')) spectators(h, c.crowd);
+    if (h.params.has('crowd')) for (const g of c.gatherings) spectators(h, g.points);
   }
   w.__info = { ms: Math.round(performance.now() - t0) };
 });
