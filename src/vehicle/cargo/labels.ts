@@ -381,6 +381,36 @@ const DEFS = {
     text(c, 'do lago direto pra brasa', w * 0.62, h * 0.8, w * 0.66, TEXT, 32, '#d7141a');
     fish(c, w * 0.135, h * 0.5, 40, '#0b56ad', '#ffffff');
   }],
+  tacaca: [560, 94, (c, w, h) => {
+    text(c, 'TACACÁ', w * 0.3, h * 0.55, w * 0.56, HEAD, 78, CREAM, INK, 9);
+    text(c, 'segura reto!', w * 0.79, h * 0.36, w * 0.38, TEXT, 42, GOLD);
+    text(c, '(sério)', w * 0.79, h * 0.78, w * 0.3, TEXT, 32, CREAM);
+  }],
+  piracui: [416, 80, (c, w, h) => {
+    panel(c, 3, 3, w - 6, h - 6, 12, CREAM, RED, 5);
+    text(c, 'BOLINHO DE PIRACUÍ', w / 2, h * 0.4, w * 0.9, HEAD, 34, RED);
+    text(c, 'proibido contar quantos comeu', w / 2, h * 0.76, w * 0.88, TEXT, 23, INK, undefined, 0);
+  }],
+  flau: [520, 208, (c, w, h) => {
+    text(c, 'FLAU', w * 0.36, h * 0.36, w * 0.66, HEAD, 124, BLUE);
+    text(c, 'R$ 1', w * 0.84, h * 0.34, w * 0.28, HEAD, 58, RED);
+    c.strokeStyle = RED;
+    c.lineWidth = 6;
+    c.beginPath();
+    c.ellipse(w * 0.84, h * 0.33, w * 0.14, h * 0.23, -0.1, 0, 7);
+    c.stroke();
+    text(c, 'cupuaçu · tucumã · açaí', w / 2, h * 0.76, w * 0.92, TEXT, 40, '#d0218a');
+    text(c, 'fiado derrete', w / 2, h * 0.93, w * 0.6, TEXT, 26, '#35424a');
+  }],
+  flauLid: [480, 120, (c, w, h) => {
+    text(c, 'ABRIU, FECHOU!', w / 2, h * 0.38, w * 0.94, HEAD, 60, RED);
+    text(c, 'o gelo agradece', w / 2, h * 0.82, w * 0.7, TEXT, 38, BLUE);
+  }],
+  caboquinho: [432, 96, (c, w, h) => {
+    panel(c, 3, 3, w - 6, h - 6, 14, GOLD, INK, 5);
+    text(c, 'X-CABOQUINHO', w / 2, h * 0.42, w * 0.9, HEAD, 46, RED);
+    text(c, 'tucumã, queijo, pacovã e coragem', w / 2, h * 0.78, w * 0.88, TEXT, 26, INK);
+  }],
   frutas: [448, 72, (c, w, h) => text(c, 'FRUTAS DA TERRA', w / 2, h * 0.56, w * 0.96, HEAD, 56, '#43210f')],
   remedio: [352, 110, (c, w, h) => {
     text(c, 'MEDICAMENTOS', w / 2, h * 0.33, w * 0.96, HEAD, 46, '#0d7a3c');

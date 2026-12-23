@@ -1,7 +1,7 @@
 /** Boundary between game logic and the DOM interface. */
 import type { HornType, MarkerSpec, SfxName, Team } from '../core/contracts';
 import type { Line } from '../game/data';
-import type { DayGoal, JobKind, JobOffer, LifeStats, Settings, UpgradeId, VehicleStats } from '../game/types';
+import type { DayGoal, JobKind, JobOffer, Keep, LifeStats, Settings, UpgradeId, VehicleStats } from '../game/types';
 import type { Loadout, PaintId } from '../vehicle/contracts';
 
 export interface Blip {
@@ -15,6 +15,7 @@ export interface Blip {
 
 export interface JobHud {
   kind: JobKind;
+  icon: MarkerSpec['icon'];
   title: string;
   client: string;
   timeLeft: number;
@@ -25,8 +26,9 @@ export interface JobHud {
   cargo: { total: number; aboard: number; delivered: number; /** 0..1 */ integrity: number } | null;
   /** Passenger mood 0..1 */
   mood: number | null;
-  /** Freshness / melting 0..1 */
+  /** How much of what `keep` names is left, 0..1 */
   fresh: number | null;
+  keep: Keep;
   race: { place: number; of: number; gate: number; gates: number } | null;
 }
 
@@ -69,6 +71,7 @@ export interface HudState {
 export interface JobResult {
   ok: boolean;
   kind: JobKind;
+  icon: MarkerSpec['icon'];
   title: string;
   /** 0..5 */
   stars: number;

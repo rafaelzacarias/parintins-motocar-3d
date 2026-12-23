@@ -1,5 +1,5 @@
 /**
- * Bench for the cargo props: three shelves with every item, a bed-sized tray of canisters and the road "ghosts".
+ * Bench for the cargo props: four shelves with every item, a bed-sized tray of canisters and the road "ghosts".
  *
  *   ?only=botijao,mala     build just those kinds       ?seed=1   variant       ?bed=0   skip the tray and ghosts
  *   __item(kind, azimuth, height, distance, view)       isolated close-up; azimuth 0 = front, 180 = the driver's view
@@ -19,10 +19,11 @@ type View = (p: number[], l: number[], q: object) => unknown;
 
 const ROWS: CargoKind[][] = [
   ['botijao', 'galao', 'caixaPeixe', 'pirarucu', 'acai', 'gelo', 'caixa', 'farinha', 'frutas', 'remedio', 'mala'],
+  ['pacova', 'tacaca', 'piracui', 'bodo', 'flau', 'caboquinho'],
   ['geladeira', 'sofa', 'tv', 'colchao', 'fogao', 'tambor', 'caixaSom'],
   ['alegoriaOnca', 'alegoriaArara', 'alegoriaCobra', 'boiGarantido', 'boiCaprichoso'],
 ];
-const SHELF = [{ y: 0.6, z: 3.2, gap: 0.24 }, { y: 0.3, z: 0.6, gap: 0.4 }, { y: 0, z: -2.6, gap: 0.6 }];
+const SHELF = [{ y: 0.6, z: 3.2, gap: 0.24 }, { y: 0.3, z: 5.6, gap: 0.3 }, { y: 0.3, z: 0.6, gap: 0.4 }, { y: 0, z: -2.6, gap: 0.6 }];
 const TRAY = new THREE.Vector3(0, 0.66, 8);
 
 harness(async (h) => {
@@ -116,6 +117,6 @@ harness(async (h) => {
   w.__shelf = (r = -1, q: object = {}) => {
     show((k) => r < 0 || ROWS[r].includes(k as CargoKind), false);
     if (r < 0) return view([0, 4.6, 10.4], [0, 0.55, 0.6], { fov: 42, shadow: 7, ...q });
-    return view([0, SHELF[r].y + [1.7, 1.9, 1.9][r], SHELF[r].z + [6.4, 6.8, 9.2][r]], [0, SHELF[r].y + [0.2, 0.55, 0.8][r], SHELF[r].z], { fov: 40, shadow: 6, ...q });
+    return view([0, SHELF[r].y + [1.7, 1.5, 1.9, 1.9][r], SHELF[r].z + [6.4, 3.9, 6.8, 9.2][r]], [0, SHELF[r].y + [0.2, 0.15, 0.55, 0.8][r], SHELF[r].z], { fov: 40, shadow: 6, ...q });
   };
 }, { ground: true });

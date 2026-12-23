@@ -1,0 +1,63 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { tr } from '../src/core/lang';
+import { Rng } from '../src/core/rng';
+import { JOBS } from '../src/game/data';
+import { Game } from '../src/game/game';
+import { GOODS } from '../src/game/goods';
+import { rollGood } from '../src/game/jobs';
+import type { SaveData } from '../src/game/types';
+import { STEP } from '../src/physics/physics';
+import { makeWorld } from './stubs';
+
+const KEY = 'motocar-parintins-save-v1';
+/** Written by the build before the menu existed (f74989c), after a bot reached level 4. Never update it: real players have saves like this. */
+const OLD_SAVE = '{"v":1,"team":"caprichoso","day":2,"money":88,"fame":223,"level":4,"storyDone":3,"loadout":{"engine":1,"tires":1,"brakes":0,"suspension":0,"tank":0,"bed":1,"straps":1,"canopy":1,"guarana":0,"sound":0,"lights":0,"horn":"bibi","paint":"azul","team":"caprichoso"},"ownedPaints":["ferrugem","azul"],"ownedHorns":["bibi"],"fuel":0.7191372276031947,"health":1,"feathers":[11,23,26,22],"stats":{"jobs":8,"perfect":3,"earned":1031,"distance":7545.167541771024,"bestCombo":150,"bestAir":0,"topSpeed":59.53291741373663,"smashed":0,"gas":4,"pax":6,"playSeconds":749.0833333329807},"finished":false,"hints":["go","steer","load","fragile","phone","boost","garage","horn","cruise","drift"]}';
+
+const idle = { steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false };
+const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
+
+async function resume(save: string) {
+  const log: string[] = [];
+  const w = await makeWorld(log);
+  w.store!.setItem(KEY, save);
+  const g = new Game(w);
+  g.toTitle();
+  g.continueGame();
+  await flush();
+  return { g, log, saved: () => JSON.parse(w.store!.getItem(KEY)!) as SaveData };
+}
+
+let game: Awaited<ReturnType<typeof resume>>;
+beforeAll(async () => { game = await resume(OLD_SAVE); });
+
+describe('an old save meets the new menu', () => {
+  it('keeps every bit of progress', () => {
+    const old = JSON.parse(OLD_SAVE) as SaveData, { stats, ...rest } = old;
+    expect(game.g.progress.s).toMatchObject(rest);
+    expect(game.g.progress.s.stats).toMatchObject({ ...stats, playSeconds: expect.any(Number) });
+    expect(game.g.mode).toBe('drive');
+  });
+
+  it.each(GOODS.map((good) => [good.id, good] as const))('can fetch and deliver %s without the save ever naming it', async (id, good) => {
+    const { g, log, saved } = game;
+    const job = rollGood({ layout: g.w.layout, rng: new Rng(7), level: Math.max(good.level ?? 1, JOBS[good.kind].level), team: 'caprichoso', tune: g.progress.tune, tiers: () => 2, x: 0, z: 0 }, good);
+    const jobs = g.progress.s.stats.jobs;
+    void g.accept(job);
+    await flush();
+    for (let i = 0; i <= job.plan.length; i++) {
+      const t = g.runner!.target!;
+      g.sim.teleport(t.x, g.groundY(t.x, t.z), t.z, t.heading);
+      for (let s = 0; s < 8 && g.runner?.target === t; s += STEP) g.fixed(idle);
+    }
+    await flush();
+    expect(g.runner).toBeNull();
+    const line = log.filter((l) => /^(OK|FAIL)/.test(l)).pop()!;
+    expect(line).toMatch(new RegExp(`^OK ${good.kind} [45]\\*`));
+    if (good.good) expect(good.good.some((t) => line.endsWith(tr(t))), line).toBe(true);
+    const s = saved();
+    expect(s.stats.jobs).toBe(jobs + 1);
+    expect(Object.keys(s).sort()).toEqual(Object.keys(JSON.parse(OLD_SAVE)).sort());
+    expect(Object.keys(s.stats).sort()).toEqual(Object.keys(JSON.parse(OLD_SAVE).stats).sort());
+    expect(JSON.stringify(s)).not.toContain(`"${id}"`);
+  });
+});

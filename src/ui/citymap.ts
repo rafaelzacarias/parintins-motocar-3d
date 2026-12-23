@@ -582,12 +582,13 @@ export class BigMap {
 
     const r = Math.max(10, Math.min(17, 12 * k));
     const small = this.w < 520;
-    for (const p of this.layout.places) {
+    for (const p of [...this.layout.places, ...this.layout.shops]) {
       const x = X(p.x), y = Y(p.z);
       if (x < -40 || y < -40 || x > w + 40 || y > h + 40) continue;
       const col = p.team === 'caprichoso' ? '#1463d8' : p.team === 'garantido' ? '#e01f26' : PLACE_COLOR[p.kind];
       g.drawImage(badge(p.kind === 'curral' ? (p.team === 'caprichoso' ? 'boiC' : 'boiG') : PLACE_ICON[p.kind], col), x - r, y - r, r * 2, r * 2);
-      if (k > (small ? 0.95 : 0.8)) text(p.name, x, y + r + 8, Math.max(10.5, Math.min(14, 11 * k)), '#fff3dc');
+      // Shops are many and close together: their names wait for a closer look.
+      if (k > (small ? 0.95 : 0.8) * ('lot' in p ? 1.6 : 1)) text(p.name, x, y + r + 8, Math.max(10.5, Math.min(14, 11 * k)), '#fff3dc');
     }
     for (const b of this.me?.blips ?? []) {
       const q = b.major ? r * 1.25 : r;

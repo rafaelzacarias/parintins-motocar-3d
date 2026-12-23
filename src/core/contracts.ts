@@ -131,7 +131,8 @@ export interface MarkerSpec {
   radius: number;
   color: number;
   /** Icon glyph drawn on the floating sign. */
-  icon: 'gas' | 'fish' | 'pax' | 'acai' | 'tourist' | 'move' | 'float' | 'express' | 'race' | 'star' | 'garage' | 'fuel' | 'drop' | 'boi' | 'flag' | 'ice' | 'feather';
+  icon: 'gas' | 'fish' | 'pax' | 'acai' | 'tourist' | 'move' | 'float' | 'express' | 'race' | 'star' | 'garage' | 'fuel' | 'drop' | 'boi' | 'flag' | 'ice' | 'feather'
+    | 'feira' | 'banana' | 'tacaca' | 'piracui' | 'flau' | 'caboquinho';
   /** Tall light pillar visible from afar (current objective). */
   beam?: boolean;
   /** 0..1 fill of the ground ring while loading / unloading. */

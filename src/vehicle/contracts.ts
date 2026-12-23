@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import type { HornType, Team } from '../core/contracts';
+import type { FxKind, HornType, Team } from '../core/contracts';
 
 /** What is bolted onto the motocar. Tiers are 0-based; the model must show every one of them. */
 export interface Loadout {
@@ -83,6 +83,7 @@ export interface MotocarModel {
 
 export type CargoKind =
   | 'botijao' | 'galao' | 'caixaPeixe' | 'pirarucu' | 'acai' | 'gelo' | 'caixa' | 'farinha' | 'frutas' | 'remedio' | 'mala'
+  | 'pacova' | 'tacaca' | 'piracui' | 'bodo' | 'flau' | 'caboquinho'
   | 'geladeira' | 'sofa' | 'tv' | 'colchao' | 'fogao' | 'tambor' | 'caixaSom'
   | 'alegoriaOnca' | 'alegoriaArara' | 'alegoriaCobra' | 'boiGarantido' | 'boiCaprichoso';
 
@@ -94,30 +95,44 @@ export interface CargoSpec {
   shape: 'box' | 'cyl';
   /** Bed slots it occupies. */
   slots: number;
+  /** Damage taken per knock, relative to the others (default 0.6). */
+  fragile?: number;
+  /** Open to the sky: hard corners slosh some of it out long before it falls. */
+  spills?: boolean;
+  /** What flies out when it hits the road or breaks; splinters by default. */
+  burst?: { fx: FxKind; color?: number };
 }
 
+const JUICE = { fx: 'acai' } as const, CHIPS = { fx: 'ice' } as const, PLUMES = { fx: 'feathers' } as const;
+
 export const CARGO: Record<CargoKind, CargoSpec> = {
-  botijao: { size: [0.36, 0.5, 0.36], mass: 26, shape: 'cyl', slots: 1 },
+  botijao: { size: [0.36, 0.5, 0.36], mass: 26, shape: 'cyl', slots: 1, fragile: 0.55 },
   galao: { size: [0.28, 0.5, 0.28], mass: 20, shape: 'cyl', slots: 1 },
-  caixaPeixe: { size: [0.6, 0.36, 0.42], mass: 22, shape: 'box', slots: 1 },
-  pirarucu: { size: [0.42, 0.34, 2.1], mass: 60, shape: 'box', slots: 3 },
-  acai: { size: [0.44, 0.44, 0.44], mass: 18, shape: 'cyl', slots: 1 },
-  gelo: { size: [0.5, 0.3, 0.36], mass: 20, shape: 'box', slots: 1 },
+  caixaPeixe: { size: [0.6, 0.36, 0.42], mass: 22, shape: 'box', slots: 1, fragile: 0.7 },
+  pirarucu: { size: [0.42, 0.34, 2.1], mass: 60, shape: 'box', slots: 3, fragile: 0.35 },
+  acai: { size: [0.44, 0.44, 0.44], mass: 18, shape: 'cyl', slots: 1, fragile: 1, spills: true, burst: JUICE },
+  gelo: { size: [0.5, 0.3, 0.36], mass: 20, shape: 'box', slots: 1, fragile: 0.9, burst: CHIPS },
   caixa: { size: [0.46, 0.4, 0.46], mass: 10, shape: 'box', slots: 1 },
-  farinha: { size: [0.42, 0.62, 0.36], mass: 30, shape: 'box', slots: 1 },
+  farinha: { size: [0.42, 0.62, 0.36], mass: 30, shape: 'box', slots: 1, fragile: 0.45 },
   frutas: { size: [0.56, 0.36, 0.4], mass: 16, shape: 'box', slots: 1 },
-  remedio: { size: [0.42, 0.32, 0.32], mass: 5, shape: 'box', slots: 1 },
+  remedio: { size: [0.42, 0.32, 0.32], mass: 5, shape: 'box', slots: 1, fragile: 0.8 },
   mala: { size: [0.5, 0.68, 0.26], mass: 14, shape: 'box', slots: 1 },
-  geladeira: { size: [0.62, 1.6, 0.62], mass: 55, shape: 'box', slots: 3 },
-  sofa: { size: [1.3, 0.8, 0.72], mass: 40, shape: 'box', slots: 4 },
-  tv: { size: [0.9, 0.6, 0.18], mass: 12, shape: 'box', slots: 1 },
-  colchao: { size: [1.2, 0.2, 1.7], mass: 15, shape: 'box', slots: 2 },
+  pacova: { size: [0.48, 0.42, 0.72], mass: 22, shape: 'box', slots: 1, fragile: 0.5 },
+  tacaca: { size: [0.52, 0.25, 0.52], mass: 9, shape: 'box', slots: 1, fragile: 1, spills: true, burst: { fx: 'acai', color: 0xf0b81c } },
+  piracui: { size: [0.54, 0.24, 0.4], mass: 6, shape: 'box', slots: 1, fragile: 0.7, burst: { fx: 'debris', color: 0xd9922e } },
+  bodo: { size: [0.6, 0.32, 0.6], mass: 20, shape: 'cyl', slots: 1, fragile: 0.3, burst: { fx: 'splash' } },
+  flau: { size: [0.52, 0.42, 0.42], mass: 14, shape: 'box', slots: 1, fragile: 0.5, burst: CHIPS },
+  caboquinho: { size: [0.52, 0.3, 0.4], mass: 6, shape: 'box', slots: 1, fragile: 0.6 },
+  geladeira: { size: [0.62, 1.6, 0.62], mass: 55, shape: 'box', slots: 3, fragile: 0.9 },
+  sofa: { size: [1.3, 0.8, 0.72], mass: 40, shape: 'box', slots: 4, fragile: 0.4 },
+  tv: { size: [0.9, 0.6, 0.18], mass: 12, shape: 'box', slots: 1, fragile: 1.5 },
+  colchao: { size: [1.2, 0.2, 1.7], mass: 15, shape: 'box', slots: 2, fragile: 0.15 },
   fogao: { size: [0.52, 0.88, 0.56], mass: 35, shape: 'box', slots: 2 },
   tambor: { size: [0.56, 0.52, 0.56], mass: 9, shape: 'cyl', slots: 1 },
   caixaSom: { size: [0.6, 1.05, 0.55], mass: 38, shape: 'box', slots: 2 },
-  alegoriaOnca: { size: [1.7, 1.75, 2.0], mass: 70, shape: 'box', slots: 6 },
-  alegoriaArara: { size: [2.2, 2.0, 1.7], mass: 60, shape: 'box', slots: 6 },
-  alegoriaCobra: { size: [1.6, 2.1, 2.1], mass: 75, shape: 'box', slots: 6 },
-  boiGarantido: { size: [1.1, 1.65, 2.1], mass: 60, shape: 'box', slots: 6 },
-  boiCaprichoso: { size: [1.1, 1.65, 2.1], mass: 60, shape: 'box', slots: 6 },
+  alegoriaOnca: { size: [1.7, 1.75, 2.0], mass: 70, shape: 'box', slots: 6, fragile: 1.1, burst: PLUMES },
+  alegoriaArara: { size: [2.2, 2.0, 1.7], mass: 60, shape: 'box', slots: 6, fragile: 1.1, burst: PLUMES },
+  alegoriaCobra: { size: [1.6, 2.1, 2.1], mass: 75, shape: 'box', slots: 6, fragile: 1.1, burst: PLUMES },
+  boiGarantido: { size: [1.1, 1.65, 2.1], mass: 60, shape: 'box', slots: 6, burst: PLUMES },
+  boiCaprichoso: { size: [1.1, 1.65, 2.1], mass: 60, shape: 'box', slots: 6, burst: PLUMES },
 };

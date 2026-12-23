@@ -8,6 +8,7 @@
 import type { Surface, Team } from '../core/contracts';
 import { clamp, headingOf, smoothstep } from '../core/math';
 import { Rng } from '../core/rng';
+import { SHOPS } from './shops';
 import { bankZ, deckHeight, isWater, orlaZ, teamBias, terrainHeight } from './terrain';
 
 export type P2 = [number, number];
@@ -79,6 +80,8 @@ export interface Lot {
   /** House number on its street. */
   number: number;
   stop: Stop;
+  /** Id of the named shop trading here. */
+  shop?: string;
 }
 
 export type PlaceKind =
@@ -98,6 +101,11 @@ export interface Place {
   heading: number;
   y: number;
   stop: Stop;
+}
+
+/** A named shop in an ordinary building (see shops.ts). */
+export interface Shop extends Pick<Place, 'id' | 'name' | 'kind' | 'team' | 'x' | 'z'> {
+  lot: Lot;
 }
 
 export interface TreeSpot {
@@ -338,6 +346,7 @@ export class Layout {
   blocks: Block[] = [];
   lots: Lot[] = [];
   places: Place[] = [];
+  shops: Shop[] = [];
   trees: TreeSpot[] = [];
   poles: PoleSpot[] = [];
   /** Sidewalk spots where passengers wait. */
@@ -353,6 +362,7 @@ export class Layout {
     this.buildBlocks();
     this.buildPlaces();
     this.buildLots();
+    this.nameShops();
     this.buildStreetSlots();
   }
 
@@ -694,6 +704,23 @@ export class Layout {
     }
   }
 
+  /** Hands the names of SHOPS to shops that already exist, so the rest of the city never notices. */
+  private nameShops() {
+    for (const { id, name, x, z } of SHOPS) {
+      let lot: Lot | null = null, best = Infinity;
+      for (const l of this.lots) {
+        const d = Math.hypot(l.x - x, l.z - z);
+        if (l.kind === 'shop' && !l.shop && d < best) {
+          best = d;
+          lot = l;
+        }
+      }
+      if (!lot) continue;
+      lot.shop = id;
+      this.shops.push({ id, name, kind: 'food', x: lot.x - Math.sin(lot.heading) * (lot.depth / 2), z: lot.z - Math.cos(lot.heading) * (lot.depth / 2), lot });
+    }
+  }
+
   // ---- street furniture slots
 
   private buildStreetSlots() {
@@ -821,8 +848,9 @@ export class Layout {
     return n.edge >= 0 ? this.edges[n.edge].name : '';
   }
 
+  /** Name of the shop, or street and number. */
   lotAddress(l: Lot): string {
-    return `${this.edges[l.edge].name}, ${l.number}`;
+    return this.shops.find((s) => s.lot === l)?.name ?? `${this.edges[l.edge].name}, ${l.number}`;
   }
 
   /** Shortest drivable route between two world positions (A* over the road graph). */

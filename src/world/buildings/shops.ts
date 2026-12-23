@@ -4,12 +4,12 @@ import { roofLife, service } from './houses';
 import { bx, type Kit, plate, rod, roofZ, seg, type Seg } from './kit';
 import { type Look, makeLook } from './palette';
 import type { Site } from './site';
-import { shopFloor, sideShop, type SignDeck, smallSign } from './sobrados';
+import { shopFloor, sideShop, type Signs, smallSign } from './sobrados';
 
 const STYLES: ShopOpts['style'][] = ['rollup', 'rollup', 'rollup', 'glazed', 'glazed', 'bar', 'arcade'];
 
 /** Flush shop with a full-width sign; wide lots become two neighbouring businesses. */
-export function shop(k: Kit, s: Site, deck: SignDeck) {
+export function shop(k: Kit, s: Site, deck: Signs) {
   const { rng, look: lk } = s, low = s.lo - 1, fl = shopFloor(s);
   if (!s.corner && s.W > 11.4 && rng.chance(0.62)) {
     const m = rng.range(-1, 1), b2 = makeLook(rng, lk.team, [lk.wall]);
@@ -37,7 +37,7 @@ export function shop(k: Kit, s: Site, deck: SignDeck) {
   solidFlush(k, s, top + 0.4);
 }
 
-function unit(k: Kit, s: Site, g: Seg, fl: number, low: number, deck: SignDeck): number {
+function unit(k: Kit, s: Site, g: Seg, fl: number, low: number, deck: Signs): number {
   const rng = s.rng, sg = deck.draw(g.len), awn = rng.chance(0.6) ? rng.int(1, 2) : 0, { ys, hs } = shopHeights(g.len, sg, awn), top = fl + ys + hs + rng.range(0.2, 0.55);
   k.onSeg(g);
   shopFront(k, s, g, { y0: fl, y1: top, low, sign: sg, style: rng.pick(STYLES), awning: awn, main: true, painted: rng.chance(0.45), lamps: !awn && rng.chance(0.6) });
@@ -47,7 +47,7 @@ function unit(k: Kit, s: Site, g: Seg, fl: number, low: number, deck: SignDeck):
 }
 
 /** Warehouse front: a broad zinc gable with the sign across it. */
-export function shedShop(k: Kit, s: Site, deck: SignDeck) {
+export function shedShop(k: Kit, s: Site, deck: Signs) {
   const { rng, look: lk } = s, W = s.W, low = s.lo - 1, fl = shopFloor(s), g = s.segs[s.front], sg = deck.draw(W), { ys, hs } = shopHeights(W, sg, 0), top = fl + ys + hs + 0.12;
   k.onSeg(g);
   shopFront(k, s, g, { y0: fl, y1: top, low, sign: sg, style: rng.pick(['rollup', 'bar', 'rollup']), awning: 0, main: true, painted: true, lamps: true });

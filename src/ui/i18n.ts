@@ -1,5 +1,6 @@
 /** Every fixed string of the interface, Portuguese first. */
 import { tr, type Txt } from '../core/lang';
+import type { Keep } from '../game/types';
 
 const T = (pt: string, en: string): Txt => ({ pt, en });
 
@@ -33,7 +34,7 @@ export const STR = {
   mood: T('Humor', 'Mood'),
   freshFish: T('Frescor', 'Freshness'),
   freshIce: T('Gelo firme', 'Still frozen'),
-  freshCargo: T('Conservação', 'Condition'),
+  freshHot: T('Quentinho', 'Still hot'),
   gate: T('Arco', 'Gate'),
   more: T('mais {n}', '{n} more'),
   mood0: T('Quer descer!', 'Wants out!'),
@@ -242,6 +243,8 @@ export const STR = {
 } satisfies Record<string, Txt>;
 
 export type StrKey = keyof typeof STR;
+/** Label of the freshness gauge. */
+export const KEEP_KEYS: Record<Keep, StrKey> = { fresh: 'freshFish', cold: 'freshIce', hot: 'freshHot' };
 export const t = (k: StrKey, vars?: Record<string, string | number>) => tr(STR[k], vars);
 
 /** Key bindings as shown on the Controls page; mirrors src/core/input.ts */

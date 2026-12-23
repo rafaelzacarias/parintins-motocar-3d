@@ -43,7 +43,7 @@ export class Overlays {
     const def = JOBS[r.kind];
     const slim = this.stage.compact;
     const lines = slim ? [] : r.lines.slice(0, 6);
-    const n = el(html`<aside class="result ${r.ok ? 'ok' : 'fail'}" role="status" style="--jc:${hexOf(def.color)}"><header>${disc(def.icon, def.color)}<div><b>${t(r.ok ? 'jobDone' : 'jobFail')}</b><span>${r.title}</span></div></header>
+    const n = el(html`<aside class="result ${r.ok ? 'ok' : 'fail'}" role="status" style="--jc:${hexOf(def.color)}"><header>${disc(r.icon, def.color)}<div><b>${t(r.ok ? 'jobDone' : 'jobFail')}</b><span>${r.title}</span></div></header>
       <div class="rs-stars">${[0, 1, 2, 3, 4].map((i) => html`<span class="${i < Math.floor(r.stars + 0.01) ? 'on' : i < r.stars - 0.2 ? 'on half' : ''}">${icon('star')}<i>${icon('star')}</i></span>`)}</div>
       <ul>${lines.map((l, i) => html`<li style="--i:${i}"><span>${l.label}</span><b class="${l.amount < 0 ? 'neg' : ''}">${signed(l.amount)}</b></li>`)}</ul>
       <div class="rs-total"><span>${t('total')}</span><b>${money(0)}</b></div>

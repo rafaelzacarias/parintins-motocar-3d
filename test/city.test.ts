@@ -13,6 +13,7 @@ import { createRiverLandmarks } from '../src/world/landmarks/river';
 import { createVegetation } from '../src/world/nature';
 import { PropSystem } from '../src/world/props';
 import { Layout, alongPoly, pointInPoly } from '../src/world/layout';
+import { SHOPS } from '../src/world/shops';
 import { createStreets } from '../src/world/streets';
 import { buildStreetArt } from '../src/world/streets/art';
 import { Ground } from '../src/world/streets/ground';
@@ -38,6 +39,18 @@ describe('the assembled city', () => {
     const L = new Layout();
     const outside = L.lots.filter((l) => !pointInPoly(l.x - Math.sin(l.heading) * 2, l.z - Math.cos(l.heading) * 2, L.blocks[l.blockId].inner));
     expect(outside.map((l) => l.id)).toEqual([]);
+  });
+
+  it('gives every named shop a shop of its own, close to where it was asked for', () => {
+    const L = new Layout();
+    expect(L.shops.map((s) => s.id)).toEqual(SHOPS.map((s) => s.id));
+    expect(new Set([...L.shops.map((s) => s.id), ...L.places.map((p) => p.id)]).size).toBe(L.shops.length + L.places.length);
+    expect(new Set(L.shops.map((s) => s.lot)).size).toBe(L.shops.length);
+    for (const [i, s] of L.shops.entries()) {
+      expect(s.lot.kind).toBe('shop');
+      expect(Math.hypot(s.lot.x - SHOPS[i].x, s.lot.z - SHOPS[i].z), s.name).toBeLessThan(40);
+      expect(L.lotAddress(s.lot)).toBe(s.name);
+    }
   });
 
   it('paints both sides of Av. Amazonas but leaves the driving lines clear', () => {
@@ -106,6 +119,7 @@ describe('the assembled city', () => {
     const { layout, physics, traffic } = await city();
     const targets = [
       ...layout.places.map((p) => ({ name: p.name, ...p.stop })),
+      ...layout.shops.map((s) => ({ name: s.name, ...s.lot.stop })),
       ...layout.lots.filter((l, i) => l.kind !== 'vacant' && i % 83 === 0).map((l) => ({ name: layout.lotAddress(l), ...l.stop })),
       { name: 'arena floor', x: 0, z: 491, heading: 0 },
     ];

@@ -8,6 +8,7 @@ import type { Action } from '../core/input';
 import { STEP } from '../physics/physics';
 import type { DaySummary, HudState, JobResult, ShopState } from '../ui/contracts';
 import { CargoBay } from '../vehicle/cargobay';
+import { CARGO } from '../vehicle/contracts';
 import { MotocarSim } from '../vehicle/sim';
 import type { Place } from '../world/layout';
 import { BOUNDS } from '../world/layout';
@@ -17,6 +18,7 @@ import { CameraRig } from './camera';
 import { CLIENTS, CROWD_HONK, NEWS, PAX, RADIO } from './chatter';
 import { JOBS, RESCUE, SPEAKERS, STORY, TEAM_INFO, type Line, type StoryMission } from './data';
 import { DayGoals } from './goals';
+import { GOODS } from './goods';
 import { JobBoard, makeJob, type Job, type JobContext } from './jobs';
 import type { World } from './ports';
 import { newSave, Progress } from './progress';
@@ -51,6 +53,7 @@ const TX = {
   feather: T('Pena encontrada! {n}/{m}', 'Feather found! {n}/{m}'),
   feathersAll: T('Todas as penas! Pintura Ouro liberada', 'All feathers found! Gold paint unlocked'),
   unlock: T('Novo frete: {t}', 'New job: {t}'),
+  menu: T('No cardápio: {t}', 'On the menu: {t}'),
   missionNew: T('Nova missão: {t}', 'New mission: {t}'),
   dropped: T('Caiu carga! Volta pra pegar', 'Cargo fell off! Go back for it'),
   lost: T('Essa já era...', "That one's gone..."),
@@ -248,8 +251,8 @@ export class Game {
     this.bay.events.on('drop', (e) => {
       audio.play('cargoDrop', { pos: e.pos });
       ui.pop(tr(TX.dropped), 'bad');
-      if (e.item.kind === 'acai') fx.emit('acai', e.pos, { n: 30 });
-      if (e.item.kind === 'gelo') fx.emit('ice', e.pos, { n: 20 });
+      const burst = CARGO[e.item.kind].burst;
+      if (burst) fx.emit(burst.fx, e.pos, { n: 24, color: burst.color });
       if (e.item.kind === 'botijao') fx.emit('gasleak', e.pos, { n: 14 });
       this.refreshRoute(true);
     });
@@ -266,7 +269,10 @@ export class Game {
     });
     this.bay.events.on('broken', (e) => {
       if (e.item.kind === 'botijao') this.boom(e.pos);
-      else fx.emit(e.item.kind === 'acai' ? 'acai' : e.item.kind.startsWith('alegoria') || e.item.kind.startsWith('boi') ? 'feathers' : 'debris', e.pos, { n: 26, team: this.team });
+      else {
+        const burst = CARGO[e.item.kind].burst;
+        fx.emit(burst?.fx ?? 'debris', e.pos, { n: 26, color: burst?.color, team: this.team });
+      }
     });
 
     this.stunts.events.on('trick', (e) => {
@@ -614,6 +620,8 @@ export class Game {
     const unlocks = Object.values(JOBS).filter((j) => j.level === level && j.kind !== 'boi').map((j) => tr(TX.unlock, { t: tr(j.name) }));
     const m = STORY.find((x) => x.level === level);
     if (m) unlocks.push(tr(TX.missionNew, { t: tr(m.title) }));
+    const dishes = GOODS.filter((g) => g.level === level).map((g) => tr(g.name));
+    if (dishes.length) unlocks.push(tr(TX.menu, { t: dishes.join(', ') }));
     this.tutorial.hush(4.5);
     ui.levelUp({ level, title: tr(this.progress.title), unlocks });
     audio.play('levelUp');
@@ -980,7 +988,7 @@ export class Game {
       if (!r) {
         const g = this.w.layout.place('oficina');
         put('garage', g.stop.x, g.stop.z, 'garage', 0xffb52e);
-        for (const o of this.board.offers) put(o.id, o.x, o.z, JOBS[o.kind].icon, o.locked ? 0x8a8f98 : JOBS[o.kind].color);
+        for (const o of this.board.offers) put(o.id, o.x, o.z, o.icon, o.locked ? 0x8a8f98 : JOBS[o.kind].color);
         if (this.story) put(this.story.id, this.story.x, this.story.z, 'star', 0xffd23c, { beam: true, radius: 5 });
       } else if (r.phase === 'race' || r.phase === 'countdown') {
         const gates = r.job.gates;
@@ -1295,7 +1303,7 @@ export class Game {
     } else {
       const j = this.suggestion;
       h.objective = j
-        ? { icon: j.story ? 'star' : JOBS[j.kind].icon, color: j.story ? 0xffd23c : JOBS[j.kind].color, title: j.story ? tr(TX.mission, { t: j.title }) : tr(TX.pick), detail: j.story ? `${j.client} · R$ ${j.pay}` : tr(TX.pickD), distance: this.routeLen }
+        ? { icon: j.story ? 'star' : j.icon, color: j.story ? 0xffd23c : JOBS[j.kind].color, title: j.story ? tr(TX.mission, { t: j.title }) : tr(TX.pick), detail: j.story ? `${j.client} · R$ ${j.pay}` : tr(TX.pickD), distance: this.routeLen }
         : null;
     }
     h.prompt = this.prompt();
@@ -1319,7 +1327,7 @@ export class Game {
     } else {
       const g = this.w.layout.place('oficina').stop;
       out.push({ x: g.x, z: g.z, icon: 'garage', color: 0xffb52e, major: true });
-      for (const o of this.board.offers) out.push({ x: o.x, z: o.z, icon: JOBS[o.kind].icon, color: o.locked ? 0x8a8f98 : JOBS[o.kind].color });
+      for (const o of this.board.offers) out.push({ x: o.x, z: o.z, icon: o.icon, color: o.locked ? 0x8a8f98 : JOBS[o.kind].color });
       if (this.story) out.push({ x: this.story.x, z: this.story.z, icon: 'star', color: 0xffd23c, major: true });
     }
   }

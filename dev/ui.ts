@@ -2,7 +2,7 @@
  * Interface bench with mock data; no WebGL.
  *   /dev/ui.html?screen=hud|title|loading|team|overwrite|phone|map|see|active|help|pause|settings|controls|photo|shop|paint|horn
  *               |summary|dialogue|outro|ending|result|fail|levelup|chapter|feedback|touch|art
- *   &lang=pt|en &night=1 &save=0 &static=1 (freeze the fake drive) &job=gas|pax|fish|race|none &combo=3 &warn=fuel &prompt=1
+ *   &lang=pt|en &night=1 &save=0 &static=1 (freeze the fake drive) &job=gas|pax|fish|lanche|flau|race|none &menu=1 (offers from the menu) &combo=3 &warn=fuel &prompt=1
  *   window.__go("screen=shop&lang=en", ms) switches scene without reloading and shows it `ms` later.
  *   ?host=1 runs every scene in a disposable frame instead; there &size=844x390 picks the viewport, scaled to fit.
  *   window.__check() drives menus, dialogue, phone, shop and touch with synthetic input and lists what failed.
@@ -11,7 +11,8 @@
  */
 import type { SfxName } from '../src/core/contracts';
 import { setLang, type Lang } from '../src/core/lang';
-import { LEVELS, SPEAKERS, STORY, type Speaker } from '../src/game/data';
+import { JOBS, LEVELS, SPEAKERS, STORY, type Speaker } from '../src/game/data';
+import { GOODS } from '../src/game/goods';
 import type { JobOffer, LifeStats, Settings, VehicleStats } from '../src/game/types';
 import { createUi } from '../src/ui';
 import { crest, logo, motocarSvg, oxSvg } from '../src/ui/art';
@@ -181,20 +182,24 @@ function scene(search: string) {
   const settings: Settings = { lang, quality: 'auto', master: 0.8, music: 0.6, sfx: 0.9, cameraShake: true, invertY: false, units: 'kmh', fov: 64, touch: screen === 'touch' || q.get('touch') === '1' ? 'on' : 'auto' };
 
   const job: JobHud = {
-    kind: 'gas', title: STORY[0].title[lang], client: 'Depósito Boto Gás', timeLeft: 84, timeTotal: 150, pay: 86,
+    kind: 'gas', icon: 'gas', keep: 'fresh', title: STORY[0].title[lang], client: 'Depósito Boto Gás', timeLeft: 84, timeTotal: 150, pay: 86,
     stops: [{ label: pt ? 'Pegar 4 botijões' : 'Load 4 canisters', done: true }, { label: 'Rua Sá Peixoto, 214', done: true }, { label: 'Rua Cordovil, 88', done: false }, { label: 'Av. Amazonas, 310', done: false }, { label: 'Rua Maués, 45', done: false }],
     cargo: { total: 4, aboard: 2, delivered: 1, integrity: 0.72 }, mood: null, fresh: null, race: null,
   };
   const jobs: Record<string, JobHud> = {
     gas: job,
-    pax: { ...job, kind: 'pax', title: STORY[2].title[lang], client: 'Tia Nazaré', cargo: null, mood: 0.78, stops: [{ label: pt ? 'Pegar a galera' : 'Pick up the crew', done: true }, { label: 'Curral do Garantido', done: false }] },
-    fish: { ...job, kind: 'fish', title: STORY[1].title[lang], client: 'Dona Socorro', cargo: { total: 3, aboard: 3, delivered: 0, integrity: 0.9 }, fresh: 0.3, timeLeft: 9, stops: [{ label: 'Mercado Municipal', done: true }, { label: 'Peixaria da Dona Socorro', done: false }] },
-    race: { ...job, kind: 'race', title: STORY[3].title[lang], client: 'Tonho Trovão', cargo: null, race: { place: 2, of: 4, gate: 5, gates: 14 }, timeTotal: Infinity, timeLeft: Infinity, stops: [] },
+    pax: { ...job, kind: 'pax', icon: 'pax', title: STORY[2].title[lang], client: 'Tia Nazaré', cargo: null, mood: 0.78, stops: [{ label: pt ? 'Pegar a galera' : 'Pick up the crew', done: true }, { label: 'Curral do Garantido', done: false }] },
+    fish: { ...job, kind: 'fish', icon: 'fish', title: STORY[1].title[lang], client: 'Dona Socorro', cargo: { total: 3, aboard: 3, delivered: 0, integrity: 0.9 }, fresh: 0.3, timeLeft: 9, stops: [{ label: 'Mercado Municipal', done: true }, { label: 'Peixaria da Dona Socorro', done: false }] },
+    lanche: { ...job, kind: 'lanche', icon: 'tacaca', keep: 'hot', title: pt ? 'Tacacá pelando' : 'Piping hot tacacá', client: 'Dona Neuza', cargo: { total: 3, aboard: 3, delivered: 0, integrity: 0.94 }, fresh: 0.72, stops: [{ label: 'Praça dos Bois', done: false }] },
+    flau: { ...job, kind: 'lanche', icon: 'flau', keep: 'cold', title: pt ? 'Flau pra molecada' : 'Ice pops for the kids', client: 'Maninha', cargo: { total: 4, aboard: 3, delivered: 0, integrity: 0.8 }, fresh: 0.41, stops: [{ label: 'Campinho da Baixa', done: false }] },
+    race: { ...job, kind: 'race', icon: 'race', title: STORY[3].title[lang], client: 'Tonho Trovão', cargo: null, race: { place: 2, of: 4, gate: 5, gates: 14 }, timeTotal: Infinity, timeLeft: Infinity, stops: [] },
   };
   const objectives: Record<string, HudState['objective']> = {
     gas: { icon: 'gas', color: 0xff8a1f, title: pt ? 'Entregue em Rua Jonathas Pedrosa, 214' : 'Deliver to Rua Jonathas Pedrosa, 214', detail: 'Depósito Boto Gás', distance: 340 },
     pax: { icon: 'pax', color: 0xff4fa0, title: pt ? 'Leva a galera pro curral' : 'Take the crew to rehearsal', detail: 'Curral do Garantido', distance: 1240 },
     fish: { icon: 'fish', color: 0x35c3d6, title: pt ? 'Corre com o pirarucu!' : 'Rush the pirarucu!', detail: 'Peixaria da Dona Socorro', distance: 86 },
+    lanche: { icon: 'drop', color: 0xff9e6b, title: pt ? 'Entregue em Praça dos Bois' : 'Deliver to Praça dos Bois', detail: 'Dona Neuza', distance: 310 },
+    flau: { icon: 'drop', color: 0xff9e6b, title: pt ? 'Entregue em Campinho da Baixa' : 'Deliver to Campinho da Baixa', detail: 'Maninha', distance: 270 },
     race: { icon: 'race', color: 0xff3b3b, title: pt ? 'Passa o contrário' : 'Beat the other side', detail: pt ? 'Próximo arco' : 'Next gate', distance: 120 },
     none: { icon: 'garage', color: 0xffc21c, title: pt ? 'Abre o Zap do Frete' : 'Open Zap do Frete', detail: pt ? 'Aperta Tab e escolhe uma corrida' : 'Press Tab and pick a job', distance: null },
   };
@@ -214,8 +219,9 @@ function scene(search: string) {
     map: { x: start.x, z: start.z, heading: start.heading, blips, route }, warning: q.get('warn') as HudState['warning'],
   };
 
-  const offer = (o: Partial<JobOffer> & Pick<JobOffer, 'id' | 'kind' | 'title'>): JobOffer => ({ client: 'Seu Zeca', from: 'Depósito Boto Gás', to: 'Rua Cordovil, 88', stops: 1, distance: 640, pay: 60, time: 120, cargo: [], passengers: 0, tags: [], story: false, locked: null, x: -134, z: 185, ...o });
-  const offers: JobOffer[] = [
+  const offer = (o: Partial<JobOffer> & Pick<JobOffer, 'id' | 'kind' | 'title'>): JobOffer => ({ client: 'Seu Zeca', from: 'Depósito Boto Gás', to: 'Rua Cordovil, 88', stops: 1, distance: 640, pay: 60, time: 120, cargo: [], passengers: 0, tags: [], story: false, locked: null, x: -134, z: 185, icon: JOBS[o.kind].icon, ...o });
+  const menu = GOODS.filter((g) => g.kind === 'feira' || g.kind === 'lanche').map((g, i) => offer({ id: g.id, kind: g.kind, icon: g.icon ?? JOBS[g.kind].icon, title: (g.titles ?? [g.name])[0][lang], client: 'Dona Neuza', from: 'Tacacá da Tia Nazaré', to: 'Praça dos Bois', cargo: [{ kind: g.cargo, n: g.n[1] }], x: -240 + i * 60, z: 120 + (i % 3) * 90 }));
+  const offers: JobOffer[] = q.get('menu') ? menu : [
     offer({ id: 'g', kind: 'gas', title: pt ? 'Gás pra vizinhança' : 'Gas for the block', client: 'Depósito Boto Gás', stops: 3, distance: 980, pay: 72, time: 165, cargo: [{ kind: 'botijao', n: 3 }], tags: [pt ? 'frágil' : 'fragile'] }),
     offer({ id: 's', kind: 'fish', title: STORY[1].title[lang], client: 'Dona Socorro', from: 'Mercado Municipal', to: 'Peixaria da Dona Socorro', distance: 420, pay: 110, time: 75, cargo: [{ kind: 'pirarucu', n: 1 }], tags: [pt ? 'pesado' : 'heavy', pt ? 'fresco' : 'fresh'], story: true, x: 84, z: 24 }),
     offer({ id: 'p', kind: 'pax', title: pt ? 'Família pro Bumbódromo' : 'Family to the Bumbódromo', client: 'Dona Raimunda', from: 'Porto de Parintins', to: 'Bumbódromo', distance: 1340, pay: 95, time: 0, passengers: 3, locked: pt ? 'Precisa de cobertura e bancos' : 'Needs canopy and benches', x: -170, z: 24 }),
@@ -263,8 +269,8 @@ function scene(search: string) {
     dialogue: () => void ui.dialogue(STORY[Number(q.get('s') ?? 0)].brief, { boi: q.get('boi') ?? 'Garantido', cor: 'vermelho' }),
     outro: () => void ui.dialogue(STORY[Number(q.get('s') ?? 0)].outro, { boi: 'Caprichoso', cor: 'azul' }),
     chapter: () => void ui.chapter(pt ? 'Capítulo 2' : 'Chapter 2', STORY[1].title[lang], pt ? 'O restaurante enche meio-dia' : 'The restaurant fills up at noon'),
-    result: () => ui.jobResult({ ok: true, kind: 'gas', title: job.title, stars: Number(q.get('stars') ?? 5), lines: [{ label: pt ? 'Frete' : 'Fare', amount: 60 }, { label: pt ? 'Chegou inteiro' : 'Intact cargo', amount: 18 }, { label: pt ? 'Dentro do prazo' : 'On time', amount: 12 }, { label: pt ? 'Emoção' : 'Thrills', amount: 9 }], total: 99, fame: 46, comment: pt ? 'Égua, nem um amassado!' : 'Égua, not a single dent!' }),
-    fail: () => ui.jobResult({ ok: false, kind: 'ice', title: pt ? 'Gelo pro recreio' : 'Ice for the riverboat', stars: 1, lines: [{ label: pt ? 'Multa do freguês' : 'Client fine', amount: -15 }], total: -15, fame: -4, comment: pt ? 'Isso aí é água, maninho.' : 'That is just water, pal.' }),
+    result: () => ui.jobResult({ ok: true, kind: 'gas', icon: 'gas', title: job.title, stars: Number(q.get('stars') ?? 5), lines: [{ label: pt ? 'Frete' : 'Fare', amount: 60 }, { label: pt ? 'Chegou inteiro' : 'Intact cargo', amount: 18 }, { label: pt ? 'Dentro do prazo' : 'On time', amount: 12 }, { label: pt ? 'Emoção' : 'Thrills', amount: 9 }], total: 99, fame: 46, comment: pt ? 'Égua, nem um amassado!' : 'Égua, not a single dent!' }),
+    fail: () => ui.jobResult({ ok: false, kind: 'ice', icon: 'ice', title: pt ? 'Gelo pro recreio' : 'Ice for the riverboat', stars: 1, lines: [{ label: pt ? 'Multa do freguês' : 'Client fine', amount: -15 }], total: -15, fame: -4, comment: pt ? 'Isso aí é água, maninho.' : 'That is just water, pal.' }),
     levelup: () => ui.levelUp({ level: 4, title: LEVELS[3].title[lang], unlocks: pt ? ['Açaí da Francesa', 'Racha com o contrário', 'Motor 200 envenenado'] : ['Açaí haul', 'Race the other side', 'Tuned 200 engine'] }),
     feedback: () => {
       ui.toast(pt ? 'Pena sagrada 3/12' : 'Sacred feather 3/12', 'feather');

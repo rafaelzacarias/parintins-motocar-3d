@@ -12,8 +12,10 @@ export const TEAM_INFO = {
 export const JOBS: Record<JobKind, JobKindDef> = {
   gas: { kind: 'gas', icon: 'gas', color: 0xff8a1f, level: 1, name: T('Gás de cozinha', 'Propane run'), blurb: T('Botijão cheio não gosta de pancada. Várias casas, uma viagem.', 'Full canisters hate bumps. Several homes, one trip.') },
   express: { kind: 'express', icon: 'express', color: 0xffd23c, level: 1, name: T('Encomenda expressa', 'Express parcel'), blurb: T('Carga leve, relógio apertado. Pisa fundo.', 'Light load, tight clock. Floor it.') },
+  feira: { kind: 'feira', icon: 'feira', color: 0xa6d13a, level: 1, name: T('Feira do dia', 'Market run'), blurb: T('Pacovã, farinha, fruta. Várias casas esperando o almoço.', 'Plantains, farinha, fruit. Several homes waiting for lunch.') },
   fish: { kind: 'fish', icon: 'fish', color: 0x35c3d6, level: 2, name: T('Peixe fresco', 'Fresh fish'), blurb: T('Perde o frescor a cada segundo. Chegou rápido, pagou mais.', 'Loses freshness every second. Faster means richer.') },
   ice: { kind: 'ice', icon: 'ice', color: 0x9fe4ff, level: 2, name: T('Gelo', 'Ice'), blurb: T('Derrete no sol do Amazonas. Corre ou entrega água.', 'It melts in the Amazon sun. Hurry or deliver water.') },
+  lanche: { kind: 'lanche', icon: 'tacaca', color: 0xff9e6b, level: 2, name: T('Quitutes', 'Street food'), blurb: T('Tacacá quente, flau gelado. Os dois odeiam esperar.', 'Hot tacacá, frozen flau. Both hate waiting.') },
   pax: { kind: 'pax', icon: 'pax', color: 0xff4fa0, level: 3, needs: { canopy: 1 }, name: T('Passageiros', 'Passengers'), blurb: T('Cada um com sua pressa. Emoção dá gorjeta, batida tira.', 'Everyone is in a hurry. Thrills earn tips, crashes lose them.') },
   acai: { kind: 'acai', icon: 'acai', color: 0x8d3bd1, level: 4, name: T('Açaí da Francesa', 'Açaí haul'), blurb: T('Paneiro cheio até a boca. Curva brusca, asfalto roxo.', 'Baskets full to the brim. Turn hard and the road goes purple.') },
   race: { kind: 'race', icon: 'race', color: 0xff3b3b, level: 4, name: T('Racha com o contrário', 'Race the other side'), blurb: T('Passa por todos os arcos antes do rival.', 'Clear every gate before your rival does.') },

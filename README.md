@@ -31,7 +31,9 @@ Versão final: `npm run build` gera um site estático em `dist/`, que roda em qu
 | --- | --- |
 | Gás de cozinha | Várias casas, carga que rola, musiquinha do caminhão do gás |
 | Encomenda expressa | Leve e contra o relógio |
-| Peixe e gelo | Perdem valor a cada segundo |
+| Feira do dia | Banana pacovã, farinha do Uarini, frutas e água, com várias casas por viagem |
+| Peixe e gelo | Perdem valor a cada segundo; o bodó vai vivo e aguenta mais |
+| Quitutes | Tacacá (derrama nas curvas), bolinho de piracuí e x-caboquinho esfriam; flau (o din-din) derrete |
 | Passageiros | Pedem drift, turbo e buzina no caminho e pagam gorjeta |
 | Açaí | Derrama nas curvas |
 | Racha | Corrida contra o Tonho Trovão, do boi contrário |
@@ -71,7 +73,7 @@ TypeScript, [three.js](https://threejs.org), [Rapier](https://rapier.rs) e Vite.
 | `src/gfx` | O visual de gibi: luz chapada (`toon.ts`), contorno a nanquim (`ink.ts`), paleta (`materials.ts`) e o construtor de malhas |
 | `src/vehicle` | Física do motocar (`sim.ts`), ajuste das peças (`tune.ts`), carga solta (`cargobay.ts`) e modelos |
 | `src/actors` | Trânsito, pedestres e torcida |
-| `src/game` | Fretes, economia, história, ciclo do dia. Balanceamento em `data.ts` e `tune.ts` |
+| `src/game` | Fretes, cardápio (`goods.ts`), economia, história, ciclo do dia. Balanceamento em `data.ts` e `tune.ts` |
 | `src/ui`, `src/audio`, `src/fx` | Interface, som sintetizado e efeitos |
 | `dev/` | Bancadas para ver cada módulo isolado, por exemplo `/dev/motocar.html` |
 
@@ -80,6 +82,17 @@ npm test            # física, fretes e um robô que joga a campanha inteira sem
 npm run typecheck
 node tools/shot.mjs --url /dev/map.html --out mapa.png   # captura de tela sem placa de vídeo
 ```
+
+### Item novo no cardápio / Adding goods
+
+Os saves não guardam nada sobre as entregas, então dá para criar, renomear e tirar itens sem estragar o progresso de ninguém. *(Saves never mention goods, so items can be added, renamed or removed freely.)*
+
+1. **Item**: uma entrada em `GOODS` (`src/game/goods.ts`) diz o nome, quem vende, quem compra, quantos cabem, se esfria ou derrete, quanto paga e o que o freguês fala. Se ele usa uma carga que já existe, acabou aqui.
+2. **Modelo novo**: o nome em `CargoKind` e as medidas em `CARGO` (`src/vehicle/contracts.ts`), mais o modelo em `src/vehicle/cargo`. O `npm run typecheck` aponta o que faltar. Veja o resultado em `/dev/cargo.html`.
+3. **Loja nova**: uma entrada em `SHOPS` (`src/world/shops.ts`) com nome, lugar e placa. Ela ocupa a loja que já existe mais perto dali, sem mexer no resto da cidade.
+4. `npm test` pega cada item no fornecedor e entrega no freguês, partindo de um save antigo de verdade.
+
+Só mexa em `KEY` ou no `v` do save (`src/game/progress.ts`) com uma migração: `ownedPaints`, `ownedHorns` e `storyDone` ficam gravados, então pinturas e buzinas não podem mudar de `id`, e missões novas entram no fim de `STORY`.
 
 ## Sobre a cidade / About the setting
 

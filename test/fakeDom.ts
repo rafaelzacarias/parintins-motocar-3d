@@ -1,8 +1,10 @@
 /** Just enough canvas for world modules to paint their signs into the void when running in Node. */
 function context(canvas: { width: number; height: number }): unknown {
+  /** Text shrinks with its font, or lettering that keeps shrinking until it fits would never stop. */
+  const wide = (s: string) => s.length * 0.6 * Number(/([\d.]+)px/.exec(String(state.font))?.[1] ?? 16);
   const state: Record<string | symbol, unknown> = {
     canvas,
-    measureText: (s: string) => ({ width: s.length * 10, actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2, actualBoundingBoxLeft: 0, actualBoundingBoxRight: s.length * 10 }),
+    measureText: (s: string) => ({ width: wide(s), actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2, actualBoundingBoxLeft: 0, actualBoundingBoxRight: wide(s) }),
     getImageData: (_x: number, _y: number, w: number, h: number) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
     createImageData: (w: number, h: number) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
     getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),

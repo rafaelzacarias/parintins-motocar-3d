@@ -1,6 +1,6 @@
 /** Two-storey houses: balconies, shops below, outside stairs, roof terraces and timber upper floors. */
 import type { Rng } from '../../core/rng';
-import { MEDIUM_SIGNS, type Sign, WIDE_SIGNS } from './art';
+import { MEDIUM_SIGNS, NAMED_SIGNS, type Sign, WIDE_SIGNS } from './art';
 import { antenna, clothesline, downpipe, meter, tank } from './clutter';
 import { closeFlush, crown, emblemOf, flankFront, homeFront, type HomeOpts, makeCrown, muralOn, shopFront, shopHeights, solidFlush, spread, teamColor, upperFront, winOpts } from './fronts';
 import { fence } from './fence';
@@ -10,8 +10,12 @@ import { doorAt, railing, windowAt } from './openings';
 import { mix, shade } from './palette';
 import { groundOf, type Site } from './site';
 
+export interface Signs {
+  draw(width: number): Sign;
+}
+
 /** Hands out signs so that no two shops within a few blocks repeat. */
-export class SignDeck {
+export class SignDeck implements Signs {
   private wide: Sign[];
   private medium: Sign[];
   constructor(rng: Rng) {
@@ -22,6 +26,17 @@ export class SignDeck {
     const d = width >= 7.6 ? this.wide : this.medium;
     d.push(d.shift()!);
     return d[d.length - 1];
+  }
+  /** The deck as a named shop sees it: its own board first. Cards are burnt all the same, so everybody else keeps theirs. */
+  named(shop: string): Signs {
+    let own: Sign | null = NAMED_SIGNS[shop];
+    return {
+      draw: (width) => {
+        const card = this.draw(width), sign = own ?? card;
+        own = null;
+        return sign;
+      },
+    };
   }
 }
 
@@ -68,7 +83,7 @@ export function balconyHouse(k: Kit, s: Site, old: boolean) {
 }
 
 /** Shop on the ground floor, flat above it. */
-export function shopHouse(k: Kit, s: Site, deck: SignDeck) {
+export function shopHouse(k: Kit, s: Site, deck: Signs) {
   const { rng, look: lk } = s, low = s.lo - 1, fl = shopFloor(s), W = s.segs[s.front].len, sg = deck.draw(W), awn = rng.chance(0.65) ? rng.int(1, 2) : 0;
   const { ys, hs } = shopHeights(W, sg, awn), y2 = fl + ys + hs + 0.22, top = y2 + 2.9, win = winOpts(rng), c = makeCrown(rng, lk);
   const style = rng.pick(['rollup', 'rollup', 'glazed', 'bar'] as const), bal = rng.pick(['none', 'none', 'juliet'] as const), painted = rng.chance(0.4);

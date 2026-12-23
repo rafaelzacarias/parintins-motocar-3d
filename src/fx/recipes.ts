@@ -278,7 +278,7 @@ export function emitKind(p: Particles, kind: FxKind, pos: THREE.Vector3, o: FxOp
         const s = between(1.2, 4.6) * force;
         const d = cone(0.95);
         const berry = i % 4 === 0;
-        p.ink(berry ? 0x4a1c5c : tone(0x7c2f86), 1, 0.15);
+        p.ink(berry ? (o?.color ?? 0x4a1c5c) : tone(0x7c2f86), 1, 0.15);
         p.add(berry ? 'berry' : 'juice', x, y + 0.04, z, V.x * 0.4 + d.x * s, V.y * 0.4 + Math.abs(d.y) * s + 0.6, V.z * 0.4 + d.z * s, between(0.8, 1.35));
       }
       break;
