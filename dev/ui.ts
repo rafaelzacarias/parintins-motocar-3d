@@ -206,7 +206,7 @@ function scene(search: string) {
   ];
   const hud: HudState = {
     visible: true, money: 1240, level: 3, title: LEVELS[2].title[lang], fame: 168, fameFrom: 120, fameTo: 220, day: 4, clock: night ? '19:20' : '14:35', dayProgress: night ? 0.93 : 0.56,
-    speed: 55, rpm: 0.62, fuel: q.get('warn') === 'fuel' ? 0.1 : 0.64, health: q.get('warn') === 'damage' ? 0.15 : 0.86, boost: Number(q.get('boost') ?? 0.55), boosting: false,
+    speed: 55, rpm: 0.62, fuel: q.get('warn') === 'fuel' ? 0.1 : 0.64, health: q.get('warn') === 'damage' ? 0.15 : 0.86, boost: Number(q.get('boost') ?? 0.55), boosting: false, cruise: q.get('cruise') === '1',
     street: 'Rua Sá Peixoto', objective: objectives[kind], job: kind === 'none' ? null : jobs[kind],
     prompt: ({ 1: { key: 'E', text: pt ? 'Segure para abastecer · R$ 6/L' : 'Hold to refuel · R$ 6/L', progress: 0.6 }, 2: { key: '', text: pt ? 'Carregando' : 'Loading', progress: 0.4 }, 3: { key: pt ? 'ESPAÇO' : 'SPACE', text: pt ? 'Segura na curva pra fazer drift e encher o guaraná' : 'Hold in a corner to drift and fill the guaraná' } } as Record<string, HudState['prompt']>)[q.get('prompt') ?? ''] ?? null,
     combo: q.get('combo') ? { points: 2450, mult: Number(q.get('combo')), timeLeft: 2.1, label: pt ? 'Derrapada' : 'Drift' } : null,
@@ -379,17 +379,41 @@ async function check(): Promise<string[]> {
   ok('Escape closes the phone', log().includes('onPhone([false])') && !ui().blocking);
 
   scene('screen=touch&static=1');
-  Element.prototype.setPointerCapture = () => {};
   const touch = ui().touch;
-  const poke = (sel: string, type: string, id: number, dx = 0) => {
+  const hand = new Map<number, Touch>();
+  /** One finger comes down, moves or lifts; the event carries the whole hand, as on a phone. `dx`, `dy` in pixels from the middle of `sel`. */
+  const poke = (type: 'touchstart' | 'touchmove' | 'touchend' | 'touchcancel', id: number, sel: string, dx = 0, dy = 0) => {
     const n = document.querySelector(sel)!, r = n.getBoundingClientRect();
-    n.dispatchEvent(new PointerEvent(type, { pointerId: id, bubbles: true, cancelable: true, clientX: r.left + r.width / 2 + dx, clientY: r.top + r.height / 2 }));
+    const f = new Touch({ identifier: id, target: hand.get(id)?.target ?? n, clientX: r.left + r.width / 2 + dx, clientY: r.top + r.height / 2 + dy });
+    if (type === 'touchstart' || type === 'touchmove') hand.set(id, f);
+    else hand.delete(id);
+    f.target.dispatchEvent(new TouchEvent(type, { touches: [...hand.values()], changedTouches: [f], bubbles: true, cancelable: true }));
   };
-  poke('.steer', 'pointerdown', 1, -400);
-  poke('.tb.throttle', 'pointerdown', 2);
+  poke('touchstart', 1, '.steer', -400);
+  poke('touchstart', 2, '.tb.throttle');
   ok('two thumbs: full left lock plus throttle', touch.active && touch.steer === 1 && touch.throttle === 1);
+  poke('touchmove', 2, '.tb.brake', -20);
+  ok('a thumb that sweeps onto the brake brakes', touch.brake === 1 && touch.throttle === 0);
+  hand.delete(2);
+  poke('touchmove', 1, '.steer', -300);
+  ok('a finger whose lift got lost lets go', touch.brake === 0 && touch.steer > 0);
+  poke('touchstart', 3, '.tb.camera');
+  poke('touchend', 3, '.tb.camera');
+  ok('small buttons work while a thumb is steering', touch.camera);
+  poke('touchstart', 4, '.tb.throttle');
+  poke('touchmove', 4, '.slot', 0, -40);
+  poke('touchend', 4, '.slot', 0, -40);
+  ok('the gas stays when it is pushed up to the padlock', touch.cruise && touch.throttle === 0 && document.querySelector('.slot.cruise'));
+  poke('touchstart', 5, '.tb.boost');
+  poke('touchend', 5, '.tb.boost');
+  ok('turbo leaves the lock alone', touch.cruise);
+  poke('touchstart', 6, '.tb.brake');
+  ok('the brake frees it at once', !touch.cruise && touch.brake === 1);
+  poke('touchend', 6, '.tb.brake');
+  touch.cruise = true;
+  poke('touchstart', 7, '.tb.throttle');
   ui().showPause({ jobs: 0, perfect: 0, earned: 0, distance: 0, bestCombo: 0, bestAir: 0, topSpeed: 0, smashed: 0, gas: 0, pax: 0, playSeconds: 0 });
-  ok('a menu releases the controls', !touch.active && touch.steer === 0 && touch.throttle === 0);
+  ok('a menu releases the controls', !touch.active && touch.steer === 0 && touch.throttle === 0 && !touch.cruise);
   removeEventListener('keydown', game);
   return out;
 }

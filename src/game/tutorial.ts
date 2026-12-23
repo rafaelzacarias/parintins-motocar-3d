@@ -8,6 +8,8 @@ interface Hint {
   id: string;
   key: Record<Device, string>;
   text: Txt;
+  /** Said instead on a phone, where it takes a gesture. */
+  touch?: Txt;
   /** Shows while true. */
   when(g: Game): boolean;
   /** Counts as learned. */
@@ -23,6 +25,7 @@ const HINTS: Hint[] = [
   { id: 'steer', key: { keys: 'A D', pad: 'L', touch: '◀ ▶' }, text: T('Vira o guidão', 'Steer'), when: (g) => g.sim.speed > 4, done: (g) => Math.abs(g.sim.pose.steer) > 0.12, max: 10 },
   { id: 'load', key: { keys: 'S', pad: 'LT', touch: '▼' }, text: T('Pare dentro do círculo pra carregar', 'Stop inside the circle to load up'), when: (g) => g.runner?.phase === 'go' && g.nearTarget(45), done: (g) => !!g.runner && g.runner.phase !== 'go', max: 40 },
   { id: 'fragile', key: { keys: '!', pad: '!', touch: '!' }, text: T('Carga solta cai: pega leve nas lombadas e curvas', 'Loose cargo falls off: easy on bumps and corners'), when: (g) => g.runner?.phase === 'run' && g.bay.aboard.length > 0, done: () => false, max: 6.5 },
+  { id: 'cruise', key: { keys: 'Q', pad: 'D→', touch: '▲' }, text: T('Trava o acelerador. Acelera ou freia pra soltar', 'Locks the gas. Press gas or brake to let go'), touch: T('Empurra o acelerador até o cadeado: ele trava. Um toque solta', 'Push the gas up to the padlock to lock it. One tap lets go'), when: (g) => g.progress.s.stats.jobs >= 1 && g.sim.speed > 9, done: (g) => g.w.input.cruise, max: 14 },
   { id: 'drift', key: { keys: 'ESPAÇO', pad: 'RB', touch: 'DRIFT' }, text: T('Segura na curva pra fazer drift e encher o guaraná', 'Hold in a corner to drift and fill the guaraná'), when: (g) => g.progress.s.stats.jobs >= 1 && g.sim.speed > 9, done: (g) => g.sim.driftTime > 0.5, max: 14 },
   { id: 'boost', key: { keys: 'SHIFT', pad: 'A', touch: 'TURBO' }, text: T('Turbo Guaraná! Pisa fundo', 'Guaraná Turbo! Floor it'), when: (g) => g.progress.s.stats.jobs >= 1 && g.stunts.boost > 0.45 && g.sim.speed > 7, done: (g) => g.sim.boosting, max: 14 },
   { id: 'phone', key: { keys: 'TAB', pad: 'SELECT', touch: 'ZAP' }, text: T('Abre o Zap do Frete pra escolher outros trabalhos', 'Open your phone to choose other jobs'), when: (g) => !g.runner && g.progress.s.stats.jobs >= 1, done: () => false, max: 9 },
@@ -66,6 +69,8 @@ export class Tutorial {
 
   get prompt(): { key: string; text: string } | null {
     const h = this.current;
-    return h ? { key: h.key[this.g.device], text: tr(h.text) } : null;
+    if (!h) return null;
+    const d = this.g.device;
+    return { key: h.key[d], text: tr((d === 'touch' && h.touch) || h.text) };
   }
 }

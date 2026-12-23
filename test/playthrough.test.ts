@@ -114,9 +114,12 @@ describe('never trapped', () => {
     // The thumb leaves the pedal to reach the button.
     run(1);
     expect(prompt()).toMatchObject({ key: 'OK', act: true });
+    w.input.cruise = true;
     g.action('interact');
     await flush();
     expect(Math.hypot(g.sim.pos.x - x, g.sim.pos.z - z)).toBeGreaterThan(8);
+    // It must not drive off again by itself.
+    expect(w.input.cruise).toBe(false);
     expect(prompt()?.act).toBeFalsy();
   });
 });

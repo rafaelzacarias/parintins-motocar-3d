@@ -46,6 +46,7 @@ export class Gauges {
   private boost;
   private boostFull;
   private boosting;
+  private cruise;
   private lowFuel;
   private lowHealth;
   private red;
@@ -70,7 +71,7 @@ export class Gauges {
           <path d="${raw(arc(112, 124, 212))}" class="gt"/><path d="${raw(arc(112, 124, 212))}" class="gv fuel" pathLength="100"/>
           <path d="${raw(arc(112, 56, -32))}" class="gt"/><path d="${raw(arc(112, 56, -32))}" class="gv hp" pathLength="100"/>
         </svg>
-        <span class="gi f">${icon('fuel')}</span><span class="gi h">${icon('garage')}</span>
+        <span class="gi f">${icon('fuel')}</span><span class="gi h">${icon('garage')}</span><span class="gi l">${icon('lock')}</span>
         <i class="needle"></i><i class="hub"></i>
         <div class="kmh"><b>0</b><small>km/h</small></div>
       </div>
@@ -90,6 +91,7 @@ export class Gauges {
     this.boost = bindNum(0.01, (v) => (liq.style.transform = `translateY(${(132 * (1 - v) - 10).toFixed(1)}px)`));
     this.boostFull = bindClass($(r, '.bottle'), 'full');
     this.boosting = bindClass(r, 'boosting');
+    this.cruise = bindClass(r, 'cruising');
     this.lowFuel = bindClass(r, 'lowf');
     this.lowHealth = bindClass(r, 'lowh');
     this.red = bindClass(r, 'red');
@@ -100,10 +102,11 @@ export class Gauges {
     $(this.root, '.bottle').setAttribute('aria-label', t('boost'));
     $(this.root, '.gi.f').title = t('fuel');
     $(this.root, '.gi.h').title = t('health');
+    $(this.root, '.gi.l').title = t('gasLocked');
   }
 
   /** `kmh` as sent in HudState.speed. */
-  update(kmh: number, rpm: number, fuel: number, health: number, boost: number, boosting: boolean, dt: number) {
+  update(kmh: number, rpm: number, fuel: number, health: number, boost: number, boosting: boolean, cruise: boolean, dt: number) {
     const k = Math.min(1, dt * 14);
     this.shown += (Math.abs(kmh) - this.shown) * k;
     this.revs += (rpm - this.revs) * k;
@@ -115,6 +118,7 @@ export class Gauges {
     this.boost(Math.max(0, Math.min(1, boost)));
     this.boostFull(boost > 0.985);
     this.boosting(boosting);
+    this.cruise(cruise);
     this.lowFuel(fuel < 0.18);
     this.lowHealth(health < 0.28);
     this.red(this.revs > 0.88);

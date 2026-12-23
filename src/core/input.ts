@@ -3,13 +3,14 @@ import type { TouchPad } from '../ui/contracts';
 import type { DriveInput } from '../vehicle/sim';
 import { clamp, damp } from './math';
 
-export type Action = 'interact' | 'phone' | 'pause' | 'camera' | 'reset' | 'photo' | 'lights' | 'radio';
+export type Action = 'interact' | 'phone' | 'pause' | 'camera' | 'reset' | 'photo' | 'lights' | 'radio' | 'cruise';
 export type NavDir = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back';
 
 const KEY_ACTIONS: Record<string, Action> = {
-  KeyE: 'interact', Enter: 'interact', Tab: 'phone', KeyM: 'phone', Escape: 'pause', KeyP: 'pause', KeyC: 'camera', KeyR: 'reset', KeyF: 'photo', KeyL: 'lights', KeyT: 'radio',
+  KeyE: 'interact', Enter: 'interact', Tab: 'phone', KeyM: 'phone', Escape: 'pause', KeyP: 'pause', KeyC: 'camera', KeyR: 'reset', KeyF: 'photo', KeyL: 'lights', KeyT: 'radio', KeyQ: 'cruise',
 };
-const PAD_ACTIONS: [number, Action][] = [[2, 'interact'], [8, 'phone'], [9, 'pause'], [3, 'camera'], [11, 'reset'], [12, 'radio']];
+const PEDAL_KEYS: Record<string, 'gas' | 'brake'> = { KeyW: 'gas', ArrowUp: 'gas', KeyS: 'brake', ArrowDown: 'brake' };
+const PAD_ACTIONS: [number, Action][] = [[2, 'interact'], [8, 'phone'], [9, 'pause'], [3, 'camera'], [11, 'reset'], [12, 'radio'], [15, 'cruise']];
 const PAD_NAV: [number, NavDir][] = [[12, 'up'], [13, 'down'], [14, 'left'], [15, 'right'], [0, 'ok'], [1, 'back']];
 
 export class Input {
@@ -35,19 +36,31 @@ export class Input {
   private stickNav = 0;
   private tapped = false;
 
-  constructor(target: HTMLElement, private touch: TouchPad | null) {
+  constructor(target: HTMLElement, private touch: TouchPad) {
     addEventListener('keydown', (e) => {
-      if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
+      // With Cmd down macOS never reports the other key going up again.
+      if ((e.target as HTMLElement)?.tagName === 'INPUT' || e.metaKey) return;
       if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && !this.menu) e.preventDefault();
       if (e.code === 'Tab') e.preventDefault();
       if (e.repeat) return;
       this.usingPad = false;
+      // Kept in the order they went down, see `update`.
+      this.keys.delete(e.code);
       this.keys.add(e.code);
+      if (PEDAL_KEYS[e.code]) this.cruise = false;
       const a = KEY_ACTIONS[e.code];
       if (a && (!this.menu || a === 'phone' || a === 'pause')) this.onAction(a, this.menu);
     });
-    addEventListener('keyup', (e) => this.keys.delete(e.code));
-    addEventListener('blur', () => this.keys.clear());
+    addEventListener('keyup', (e) => {
+      this.keys.delete(e.code);
+      if (e.key === 'Meta') this.keys.clear();
+      // Windows reports only one of two Shift keys going up.
+      if (!e.shiftKey) for (const k of ['ShiftLeft', 'ShiftRight']) this.keys.delete(k);
+    });
+    addEventListener('blur', () => {
+      this.keys.clear();
+      this.cruise = false;
+    });
     target.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'mouse') return;
       this.dragging = true;
@@ -62,6 +75,14 @@ export class Input {
     target.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
+  /** The gas is locked: full throttle until gas or brake is touched, on whatever device. */
+  get cruise() {
+    return this.touch.cruise;
+  }
+  set cruise(on: boolean) {
+    this.touch.cruise = on;
+  }
+
   private down(...codes: string[]) {
     return codes.some((c) => this.keys.has(c));
   }
@@ -71,8 +92,10 @@ export class Input {
     let steer = 0, thr = 0, brk = 0, hand = false, boost = false, horn = false, look = false, held = false;
     if (!this.menu) {
       steer = (this.down('KeyA', 'ArrowLeft') ? 1 : 0) - (this.down('KeyD', 'ArrowRight') ? 1 : 0);
-      thr = this.down('KeyW', 'ArrowUp') ? 1 : 0;
-      brk = this.down('KeyS', 'ArrowDown') ? 1 : 0;
+      // Of gas and brake the last one pressed counts, so either always beats the other.
+      const pedal = [...this.keys].map((k) => PEDAL_KEYS[k]).filter(Boolean).pop();
+      thr = pedal === 'gas' ? 1 : 0;
+      brk = pedal === 'brake' ? 1 : 0;
       hand = this.down('Space');
       boost = this.down('ShiftLeft', 'ShiftRight');
       horn = this.down('KeyH');
@@ -109,13 +132,14 @@ export class Input {
         held ||= b[2];
         this.lookX += dz(pad.axes[2] ?? 0) * dt * 2.6;
         this.lookY += dz(pad.axes[3] ?? 0) * dt * 1.6;
+        if (b[7] && !this.padPrev[7]) this.cruise = false;
         for (const [i, a] of PAD_ACTIONS) if (b[i] && !this.padPrev[i]) this.onAction(a, false);
       }
       this.padPrev = b;
     }
 
     const t = this.touch;
-    if (t?.active) {
+    if (t.active) {
       if (!this.menu) {
         if (Math.abs(t.steer) > 0.02) steer = t.steer;
         thr = Math.max(thr, t.throttle);
@@ -133,6 +157,9 @@ export class Input {
       this.tapped = t.action;
       t.action = t.phone = t.pause = t.camera = false;
     }
+
+    if (this.menu || brk > 0.1) this.cruise = false;
+    if (this.cruise) thr = 1;
 
     // Digital steering is eased so taps make small corrections.
     d.steer = damp(d.steer, clamp(steer, -1, 1), Math.abs(steer) > Math.abs(d.steer) ? 9 : 14, dt);

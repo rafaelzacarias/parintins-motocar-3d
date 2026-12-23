@@ -43,6 +43,7 @@ Versão final: `npm run build` gera um site estático em `dist/`, que roda em qu
 | Ação | Teclado | Controle | 
 | --- | --- | --- |
 | Acelerar / frear e ré | W S ou ↑ ↓ | RT / LT |
+| Travar o acelerador (acelerar ou frear solta) | Q | direcional direita |
 | Virar | A D ou ← → | Analógico esquerdo |
 | Freio de mão (drift) | Espaço | RB |
 | Turbo Guaraná | Shift | A |
@@ -55,6 +56,8 @@ Versão final: `npm run build` gera um site estático em `dist/`, que roda em qu
 | Pausa | Esc | Start |
 
 No celular e no tablet os botões aparecem na tela, e a interface fica enxuta para deixar a rua livre: avisos curtos no canto, um de cada vez.
+
+Cansou o dedão? Empurra o acelerador para cima até o cadeado e solta: ele fica travado. Um toque nele ou no freio destrava.
 
 Ficou preso? Segure a ré: o motocar volta pelo caminho por onde entrou. Se nem assim, toque em **Volta pra rua** ou use **Pausa → Chamar o guincho**.
 

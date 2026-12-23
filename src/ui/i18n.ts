@@ -49,6 +49,7 @@ export const STR = {
   fuel: T('Combustível', 'Fuel'),
   health: T('Lataria', 'Bodywork'),
   boost: T('Turbo Guaraná', 'Guaraná Turbo'),
+  gasLocked: T('Acelerador travado', 'Gas locked'),
   you: T('Tu', 'You'),
   street: T('Parintins · AM', 'Parintins · AM'),
   // phone
@@ -172,6 +173,7 @@ export const STR = {
   off: T('Desligado', 'Off'),
   keyboard: T('Teclado', 'Keyboard'),
   gamepad: T('Controle', 'Gamepad'),
+  lockTip: T('Na tela: empurra o acelerador até o cadeado e solta, ele fica. Toca nele ou no freio pra destravar.', 'On screen: push the gas up to the padlock and let go, it stays. Touch it or the brake to unlock.'),
   // dialogue
   skip: T('Pular', 'Skip'),
   nextLine: T('Continuar', 'Next'),
@@ -225,7 +227,7 @@ export const STR = {
   // touch
   rotate: T('Vira o celular: deitado é melhor de dirigir', 'Turn your phone: it drives better sideways'),
   tcSteer: T('Direção', 'Steering'),
-  tcGas: T('Acelerar', 'Throttle'),
+  tcGas: T('Acelerar (empurra pra cima pra travar)', 'Throttle (push it up to lock it)'),
   tcBrake: T('Freio e ré', 'Brake and reverse'),
   tcHand: T('Freio de mão', 'Handbrake'),
   tcBoost: T('Turbo', 'Turbo'),
@@ -246,6 +248,7 @@ export const t = (k: StrKey, vars?: Record<string, string | number>) => tr(STR[k
 export const CONTROLS: { label: Txt; keys: string[]; pad: string[] }[] = [
   { label: T('Acelerar', 'Accelerate'), keys: ['W', '↑'], pad: ['RT'] },
   { label: T('Frear e dar ré', 'Brake and reverse'), keys: ['S', '↓'], pad: ['LT'] },
+  { label: T('Travar o acelerador', 'Lock the gas'), keys: ['Q'], pad: ['D→'] },
   { label: T('Virar', 'Steer'), keys: ['A', 'D', '←', '→'], pad: ['LS'] },
   { label: T('Freio de mão (derrapar)', 'Handbrake (drift)'), keys: [T('Espaço', 'Space').pt], pad: ['RB'] },
   { label: T('Turbo Guaraná', 'Guaraná Turbo'), keys: ['Shift'], pad: ['A'] },

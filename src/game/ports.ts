@@ -40,6 +40,8 @@ export interface InputPort {
   lookX: number;
   lookY: number;
   readonly usingPad: boolean;
+  /** The gas is locked. */
+  cruise: boolean;
   rumble(strong: number, weak: number, ms: number): void;
 }
 

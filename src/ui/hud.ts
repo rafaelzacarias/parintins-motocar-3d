@@ -169,7 +169,7 @@ export class Hud {
       o.innerHTML = icon(sky).s;
       o.classList.toggle('night', sky === 'moon');
     }
-    this.gauges.update(h.speed, h.rpm, h.fuel, h.health, h.boost, h.boosting, dt);
+    this.gauges.update(h.speed, h.rpm, h.fuel, h.health, h.boost, h.boosting, h.cruise, dt);
     this.streetFlash(h.street, now);
     this.warning(h.warning);
     this.combo(h.combo);

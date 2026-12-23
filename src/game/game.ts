@@ -141,7 +141,7 @@ export class Game {
     this.wire();
     this.hud = {
       visible: false, money: 0, level: 1, title: '', fame: 0, fameFrom: 0, fameTo: 1, day: 1, clock: '', dayProgress: 0, speed: 0, rpm: 0, fuel: 1, health: 1, boost: 0,
-      boosting: false, street: '', objective: null, job: null, prompt: null, combo: null, goals: [], map: { x: 0, z: 0, heading: 0, blips: [], route: null }, warning: null,
+      boosting: false, cruise: false, street: '', objective: null, job: null, prompt: null, combo: null, goals: [], map: { x: 0, z: 0, heading: 0, blips: [], route: null }, warning: null,
     };
     const s = w.layout.place('oficina').stop;
     this.sim.teleport(s.x, this.groundY(s.x, s.z), s.z, s.heading);
@@ -788,6 +788,8 @@ export class Game {
     if (this.busy) return;
     this.busy = true;
     const s = this.progress.s;
+    // Back on the road it waits for the driver.
+    this.w.input.cruise = false;
     if (water) this.sim.locked = true;
     void this.w.ui.fade(1, 0.25).then(() => {
       const e = this.w.layout.nearestEdge(x, z, (r) => r.surface !== 'wood' || !water);
@@ -854,6 +856,9 @@ export class Game {
         break;
       case 'reset':
         if (Math.abs(this.sim.speed) < 4) this.respawn(this.sim.pos.x, this.sim.pos.z, false);
+        break;
+      case 'cruise':
+        this.w.input.cruise = !this.w.input.cruise;
         break;
       case 'photo':
         this.setPhoto(!this.photo);
@@ -1278,6 +1283,7 @@ export class Game {
     h.health = s.health;
     h.boost = this.stunts.boost;
     h.boosting = this.sim.boosting;
+    h.cruise = this.w.input.cruise;
     if (!h.visible) return;
     h.street = this.w.layout.streetName(this.sim.pos.x, this.sim.pos.z);
     h.goals = this.goals.list();

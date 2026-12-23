@@ -1,157 +1,169 @@
-/** On-screen driving controls. Writes into the shared TouchPad; multi-touch safe. */
+/** On-screen driving controls: draws them, tells `Thumbs` where the fingers are and shows what they hold. */
 import type { TouchPad } from './contracts';
-import { $, el, html } from './dom';
+import { $, bindClass, bindNum, el, html } from './dom';
 import { t, type StrKey } from './i18n';
 import { icon } from './icons';
+import { Thumbs, type Control, type Finger, type Pedal, type Spots } from './thumbs';
 
-type Hold = 'throttle' | 'brake' | 'handbrake' | 'boost' | 'horn';
 type Tap = 'phone' | 'pause' | 'camera';
 
+const PEDALS: Pedal[] = ['horn', 'boost', 'handbrake', 'brake', 'throttle'];
+/** Finger number of the mouse button. */
+const MOUSE = -1;
+
 export class Touch {
-  readonly pad: TouchPad = { active: false, steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false, horn: false, action: false, phone: false, pause: false, camera: false };
+  readonly pad: TouchPad = { active: false, steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false, horn: false, cruise: false, action: false, phone: false, pause: false, camera: false };
   readonly root: HTMLElement;
-  private steerId = -1;
-  private x0 = 0;
-  private held = new Map<number, Hold>();
-  private actionId = -1;
+  private thumbs = new Thumbs(this.pad, () => this.measure());
+  private fingers: Finger[] = [];
+  private mouse: Finger | null = null;
+  private slot: HTMLElement;
+  private down: [Control, (on: boolean) => void][];
+  private show;
+  /** Pixels the handlebar moves to full lock. */
+  private reach = 0;
+  private shut = false;
 
   constructor() {
-    const hold = (k: Hold, ic: string, s: StrKey) => html`<button type="button" class="tb ${k}" data-hold="${k}" aria-label="${t(s)}" tabindex="-1">${icon(ic)}</button>`;
+    const hold = (k: Pedal, ic: string, s: StrKey) => html`<button type="button" class="tb ${k}" data-hold="${k}" aria-label="${t(s)}" tabindex="-1">${icon(ic)}</button>`;
     const tap = (k: Tap, ic: string, s: StrKey) => html`<button type="button" class="tb mini ${k}" data-tap="${k}" aria-label="${t(s)}" tabindex="-1">${icon(ic)}</button>`;
-    this.root = el(html`<div class="touch"><div class="steer" aria-label="${t('tcSteer')}"><i class="st-l">${icon('chev')}</i><i class="st-r">${icon('chev')}</i><b class="knob">${wheelArt()}</b></div>
-      <div class="pedals">${hold('horn', 'horn', 'tcHorn')}${hold('boost', 'guarana', 'tcBoost')}${hold('handbrake', 'brakes', 'tcHand')}${hold('brake', 'minus', 'tcBrake')}${hold('throttle', 'plus', 'tcGas')}</div>
+    this.root = el(html`<div class="touch"><div class="steer" data-hold="steer" aria-label="${t('tcSteer')}"><i class="st-l">${icon('chev')}</i><i class="st-r">${icon('chev')}</i><b class="knob">${wheelArt()}</b></div>
+      <div class="pedals"><div class="slot" data-hold="throttle"><i class="lk">${icon('unlock')}${icon('chev')}</i><button type="button" class="tb throttle" aria-label="${t('tcGas')}" tabindex="-1">${icon('plus')}${icon('lock')}</button></div>${hold('horn', 'horn', 'tcHorn')}${hold('boost', 'guarana', 'tcBoost')}${hold('handbrake', 'brakes', 'tcHand')}${hold('brake', 'minus', 'tcBrake')}</div>
       <div class="minis">${tap('camera', 'tourist', 'tcCam')}${tap('phone', 'phone', 'tcPhone')}${tap('pause', 'pause', 'tcPause')}</div>
       <div class="rotate">${icon('rotate')}<span>${t('rotate')}</span></div></div>`);
+    const r = this.root, st = $(r, '.steer'), knob = $(r, '.knob'), gas = $(r, '.tb.throttle');
+    this.slot = $(r, '.slot');
+    this.down = [['steer', bindClass(st, 'down')], ...PEDALS.map((k): [Control, (on: boolean) => void] => [k, bindClass($(r, `.tb.${k}`), 'down')])];
+    this.show = {
+      turn: bindNum(0.002, (v) => (knob.style.transform = v ? `translateX(${(v * this.reach).toFixed(1)}px) rotate(${(v * 70).toFixed(1)}deg)` : '')),
+      push: bindNum(0.004, (v) => gas.style.setProperty('--push', v.toFixed(3))),
+      shut: bindClass(this.slot, 'shut'),
+      cruise: bindClass(this.slot, 'cruise'),
+    };
     this.bind();
   }
 
   relabel() {
     const l: Record<string, StrKey> = { throttle: 'tcGas', brake: 'tcBrake', handbrake: 'tcHand', boost: 'tcBoost', horn: 'tcHorn', camera: 'tcCam', phone: 'tcPhone', pause: 'tcPause' };
-    this.root.querySelectorAll<HTMLElement>('.tb').forEach((b) => b.setAttribute('aria-label', t(l[b.dataset.hold ?? b.dataset.tap!])));
+    for (const k in l) $(this.root, `.tb.${k}`).setAttribute('aria-label', t(l[k]));
     $(this.root, '.rotate span').textContent = t('rotate');
   }
 
   setActive(on: boolean) {
     if (this.pad.active === on) return;
     this.pad.active = on;
-    this.release();
+    this.thumbs.release();
+    this.draw();
   }
 
-  /** Menus opened under a resting thumb must not leave the throttle stuck. */
-  release() {
-    const p = this.pad;
-    p.steer = p.throttle = p.brake = 0;
-    p.handbrake = p.boost = p.horn = p.action = false;
-    this.steerId = this.actionId = -1;
-    this.held.clear();
-    this.root.querySelectorAll('.down').forEach((n) => n.classList.remove('down'));
-    $(this.root, '.knob').style.transform = '';
-  }
-
-  /** A held action (refuelling) must be asserted again after the reader clears it. */
+  /** Once a frame: a held action (refuelling) must be asserted again after the reader clears it. */
   tick() {
-    if (this.actionId >= 0) this.pad.action = true;
+    if (this.thumbs.holding.has('action')) this.pad.action = true;
+    this.draw();
   }
 
   /** The HUD prompt doubles as the action button. */
   bindAction(b: HTMLElement) {
-    b.addEventListener('pointerdown', (e) => {
-      if (!this.pad.active) return;
-      e.preventDefault();
-      b.setPointerCapture(e.pointerId);
-      this.pad.action = true;
-      this.actionId = e.pointerId;
-      b.classList.add('down');
-    });
-    const up = (e: PointerEvent) => {
-      if (e.pointerId !== this.actionId) return;
-      this.actionId = -1;
-      b.classList.remove('down');
+    b.dataset.hold = 'action';
+    keep(b);
+    this.down.push(['action', bindClass(b, 'down')]);
+  }
+
+  private draw() {
+    const { thumbs, pad, show } = this;
+    for (const [k, set] of this.down) set(thumbs.holding.has(k));
+    show.turn(thumbs.turn);
+    show.push(pad.cruise ? 1 : thumbs.push);
+    const shut = pad.cruise || thumbs.armed;
+    // The latch can be felt: eyes are on the road.
+    if (shut !== this.shut && pad.active) navigator.vibrate?.(12);
+    show.shut((this.shut = shut));
+    show.cruise(pad.cruise);
+  }
+
+  private measure(): Spots {
+    const spot = (n: HTMLElement, r = n.offsetWidth / 2) => {
+      const b = n.getBoundingClientRect();
+      return { x: b.left + b.width / 2, y: b.top + b.height / 2, r };
     };
-    b.addEventListener('pointerup', up);
-    b.addEventListener('pointercancel', up);
+    const s = this.slot, st = $(this.root, '.steer'), b = s.getBoundingClientRect(), r = s.clientWidth / 2;
+    const of = (k: Pedal) => spot($(this.root, `.tb.${k}`));
+    this.reach = st.clientWidth * 0.34;
+    return {
+      steer: spot(st, this.reach), throttle: { x: b.left + r, y: b.bottom - r, r }, brake: of('brake'), handbrake: of('handbrake'), boost: of('boost'), horn: of('horn'),
+      travel: s.clientHeight - s.clientWidth,
+    };
   }
 
   private bind() {
-    const r = this.root, st = $(r, '.steer'), knob = $(r, '.knob');
-    const steer = (x: number) => {
-      const w = st.clientWidth * 0.34;
-      const v = Math.max(-1, Math.min(1, (x - this.x0) / w));
-      knob.style.transform = `translateX(${(v * w).toFixed(1)}px) rotate(${(v * 70).toFixed(1)}deg)`;
-      // Gentle centre, full lock at the rim; +1 is left.
-      this.pad.steer = -Math.sign(v) * Math.abs(v) ** 1.35;
+    const r = this.root;
+    const grip = (n: EventTarget | null) => ((n as Element | null)?.closest?.<HTMLElement>('[data-hold]')?.dataset.hold ?? null) as Control | null;
+    const sync = (lifted = false) => {
+      this.thumbs.sync(this.mouse ? [...this.fingers, this.mouse] : this.fingers, lifted);
+      this.draw();
     };
-    st.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      if (this.steerId >= 0) return;
-      this.steerId = e.pointerId;
-      st.setPointerCapture(e.pointerId);
-      const b = st.getBoundingClientRect();
-      this.x0 = b.left + b.width / 2;
-      st.classList.add('down');
-      steer(e.clientX);
-    });
-    st.addEventListener('pointermove', (e) => e.pointerId === this.steerId && steer(e.clientX));
-    const end = (e: PointerEvent) => {
-      if (e.pointerId !== this.steerId) return;
-      this.steerId = -1;
-      this.pad.steer = 0;
-      st.classList.remove('down');
-      knob.style.transform = '';
-    };
-    st.addEventListener('pointerup', end);
-    st.addEventListener('pointercancel', end);
-
-    const apply = () => {
-      const on = new Set(this.held.values());
-      const p = this.pad;
-      p.throttle = on.has('throttle') || on.has('boost') ? 1 : 0;
-      p.brake = on.has('brake') ? 1 : 0;
-      p.handbrake = on.has('handbrake');
-      p.boost = on.has('boost');
-      p.horn = on.has('horn');
-      r.querySelectorAll<HTMLElement>('[data-hold]').forEach((b) => b.classList.toggle('down', on.has(b.dataset.hold as Hold)));
-    };
-    /** Pedal a sliding thumb has moved onto. Brushing the rim of a neighbour, or the horn, must not let go of the brake. */
-    const under = (e: PointerEvent) => {
-      const b = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-hold]') as HTMLElement | null;
-      if (!b || b.dataset.hold === 'horn') return;
-      const q = b.getBoundingClientRect();
-      if (Math.hypot(e.clientX - q.x - q.width / 2, e.clientY - q.y - q.height / 2) < q.width * 0.34) return b.dataset.hold as Hold;
-    };
-    const pedals = $(r, '.pedals');
-    pedals.addEventListener('pointerdown', (e) => {
-      const h = (e.target as HTMLElement).closest<HTMLElement>('[data-hold]')?.dataset.hold as Hold | undefined;
-      if (!h) return;
-      e.preventDefault();
-      pedals.setPointerCapture(e.pointerId);
-      this.held.set(e.pointerId, h);
-      apply();
-    });
-    // Sliding a thumb from one pedal to the next switches pedals.
-    pedals.addEventListener('pointermove', (e) => {
-      const was = this.held.get(e.pointerId);
-      if (!was) return;
-      const h = under(e);
-      if (h && h !== was) {
-        this.held.set(e.pointerId, h);
-        apply();
+    const read = (l: TouchList): Finger[] => Array.from(l, (f) => ({ id: f.identifier, x: f.clientX, y: f.clientY, on: grip(f.target) }));
+    const touches = (e: TouchEvent) => {
+      const lifted = e.type === 'touchend';
+      this.fingers = read(e.touches);
+      if (lifted) {
+        // A quick flick ends further on than its last move said.
+        const still = this.fingers;
+        this.fingers = [...still, ...read(e.changedTouches)];
+        sync();
+        this.fingers = still;
       }
-    });
-    const up = (e: PointerEvent) => {
-      if (this.held.delete(e.pointerId)) apply();
+      sync(lifted);
     };
-    pedals.addEventListener('pointerup', up);
-    pedals.addEventListener('pointercancel', up);
-    $(r, '.minis').addEventListener('click', (e) => {
-      const k = (e.target as HTMLElement).closest<HTMLElement>('[data-tap]')?.dataset.tap as Tap | undefined;
-      if (k) this.pad[k] = true;
+    // On the window: a touch anywhere brings the news about every finger.
+    for (const k of ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const) addEventListener(k, touches, { capture: true, passive: true });
+    keep($(r, '.steer'));
+    keep($(r, '.pedals'));
+
+    // Mouse or pen, for the same buttons on a computer.
+    addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch' || e.button || !grip(e.target)) return;
+      this.mouse = { id: MOUSE, x: e.clientX, y: e.clientY, on: grip(e.target) };
+      sync();
     });
+    addEventListener('pointermove', (e) => {
+      if (!this.mouse || e.pointerType === 'touch') return;
+      this.mouse = e.buttons ? { ...this.mouse, x: e.clientX, y: e.clientY } : null;
+      sync();
+    });
+    for (const k of ['pointerup', 'pointercancel'] as const) addEventListener(k, (e) => {
+      if (!this.mouse || e.pointerType === 'touch') return;
+      this.mouse = null;
+      sync(k === 'pointerup');
+    });
+    // Something else came to the front: whoever is still on the glass has to press again.
+    addEventListener('blur', () => {
+      this.thumbs.release();
+      this.draw();
+    });
+
+    const minis = $(r, '.minis');
+    const button = (n: Element | null) => n?.closest<HTMLElement>('[data-tap]');
+    const tap = (b?: HTMLElement | null) => {
+      if (b) this.pad[b.dataset.tap as Tap] = true;
+    };
+    minis.addEventListener('click', (e) => tap(button(e.target as Element)));
+    // Browsers only make clicks for a lone finger, and here a thumb is usually steering.
+    minis.addEventListener('touchend', (e) => {
+      e.preventDefault();
+      for (const f of Array.from(e.changedTouches)) {
+        const b = button(f.target as Element);
+        if (b && b === button(document.elementFromPoint(f.clientX, f.clientY))) tap(b);
+      }
+    }, { passive: false });
     // The advice is given once, not after every menu.
     $(r, '.rotate').addEventListener('animationend', (e) => (e.currentTarget as HTMLElement).classList.add('hide'));
     r.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 }
+
+/** The phone must not take a thumb away for a swipe, a zoom or a long press of its own. */
+const keep = (n: HTMLElement) => n.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
 
 /** Handlebar seen from above. */
 const wheelArt = () => html`<svg viewBox="0 0 120 70" aria-hidden="true"><path d="M12 48C24 30 40 28 60 28s36 2 48 20" fill="none" stroke="#0b1511" stroke-width="17" stroke-linecap="round"/><path d="M12 48C24 30 40 28 60 28s36 2 48 20" fill="none" stroke="#dfe5e2" stroke-width="8" stroke-linecap="round"/><path d="M9 52l12-15M111 52 99 37" stroke="#0b1511" stroke-width="20" stroke-linecap="round"/><path d="M9 52l12-15" stroke="#e01f26" stroke-width="12" stroke-linecap="round"/><path d="M111 52 99 37" stroke="#1463d8" stroke-width="12" stroke-linecap="round"/><circle cx="60" cy="26" r="17" fill="#ffc21c" stroke="#0b1511" stroke-width="5"/><circle cx="60" cy="26" r="9" fill="#fff7d0" stroke="#0b1511" stroke-width="3"/></svg>`;

@@ -1,0 +1,195 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Input } from '../src/core/input';
+import type { TouchPad } from '../src/ui/contracts';
+import { Thumbs, type Control } from '../src/ui/thumbs';
+
+const blank = (): TouchPad => ({ active: true, steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false, horn: false, cruise: false, action: false, phone: false, pause: false, camera: false });
+
+describe('thumbs on the glass', () => {
+  // The right-hand cluster of a phone held sideways, in pixels.
+  const AT = { steer: { x: 114, y: 326, r: 69 }, throttle: { x: 786, y: 332, r: 44 }, brake: { x: 698, y: 343, r: 34 }, handbrake: { x: 714, y: 271, r: 30 }, boost: { x: 651, y: 288, r: 30 }, horn: { x: 633, y: 352, r: 25 }, travel: 60 };
+  let pad: TouchPad, thumbs: Thumbs;
+  const hand = new Map<number, { x: number; y: number; on: Control | null }>();
+  const sync = (lifted = false) => thumbs.sync([...hand].map(([id, f]) => ({ id, ...f })), lifted);
+  /** Puts or moves a finger, `dx`, `dy` pixels from the middle of a control. */
+  const put = (id: number, on: Exclude<Control, 'action'>, dx = 0, dy = 0) => {
+    hand.set(id, { x: AT[on].x + dx, y: AT[on].y + dy, on: hand.get(id)?.on ?? on });
+    sync();
+  };
+  const lift = (...ids: number[]) => { for (const id of ids) hand.delete(id); sync(true); };
+  const pedals = () => [pad.throttle, pad.brake];
+
+  beforeEach(() => {
+    hand.clear();
+    pad = blank();
+    thumbs = new Thumbs(pad, () => AT);
+  });
+
+  it('press the pedal a quick swipe ends on, not the one it left', () => {
+    put(1, 'brake');
+    put(1, 'throttle', 38);
+    expect(pedals()).toEqual([1, 0]);
+    put(1, 'brake', -28);
+    expect(pedals()).toEqual([0, 1]);
+    // Brushing the rim of the drift button is not leaving the brake.
+    put(1, 'handbrake', 0, 26);
+    expect([...pedals(), pad.handbrake]).toEqual([0, 1, false]);
+    lift(1);
+    expect(pedals()).toEqual([0, 0]);
+  });
+
+  it('let go when the phone forgets to say that they lifted', () => {
+    put(1, 'steer', -50);
+    put(2, 'brake');
+    hand.delete(2);
+    put(1, 'steer', -52);
+    expect(pedals()).toEqual([0, 0]);
+    expect(pad.steer).toBeGreaterThan(0.5);
+  });
+
+  it('give the last word to the pedal pressed last', () => {
+    put(1, 'brake');
+    put(2, 'throttle');
+    expect(pedals()).toEqual([1, 0]);
+    lift(2);
+    expect(pedals()).toEqual([0, 1]);
+  });
+
+  it('keep a pedal two of them share, but not for one that never stirs again', () => {
+    for (const alive of [true, false]) {
+      put(1, 'throttle');
+      put(2, 'throttle', 20);
+      if (alive) put(1, 'throttle', 0.4);
+      lift(2);
+      expect(pedals()).toEqual([alive ? 1 : 0, 0]);
+      lift(1);
+    }
+  });
+
+  it.each([
+    ['pushed up and let go', 4, -40, true],
+    ['far past the padlock, in an arc', -50, -90, true],
+    ['not far enough', 0, -30, false],
+    ['on the way to the drift button', -50, -42, false],
+  ])('lock the gas: %s', (_, dx, dy, locked) => {
+    put(1, 'throttle');
+    put(2, 'steer');
+    put(1, 'throttle', dx, dy);
+    expect([pad.throttle, pad.cruise]).toEqual([1, false]);
+    // Both hands at once: that is what it is for.
+    lift(2, 1);
+    expect([pad.throttle, pad.cruise]).toEqual([0, locked]);
+  });
+
+  it('do not lock the gas when the phone takes them away, or when they come back down', () => {
+    put(1, 'throttle');
+    put(1, 'throttle', 0, -50);
+    hand.clear();
+    sync();
+    expect(pad.cruise).toBe(false);
+    put(2, 'throttle');
+    put(2, 'throttle', 0, -50);
+    put(2, 'throttle', 0, -10);
+    lift(2);
+    expect(pad.cruise).toBe(false);
+  });
+
+  it('free the gas with one touch on gas, padlock or brake, and on nothing else', () => {
+    for (const [on, dy, frees] of [['throttle', 0, true], ['throttle', -60, true], ['brake', 0, true], ['handbrake', 0, false], ['boost', 0, false], ['horn', 0, false], ['steer', 0, false]] as const) {
+      pad.cruise = true;
+      put(1, on, 0, dy);
+      lift(1);
+      expect([on, pad.cruise, ...pedals()]).toEqual([on, !frees, 0, 0]);
+    }
+    // The same padlock locks it with a tap.
+    pad.cruise = false;
+    put(1, 'throttle', 0, -60);
+    lift(1);
+    expect(pad.cruise).toBe(true);
+  });
+
+  it('hold nothing after a menu, even if they never left the glass', () => {
+    put(1, 'throttle');
+    pad.cruise = true;
+    pad.active = false;
+    thumbs.release();
+    pad.active = true;
+    put(1, 'throttle', 2);
+    expect([...pedals(), pad.cruise]).toEqual([0, 0, false]);
+  });
+});
+
+describe('keyboard and gamepad', () => {
+  const on: Record<string, (e: object) => void> = {};
+  let pad: TouchPad, input: Input;
+  const press = (code: string, o = {}) => on.keydown({ code, preventDefault() {}, ...o });
+  const lift = (code: string, o = {}) => on.keyup({ code, ...o });
+  const drive = () => { input.update(1 / 60); return [input.drive.throttle, input.drive.brake]; };
+
+  beforeEach(() => {
+    vi.stubGlobal('addEventListener', (type: string, fn: (e: object) => void) => { on[type] = fn; });
+    pad = { ...blank(), active: false };
+    input = new Input({ addEventListener() {} } as unknown as HTMLElement, pad);
+    // As the game does while driving.
+    input.onAction = (a) => { if (a === 'cruise') input.cruise = !input.cruise; };
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('gives the last word to the pedal pressed last, also over a key that got stuck', () => {
+    press('KeyS');
+    press('KeyW');
+    expect(drive()).toEqual([1, 0]);
+    press('ArrowDown');
+    expect(drive()).toEqual([0, 1]);
+  });
+
+  it('locks the gas until gas or brake is touched, however briefly', () => {
+    for (const code of ['KeyW', 'KeyS', 'ArrowUp', 'ArrowDown']) {
+      press('KeyQ');
+      lift('KeyQ');
+      expect(drive()).toEqual([1, 0]);
+      press(code);
+      lift(code);
+      expect(drive()).toEqual([0, 0]);
+    }
+  });
+
+  it('frees the gas when a menu opens or the window loses the driver', () => {
+    press('KeyQ');
+    input.menu = true;
+    drive();
+    input.menu = false;
+    expect(drive()).toEqual([0, 0]);
+    press('KeyQ');
+    on.blur({});
+    expect(drive()).toEqual([0, 0]);
+  });
+
+  it('locks the gas on a gamepad until a trigger is pulled again', () => {
+    const buttons = Array.from({ length: 16 }, () => ({ pressed: false, value: 0 }));
+    const set = (i: number, value: number) => { buttons[i] = { pressed: value > 0, value }; return drive(); };
+    vi.stubGlobal('navigator', { getGamepads: () => [{ connected: true, buttons, axes: [0, 0, 0, 0] }] });
+    const RT = 7, LT = 6, RIGHT = 15;
+    set(RT, 1);
+    set(RIGHT, 1);
+    set(RIGHT, 0);
+    expect(set(RT, 0)).toEqual([1, 0]);
+    expect(set(RT, 0.5)).toEqual([0.5, 0]);
+    set(RT, 0);
+    set(RIGHT, 1);
+    expect(set(RIGHT, 0)).toEqual([1, 0]);
+    expect(set(LT, 0.4)).toEqual([0, 0.4]);
+    expect(set(LT, 0)).toEqual([0, 0]);
+  });
+
+  it('forgets the keys whose release the system swallows', () => {
+    press('KeyS');
+    lift('MetaLeft', { key: 'Meta' });
+    expect(drive()).toEqual([0, 0]);
+    press('ShiftLeft', { shiftKey: true });
+    press('ShiftRight', { shiftKey: true });
+    lift('ShiftRight', { shiftKey: false });
+    drive();
+    expect(input.drive.boost).toBe(false);
+  });
+});

@@ -17,6 +17,7 @@ export class RideFeedback {
   private musicT = 0;
   private heat = 0;
   private horn = false;
+  private cruise = false;
 
   constructor(private g: Game, private fx: FxSystem, private audio: AudioSystem) {}
 
@@ -79,6 +80,10 @@ export class RideFeedback {
     if (honk !== this.horn) {
       this.horn = honk;
       audio.horn(honk, g.progress.s.loadout.horn);
+    }
+    if (g.w.input.cruise !== this.cruise) {
+      this.cruise = !this.cruise;
+      if (active) audio.play(this.cruise ? 'uiSelect' : 'uiBack');
     }
     const x = s.pos.x, z = s.pos.z;
     const town = 1 - smoothstep(560, 640, z);

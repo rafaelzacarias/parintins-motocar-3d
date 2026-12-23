@@ -145,6 +145,7 @@
 @keyframes blink { 50% { opacity: .25; } }
 .gi { position: absolute; font-size: 1.15rem; width: 1.75rem; height: 1.75rem; display: grid; place-items: center; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 .1rem var(--paper); }
 .gi.f { left: 3.1rem; bottom: -.15rem; } .gi.h { right: 3.1rem; bottom: -.15rem; }
+.gi.l { display: none; left: 50%; top: -.55rem; margin-left: -.875rem; background: var(--gold); --ia: #2b1600; --ib: var(--gold); } .cruising .gi.l { display: grid; animation: in-pop .25s var(--spring); }
 .lowf .gi.f, .lowh .gi.h { background: var(--red); animation: pulse .7s infinite; }
 .needle { position: absolute; left: 50%; top: 50%; width: 4.85rem; height: .5rem; margin-top: -.25rem; transform-origin: 0 50%; transform: rotate(135deg); background: linear-gradient(180deg, #ff6a5c, #d7141a); clip-path: polygon(0 0, 100% 38%, 100% 62%, 0 100%); will-change: transform; }
 .hub { position: absolute; left: 50%; top: 50%; width: 1.7rem; height: 1.7rem; margin: -.85rem; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #ffe169, #e08a00); box-shadow: 0 0 0 .16rem var(--ink); }

@@ -52,6 +52,8 @@ export interface HudState {
   health: number;
   boost: number;
   boosting: boolean;
+  /** The gas is locked. */
+  cruise: boolean;
   street: string;
   /** What to do right now, always filled in while driving. `dare`: the detail is a passenger's request, against the clock. */
   objective: { icon: MarkerSpec['icon']; color: number; title: string; detail: string; distance: number | null; dare?: boolean } | null;
@@ -138,6 +140,8 @@ export interface TouchPad {
   handbrake: boolean;
   boost: boolean;
   horn: boolean;
+  /** The gas is locked: full throttle until somebody touches gas or brake. Shared by every device. */
+  cruise: boolean;
   /** Edge-triggered, cleared by the reader. */
   action: boolean;
   phone: boolean;

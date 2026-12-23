@@ -8,14 +8,26 @@
 .steer.down .knob { transition: none; background: linear-gradient(180deg, #ffe169, var(--gold2)); } .knob svg { width: 5.6rem; }
 .pedals { position: absolute; right: 0; bottom: 0; width: 21rem; height: 17rem; }
 .mpui .tb { position: absolute; display: grid; place-items: center; border-radius: 50%; pointer-events: auto; touch-action: none; background: #0b1511b3; border: .18rem solid var(--ink); box-shadow: inset 0 0 0 .16rem #fff3dcb3; width: 5rem; height: 5rem; font-size: 2.3rem; transition: transform .1s; }
-.tb.throttle { right: max(1.1rem, env(safe-area-inset-right)); bottom: max(1.1rem, env(safe-area-inset-bottom)); width: 7.4rem !important; height: 7.4rem !important; font-size: 3.4rem !important; background: linear-gradient(180deg, #45d483d9, #137a48d9) !important; }
+/* The gas is a lever: pushed up its slot to the padlock it stays there. A touch on it, on the empty seat or on the brake brings it back. */
+.slot { --t: 5rem; position: absolute; right: max(1.1rem, env(safe-area-inset-right)); bottom: max(1.1rem, env(safe-area-inset-bottom)); width: 7.4rem; height: calc(7.4rem + var(--t)); pointer-events: auto; touch-action: none; }
+.slot::before { content: ''; position: absolute; inset: 0 1.4rem 1rem; border-radius: 3rem; background: #0b1511a6; box-shadow: inset 0 0 0 .14rem #fff3dc80; transition: background .15s, box-shadow .15s; }
+.slot::after { content: ''; position: absolute; left: .3rem; right: .3rem; bottom: .3rem; aspect-ratio: 1; border-radius: 50%; background: #0b1511b3; border: .18rem dashed #fff3dcb3; opacity: 0; }
+.slot .lk { position: absolute; z-index: 1; left: 0; right: 0; top: .95rem; display: grid; justify-items: center; gap: .25rem; font-size: 1.75rem; --ib: #17251d; } .slot .lk .ic + .ic { font-size: 1.15rem; transform: rotate(-90deg); }
+.mpui .slot .tb.throttle { left: 0; bottom: 0; z-index: 2; width: 100%; height: auto; aspect-ratio: 1; font-size: 3.4rem; background: linear-gradient(180deg, #45d483d9, #137a48d9); transform: translateY(calc(var(--push, 0) * var(--t) * -1)) scale(var(--s, 1)); transition: transform .24s var(--spring); }
+.mpui .slot .tb.throttle.down { --s: .92; transition: transform .05s linear; } .slot .throttle .ic + .ic { display: none; }
+.slot:has(.down)::before { background: #0b1511cc; box-shadow: inset 0 0 0 .14rem #fff3dc; } .slot:has(.down) .lk .ic + .ic { animation: nudge .7s infinite; }
+@keyframes nudge { 50% { transform: translateY(-.35rem) rotate(-90deg); } }
+.mpui .slot.shut .tb.throttle { --s: .84; font-size: 3rem; background: linear-gradient(180deg, #ffe169, var(--gold2)); --ia: #2b1600; --ib: #ffc21c; filter: none; } .shut .throttle .ic { display: none; } .slot.shut .throttle .ic + .ic { display: block; }
+.slot.shut::before { box-shadow: inset 0 0 0 .18rem var(--gold); } .slot.cruise::after { opacity: 1; }
+.slot.cruise .lk { top: auto; bottom: 1.8rem; } .slot.cruise .lk .ic + .ic { transform: rotate(90deg); }
 .tb.brake { right: calc(max(1.1rem, env(safe-area-inset-right)) + 8.3rem); bottom: max(1.1rem, env(safe-area-inset-bottom)); width: 5.6rem !important; height: 5.6rem !important; background: linear-gradient(180deg, #f03a34d9, #a30d13d9) !important; }
 .tb.handbrake { right: calc(max(1.1rem, env(safe-area-inset-right)) + 7.2rem); bottom: calc(max(1.1rem, env(safe-area-inset-bottom)) + 6.3rem); }
-.tb.boost { right: calc(max(1.1rem, env(safe-area-inset-right)) + 1.2rem); bottom: calc(max(1.1rem, env(safe-area-inset-bottom)) + 8.2rem); background: linear-gradient(180deg, #ffd34ad9, #e08a00d9) !important; --ia: #2b1600; --ib: #ffd34a; --ic: #e01f26; }
+.tb.boost { right: calc(max(1.1rem, env(safe-area-inset-right)) + 12.5rem); bottom: calc(max(1.1rem, env(safe-area-inset-bottom)) + 4.9rem); background: linear-gradient(180deg, #ffd34ad9, #e08a00d9) !important; --ia: #2b1600; --ib: #ffd34a; --ic: #e01f26; }
 .tb.horn { right: calc(max(1.1rem, env(safe-area-inset-right)) + 14.4rem); bottom: max(1.1rem, env(safe-area-inset-bottom)); width: 4.2rem !important; height: 4.2rem !important; font-size: 1.9rem !important; }
 .mpui .tb.down { transform: scale(.9); filter: brightness(1.35); }
 .minis { position: absolute; left: 50%; top: max(.6rem, env(safe-area-inset-top)); transform: translateX(-50%); display: flex; gap: .7rem; }
 .mpui .tb.mini { position: static; width: 3.7rem; height: 3.7rem; font-size: 1.75rem; }
+.touch .ic, .knob, .touching .prompt * { pointer-events: none; }
 .rotate { display: none; }
 
 /* HUD makes room for the thumbs */
@@ -24,7 +36,7 @@
 .touching .h-bl { left: auto; right: var(--sr); bottom: auto; top: calc(var(--st) + 5.9rem); } .touching .mm { width: clamp(7rem, calc(100vh - 21rem), 8.6rem); height: clamp(7rem, calc(100vh - 21rem), 8.6rem); }
 .touching .h-br { right: auto; left: 50%; transform: translateX(-50%); bottom: calc(var(--sb) - .7rem); }
 .touching .dial { width: 8.6rem; height: 8.6rem; } .touching .dl { display: none; } .touching .needle { width: 3rem; height: .36rem; margin-top: -.18rem; } .touching .hub { width: 1.1rem; height: 1.1rem; margin: -.55rem; } .touching .kmh { bottom: .9rem; } .touching .kmh b { font-size: 1.7rem; } .touching .kmh small { font-size: .7rem; }
-.touching .gi { width: 1.35rem; height: 1.35rem; font-size: .9rem; } .touching .gi.f { left: 1.5rem; } .touching .gi.h { right: 1.5rem; }
+.touching .gi { width: 1.35rem; height: 1.35rem; font-size: .9rem; } .touching .gi.f { left: 1.5rem; } .touching .gi.h { right: 1.5rem; } .touching .gi.l { top: -.3rem; margin-left: -.675rem; }
 .touching .bottle { width: 2.4rem; height: 5.8rem; margin-bottom: .8rem; }
 .touching .h-bc { bottom: calc(var(--sb) + 8.6rem); }
 
@@ -33,8 +45,8 @@
   @keyframes hint { 0% { opacity: 0; } 6%, 88% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
   .steer { width: 13.4rem; height: 7rem; left: .6rem; } .knob { width: 5.8rem; height: 5.8rem; } .knob svg { width: 4.4rem; }
   .pedals { width: 100%; }
-  .tb.throttle { width: 6rem !important; height: 6rem !important; right: .8rem; } .tb.brake { right: 7.4rem; width: 4.8rem !important; height: 4.8rem !important; }
-  .tb.handbrake { right: 6.4rem; bottom: 7rem; width: 4.4rem; height: 4.4rem; } .tb.boost { right: 1.3rem; bottom: 8.1rem; width: 4.6rem; height: 4.6rem; }
+  .slot { --t: 4.4rem; right: .8rem; width: 6rem; height: calc(6rem + var(--t)); } .slot::before { inset: 0 .9rem 1rem; } .tb.brake { right: 7.4rem; width: 4.8rem !important; height: 4.8rem !important; }
+  .tb.handbrake { right: 7.2rem; bottom: 7rem; width: 4.4rem; height: 4.4rem; } .tb.boost { right: 1.5rem; bottom: calc(max(1.1rem, env(safe-area-inset-bottom)) + 10.9rem); width: 4.6rem; height: 4.6rem; }
   .tb.horn { right: auto; left: 1rem; bottom: 8.8rem; }
   .minis { left: auto; right: var(--sr); transform: none; top: var(--st); gap: .5rem; } .mpui .tb.mini { width: 3.2rem; height: 3.2rem; font-size: 1.5rem; }
   .touching .h-bl { top: calc(var(--st) + 3.9rem); }
