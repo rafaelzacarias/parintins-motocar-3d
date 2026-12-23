@@ -179,7 +179,7 @@ function scene(search: string) {
   backdrop(night);
 
   const stats: LifeStats = { jobs: 43, perfect: 17, earned: 8420, distance: 128400, bestCombo: 18250, bestAir: 2.4, topSpeed: 98, smashed: 212, gas: 96, pax: 38, playSeconds: 14520 };
-  const settings: Settings = { lang, quality: 'auto', master: 0.8, music: 0.6, sfx: 0.9, cameraShake: true, invertY: false, units: 'kmh', fov: 64, touch: screen === 'touch' || q.get('touch') === '1' ? 'on' : 'auto' };
+  const settings: Settings = { lang, quality: 'auto', master: 0.8, music: 0.6, sfx: 0.9, cameraShake: true, invertY: false, units: 'kmh', fov: 64, touch: screen === 'touch' || q.get('touch') === '1' ? 'on' : 'auto', saver: 'auto' };
 
   const job: JobHud = {
     kind: 'gas', icon: 'gas', keep: 'fresh', title: STORY[0].title[lang], client: 'Depósito Boto Gás', timeLeft: 84, timeTotal: 150, pay: 86,

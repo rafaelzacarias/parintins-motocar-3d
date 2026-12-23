@@ -103,3 +103,52 @@ describe('sun and moon', () => {
     }
   });
 });
+
+describe('shadow layers', () => {
+  it('redraw the city a few times a second and what moves in every frame', () => {
+    for (const u of [S.uNoise, S.uCloudA, S.uCloudB]) u.value = new THREE.Texture();
+    const scene = new THREE.Scene(), city = new THREE.Group(), motocar = new THREE.Group();
+    scene.add(city, motocar);
+    const drawn = { city: 0, motocar: 0, other: 0 };
+    const map = { depthTexture: {}, width: 8, height: 8 };
+    let copies = 0;
+    const renderer = {
+      shadowMap: {
+        autoUpdate: true,
+        render(_l: unknown, root: THREE.Object3D, _c?: unknown) {
+          if (root.children.includes(city)) drawn.city++;
+          else if (root.children.includes(motocar)) drawn.motocar++;
+          else drawn.other++;
+          renderer.clear();
+          atmo.sun.shadow.map ??= { ...map } as never;
+        },
+      },
+      clear() {}, getContext: () => ({ blitFramebuffer: () => copies++ }), getRenderTarget: () => map, properties: { get: () => ({}) }, state: { bindFramebuffer() {} },
+    };
+    const atmo = new Atmosphere(renderer as never, scene, 'low');
+    atmo.layerShadows(renderer as never, scene, [city]);
+    const camera = new THREE.PerspectiveCamera(), at = new THREE.Vector3(), south = new THREE.Vector3(0, 0, 1);
+    const second = (speed: number, turn = 0) => {
+      Object.assign(drawn, { city: 0, motocar: 0 });
+      copies = 0;
+      for (let i = 0; i < 60; i++) {
+        at.z += speed / 60;
+        south.applyAxisAngle(new THREE.Vector3(0, 1, 0), turn / 60);
+        atmo.setTime(17 + i / 1740, 0);
+        atmo.follow(at, south, 1 / 60);
+        renderer.shadowMap.render([atmo.sun], scene, camera);
+        // The framing never falls far behind, or shadows would end inside the picture.
+        const reach = atmo.sun.shadow.camera.right * 0.42;
+        expect(Math.hypot(atmo.sun.target.position.x - at.x - south.x * reach, atmo.sun.target.position.z - at.z - south.z * reach)).toBeLessThan(1.6);
+      }
+      return drawn;
+    };
+    expect(second(0)).toMatchObject({ city: 15, motocar: 60 });
+    expect(second(25).city).toBeLessThan(25);
+    expect(second(0, 3).city).toBeGreaterThan(20);
+    expect(copies).toBe(60);
+    // Scenes other than the game's, such as the passes over the finished picture, are none of its business.
+    renderer.shadowMap.render([], new THREE.Scene(), camera);
+    expect(drawn.other).toBe(1);
+  });
+});

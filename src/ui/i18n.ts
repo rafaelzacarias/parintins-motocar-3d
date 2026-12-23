@@ -169,6 +169,7 @@ export const STR = {
   setShake: T('Tremor da câmera', 'Camera shake'),
   setInvert: T('Inverter câmera vertical', 'Invert camera Y'),
   setTouch: T('Controles na tela', 'On-screen controls'),
+  setSaver: T('Poupar bateria', 'Battery saver'),
   tAuto: T('Auto', 'Auto'),
   on: T('Ligado', 'On'),
   off: T('Desligado', 'Off'),

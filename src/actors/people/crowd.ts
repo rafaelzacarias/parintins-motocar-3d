@@ -1,6 +1,6 @@
 /**
- * Spectators by the thousand: a tiny figure (about 150 triangles up close, 50 far away) animated entirely in the vertex
- * shader. They bounce, wave, send a "ola" along the stand, raise coloured cards that draw a giant heart or star, and
+ * Spectators by the thousand: a tiny figure (about 150 triangles up close, 50 far away, 30 across town) animated entirely in
+ * the vertex shader. They bounce, wave, send a "ola" along the stand, raise coloured cards that draw a giant heart or star, and
  * light their phones at night.
  *
  * Crowds the player drives past (`near`) hand their closest members over to closeups.ts: inside the swap radius the
@@ -24,8 +24,10 @@ const KID = 58;
 /** Body parts known to the shader. */
 const enum Bit { Legs, Torso, Head, Hair, ArmL, ArmR, Card, Phone }
 
+type Detail = 'near' | 'far' | 'speck';
+
 /** position + normal + (part) for one figure. */
-function figure(near: boolean): THREE.InstancedBufferGeometry {
+function figure(detail: Detail): THREE.InstancedBufferGeometry {
   const pos: number[] = [], nor: number[] = [], part: number[] = [], idx: number[] = [];
   const rings = (id: Bit, seg: number, r: [y: number, rx: number, rz: number, x?: number, z?: number][], turn = 0) => {
     const base = pos.length / 3;
@@ -56,12 +58,29 @@ function figure(near: boolean): THREE.InstancedBufferGeometry {
     }
     idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
   };
-  if (near) {
+  /** An arm as a single blade, turned halfway so that it shows from the front and from the side. */
+  const blade = (id: Bit, s: number) => {
+    const b = pos.length / 3;
+    pos.push(s * 0.195, 0.77, -0.04, s * 0.275, 0.77, 0.04, s * 0.215, 1.355, 0.05, s * 0.115, 1.355, -0.05);
+    for (let i = 0; i < 4; i++) {
+      nor.push(s * 0.7, 0, 0.7);
+      part.push(id);
+    }
+    idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  };
+  if (detail === 'near') {
     for (const s of [1, -1]) rings(Bit.Legs, 4, [[0, 0.052, 0.1, s * 0.088, 0.032], [0.42, 0.06, 0.066, s * 0.09], [0.84, 0.088, 0.108, s * 0.08]], 0.78);
     rings(Bit.Torso, 6, [[0.78, 0.17, 0.116], [1.3, 0.168, 0.108], [1.41, 0.05, 0.05]]);
     rings(Bit.Head, 6, [[1.38, 0.045, 0.045], [1.45, 0.092, 0.09], [1.555, 0.112, 0.112], [1.68, 0.07, 0.075]]);
     rings(Bit.Hair, 6, [[1.565, 0.12, 0.122, 0, -0.018], [1.665, 0.104, 0.108, 0, -0.012], [1.735, 0, 0]], 0.2);
     for (const [id, s] of [[Bit.ArmL, 1], [Bit.ArmR, -1]] as const) rings(id, 4, [[0.77, 0.034, 0.04, s * 0.235], [1.06, 0.042, 0.042, s * 0.215], [1.355, 0.058, 0.055, s * 0.165]], 0.4);
+  } else if (detail === 'speck') {
+    rings(Bit.Legs, 3, [[0, 0.143, 0.08], [0.84, 0.166, 0.1]]);
+    rings(Bit.Torso, 3, [[0.78, 0.2, 0.13], [1.4, 0.13, 0.09]]);
+    rings(Bit.Head, 3, [[1.4, 0.07, 0.07], [1.58, 0.125, 0.12]]);
+    rings(Bit.Hair, 3, [[1.58, 0.13, 0.125], [1.74, 0, 0]]);
+    blade(Bit.ArmL, 1);
+    blade(Bit.ArmR, -1);
   } else {
     for (const s of [1, -1]) rings(Bit.Legs, 3, [[0, 0.055, 0.08, s * 0.088], [0.84, 0.086, 0.1, s * 0.08]]);
     rings(Bit.Torso, 4, [[0.78, 0.2, 0.13], [1.4, 0.13, 0.09]], 0.78);
@@ -208,10 +227,16 @@ void paintFan(inout vec3 c) {
 
 const NEAR: Record<Quality, number> = { low: 14, medium: 20, high: 34, ultra: 48 };
 const REACH = 260;
+/** Beyond this a figure is some seven pixels tall on a phone. */
+const SPECK = 90;
+/** How far the camera may move (m, squared) or turn (cosine) before the figures are sorted again. */
+const MOVED = 9;
+const TURNED = Math.cos(0.14);
+const look = new THREE.Vector3();
 /** Floats per spectator: iPos, iFan, iLook. */
 export const STRIDE = 12;
 
-let shapes: [THREE.InstancedBufferGeometry, THREE.InstancedBufferGeometry] | null = null;
+let shapes: THREE.InstancedBufferGeometry[] | null = null;
 
 class Layer {
   readonly mesh: THREE.Mesh;
@@ -261,8 +286,11 @@ export class Crowd implements CrowdHandle {
   private readonly count: number;
   private near: Layer;
   private far: Layer;
+  private speck: Layer;
   private hype = { value: 0.5 };
   private eye = new THREE.Vector3(1e9, 0, 0);
+  private dir = new THREE.Vector3();
+  private fov = 0;
   private shown = -1;
   private readonly reach: number;
 
@@ -299,10 +327,11 @@ export class Crowd implements CrowdHandle {
         .replace('#include <dithering_fragment>', `${inkShare('vKind.z > 0. ? 0. : 1.')}\nif (dissolve(gl_FragCoord.xy) < vKind.z) discard;`);
     };
     mat.customProgramCacheKey = () => 'crowd';
-    shapes ??= [figure(true), figure(false)];
+    shapes ??= [figure('near'), figure('far'), figure('speck')];
     this.near = new Layer(shapes[0], Math.min(this.count, 1400), mat, sphere);
     this.far = new Layer(shapes[1], this.count, mat, sphere);
-    this.group.add(this.near.mesh, this.far.mesh);
+    this.speck = new Layer(shapes[2], this.count, mat, sphere);
+    this.group.add(this.near.mesh, this.far.mesh, this.speck.mesh);
   }
 
   /** How many of `all` are standing there right now. */
@@ -316,23 +345,34 @@ export class Crowd implements CrowdHandle {
     if (!this.group.visible) return;
     this.hype.value = clamp(this.excitement);
     const c = ctx.camera.position;
-    // Close-up and distant figures are re-sorted only when it could make a difference.
-    if (Math.abs(n - this.shown) <= this.count * 0.01 && c.distanceToSquared(this.eye) < 9) return;
+    const { fov, aspect } = ctx.camera;
+    ctx.camera.getWorldDirection(look);
+    // Close-up, distant and unseen figures are re-sorted only when it could make a difference.
+    if (Math.abs(n - this.shown) <= this.count * 0.01 && c.distanceToSquared(this.eye) < MOVED && look.dot(this.dir) > TURNED && Math.abs(fov - this.fov) < 3) return;
     this.shown = n;
     this.eye.copy(c);
-    const { near, far, all } = this;
-    near.n = far.n = 0;
+    this.dir.copy(look);
+    this.fov = fov;
+    // A cone around the corners of the picture, wide enough for the turns to come. Its tip sits behind the camera, which
+    // makes room for the moves.
+    const wide = Math.cos(Math.min(1.5, Math.atan(Math.tan((fov * Math.PI) / 360) * Math.hypot(1, aspect)) + 0.2));
+    const tx = c.x - look.x * 6, ty = c.y - look.y * 6, tz = c.z - look.z * 6;
+    const { near, far, speck, all } = this;
+    near.n = far.n = speck.n = 0;
     const r2 = this.reach * this.reach;
     for (let i = 0; i < n; i++) {
       const o = i * STRIDE;
       const d2 = (all[o] - c.x) ** 2 + (all[o + 1] - c.y) ** 2 + (all[o + 2] - c.z) ** 2;
       if (d2 > REACH * REACH) continue;
-      const l = d2 < r2 && near.n < near.cap ? near : far;
+      const x = all[o] - tx, y = all[o + 1] + 1 - ty, z = all[o + 2] - tz;
+      if (x * look.x + y * look.y + z * look.z < wide * Math.sqrt(x * x + y * y + z * z)) continue;
+      const l = d2 > SPECK * SPECK ? speck : d2 < r2 && near.n < near.cap ? near : far;
       const k = l.n++ * 4;
       for (let j = 0; j < STRIDE; j++) l.attrs[j >> 2].array[k + (j & 3)] = all[o + j];
     }
     near.flush();
     far.flush();
+    speck.flush();
   }
 }
 

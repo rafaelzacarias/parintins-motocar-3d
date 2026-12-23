@@ -7,6 +7,7 @@ import type { FrameCtx } from './core/contracts';
 import { Engine } from './core/engine';
 import { Input } from './core/input';
 import { setLang, tr } from './core/lang';
+import { isPhone, type Mood, Pacer } from './core/pace';
 import { Game } from './game/game';
 import type { Settings } from './game/types';
 import { G } from './gfx/globals';
@@ -33,6 +34,13 @@ const LOADING: Record<string, { pt: string; en: string }> = {
   lights: { pt: 'Últimos retoques...', en: 'Final touches...' },
 };
 
+/** Seconds the camera gets to come to rest before a frozen game stops being drawn. */
+const SETTLE = 0.7;
+/** Seconds at full pace after the motocar last moved. */
+const LINGER = 1.2;
+/** Milliseconds between two looks at the controls while nothing is drawn. */
+const NAP = 100;
+
 const $ = (id: string) => document.getElementById(id)!;
 
 function fatal(message: string) {
@@ -56,9 +64,12 @@ async function main() {
   const layout = new Layout();
   let game: Game | null = null;
   const audio = createAudio();
+  const pacer = new Pacer(isPhone());
+  pacer.watchBattery();
 
   const applySettings = (s: Settings) => {
     setLang(s.lang);
+    pacer.saver = s.saver;
     audio.setVolumes({ master: s.master, music: s.music, sfx: s.sfx });
     if (game) {
       game.rig.baseFov = s.fov;
@@ -175,7 +186,7 @@ async function main() {
     } else focus.copy(g.viewPos);
     const a = built.atmosphere;
     a.setTime(g.lookHour, g.lookRain);
-    a.follow(focus, dir);
+    a.follow(focus, dir, dt);
     a.update(ctx);
     // Bright, open shadows by day; nights stay dark so lamps and neon can do their job.
     engine.exposureScale = 1.27 - 0.3 * g.night;
@@ -200,11 +211,13 @@ async function main() {
   document.addEventListener('visibilitychange', () => {
     audio.setPaused(document.hidden || g.paused);
     if (document.hidden && g.mode === 'drive' && !ui.blocking) g.pause();
+    // Some browsers drop the picture of a page in the background.
+    engine.stale = true;
   });
 
   if (manual || params.has('dev')) {
     Object.assign(window, {
-      __g: g, __engine: engine, __ui: ui, __built: built, THREE,
+      __g: g, __engine: engine, __ui: ui, __pacer: pacer, __built: built, THREE,
       /** Advances the game without drawing. */
       __run: (seconds: number, drive?: Partial<typeof input.drive>) => {
         for (let t = 0; t < seconds; t += 1 / 30) {
@@ -232,14 +245,44 @@ async function main() {
     return;
   }
 
-  let last = performance.now();
-  const loop = (now: number) => {
-    requestAnimationFrame(loop);
-    const dt = Math.min(0.1, (now - last) / 1000);
-    last = now;
-    present(dt, simulate(dt));
-    engine.render(dt);
+  let frozen = 0, idle = 0;
+  const mood = (dt: number): Mood => {
+    const hold = g.paused || (ui.blocking && g.mode === 'drive');
+    frozen = hold && !g.photo ? frozen + dt : 0;
+    if (frozen > SETTLE) return 'still';
+    if (g.mode !== 'drive') idle = 0;
+    else idle = !hold && (Math.abs(g.sim.speed) > 0.5 || input.drive.throttle > 0 || input.drive.brake > 0) ? 0 : idle + dt;
+    return g.mode === 'drive' && idle < LINGER ? 'action' : 'calm';
   };
+
+  let last = performance.now(), nap = 0;
+  let ticked = last;
+  const loop = (now: number) => {
+    const m = mood(Math.min(0.1, (now - ticked) / 1000));
+    ticked = now;
+    const pace = pacer.interval(m), asleep = pace === Infinity;
+    if (asleep) nap = window.setTimeout(wake, input.usingPad ? NAP / 3 : NAP);
+    else requestAnimationFrame(loop);
+    engine.plan(asleep ? 0 : pace, pace > pacer.interval('action'));
+    const due = pacer.due(now, m) || engine.stale;
+    if (due || asleep) {
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      const active = simulate(dt);
+      if (due) {
+        present(dt, active);
+        engine.render(dt);
+        if (engine.struggling) pacer.strained = true;
+      }
+    }
+  };
+  const wake = () => {
+    if (!nap) return;
+    clearTimeout(nap);
+    nap = 0;
+    requestAnimationFrame(loop);
+  };
+  for (const e of ['click', 'keydown', 'resize', 'visibilitychange']) addEventListener(e, wake, { passive: true, capture: true });
   requestAnimationFrame(loop);
   (window as unknown as { __ready: boolean }).__ready = true;
 }

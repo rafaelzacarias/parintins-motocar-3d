@@ -273,6 +273,9 @@ export class MiniMap {
   private route: MapState['route'] = null;
   private path: Path2D | null = null;
   private sig = NaN;
+  /** Milliseconds between two drawings: small screens can do with fewer. */
+  rest = 0;
+  private drawn = 0;
   private places: { x: number; z: number; b: HTMLCanvasElement }[];
 
   constructor(private base: CityBase, layout: Layout) {
@@ -290,12 +293,14 @@ export class MiniMap {
     const S = this.size;
     if (!S) return;
     this.radius += (Math.min(165, 88 + Math.abs(kmh) * 0.75) - this.radius) * Math.min(1, dt * 1.6);
+    if (now - this.drawn < this.rest) return;
     let major = false;
     for (const b of m.blips) major ||= !!b.major;
     // Skip identical frames; a pulsing objective needs roughly 20 redraws a second.
     const sig = m.x * 7.3 + m.z * 13.7 + m.heading * 91.1 + this.radius * 3.1 + m.blips.length * 1e4 + (major ? Math.floor(now / 50) * 1e5 : 0);
     if (Math.abs(sig - this.sig) < 0.05 && m.route === this.route) return;
     this.sig = sig;
+    this.drawn = now;
     if (m.route !== this.route) {
       this.route = m.route;
       this.path = m.route && m.route.length > 1 ? new Path2D() : null;

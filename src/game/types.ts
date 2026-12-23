@@ -1,5 +1,6 @@
 import type { HornType, MarkerSpec, Quality, Team } from '../core/contracts';
 import type { Lang, Txt } from '../core/lang';
+import type { Saver } from '../core/pace';
 import type { CargoKind, Loadout, PaintId } from '../vehicle/contracts';
 
 export type JobKind = 'gas' | 'express' | 'feira' | 'fish' | 'ice' | 'lanche' | 'pax' | 'acai' | 'race' | 'tourist' | 'move' | 'float' | 'boi';
@@ -104,6 +105,8 @@ export interface Settings {
   units: 'kmh';
   fov: number;
   touch: 'auto' | 'on' | 'off';
+  /** How hard to save battery, see core/pace.ts. */
+  saver: Saver;
 }
 
 export interface DayGoal {

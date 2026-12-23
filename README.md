@@ -61,6 +61,8 @@ No celular e no tablet os botões aparecem na tela, e a interface fica enxuta pa
 
 Cansou o dedão? Empurra o acelerador para cima até o cadeado e solta: ele fica travado. Um toque nele ou no freio destrava.
 
+**Bateria:** no celular o jogo desenha 60 quadros por segundo (45 em telas de 90 Hz) só com o motocar andando, 30 com ele parado, nos menus e nas conversas, e nenhum com o jogo pausado ou o *Zap do Frete* aberto. Em **Ajustes → Poupar bateria**, *Ligado* segura tudo em 30 (no *Auto* isso acontece sozinho quando o aparelho não aguenta 60 ou, no Chrome do Android, com a bateria em 25% ou menos) e *Desligado* volta a acompanhar a tela.
+
 Ficou preso? Segure a ré: o motocar volta pelo caminho por onde entrou. Se nem assim, toque em **Volta pra rua** ou use **Pausa → Chamar o guincho**.
 
 ## Por dentro / Under the hood
@@ -70,10 +72,11 @@ TypeScript, [three.js](https://threejs.org), [Rapier](https://rapier.rs) e Vite.
 | Pasta | Conteúdo |
 | --- | --- |
 | `src/world` | Planta da cidade (`layout.ts`), relevo, ruas, casas, marcos, rio, céu e floresta |
-| `src/gfx` | O visual de gibi: luz chapada (`toon.ts`), contorno a nanquim (`ink.ts`), paleta (`materials.ts`), o construtor de malhas e os dois bois (`boi.ts` em 3D, `boiface.ts` em desenho) |
+| `src/gfx` | O visual de gibi: luz chapada (`toon.ts`), contorno a nanquim (`ink.ts`), paleta (`materials.ts`), o construtor de malhas e os dois bois (`boi.ts` em 3D, `boiface.ts` em desenho). O que poupa a placa de vídeo: malhas que só desenham o trecho visível (`slices.ts`) e a sombra da cidade guardada entre um quadro e outro (`shadows.ts`) |
 | `src/vehicle` | Física do motocar (`sim.ts`), ajuste das peças (`tune.ts`), carga solta (`cargobay.ts`) e modelos |
 | `src/actors` | Trânsito, pedestres e torcida |
 | `src/game` | Fretes, cardápio (`goods.ts`), economia, história, ciclo do dia. Balanceamento em `data.ts` e `tune.ts` |
+| `src/core` | O que todo o resto usa: renderização (`engine.ts`), ritmo dos quadros (`pace.ts`), controles, idioma e matemática |
 | `src/ui`, `src/audio`, `src/fx` | Interface, som sintetizado e efeitos |
 | `dev/` | Bancadas para ver cada módulo isolado, por exemplo `/dev/motocar.html` |
 

@@ -104,4 +104,30 @@ describe('crowd close-ups', () => {
     people.update(ctx);
     expect((people as unknown as Insides).rows).toBe(0);
   });
+
+  it('leaves out who is behind the camera, never who is in the picture', () => {
+    const people = createPeople('low');
+    const crowd = people.addCrowd(square) as Crowd;
+    const frustum = new THREE.Frustum(), feet = new THREE.Vector3();
+    let most = 0;
+    for (let i = 0; i < 200; i++) {
+      // Turns on the spot, faster and faster, while drifting across the square.
+      const a = (i / 40) ** 2;
+      look(Math.sin(i / 30) * 12, 2.4, i * 0.05 - 5, Math.sin(i / 30) * 12 + Math.sin(a), 2.2, i * 0.05 - 5 + Math.cos(a));
+      people.update(ctx);
+      frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      const drawn = new Set<string>();
+      for (const m of crowd.group.children as THREE.Mesh<THREE.InstancedBufferGeometry>[]) {
+        const at = m.geometry.getAttribute('iPos').array;
+        if (m.visible) for (let k = 0; k < m.geometry.instanceCount; k++) drawn.add(`${at[k * 4]} ${at[k * 4 + 2]}`);
+      }
+      most = Math.max(most, drawn.size);
+      for (let k = 0; k < crowd.live; k++) {
+        const o = k * STRIDE;
+        const seen = [0, 1.7].some((h) => frustum.containsPoint(feet.set(crowd.all[o], crowd.all[o + 1] + h, crowd.all[o + 2])));
+        if (seen) expect(drawn.has(`${crowd.all[o]} ${crowd.all[o + 2]}`)).toBe(true);
+      }
+    }
+    expect(most).toBeLessThan(square.length * 0.9);
+  });
 });
