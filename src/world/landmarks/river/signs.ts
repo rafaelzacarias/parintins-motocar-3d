@@ -478,9 +478,10 @@ const mercado: Paint = (g, w, h) => {
   g.strokeRect(17, 17, w - 34, h - 34);
   centred(g);
   g.fillStyle = '#06301f';
-  write(g, 'MERCADO MUNICIPAL', w / 2 + 5, h * 0.56 + 5, w * 0.84, h * 0.58, HEAD);
+  write(g, 'MERCADO MUNICIPAL', w / 2 + 5, h * 0.42 + 5, w * 0.84, h * 0.5, HEAD);
   g.fillStyle = '#ffe9a8';
-  write(g, 'MERCADO MUNICIPAL', w / 2, h * 0.56, w * 0.84, h * 0.58, HEAD);
+  write(g, 'MERCADO MUNICIPAL', w / 2, h * 0.42, w * 0.84, h * 0.5, HEAD);
+  write(g, 'Leopoldo Neves', w / 2, h * 0.77, w * 0.6, h * 0.26, TEXT, 700);
 };
 
 const jacare: Paint = (g, w, h) => {

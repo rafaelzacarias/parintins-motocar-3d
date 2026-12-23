@@ -53,11 +53,14 @@ Versão final: `npm run build` gera um site estático em `dist/`, que roda em qu
 | Buzina | H | B |
 | Celular: fretes e mapa | Tab ou M | Select |
 | Câmera / olhar para trás | C / V | Y / LB |
+| Olhar em volta | arrastar com o mouse | Analógico direito |
 | Desvirar / voltar pra rua | R | R3 |
 | Farol / rádio / modo foto | L / T / F | direcional cima: rádio |
 | Pausa | Esc | Start |
 
 No celular e no tablet os botões aparecem na tela, e a interface fica enxuta para deixar a rua livre: avisos curtos no canto, um de cada vez.
+
+Arrasta o dedo na rua para olhar em volta, também no modo foto. Soltou, a câmera volta para o caminho.
 
 Cansou o dedão? Empurra o acelerador para cima até o cadeado e solta: ele fica travado. Um toque nele ou no freio destrava.
 
@@ -96,4 +99,6 @@ Só mexa em `KEY` ou no `v` do save (`src/game/progress.ts`) com uma migração:
 
 ## Sobre a cidade / About the setting
 
-O mapa é uma Parintins estilizada, não uma reprodução fiel: ruas, distâncias e lojas foram adaptadas para o jogo, e os personagens e comércios são inventados. Garantido e Caprichoso aparecem como homenagem ao Festival Folclórico de Parintins; este projeto não tem vínculo com as associações dos bois.
+O mapa é uma Parintins estilizada, não uma reprodução fiel: ruas, distâncias e lojas foram adaptadas para o jogo, e os personagens e comércios são inventados. Os lugares de verdade levam o nome que a cidade usa: Cidade Garantido (com o Curral Lindolfo Monteverde), Curral Zeca Xibelão, Galpão Mestre Jair Mendes, Praça Cristo Redentor, Mercado Municipal Leopoldo Neves. Quem toca é a Batucada do Garantido e a Marujada de Guerra do Caprichoso. As toadas de 2026 são citadas só pelo título ou bordão: a trilha do jogo é original.
+
+Garantido e Caprichoso aparecem como homenagem ao Festival Folclórico de Parintins; este projeto não tem vínculo com as associações dos bois.

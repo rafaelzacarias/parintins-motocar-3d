@@ -1,4 +1,5 @@
 /** Everything people shout, mumble and complain about. Written in the way Parintins talks. */
+import type { Team } from '../core/contracts';
 import type { Txt } from '../core/lang';
 
 const T = (pt: string, en: string): Txt => ({ pt, en });
@@ -108,6 +109,8 @@ export const NEWS = {
     T('BOTO É VISTO NO PORTO USANDO CHAPÉU', 'DOLPHIN SPOTTED AT PORT WEARING A HAT'),
     T('BODÓ FOGE DA BACIA E PEDE CARONA', 'BODÓ ESCAPES BASIN, HITCHES A RIDE'),
     T('FLAU, FLAL OU DIN-DIN? DEBATE DERRETE NA PRAÇA', 'FLAU, FLAL OR DIN-DIN? DEBATE MELTS IN THE SQUARE'),
+    T('VIZINHO TOCA “PERRECHEIRO” 40 VEZES; RUA JÁ SABE ATÉ A RESPIRAÇÃO', 'NEIGHBOUR PLAYS “PERRECHEIRO” 40 TIMES; STREET NOW KNOWS EVERY BREATH'),
+    T('CURUPIRA OUVE “TRILHA DO CURUPIRA” E SAI DANÇANDO PRA TRÁS', 'CURUPIRA HEARS “TRILHA DO CURUPIRA”, DANCES OFF BACKWARDS'),
   ],
   bad: [
     T('MORADOR ENCONTRA BOTIJÃO DENTRO DA PISCINA', 'LOCAL FINDS GAS CANISTER IN HIS POOL'),
@@ -132,6 +135,22 @@ export const STUNTS = {
 
 export const CROWD_HONK = [T('Fala, motocar!', 'Hey, motocar!'), T('Buzina mais!', 'Honk more!'), T('Ê, meu boi!', "That's my ox!")];
 
+/** What each side sings back: toadas of the 2026 Festival, by title. Titles stay in Portuguese, they are names. */
+export const CHANTS: Record<Team, Txt[]> = {
+  garantido: [
+    T('Gara-gara-gara-Garantido, amor!', 'Gara-gara-gara-Garantido, amor!'),
+    T('Vermelho a vida toda!', 'Vermelho a vida toda! Red for life!'),
+    T('Ninguém segura nosso amor!', 'Ninguém segura nosso amor! Nobody can hold it back!'),
+    T('Arreda, que chegou a Garantidada!', 'Step aside, the Garantidada is here!'),
+  ],
+  caprichoso: [
+    T('Esse é o brinquedo que canta seu chão!', 'Brinquedo que canta seu chão! The ox that sings its land!'),
+    T('Eu escolhi ser Caprichoso!', 'Eu escolhi ser Caprichoso! I chose blue!'),
+    T('É hoje! Lá vem o boi!', 'É hoje! Tonight is the night!'),
+    T('Escuta o surdão do Bacuri!', 'Hear that? O surdão do Bacuri!'),
+  ],
+};
+
 export const RIVAL_LINES = {
   ahead: [T('Come poeira, meu consagrado!', 'Eat my dust, champ!'), T('Tá de freio de mão puxado, é?', 'Is your handbrake on?'), T('Te espero na linha de chegada!', "I'll wait for you at the finish line!")],
   behind: [T('Ei! Isso aí é turbo de quê?!', 'Hey! What kind of turbo is that?!'), T('Aproveita, que na reta eu te pego!', "Enjoy it, I'll get you on the straight!"), T('Meu motor tá frio, só isso!', "My engine's cold, that's all!")],
@@ -140,12 +159,16 @@ export const RIVAL_LINES = {
 /** Radio Alvorada bulletins: hour of day and text. */
 export const RADIO: { hour: number; text: Txt }[] = [
   { hour: 7.2, text: T('Bom dia, ilha! 29 graus e subindo. Quem tem pressa que beba guaraná!', 'Good morning, island! 29 degrees and rising. In a hurry? Drink guaraná!') },
+  { hour: 8.4, text: T('Abrindo a manhã com “Brinquedo Que Canta Seu Chão”. Metade da ilha aumenta o volume, metade finge que o rádio quebrou.', 'Opening the morning with “Brinquedo Que Canta Seu Chão”. Half the island turns it up, half pretends the radio is broken.') },
   { hour: 9.6, text: T('Recreio atracando no porto. Cuidado com turista atravessando de olho no celular.', 'Riverboat docking at the port. Watch out for tourists crossing while filming.') },
+  { hour: 10.8, text: T('Pedido da Baixa do São José: “Perrecheiro”. Pedido da Francesa: qualquer uma, menos “Perrecheiro”.', 'Request from Baixa do São José: “Perrecheiro”. Request from Francesa: anything but “Perrecheiro”.') },
   { hour: 12, text: T('Meio-dia! 36 graus na sombra, e a sombra tá ocupada.', 'Noon! 36 degrees in the shade, and the shade is taken.') },
   { hour: 14.3, text: T('Achado e perdido: um botijão azul descendo a ladeira sozinho.', 'Lost and found: one blue canister rolling downhill on its own.') },
+  { hour: 15.4, text: T('No ar, “Parintins: Portal do Encantamento”. Dizem que o portal fica no porto, logo depois da fila.', 'On air, “Parintins: Portal do Encantamento”. They say the portal is at the port, right after the queue.') },
   { hour: 16.6, text: T('Caiu a temperatura: 33! Já dá pra pegar um casaco.', 'Temperature dropped to 33! Time for a sweater.') },
   { hour: 18.1, text: T('Pôr do sol na orla. Se tu não parou pra ver, tu não é daqui.', "Sunset on the riverfront. If you didn't stop to look, you're not from here.") },
-  { hour: 20, text: T('Tem ensaio nos dois currais. A ilha não dorme, só cochila.', "Both sides are rehearsing tonight. The island doesn't sleep, it naps.") },
+  { hour: 19, text: T('Dona Creuza oferece “Eu Escolhi Ser Caprichoso” ao marido, que escolheu ser Garantido.', 'Dona Creuza dedicates “Eu Escolhi Ser Caprichoso” to her husband, who chose to be Garantido.') },
+  { hour: 20, text: T('Tem ensaio na Cidade Garantido e no Curral Zeca Xibelão. A ilha não dorme, só cochila.', "Rehearsals tonight at Cidade Garantido and Curral Zeca Xibelão. The island doesn't sleep, it naps.") },
   { hour: 22, text: T('Última chamada pro tacacá. Quem tomou, treme. Quem não tomou, treme de vontade.', 'Last call for tacacá. If you had some, you tingle. If not, you tremble for it.') },
 ];
 

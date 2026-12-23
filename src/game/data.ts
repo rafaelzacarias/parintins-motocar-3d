@@ -5,8 +5,8 @@ import type { HornDef, JobKind, JobKindDef, PaintDef, UpgradeDef } from './types
 const T = (pt: string, en: string): Txt => ({ pt, en });
 
 export const TEAM_INFO = {
-  garantido: { name: T('Garantido', 'Garantido'), color: '#e01f26', dark: '#8f0d14', side: T('o lado vermelho', 'the red side'), motto: T('Boi do povão, coração na testa', "The people's ox, heart on its brow") },
-  caprichoso: { name: T('Caprichoso', 'Caprichoso'), color: '#1463d8', dark: '#0a2f78', side: T('o lado azul', 'the blue side'), motto: T('Touro negro, estrela na testa', 'The black bull, star on its brow') },
+  garantido: { name: T('Garantido', 'Garantido'), color: '#e01f26', dark: '#8f0d14', side: T('o lado vermelho', 'the red side'), motto: T('Boi do povão, coração na testa', "The people's ox, heart on its brow"), home: T('na Cidade Garantido', 'at Cidade Garantido'), band: T('a Batucada', 'the Batucada') },
+  caprichoso: { name: T('Caprichoso', 'Caprichoso'), color: '#1463d8', dark: '#0a2f78', side: T('o lado azul', 'the blue side'), motto: T('Touro negro, estrela na testa', 'The black bull, star on its brow'), home: T('no Curral Zeca Xibelão', 'at Curral Zeca Xibelão'), band: T('a Marujada de Guerra', 'the Marujada de Guerra') },
 } as const;
 
 export const JOBS: Record<JobKind, JobKindDef> = {
@@ -160,7 +160,7 @@ export interface StoryMission {
   fame: number;
 }
 
-/** One mission per level; `{boi}` is the player's ox, `{cor}` its colour. */
+/** One mission per level; `{boi}` is the player's ox, `{cor}` its colour, `{casa}` where it rehearses and `{banda}` who drums for it. */
 export const STORY: StoryMission[] = [
   { id: 's1', kind: 'gas', level: 1, title: T('O primeiro gás', 'First gas run'), pay: 60, fame: 46,
     brief: [
@@ -177,10 +177,10 @@ export const STORY: StoryMission[] = [
     outro: [{ who: 'socorro', text: T('Olha o brilho desse bicho! Senta aí que tem caldeirada até o tucupi.', 'Look at that shine! Sit down, there is stew up to your eyeballs.') }] },
   { id: 's3', kind: 'pax', level: 3, title: T('Ensaio no curral', 'Rehearsal night'), pay: 140, fame: 45,
     brief: [
-      { who: 'nazare', text: T('Hoje tem ensaio do {boi} e a minha galera tá a pé. Tu tem banco nesse motocar, né?', '{boi} rehearses tonight and my crew is on foot. You do have benches on that thing, right?') },
+      { who: 'nazare', text: T('Hoje tem ensaio {casa} e a minha galera tá a pé. Tu tem banco nesse motocar, né?', 'There is a rehearsal {casa} tonight and my crew is on foot. You do have benches on that thing, right?') },
       { who: 'nazare', text: T('E se aparecer alguém do contrário, buzina e segue!', 'And if you meet anyone from the other side, honk and keep going!') },
     ],
-    outro: [{ who: 'nazare', text: T('Chegamos com emoção! A galera já tá cantando teu nome.', 'What a ride! The crowd is already singing your name.') }] },
+    outro: [{ who: 'nazare', text: T('Chegamos com emoção! Escuta {banda}: a galera já tá cantando teu nome.', 'What a ride! Hear {banda}? The crowd is already singing your name.') }] },
   { id: 's4', kind: 'race', level: 4, title: T('O contrário', 'The other side'), pay: 200, fame: 55,
     brief: [
       { who: 'rival', text: T('Então é tu o motocar do {boi}? Ouvi dizer que freia com o chinelo.', 'So you are the {boi} driver? I heard you brake with your flip-flop.') },

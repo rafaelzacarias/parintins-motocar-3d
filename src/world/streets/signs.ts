@@ -59,7 +59,7 @@ const POSTERS: [string, string, string, string, string][] = [
   ['VENDE-SE', 'CHOPP DE CUPUAÇU', 'bata palma', '#fff2b8', RED],
   ['CONSERTA-SE', 'motor de rabeta', 'falar com Bodó', '#e8f1ff', BLUE],
   ['ALUGA-SE', 'QUARTO P/ O FESTIVAL', 'com rede!', '#ffffff', '#1f7a3a'],
-  ['PROCURA-SE', 'PAPAGAIO LOURO', 'canta toada', '#ffe9d0', '#7a2a10'],
+  ['PROCURA-SE', 'PAPAGAIO LOURO', 'só canta Perrecheiro', '#ffe9d0', '#7a2a10'],
   ['GRANDE BINGO', '1º prêmio: um boi', 'sábado, 19h', '#ffd43a', RED],
   ['AULA DE', 'MARUJADA', 'traga seu tambor', '#dbe8ff', BLUE],
   ['ENSAIO', 'DA BATUCADA', 'hoje na Baixa', '#ffe0dc', RED],
@@ -141,8 +141,8 @@ export class Signs {
     });
     banner('welcome', 'BEM-VINDOS AO FESTIVAL DE PARINTINS', RED, CREAM, 0);
     banner('one', 'UMA ILHA, DOIS BOIS, UM SÓ CORAÇÃO', RED, CREAM, 0);
-    banner('red', 'AQUI É BAIXA! GARANTIDO CAMPEÃO', RED, CREAM, -1);
-    banner('blue', 'NAÇÃO AZUL E BRANCA: DÁ-LHE CAPRICHOSO', BLUE, '#fff', 1);
+    banner('red', 'GARA-GARA-GARA-GARANTIDO, AMOR!', RED, CREAM, -1);
+    banner('blue', 'BRINQUEDO QUE CANTA SEU CHÃO', BLUE, '#fff', 1);
     banner('contrario', 'O CONTRÁRIO QUE LUTE!', BLUE, '#fff', 1);
     POSTERS.forEach(([a, b, c, bg, fg], i) => this.cell(`ps:${i}`, 192, 256, (g, w, h) => {
       g.fillStyle = bg;

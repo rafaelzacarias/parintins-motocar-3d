@@ -1,4 +1,4 @@
-/** Praça do Cristo and Praça dos Bois. */
+/** Praça Cristo Redentor and Praça dos Bois. */
 import { lerp } from '../../../core/math';
 import type { P2 } from '../../layout';
 import { insetRing, runs } from './blocks';
@@ -11,7 +11,7 @@ import { christ, ox } from './statues';
 
 const SAND = 0xe9dcc0, STONE = 0xf1ecdf;
 
-// -------------------------------------------------------------------------------------------- Praça do Cristo
+// -------------------------------------------------------------------------------------------- Praça Cristo Redentor
 
 const CX = 1, CZ = -5;
 

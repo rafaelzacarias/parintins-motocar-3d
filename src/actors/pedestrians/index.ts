@@ -1,6 +1,6 @@
 /**
  * Street life around the player: walkers on the sidewalks, chatting groups, vendors, a kick-about at the campinho and
- * fans dancing after dark. Runs without a renderer. Nobody is ever run over: people leap aside, and as a last resort
+ * fans dancing outside the currais. Runs without a renderer. Nobody is ever run over: people leap aside, and as a last resort
  * they are moved out of the vehicle's path.
  */
 import * as THREE from 'three';
@@ -174,7 +174,7 @@ export class Pedestrians {
       }
     });
 
-    // Rehearsals: rows of fans facing the street, outside both currais and along Av. Amazonas.
+    // Rehearsals: rows of fans facing the street, outside both currais at any hour and along Av. Amazonas after dark.
     const troupe = (ring: Ring, s0: number, n: number, team: Team | null, when: () => boolean) => {
       const c = ring.at(s0, { ...pt });
       scene(c.x, c.z, 0, when, (s) => {
@@ -188,7 +188,7 @@ export class Pedestrians {
     for (const id of ['curral_garantido', 'curral_caprichoso']) {
       const p = this.layout.place(id);
       const ring = this.rings.find((q) => q.block.placeId === id);
-      if (ring) troupe(ring, ring.nearest(p.stop.x, p.stop.z).s, 14, p.team ?? null, evening);
+      if (ring) troupe(ring, ring.nearest(p.stop.x, p.stop.z).s, 14, p.team ?? null, always);
     }
     for (const e of this.layout.edges) {
       if (!e.median) continue;

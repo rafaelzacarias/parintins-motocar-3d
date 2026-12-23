@@ -142,7 +142,8 @@ const CX = [-440, -350, -262, -175, -88, 0, 88, 175, 262, 350, 440];
 const RZ = [24, 104, 182, 260, 338, 416, 494, 572];
 
 const EW_NAMES = ['Av. Beira-Rio', 'Rua Rui Barbosa', 'Rua Sá Peixoto', 'Rua Jonathas Pedrosa', 'Rua Clarindo Chaves', 'Av. Nações Unidas', 'Rua Paraíba', 'Estrada Odovaldo Novo'];
-const NS_NAMES = ['Rua da Baixa', 'Rua São José', 'Rua Gomes de Castro', 'Rua Cordovil', 'Rua Faria Neto', 'Av. Amazonas', 'Rua Silva Campos', 'Rua Rio Branco', 'Rua Maués', 'Rua da Francesa', 'Rua Lindolfo Monteverde'];
+/** As in the real city, Lindolfo Monteverde runs on the Garantido side and Gomes de Castro past Curral Zeca Xibelão. */
+const NS_NAMES = ['Rua da Baixa', 'Rua São José', 'Rua Lindolfo Monteverde', 'Rua Cordovil', 'Rua Faria Neto', 'Av. Amazonas', 'Rua Silva Campos', 'Rua Rio Branco', 'Rua Maués', 'Rua da Francesa', 'Rua Gomes de Castro'];
 
 function warp(x: number, z: number): P2 {
   return [
@@ -290,12 +291,12 @@ type PlaceSeed = Omit<Place, 'y' | 'stop'> & { stop?: Stop };
 const PLACE_SEEDS: PlaceSeed[] = [
   { id: 'catedral', name: 'Catedral do Carmo', kind: 'cathedral', x: 0, z: 131, w: 40, d: 46, heading: 0, stop: { x: -20, z: 180.2, heading: -Math.PI / 2 } },
   { id: 'bumbodromo', name: 'Bumbódromo', kind: 'arena', x: 0, z: 495, w: 158, d: 138, heading: Math.PI, stop: { x: 22, z: 419.4, heading: Math.PI / 2 } },
-  { id: 'curral_garantido', name: 'Curral do Garantido', kind: 'curral', team: 'garantido', x: -350, z: 299, w: 140, d: 52, heading: 0 },
-  { id: 'curral_caprichoso', name: 'Curral do Caprichoso', kind: 'curral', team: 'caprichoso', x: 350, z: 299, w: 140, d: 52, heading: 0 },
-  { id: 'galpao_garantido', name: 'Galpão Vermelho', kind: 'warehouse', team: 'garantido', x: -218, z: 455, w: 52, d: 40, heading: 0 },
-  { id: 'galpao_caprichoso', name: 'Galpão Azul', kind: 'warehouse', team: 'caprichoso', x: 218, z: 455, w: 52, d: 40, heading: 0 },
+  { id: 'curral_garantido', name: 'Cidade Garantido', kind: 'curral', team: 'garantido', x: -350, z: 299, w: 140, d: 52, heading: 0 },
+  { id: 'curral_caprichoso', name: 'Curral Zeca Xibelão', kind: 'curral', team: 'caprichoso', x: 350, z: 299, w: 140, d: 52, heading: 0 },
+  { id: 'galpao_garantido', name: 'Galpão da Cidade Garantido', kind: 'warehouse', team: 'garantido', x: -218, z: 455, w: 52, d: 40, heading: 0 },
+  { id: 'galpao_caprichoso', name: 'Galpão Mestre Jair Mendes', kind: 'warehouse', team: 'caprichoso', x: 218, z: 455, w: 52, d: 40, heading: 0 },
   { id: 'hospital', name: 'Hospital Padre Colombo', kind: 'hospital', x: 218, z: 146, w: 50, d: 34, heading: 0 },
-  { id: 'praca_cristo', name: 'Praça do Cristo', kind: 'park', x: -218, z: 136, w: 64, d: 54, heading: 0 },
+  { id: 'praca_cristo', name: 'Praça Cristo Redentor', kind: 'park', x: -218, z: 136, w: 64, d: 54, heading: 0 },
   { id: 'praca_bois', name: 'Praça dos Bois', kind: 'park', x: 132, z: 377, w: 64, d: 54, heading: 0 },
   { id: 'campinho', name: 'Campinho da Baixa', kind: 'pitch', x: -306, z: 455, w: 62, d: 44, heading: 0 },
   { id: 'porto', name: 'Porto de Parintins', kind: 'port', x: -170, z: -14, w: 124, d: 30, heading: 0 },

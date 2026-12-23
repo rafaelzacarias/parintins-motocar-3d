@@ -100,7 +100,7 @@ function phones(k: Kit, walks: Walk[]) {
 }
 
 function busStops(k: Kit, walks: Walk[]) {
-  const names = ['Av. Nações Unidas', 'Av. Beira-Rio', 'Rua Rui Barbosa', 'Rua Jonathas Pedrosa', 'Rua da Baixa', 'Rua Lindolfo Monteverde', 'Estrada Odovaldo Novo'];
+  const names = ['Av. Nações Unidas', 'Av. Beira-Rio', 'Rua Rui Barbosa', 'Rua Jonathas Pedrosa', 'Rua da Baixa', 'Rua Gomes de Castro', 'Estrada Odovaldo Novo'];
   const placed: P2[] = [];
   for (const w of walks) {
     if (placed.length >= 14) return;

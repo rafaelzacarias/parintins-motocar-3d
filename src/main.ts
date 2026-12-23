@@ -63,6 +63,7 @@ async function main() {
     if (game) {
       game.rig.baseFov = s.fov;
       game.rig.shakeEnabled = s.cameraShake;
+      input.invertY = s.invertY;
     }
   };
 

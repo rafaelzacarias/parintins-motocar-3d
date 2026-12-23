@@ -145,6 +145,10 @@ export interface TouchPad {
   horn: boolean;
   /** The gas is locked: full throttle until somebody touches gas or brake. Shared by every device. */
   cruise: boolean;
+  /** A finger rests on the view, and how many pixels it dragged it since the reader last cleared them. Works without `active`. */
+  looking: boolean;
+  lookX: number;
+  lookY: number;
   /** Edge-triggered, cleared by the reader. */
   action: boolean;
   phone: boolean;

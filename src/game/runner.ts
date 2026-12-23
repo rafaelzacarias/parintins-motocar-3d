@@ -5,7 +5,7 @@ import { tr, type Txt } from '../core/lang';
 import { clamp, dist2, headingOf } from '../core/math';
 import type { JobHud, JobResult } from '../ui/contracts';
 import { CARGO } from '../vehicle/contracts';
-import { DELIVERY, PAX, REQUESTS, RIVAL_LINES } from './chatter';
+import { CHANTS, DELIVERY, PAX, REQUESTS, RIVAL_LINES } from './chatter';
 import { JOBS, TEAM_INFO } from './data';
 import type { Game } from './game';
 import type { Job, StopPlan } from './jobs';
@@ -211,7 +211,8 @@ export class Runner {
           this.t = 0;
           if (j.kind === 'float' || j.kind === 'boi') g.sim.speedCap = 17;
           if (this.client) this.client.anim = 'idle';
-          if (j.riders.length) g.say(j.client, j.kind === 'tourist' ? PAX.tourist : PAX.board);
+          const fans = j.riders[0]?.team;
+          if (j.riders.length) g.say(j.client, j.kind === 'tourist' ? PAX.tourist : fans ? [...PAX.board, ...CHANTS[fans]] : PAX.board);
           g.w.audio.play('jobAccept');
           if (j.kind === 'gas') g.w.audio.gasJingle(true);
           this.toNext();
