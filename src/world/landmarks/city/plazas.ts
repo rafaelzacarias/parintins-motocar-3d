@@ -1,5 +1,4 @@
 /** Praça do Cristo and Praça dos Bois. */
-import type { BufferGeometry } from 'three';
 import { lerp } from '../../../core/math';
 import type { P2 } from '../../layout';
 import { insetRing, runs } from './blocks';
@@ -8,7 +7,7 @@ import { bush, flowerRing, hedge, palm, tree } from './plants';
 import { bench, bulbs, bunting, chair, FESTA, lampPost, litterBin, PAL, parasol, potPlant, speaker } from './props';
 import { circlePts, heartPts, mix, pipe, prism, rbox, ringSolid, shade, starPts, turn } from './shapes';
 import type { Site } from './site';
-import { christ, ox, oxCast } from './statues';
+import { christ, ox } from './statues';
 
 const SAND = 0xe9dcc0, STONE = 0xf1ecdf;
 
@@ -273,9 +272,8 @@ const BX = -2, BZ = 3;
 export function buildPracaBois(s: Site, inner: P2[]) {
   s.drape('sidewalk', inner, 0, { color: 0xded2b8, surface: 'concrete' });
   mosaic(s, inner);
-  const cast = oxCast();
-  plinth(s, cast, 'garantido', BX - 11.5, BZ - 1);
-  plinth(s, cast, 'caprichoso', BX + 11.5, BZ - 1);
+  plinth(s, 'garantido', BX - 11.5, BZ - 1);
+  plinth(s, 'caprichoso', BX + 11.5, BZ - 1);
   stage(s, BX, -22);
   fountain(s, BX - 20.5, 17, PAL.red);
   fountain(s, BX + 20.5, 17, PAL.blue);
@@ -330,7 +328,7 @@ function mosaic(s: Site, inner: P2[]) {
   }
 }
 
-function plinth(s: Site, cast: BufferGeometry, team: 'garantido' | 'caprichoso', x: number, z: number) {
+function plinth(s: Site, team: 'garantido' | 'caprichoso', x: number, z: number) {
   const { a, d } = s, red = team === 'garantido', main = red ? PAL.red : PAL.blue;
   s.in(x, s.g(x, z), z, red ? Math.PI / 2 : -Math.PI / 2, () => {
     // Tiled plinth, long axis along the ox.
@@ -341,7 +339,7 @@ function plinth(s: Site, cast: BufferGeometry, team: 'garantido' | 'caprichoso',
     s.solid(0, 0.5, 0, 3.8, 1.5, 7);
     for (const q of [1, -1]) s.sign(red ? 'bois.garantido' : 'bois.caprichoso', q * 1.905, 1.15, 0, 3.2, 1.0, { rotY: (q * Math.PI) / 2, glow: 0.6 });
     s.sign(red ? 'bois.garantido' : 'bois.caprichoso', 0, 1.15, 3.47, 2.6, 0.81, { glow: 0.6 });
-    ox(a, d, cast, team, 0, 1.97, -0.35, 2.62, 0);
+    ox(d, team, 0, 1.97, 0.4, 3.3, 0);
     s.solid(0, 1.97, 0, 2.4, 4.6, 6.4);
     for (const [px, pz] of [[2.3, 3.7], [-2.3, 3.7], [2.3, -3.7], [-2.3, -3.7]]) {
       turn(d, 'metalPaint', px, 0.55, pz, [[0.13, 0], [0.16, 0.2], [0.1, 0.2]], 9, { color: 0x2b3238 });

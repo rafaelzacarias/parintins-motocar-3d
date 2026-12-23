@@ -4,7 +4,7 @@ import { smoothstep } from '../../core/math';
 import type { V3 } from '../../gfx/batcher';
 import { type Frame, HUE, mix, type Paint, PAT, Sculpt } from './kit';
 import { type LightRig, swayAt } from './lit';
-import { cap, ell, meshSdf, smax, smin } from './sdf';
+import { cap, ell, meshSdf, smax, smin } from '../../gfx/sdf';
 
 /** What every animated float needs per frame. `level` is the show level, `beat` the show clock. */
 export interface FloatPart {

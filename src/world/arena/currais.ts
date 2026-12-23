@@ -45,11 +45,9 @@ export function buildCurral(site: Site, team: Team): CrowdPoint[] {
   // The boi on its pedestal, looking at the street.
   b.at(0, 0, 16.5).lathe('concrete', 0, 0, 0, pedestalProfile(4, 1.25), 40, { color: 0xf0e8da }).lathe('metalPaint', 0, 0, 0, [[3.92, 0.66], [3.92, 1.04]], 40, { color: main }).at(0, 0, 0);
   p.led.line(Array.from({ length: 41 }, (_, i) => [Math.cos((i / 40) * 6.2832) * 4.18, 1.2, 16.5 + Math.sin((i / 40) * 6.2832) * 4.18] as V3), 0.06, { c: HUE.gold, glow: 0.6 });
-  p.art.push(0, 1.25, 16.3, 0, 0, 0, 1.86);
-  p.sign.push(0, 1.25, 16.3, 0, 0, 0, 1.86);
-  festivalOx(p.art, p.sign, team);
+  p.art.push(0, 1.25, 16.9, 0, 0, 0, 3.35);
+  festivalOx(p.art, team);
   p.art.pop();
-  p.sign.pop();
   p.sign.push(0, 0.62, 16.5 + 4.54).poster(3.2, 0.6, artUv(red ? 'garantido' : 'caprichoso'), { c: 0xffffff, glow: 0.8 }).pop();
   p.solids.cyl(0, 0, 16.5, 4.5, 6, 'statue');
 
@@ -322,11 +320,15 @@ function bunting(p: Parts, team: Team, main: number, rng: Rng) {
   for (const [a, c] of anchors) {
     const n = 26;
     const at = (t: number): V3 => [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t - Math.sin(Math.PI * t) * 1.5, a[2] + (c[2] - a[2]) * t];
-    p.art.line(Array.from({ length: 9 }, (_, i) => at(i / 8)), 0.018, { c: 0x4a4a4a });
+    // The middle string would run through the head of the statue. Its flags still take their turn in the random stream.
+    const hung = a[0] !== 0;
+    if (hung) p.art.line(Array.from({ length: 9 }, (_, i) => at(i / 8)), 0.018, { c: 0x4a4a4a });
     for (let i = 0; i < n; i++) {
+      const hue = hues[(i + rng.int(0, 1)) % 4];
+      if (!hung) continue;
       const q = at((i + 0.5) / n), k = at((i + 1.2) / n);
       const dx = (k[0] - q[0]) * 0.45, dy = (k[1] - q[1]) * 0.45, dz = (k[2] - q[2]) * 0.45;
-      p.b.at(0, 0, 0).quad('flag', [q[0] - dx, q[1] - dy, q[2] - dz], [q[0] + dx, q[1] + dy, q[2] + dz], [q[0] + dx * 0.15, q[1] - 0.52, q[2] + dz * 0.15], [q[0] - dx * 0.15, q[1] - 0.52, q[2] - dz * 0.15], { color: hues[(i + rng.int(0, 1)) % 4], uv: [0, 0, 0.4, 0.35] });
+      p.b.at(0, 0, 0).quad('flag', [q[0] - dx, q[1] - dy, q[2] - dz], [q[0] + dx, q[1] + dy, q[2] + dz], [q[0] + dx * 0.15, q[1] - 0.52, q[2] + dz * 0.15], [q[0] - dx * 0.15, q[1] - 0.52, q[2] - dz * 0.15], { color: hue, uv: [0, 0, 0.4, 0.35] });
       if (i % 3 === 1) p.led.push(q[0], q[1] - 0.12, q[2]).add(new THREE.OctahedronGeometry(0.11), { c: 0xffdf9a, glow: 0.3 }).pop();
     }
   }

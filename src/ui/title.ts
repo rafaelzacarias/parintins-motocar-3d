@@ -2,7 +2,7 @@
 import { getLang, tr, type Lang } from '../core/lang';
 import type { Team } from '../core/contracts';
 import { TEAM_INFO } from '../game/data';
-import { crest, logo, motocarSvg, oxSvg, rays } from './art';
+import { logo, motocarSvg, oxSvg, rays } from './art';
 import { $, el, html } from './dom';
 import { t, TIPS } from './i18n';
 import { icon } from './icons';
@@ -150,7 +150,7 @@ export class Title {
       const i = TEAM_INFO[team];
       const g = team === 'garantido';
       return html`<button class="half ${g ? 'g' : 'c'}" data-a="pick" data-team="${team}" aria-label="${t('teamPick', { n: tr(i.name) })}">${rays(18, g ? '#c4121a' : '#0f4fc4', g ? '#e32a2d' : '#1f69e2')}
-        <span class="hf-in">${crest(team)}<span class="hf-n">${tr(i.name)}</span><span class="hf-m">${tr(i.motto)}</span><span class="btn ${g ? 'red' : 'blue'}">${icon(g ? 'heart' : 'star')}${t('teamPick', { n: tr(i.name) })}</span></span></button>`;
+        <span class="hf-in">${oxSvg(team, 'crest')}<span class="hf-n">${tr(i.name)}</span><span class="hf-m">${tr(i.motto)}</span><span class="btn ${g ? 'red' : 'blue'}">${icon(g ? 'heart' : 'star')}${t('teamPick', { n: tr(i.name) })}</span></span></button>`;
     };
     const n = el(html`<section class="scr team">${half('garantido')}${half('caprichoso')}
       <header><h2>${t('teamQ')}</h2><p>${t('teamSub')}</p></header>

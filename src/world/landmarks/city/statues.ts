@@ -3,10 +3,11 @@ import * as THREE from 'three';
 import type { Team } from '../../../core/contracts';
 import { clamp, lerp, smoothstep } from '../../../core/math';
 import type { V3 } from '../../../gfx/batcher';
+import { boiBody, boiGeometry, boiHead, HEAD_ON_BODY } from '../../../gfx/boi';
 import type { MatName } from '../../../gfx/materials';
 import { Clay, ellipsoid } from './clay';
 import { canister, PAL } from './props';
-import { type B, heartPts, loft, mix, pipe, prism, type Section, shade, starPts, turn } from './shapes';
+import { type B, loft, mix, pipe, prism, type Section, shade, turn } from './shapes';
 
 const M = new THREE.Matrix4();
 const at = (x: number, y: number, z: number, k = 1, rotY = 0) => M.makeRotationY(rotY).scale(new THREE.Vector3(k, k, k)).setPosition(x, y, z);
@@ -85,71 +86,11 @@ export function christ(b: B, m: MatName, x: number, y: number, z: number) {
   b.add(m, g, at(x, y, z).multiply(new THREE.Matrix4().makeScale(-1, 1, 1)));
 }
 
-/** One casting serves both oxen: Garantido in the main colours, Caprichoso in the alternative set. */
-export function oxCast(): THREE.BufferGeometry {
-  const c = new Clay().blend(0.17);
-  const hide = () => c.paint(0xf6f2e8, 0x15161c), under = () => c.paint(0xe4dac6, 0x20222c), hoof = () => c.paint(0x3a2c22, 0x0b0b0e);
-  hide().ball(0, 1.04, -0.12, 0.38, 0.4, 0.84).ball(0, 1.08, 0.5, 0.41, 0.48, 0.43).ball(0, 1.13, -0.74, 0.38, 0.41, 0.43);
-  c.blend(0.1).ball(0, 1.57, 0.4, 0.17, 0.22, 0.27, [-0.25, 0, 0]);
-  c.blend(0.13).limb([0, 1.26, 0.62], [0, 1.68, 1.1], 0.32, 0.2);
-  under().blend(0.07).ball(0, 1.05, 0.95, 0.05, 0.4, 0.27, [0.55, 0, 0]);
-  hide().blend(0.09).ball(0, 1.8, 1.24, 0.18, 0.175, 0.21).limb([0, 1.75, 1.34], [0, 1.52, 1.64], 0.145, 0.105);
-  c.blend(0.04).paint(0xd99a8c, 0x2b2d38).ball(0, 1.5, 1.69, 0.12, 0.088, 0.075);
-  // Proud front leg raised, the other three planted.
-  hide().blend(0.1).limb([0.2, 0.95, 0.5], [0.21, 0.66, 0.84], 0.18, 0.1).blend(0.06).limb([0.21, 0.66, 0.84], [0.21, 0.34, 0.7], 0.09, 0.062);
-  c.blend(0.1).limb([-0.2, 0.95, 0.48], [-0.22, 0.54, 0.54], 0.18, 0.095).blend(0.06).limb([-0.22, 0.54, 0.54], [-0.22, 0.12, 0.52], 0.085, 0.065);
-  c.mirror().blend(0.1).limb([0.2, 1.02, -0.76], [0.23, 0.64, -0.7], 0.23, 0.13).blend(0.07).limb([0.23, 0.64, -0.7], [0.23, 0.46, -0.98], 0.115, 0.082).limb([0.23, 0.46, -0.98], [0.23, 0.12, -0.9], 0.078, 0.064);
-  c.blend(0.05).ball(0.3, 1.77, 1.13, 0.16, 0.05, 0.085, [0.3, -0.2, -0.3]).ball(0.1, 1.88, 1.35, 0.055, 0.035, 0.07);
-  hoof().blend(0.025).ball(0.23, 0.055, -0.87, 0.085, 0.085, 0.11).mirror(false).ball(-0.22, 0.055, 0.55, 0.085, 0.085, 0.11).ball(0.21, 0.27, 0.71, 0.075, 0.085, 0.09, [-0.5, 0, 0]);
-  hide().blend(0.05).chain([[0, 1.42, -1.12, 0.06], [0.05, 1.2, -1.27, 0.04], [0.08, 0.8, -1.3, 0.032]]).paint(0xb98a5a, 0x0b0b0e).ball(0.08, 0.64, -1.3, 0.07, 0.17, 0.07);
-  // Festival blanket: a shell over the back.
-  const t1 = ellipsoid(0, 1.04, -0.12, 0.38, 0.4, 0.84), t2 = ellipsoid(0, 1.13, -0.74, 0.38, 0.41, 0.43), t3 = ellipsoid(0, 1.08, 0.5, 0.41, 0.48, 0.43);
-  const torso = (px: number, py: number, pz: number) => Math.min(t1(px, py, pz), t2(px, py, pz), t3(px, py, pz));
-  const hem = (pz: number) => 0.86 + 0.035 * Math.abs(Math.sin(pz * 11));
-  c.paint(PAL.red, PAL.blue).blend(0.02).shape((px, py, pz) => Math.max(torso(px, py, pz) - 0.045, hem(pz) - py, Math.abs(pz + 0.22) - 0.46), [-0.5, 0.84, -0.7], [0.5, 1.62, 0.26]);
-  const gold = new THREE.Color(PAL.gold), white = new THREE.Color(0xffffff);
-  return c.mesh(0.056, {
-    ao: 0.5,
-    tint: (px, py, pz, col, alt) => {
-      if (Math.abs(pz + 0.22) > 0.475 || py < hem(pz) - 0.01 || torso(px, py, pz) < 0.02) return;
-      const edge = Math.min(0.46 - Math.abs(pz + 0.22), py - hem(pz));
-      const trim = edge < 0.05 ? gold : edge > 0.085 && edge < 0.11 ? white : null;
-      if (trim) {
-        col.copy(trim);
-        alt.copy(trim);
-      }
-    },
-  });
-}
-
-/** Monumental festival ox facing +z. Real proportions times `k`. */
-export function ox(b: B, d: B, cast: THREE.BufferGeometry, team: Team, x: number, y: number, z: number, k: number, rotY: number) {
-  const red = team === 'garantido', main = red ? PAL.red : PAL.blue;
-  const g = cast.clone();
-  if (!red) g.setAttribute('color', g.getAttribute('colorAlt'));
-  b.add('metalPaint', g, at(x, y, z, k, rotY));
-
-  // Ornaments share the statue's frame at full scale.
-  d.push(x, y, z, rotY);
-  const P = (px: number, py: number, pz: number): V3 => [px * k, py * k, pz * k];
-  for (const s of [1, -1]) {
-    pipe(d, 'metalPaint', [P(s * 0.1, 1.91, 1.18), P(s * 0.24, 1.98, 1.15), P(s * 0.4, 2.05, 1.15), P(s * 0.5, 2.2, 1.2), P(s * 0.5, 2.38, 1.28), P(s * 0.43, 2.52, 1.34)], (t) => k * lerp(0.062, 0.01, t ** 1.3), 8, { tint: (t) => mix(0xf0dcae, red ? 0x8a5a2c : 0xffc21c, clamp(t * 1.5 - 0.6)), caps: true });
-    d.sphere('metalPaint', s * 0.135 * k, 1.8 * k, 1.385 * k, 0.036 * k, 0.036 * k, 0.03 * k, 10, { color: 0xfaf6ea });
-    d.sphere('metalPaint', s * 0.147 * k, 1.8 * k, 1.402 * k, 0.024 * k, 0.026 * k, 0.02 * k, 8, { color: 0x120a08 });
-    d.sphere('metalPaint', s * 0.05 * k, 1.52 * k, 1.755 * k, 0.022 * k, 0.016 * k, 0.014 * k, 6, { color: 0x170c0a });
-    for (let i = 0; i < 3; i++) d.tube('metalPaint', P(s * 0.3, 1.68, 1.12), P(s * (0.31 + i * 0.03), 1.38 - i * 0.04, 1.06 + i * 0.05), 0.016 * k, 4, { color: [main, PAL.gold, 0xffffff][i] });
-  }
-  const outline = red ? heartPts(26) : starPts(0.44);
-  prism(d, 'metalPaint', 0, 1.79 * k, 1.475 * k, outline, 0.05 * k, { rotX: -0.72, scale: (red ? 0.115 : 0.145) * k, bevel: 0.012 * k, color: main });
-  prism(d, 'metalPaint', 0, 1.786 * k, 1.47 * k, outline, 0.04 * k, { rotX: -0.72, scale: (red ? 0.137 : 0.175) * k, color: PAL.gold });
-  // Flower collar.
-  const n = 26, up = new THREE.Vector3(0, 0.72, -0.62).normalize();
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2, r = 0.33;
-    const px = Math.cos(a) * r, q = Math.sin(a) * r * 1.12;
-    d.sphere('metalPaint', px * k, (1.4 + up.y * q) * k, (0.84 + up.z * q) * k, 0.055 * k, 0.055 * k, 0.05 * k, 6, { color: [main, PAL.gold, 0xffffff, red ? 0xff8fb8 : 0x7fd0ff][i % 4] });
-  }
-  d.pop();
+/** Monumental ox facing +z, dancer and all: `k` times life size, about two metres to the horns. */
+export function ox(b: B, team: Team, x: number, y: number, z: number, k: number, rotY: number) {
+  const { at: [hx, hy, hz], tilt, scale } = HEAD_ON_BODY;
+  b.add('metalPaint', boiGeometry(boiBody(team, 0.08)), at(x, y, z, k, rotY));
+  b.add('metalPaint', boiGeometry(boiHead(team, 0.057)), at(x, y, z, k, rotY).multiply(new THREE.Matrix4().makeRotationX(tilt).scale(new THREE.Vector3(scale, scale, scale)).setPosition(hx, hy, hz)));
 }
 
 /** Pink river dolphin in a white hat, hugging a gas canister. About 3.2 m tall at k = 1. */

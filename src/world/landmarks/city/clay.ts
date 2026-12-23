@@ -11,8 +11,6 @@ interface Part {
   f: Field;
   k: number;
   color: THREE.Color;
-  /** Colour of the same part in the alternative livery. */
-  alt: THREE.Color;
   cut: boolean;
   sym: boolean;
   /** Bounding sphere: parts too far away to matter are skipped. */
@@ -48,7 +46,6 @@ export class Clay {
   private k = 0.08;
   private cut = false;
   private color = new THREE.Color(1, 1, 1);
-  private alt = new THREE.Color(1, 1, 1);
 
   /** While on, every solid is mirrored across x = 0. */
   mirror(on = true): this {
@@ -62,10 +59,9 @@ export class Clay {
     return this;
   }
 
-  /** Colour of the next solids; `alt` feeds the second colour set of the mesh. */
-  paint(hex: number, alt = hex): this {
+  /** Colour of the next solids. */
+  paint(hex: number): this {
     this.color = new THREE.Color(hex);
-    this.alt = new THREE.Color(alt);
     return this;
   }
 
@@ -77,7 +73,7 @@ export class Clay {
 
   private add(f: Field, lo: V3, hi: V3): this {
     this.parts.push({
-      f, k: this.k, color: this.color, alt: this.alt, cut: this.cut, sym: this.sym,
+      f, k: this.k, color: this.color, cut: this.cut, sym: this.sym,
       c: [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2], r: len3(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2,
     });
     if (!this.cut) {
@@ -142,8 +138,8 @@ export class Clay {
     return d;
   }
 
-  /** Meshes the sculpture with cells of the given size. `tint` may repaint a vertex. The alternative colours end up in `colorAlt`. */
-  mesh(cell: number, o: { ao?: number; tint?: (x: number, y: number, z: number, c: THREE.Color, alt: THREE.Color) => void } = {}): THREE.BufferGeometry {
+  /** Meshes the sculpture with cells of the given size. */
+  mesh(cell: number, o: { ao?: number } = {}): THREE.BufferGeometry {
     const lo = this.lo.clone().subScalar(cell * 2);
     const n = this.hi.clone().sub(lo).divideScalar(cell).ceil().addScalar(3);
     const nx = n.x, ny = n.y, nz = n.z;
@@ -159,9 +155,9 @@ export class Clay {
       }
     }
     const cellVert = new Int32Array(S * nz).fill(-1);
-    const pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], alt: number[] = [], idx: number[] = [];
+    const pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [];
     const h = cell * 0.35;
-    const grad = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color(), c2 = new THREE.Color();
+    const grad = new THREE.Vector3(), p = new THREE.Vector3(), c = new THREE.Color();
     // Four samples on a tetrahedron are enough for a normal.
     const gradient = () => {
       const a = this.value(p.x + h, p.y - h, p.z - h), b = this.value(p.x - h, p.y - h, p.z + h);
@@ -208,7 +204,6 @@ export class Clay {
         if (d < best) best = d;
       }
       c.setRGB(0, 0, 0);
-      c2.setRGB(0, 0, 0);
       let sum = 0;
       for (let q = 0; q < near.length; q++) {
         const part = this.parts[q];
@@ -216,25 +211,20 @@ export class Clay {
         if (w <= 0) continue;
         sum += w;
         c.r += part.color.r * w; c.g += part.color.g * w; c.b += part.color.b * w;
-        c2.r += part.alt.r * w; c2.g += part.alt.g * w; c2.b += part.alt.b * w;
       }
       c.multiplyScalar(1 / sum);
-      c2.multiplyScalar(1 / sum);
-      o.tint?.(p.x, p.y, p.z, c, c2);
       if (ao > 0) {
         const a1 = cell * 1.8, a2 = cell * 5;
         const open = THREE.MathUtils.clamp(
           (this.value(p.x + grad.x * a1, p.y + grad.y * a1, p.z + grad.z * a1) / a1) * 0.5 +
           (this.value(p.x + grad.x * a2, p.y + grad.y * a2, p.z + grad.z * a2) / a2) * 0.5, 0, 1);
         c.multiplyScalar(1 - ao * (1 - open));
-        c2.multiplyScalar(1 - ao * (1 - open));
       }
       cellVert[at] = pos.length / 3;
       pos.push(p.x, p.y, p.z);
       nor.push(grad.x, grad.y, grad.z);
       uv.push(p.x + p.z, p.y);
       col.push(c.r, c.g, c.b);
-      alt.push(c2.r, c2.g, c2.b);
     }
 
     const quad = (a: number, b: number, d: number, e: number, flip: boolean) => {
@@ -256,7 +246,6 @@ export class Clay {
     g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    g.setAttribute('colorAlt', new THREE.Float32BufferAttribute(alt, 3));
     g.setIndex(idx);
     return g;
   }

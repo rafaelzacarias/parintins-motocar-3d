@@ -3,6 +3,7 @@
  * Rectangles are packed without touching the DOM; pixels are drawn the first time the texture is needed.
  */
 import * as THREE from 'three';
+import { paintBoi } from '../../gfx/boiface';
 import { releaseCanvas } from '../../gfx/canvas';
 
 type Ctx = CanvasRenderingContext2D;
@@ -137,78 +138,6 @@ const gold = (c: Ctx, h: number) => {
   g.addColorStop(1, '#ffe07a');
   return g;
 };
-
-/** Metal-thread stroke: dark couching line, gold body, bright highlight. */
-function thread(c: Ctx, w: number, path: () => void, body: string | CanvasGradient) {
-  for (const [lw, col] of [[w * 1.7, 'rgba(40,14,4,.55)'], [w, body], [w * 0.3, 'rgba(255,250,215,.85)']] as const) {
-    c.beginPath();
-    path();
-    c.lineWidth = lw;
-    c.strokeStyle = col;
-    c.lineCap = 'round';
-    c.stroke();
-  }
-}
-
-/** Repeatable embroidered band: a central emblem between mirrored scrolls, flowers and pearls. */
-function embroidery(c: Ctx, w: number, h: number, emblem: 'heart' | 'star', fill: string, petal: string) {
-  const g = gold(c, h), m = w / 2, y = h * 0.5;
-  for (const [yy, lw] of [[h * 0.045, h * 0.035], [h * 0.955, h * 0.035]] as const) thread(c, lw, () => { c.moveTo(-9, yy); c.lineTo(w + 9, yy); }, g);
-  for (let i = 0; i < 16; i++) for (const yy of [0.13, 0.87]) {
-    c.beginPath();
-    c.arc(((i + 0.5) / 16) * w, h * yy, h * 0.022, 0, 7);
-    c.fillStyle = '#fff8e2';
-    c.fill();
-  }
-  for (const s of [-1, 1]) {
-    const X = (k: number) => m + s * k * w;
-    thread(c, h * 0.032, () => {
-      c.moveTo(X(0.12), y);
-      c.bezierCurveTo(X(0.2), y - h * 0.42, X(0.37), y - h * 0.36, X(0.37), y - h * 0.08);
-      c.bezierCurveTo(X(0.37), y + h * 0.1, X(0.27), y + h * 0.08, X(0.285), y - h * 0.05);
-    }, g);
-    thread(c, h * 0.026, () => {
-      c.moveTo(X(0.13), y + h * 0.06);
-      c.bezierCurveTo(X(0.22), y + h * 0.38, X(0.4), y + h * 0.36, X(0.5), y + h * 0.14);
-    }, g);
-    thread(c, h * 0.02, () => {
-      c.moveTo(X(0.36), y - h * 0.14);
-      c.quadraticCurveTo(X(0.42), y - h * 0.34, X(0.5), y - h * 0.2);
-    }, g);
-    for (const [lx, ly, a] of [[0.23, -0.3, 0.6], [0.33, 0.33, -0.3], [0.43, -0.02, 1.2], [0.19, 0.3, 2.2]]) {
-      c.save();
-      c.translate(X(lx), y + ly * h);
-      c.rotate(s * a);
-      c.beginPath();
-      c.ellipse(0, 0, h * 0.075, h * 0.03, 0, 0, 7);
-      c.fillStyle = g;
-      c.fill();
-      c.restore();
-    }
-    for (const [fx, fy, r] of [[0.5, -0.02, 0.085], [0.285, 0.12, 0.055]]) {
-      for (let i = 0; i < 6; i++) {
-        c.beginPath();
-        c.arc(X(fx) + Math.cos(i * 1.047) * r * h, y + fy * h + Math.sin(i * 1.047) * r * h, r * h * 0.62, 0, 7);
-        c.fillStyle = petal;
-        c.fill();
-      }
-      c.beginPath();
-      c.arc(X(fx), y + fy * h, r * h * 0.55, 0, 7);
-      c.fillStyle = GOLD;
-      c.fill();
-    }
-  }
-  const path = (k: number) => (emblem === 'heart' ? heartPath(c, m, y, h * k) : starPath(c, m, y, h * k * 1.12));
-  path(0.31);
-  c.fillStyle = 'rgba(40,14,4,.5)';
-  c.fill();
-  path(0.29);
-  c.fillStyle = g;
-  c.fill();
-  path(0.225);
-  c.fillStyle = fill;
-  c.fill();
-}
 
 function lettering(c: Ctx, w: number, h: number, s: string) {
   text(c, s, w / 2, h * 0.55, w * 0.9, HEAD, h * 0.72, '#3a1206', '#3a1206', h * 0.16);
@@ -512,7 +441,7 @@ const DEFS = {
     }
   }],
   tvOn: [512, 320, (c, w, h) => {
-    // The festival broadcast: a stage split in two, both oxen facing each other.
+    // The festival broadcast: a stage split in two, one ox on each side.
     for (const [x, a, b] of [[0, '#7a0a10', '#ff3a30'], [w / 2, '#06245f', '#2f86ff']] as const) {
       const g = c.createLinearGradient(0, 0, 0, h);
       g.addColorStop(0, a);
@@ -530,40 +459,8 @@ const DEFS = {
       c.fill();
     }
     c.globalAlpha = 1;
-    const ox = (x: number, s: number, body: string, horn: string, star: boolean) => {
-      c.save();
-      c.translate(x, h * 0.6);
-      c.scale(s, 1);
-      c.fillStyle = body;
-      c.beginPath();
-      c.ellipse(-28, 6, 74, 44, 0, 0, 7);
-      c.fill();
-      c.fillRect(-96, 6, 136, 62);
-      c.beginPath();
-      c.ellipse(52, -24, 34, 38, 0.3, 0, 7);
-      c.fill();
-      c.beginPath();
-      c.ellipse(70, 4, 22, 18, 0.2, 0, 7);
-      c.fill();
-      c.strokeStyle = horn;
-      c.lineWidth = 9;
-      c.lineCap = 'round';
-      c.beginPath();
-      c.moveTo(32, -52);
-      c.quadraticCurveTo(10, -80, 26, -102);
-      c.moveTo(66, -54);
-      c.quadraticCurveTo(92, -76, 82, -100);
-      c.stroke();
-      c.fillStyle = star ? '#4aa3ff' : RED;
-      if (star) starPath(c, 54, -34, 17);
-      else heartPath(c, 54, -34, 15);
-      c.fill();
-      c.fillStyle = '#ffc21c';
-      c.fillRect(-96, 60, 136, 10);
-      c.restore();
-    };
-    ox(140, 1, '#fff8ee', '#ffdf9a', false);
-    ox(w - 140, -1, '#14141c', '#ffdf9a', true);
+    paintBoi(c, 'garantido', w * 0.26, h * 0.5, 196);
+    paintBoi(c, 'caprichoso', w * 0.74, h * 0.5, 196);
     panel(c, 18, 16, 122, 38, 8, '#e2231a');
     text(c, 'AO VIVO', 79, 37, 104, HEAD, 24, '#ffffff');
     text(c, 'TV ARARA', w - 82, 37, 130, HEAD, 25, '#ffffff', 'rgba(0,0,0,.5)', 5);
@@ -604,10 +501,6 @@ const DEFS = {
   pOnca: [448, 92, (c, w, h) => plaque(c, w, h, 'ONÇA-PINTADA', '#b3370f')],
   pArara: [448, 92, (c, w, h) => plaque(c, w, h, 'ARARA VERMELHA', '#0f4fc4')],
   pCobra: [448, 92, (c, w, h) => plaque(c, w, h, 'COBRA GRANDE', '#0d6b4a')],
-  garantido: [600, 118, (c, w, h) => lettering(c, w, h, 'GARANTIDO')],
-  caprichoso: [600, 118, (c, w, h) => lettering(c, w, h, 'CAPRICHOSO')],
-  bordadoG: [512, 256, (c, w, h) => embroidery(c, w, h, 'heart', '#e3141c', '#fff4e4')],
-  bordadoC: [512, 256, (c, w, h) => embroidery(c, w, h, 'star', '#2f8dff', '#cfe6ff')],
 } satisfies Record<string, Def>;
 
 export type LabelName = keyof typeof DEFS;
