@@ -12,7 +12,7 @@ const PEDALS: Pedal[] = ['horn', 'boost', 'handbrake', 'brake', 'throttle'];
 const MOUSE = -1;
 
 export class Touch {
-  readonly pad: TouchPad = { active: false, steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false, horn: false, cruise: false, action: false, phone: false, pause: false, camera: false };
+  readonly pad: TouchPad = { active: false, steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false, horn: false, cruise: false, looking: false, lookX: 0, lookY: 0, action: false, phone: false, pause: false, camera: false };
   readonly root: HTMLElement;
   private thumbs = new Thumbs(this.pad, () => this.measure());
   private fingers: Finger[] = [];
@@ -98,11 +98,13 @@ export class Touch {
   private bind() {
     const r = this.root;
     const grip = (n: EventTarget | null) => ((n as Element | null)?.closest?.<HTMLElement>('[data-hold]')?.dataset.hold ?? null) as Control | null;
+    // Whatever is not interface is the view. The mouse turns it by itself, see src/core/input.ts
+    const under = (n: EventTarget) => grip(n) ?? ((n as Element).closest?.('.mpui') ? null : 'look');
     const sync = (lifted = false) => {
       this.thumbs.sync(this.mouse ? [...this.fingers, this.mouse] : this.fingers, lifted);
       this.draw();
     };
-    const read = (l: TouchList): Finger[] => Array.from(l, (f) => ({ id: f.identifier, x: f.clientX, y: f.clientY, on: grip(f.target) }));
+    const read = (l: TouchList): Finger[] => Array.from(l, (f) => ({ id: f.identifier, x: f.clientX, y: f.clientY, on: under(f.target) }));
     const touches = (e: TouchEvent) => {
       const lifted = e.type === 'touchend';
       this.fingers = read(e.touches);

@@ -474,7 +474,7 @@ const defs = {
     draw(c, w, h) {
       planks(c, w, h, '#1f6b46', 3, 14);
       border(c, w, h, CREAM, 6, 6, 8);
-      txt(c, 'PRAÇA DO CRISTO', w / 2, h * 0.46, 50, { color: CREAM, max: w * 0.86, shadow: 'rgba(0,0,0,.5)', depth: 4 });
+      txt(c, 'PRAÇA CRISTO REDENTOR', w / 2, h * 0.46, 50, { color: CREAM, max: w * 0.86, shadow: 'rgba(0,0,0,.5)', depth: 4 });
       txt(c, 'namore, reze e jogue o lixo no lixo', w / 2, h * 0.8, 21, { font: TEXT, color: '#ffe39a', max: w * 0.8 });
       wear(c, w, h, 91, 0.6);
     },

@@ -14,6 +14,7 @@ const RED = '#d7141a', BLUE = '#0f4fc4', GOLD = '#ffc21c', CREAM = '#fff6e6', IN
 /** Pixel rectangles inside the atlas: x, y, w, h. */
 const R = {
   ledG: [0, 0, 1024, 128], ledC: [1024, 0, 1024, 128], ledN: [0, 128, 1024, 128],
+  toadaG: [1024, 128, 512, 128], toadaC: [1536, 128, 512, 128],
   garantido: [0, 256, 1024, 192], caprichoso: [1024, 256, 1024, 192],
   festival: [0, 448, 2048, 128],
   bandG: [0, 576, 1024, 128], bandC: [1024, 576, 1024, 128],
@@ -26,7 +27,7 @@ const R = {
   lanche: [0, 1568, 384, 96], tacaca: [384, 1568, 384, 96], acai: [768, 1568, 384, 96], guarana: [1152, 1568, 384, 96],
   curralG: [0, 1664, 768, 128], curralC: [768, 1664, 768, 128],
   galpaoG: [0, 1792, 768, 128], galpaoC: [768, 1792, 768, 128],
-  cuidado: [1536, 1728, 512, 96], toada: [1536, 1824, 512, 96], silencio: [1536, 1920, 512, 96],
+  cuidado: [1536, 1728, 512, 96], silencio: [1536, 1920, 512, 96],
   kikao: [0, 1920, 384, 96], cafe: [384, 1920, 384, 96], artesanato: [768, 1920, 384, 96], agua: [1152, 1920, 384, 96],
 } as const satisfies Record<string, readonly [number, number, number, number]>;
 export type ArtName = keyof typeof R;
@@ -131,7 +132,7 @@ function meander(g: G2, x: number, y: number, w: number, h: number, bg: string, 
   g.restore();
 }
 
-function sign(g: G2, n: ArtName, text: string, bg: string, fg: string, o: { edge?: string; font?: string; pad?: number; size?: number; icon?: Team } = {}) {
+function sign(g: G2, n: ArtName, text: string, bg: string, fg: string, o: { edge?: string; font?: string; pad?: number; size?: number; icon?: Team; sub?: string } = {}) {
   const [x, y, w, h] = R[n];
   g.fillStyle = bg;
   g.fillRect(x, y, w, h);
@@ -144,7 +145,11 @@ function sign(g: G2, n: ArtName, text: string, bg: string, fg: string, o: { edge
     emblem(g, o.icon, k ? x + w - h * 0.52 : x + h * 0.52, y + h / 2, h * 0.52);
     g.fill();
   }
-  fit(g, text, x + w / 2, y + h / 2, w - h * 0.4 - ic * 2.1, h * (o.size ?? 0.58), o.font ?? HEAD);
+  const room = w - h * 0.4 - ic * 2.1;
+  fit(g, text, x + w / 2, y + h * (o.sub ? 0.39 : 0.5), room, h * (o.size ?? (o.sub ? 0.44 : 0.58)), o.font ?? HEAD);
+  if (!o.sub) return;
+  g.fillStyle = o.edge ?? fg;
+  fit(g, o.sub, x + w / 2, y + h * 0.75, room, h * 0.25, TEXT);
 }
 
 function mural(g: G2, n: ArtName, t: Team) {
@@ -249,7 +254,7 @@ function riverMural(g: G2) {
   g.restore();
 }
 
-function poster(g: G2, n: ArtName, bg: [string, string], t: Team | null, big: string, small: string) {
+function poster(g: G2, n: ArtName, bg: [string, string], t: Team | null, big: string | [string, string], small: string) {
   const [x, y, w, h] = R[n];
   const gr = g.createLinearGradient(0, y, 0, y + h);
   gr.addColorStop(0, bg[0]);
@@ -262,7 +267,8 @@ function poster(g: G2, n: ArtName, bg: [string, string], t: Team | null, big: st
     medallion(g, x + w * 0.64, y + h * 0.56, h * 0.38, 'caprichoso');
   }
   g.fillStyle = CREAM;
-  fit(g, big, x + w / 2, y + h * 0.82, w * 0.86, h * 0.11);
+  if (typeof big === 'string') fit(g, big, x + w / 2, y + h * 0.82, w * 0.86, h * 0.11);
+  else big.forEach((s, i) => fit(g, s, x + w / 2, y + h * (0.755 + i * 0.083), w * 0.88, h * 0.083));
   g.fillStyle = GOLD;
   fit(g, small, x + w / 2, y + h * 0.92, w * 0.84, h * 0.065, TEXT);
 }
@@ -356,8 +362,8 @@ function drawAtlas(g: G2) {
     medallion(g, x + w * 0.26, y + h * 0.52, h * 0.44, 'garantido');
     medallion(g, x + w * 0.74, y + h * 0.52, h * 0.44, 'caprichoso');
   }
-  poster(g, 'posterA', ['#8f0c14', '#e2341d'], 'garantido', 'BAIXA EM FESTA', 'sexta, a partir das 20h');
-  poster(g, 'posterB', ['#0a2c78', '#1a86d8'], 'caprichoso', 'NOITE AZUL', 'sábado, a partir das 20h');
+  poster(g, 'posterA', ['#8f0c14', '#e2341d'], 'garantido', ['PORTAL DO', 'ENCANTAMENTO'], 'as toadas de 2026');
+  poster(g, 'posterB', ['#0a2c78', '#1a86d8'], 'caprichoso', ['BRINQUEDO QUE', 'CANTA SEU CHÃO'], 'as toadas de 2026');
   poster(g, 'posterC', ['#1f7a3a', '#0c3f22'], null, 'DUELO DE BOIS', 'três noites de junho');
   poster(g, 'posterD', ['#c2560e', '#7a1650'], null, 'TOADA NO CAIS', 'traga o seu leque!');
   banner(g, 'bannerG', 'garantido', 'GARANTIDO');
@@ -399,12 +405,13 @@ function drawAtlas(g: G2) {
   sign(g, 'cafe', 'CAFÉ DA VOVÓ', '#6b3f1f', CREAM);
   sign(g, 'artesanato', 'ARTESANATO', '#0c7f74', CREAM);
   sign(g, 'agua', 'ÁGUA DE COCO', '#e9ffe6', '#1f7a3a');
-  sign(g, 'curralG', 'CURRAL DO GARANTIDO', RED, CREAM, { edge: GOLD, icon: 'garantido' });
-  sign(g, 'curralC', 'CURRAL DO CAPRICHOSO', BLUE, CREAM, { edge: GOLD, icon: 'caprichoso' });
-  sign(g, 'galpaoG', 'GALPÃO VERMELHO', '#7c0d14', CREAM, { edge: GOLD, icon: 'garantido' });
-  sign(g, 'galpaoC', 'GALPÃO AZUL', '#0a2c78', CREAM, { edge: GOLD, icon: 'caprichoso' });
+  sign(g, 'curralG', 'CIDADE GARANTIDO', RED, CREAM, { edge: GOLD, icon: 'garantido', sub: 'Curral Lindolfo Monteverde' });
+  sign(g, 'curralC', 'CURRAL ZECA XIBELÃO', BLUE, CREAM, { edge: GOLD, icon: 'caprichoso', sub: 'Boi Caprichoso' });
+  sign(g, 'galpaoG', 'GALPÃO DE ARTES', '#7c0d14', CREAM, { edge: GOLD, icon: 'garantido', sub: 'Cidade Garantido' });
+  sign(g, 'galpaoC', 'GALPÃO MESTRE JAIR MENDES', '#0a2c78', CREAM, { edge: GOLD, icon: 'caprichoso', sub: 'Central de Alegorias do Caprichoso' });
   sign(g, 'cuidado', 'CUIDADO: ALEGORIA SAINDO', '#ffc21c', INK, { font: TEXT, size: 0.62 });
-  sign(g, 'toada', 'ENSAIO TODA SEXTA ÀS 20H', '#fff6e6', '#8f0c14', { font: TEXT, size: 0.62 });
+  sign(g, 'toadaG', 'PORTAL DO ENCANTAMENTO', '#fff6e6', '#8f0c14', { sub: 'ensaio da Batucada, toda sexta às 20h' });
+  sign(g, 'toadaC', 'BRINQUEDO QUE CANTA SEU CHÃO', '#fff6e6', '#0a2c78', { sub: 'ensaio da Marujada de Guerra, todo sábado às 20h' });
   sign(g, 'silencio', 'SEGREDO! NÃO ESPIE A ALEGORIA', '#1b1e28', '#ffd86a', { font: TEXT, size: 0.6 });
 }
 

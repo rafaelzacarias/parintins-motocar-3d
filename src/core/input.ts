@@ -10,6 +10,8 @@ const KEY_ACTIONS: Record<string, Action> = {
   KeyE: 'interact', Enter: 'interact', Tab: 'phone', KeyM: 'phone', Escape: 'pause', KeyP: 'pause', KeyC: 'camera', KeyR: 'reset', KeyF: 'photo', KeyL: 'lights', KeyT: 'radio', KeyQ: 'cruise',
 };
 const PEDAL_KEYS: Record<string, 'gas' | 'brake'> = { KeyW: 'gas', ArrowUp: 'gas', KeyS: 'brake', ArrowDown: 'brake' };
+/** A finger has less room than a mouse: half the width of a phone held sideways makes a half turn. */
+const FINGER = 1.6;
 const PAD_ACTIONS: [number, Action][] = [[2, 'interact'], [8, 'phone'], [9, 'pause'], [3, 'camera'], [11, 'reset'], [12, 'radio'], [15, 'cruise']];
 const PAD_NAV: [number, NavDir][] = [[12, 'up'], [13, 'down'], [14, 'left'], [15, 'right'], [0, 'ok'], [1, 'back']];
 
@@ -19,9 +21,12 @@ export class Input {
   lookBack = false;
   /** Held interact button (refuelling). */
   interactHeld = false;
-  /** Camera orbit from mouse drag or right stick, radians per second-ish units. */
+  /** Camera orbit from mouse drag, a finger on the view or right stick, radians per second-ish units. */
   lookX = 0;
   lookY = 0;
+  /** The view is being held, even if it is not moving: it must not swing back yet. */
+  looking = false;
+  invertY = false;
   /** `inMenu` tells whether a menu was open when the button went down: the interface may have closed it since. */
   onAction: (a: Action, inMenu: boolean) => void = () => {};
   onNav: (d: NavDir) => void = () => {};
@@ -73,6 +78,8 @@ export class Input {
       this.my += e.movementY;
     });
     target.addEventListener('contextmenu', (e) => e.preventDefault());
+    // No magnifier, zoom or page swipe under a finger that turns the camera.
+    target.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
   }
 
   /** The gas is locked: full throttle until gas or brake is touched, on whatever device. */
@@ -102,9 +109,11 @@ export class Input {
       look = this.down('KeyV');
       held = this.down('KeyE', 'Enter');
     }
-    this.lookX = this.mx * 0.005;
-    this.lookY = this.my * 0.004;
-    this.mx = this.my = 0;
+    const t = this.touch;
+    this.lookX = (this.mx + t.lookX * FINGER) * 0.005;
+    this.lookY = (this.my + t.lookY * FINGER) * 0.004;
+    this.mx = this.my = t.lookX = t.lookY = 0;
+    this.looking = this.dragging || t.looking;
 
     const pad = typeof navigator !== 'undefined' && navigator.getGamepads ? [...navigator.getGamepads()].find((p) => p && p.connected) : null;
     if (pad) {
@@ -137,8 +146,8 @@ export class Input {
       }
       this.padPrev = b;
     }
+    if (this.invertY) this.lookY = -this.lookY;
 
-    const t = this.touch;
     if (t.active) {
       if (!this.menu) {
         if (Math.abs(t.steer) > 0.02) steer = t.steer;

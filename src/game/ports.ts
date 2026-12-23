@@ -39,6 +39,8 @@ export interface InputPort {
   interactHeld: boolean;
   lookX: number;
   lookY: number;
+  /** A mouse button or a finger holds the view where it is. */
+  looking: boolean;
   readonly usingPad: boolean;
   /** The gas is locked. */
   cruise: boolean;

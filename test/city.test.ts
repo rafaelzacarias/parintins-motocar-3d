@@ -6,6 +6,7 @@ import { STEP } from '../src/physics/physics';
 import { MotocarSim, type DriveInput } from '../src/vehicle/sim';
 import { MOTOCAR } from '../src/vehicle/spec';
 import { STOCK, tuneFor } from '../src/vehicle/tune';
+import type { FrameCtx } from '../src/core/contracts';
 import { createArena, createCurrais } from '../src/world/arena';
 import { createBuildings } from '../src/world/buildings';
 import { createCityLandmarks } from '../src/world/landmarks/city';
@@ -51,6 +52,35 @@ describe('the assembled city', () => {
       expect(Math.hypot(s.lot.x - SHOPS[i].x, s.lot.z - SHOPS[i].z), s.name).toBeLessThan(40);
       expect(L.lotAddress(s.lot)).toBe(s.name);
     }
+  });
+
+  it('never leaves a curral empty, and puts nobody inside a wall but one vendor per stall', () => {
+    const L = new Layout(), { gatherings, colliders } = createCurrais(L, 'low');
+    for (const [night, festival, rain] of [[0, 0, 0], [0, 0, 1], [0.5, 0, 0], [1, 0, 0], [1, 1, 0]]) {
+      const c = { night, festival, rain } as FrameCtx;
+      for (const team of ['garantido', 'caprichoso']) {
+        const here = gatherings.reduce((n, g) => n + g.points.filter((p) => p.team === team).length * g.density(c), 0);
+        expect(here, `${team} at night ${night}, festival ${festival}, rain ${rain}`).toBeGreaterThan(100);
+      }
+    }
+    const people = gatherings.flatMap((g) => g.points), within = new Map<object, number>();
+    for (const p of people) {
+      expect(pointInPoly(p.x, p.z, L.blocks.find((b) => b.placeId === `curral_${p.team}`)!.inner)).toBe(true);
+      // The box of the bleachers is taller than their lowest steps, planters are only knee-high.
+      const head = p.y + 1.5, knee = p.y + 0.4;
+      for (const k of colliders) {
+        if (k.kind === 'box') {
+          const a = k.rotY ?? 0, dx = p.x - k.pos[0], dz = p.z - k.pos[2];
+          const inside = Math.abs(dx * Math.cos(a) - dz * Math.sin(a)) < k.half[0] && Math.abs(dx * Math.sin(a) + dz * Math.cos(a)) < k.half[2] && Math.abs(head - k.pos[1]) < k.half[1];
+          if (inside) within.set(k, (within.get(k) ?? 0) + 1);
+        } else if (k.kind === 'cyl' && Math.hypot(p.x - k.pos[0], p.z - k.pos[2]) < k.r && Math.abs(knee - k.pos[1]) < k.halfH) within.set(k, (within.get(k) ?? 0) + 1);
+      }
+    }
+    const stalls = colliders.filter((k) => k.tag === 'kiosk');
+    expect(stalls.length).toBe(8);
+    expect(within).toEqual(new Map(stalls.map((k) => [k, 1])));
+    const crammed = people.filter((p, i) => people.some((q, j) => j > i && Math.hypot(p.x - q.x, p.z - q.z) < 0.4));
+    expect(crammed.length).toBe(0);
   });
 
   it('paints both sides of Av. Amazonas but leaves the driving lines clear', () => {

@@ -74,6 +74,7 @@ async function main() {
     if (game) {
       game.rig.baseFov = s.fov;
       game.rig.shakeEnabled = s.cameraShake;
+      input.invertY = s.invertY;
     }
   };
 
@@ -250,9 +251,11 @@ async function main() {
     const hold = g.paused || (ui.blocking && g.mode === 'drive');
     frozen = hold && !g.photo ? frozen + dt : 0;
     if (frozen > SETTLE) return 'still';
+    // A view that follows a finger has to keep up with it, wherever that is.
+    const looking = input.looking || Math.abs(input.lookX) + Math.abs(input.lookY) > 0.0005;
     if (g.mode !== 'drive') idle = 0;
-    else idle = !hold && (Math.abs(g.sim.speed) > 0.5 || input.drive.throttle > 0 || input.drive.brake > 0) ? 0 : idle + dt;
-    return g.mode === 'drive' && idle < LINGER ? 'action' : 'calm';
+    else idle = looking || (!hold && (Math.abs(g.sim.speed) > 0.5 || input.drive.throttle > 0 || input.drive.brake > 0)) ? 0 : idle + dt;
+    return looking || (g.mode === 'drive' && idle < LINGER) ? 'action' : 'calm';
   };
 
   let last = performance.now(), nap = 0;

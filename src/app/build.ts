@@ -114,9 +114,9 @@ export async function buildWorld(engine: Engine, layout: Layout, ui: GameUi, inp
   const people = createPeople(quality);
   people.group.name = 'people';
   scene.add(people.group);
-  const crowds: { h: CrowdHandle; at: (c: FrameCtx) => number; x: number; z: number; r: number }[] = [
+  const crowds: { h: CrowdHandle; at: (c: FrameCtx) => number; mood?: (c: FrameCtx) => number; x: number; z: number; r: number }[] = [
     { h: people.addCrowd(arena.crowd, { seated: true }), at: (c) => clamp(c.festival * 1.5 - 0.35 + c.festival * 0.2), x: 0, z: 495, r: 330 },
-    { h: people.addCrowd(currais.crowd, { near: true }), at: (c) => clamp(c.night * 0.8 + c.festival * 0.4), x: 0, z: 300, r: 9999 },
+    ...currais.gatherings.map((g) => ({ h: people.addCrowd(g.points, { near: true }), at: g.density, mood: g.mood, x: 0, z: 300, r: 9999 })),
     { h: people.addCrowd(avenueCrowd(layout), { near: true }), at: (c) => clamp(c.festival * 1.7 - 0.5), x: 0, z: 300, r: 330 },
   ];
   const peds = new Pedestrians(layout, people, quality);
@@ -181,7 +181,7 @@ export async function buildWorld(engine: Engine, layout: Layout, ui: GameUi, inp
     for (const k of crowds) {
       const d = k.at(c);
       k.h.density = d;
-      k.h.excitement = excitement;
+      k.h.excitement = k.mood?.(c) ?? excitement;
       k.h.visible = d > 0.02 && Math.hypot(c.camera.position.x - k.x, c.camera.position.z - k.z) < k.r;
     }
     traffic.update(c);

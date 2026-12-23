@@ -8,7 +8,8 @@ import { clamp } from '../core/math';
 import type { TouchPad } from './contracts';
 
 export type Pedal = 'throttle' | 'brake' | 'handbrake' | 'boost' | 'horn';
-export type Control = Pedal | 'steer' | 'action';
+/** `look`: the open view, where a finger turns the camera. */
+export type Control = Pedal | 'steer' | 'action' | 'look';
 
 export interface Finger {
   id: number;
@@ -30,10 +31,14 @@ interface Hold {
   y0: number;
   /** A newer finger came down on the same control and this one has not stirred since: most likely it is long gone. */
   stale: boolean;
+  /** Moved far enough to mean it. */
+  far: boolean;
 }
 
 /** Share of the travel after which the gas stays up when let go. */
 const LATCH = 0.6;
+/** Pixels a finger has to travel before the view turns: a thumb that just missed a pedal must not swing the camera. */
+const SLOP = 8;
 
 export class Thumbs {
   /** 0..1, how far the gas is being pushed up. */
@@ -71,10 +76,13 @@ export class Thumbs {
   release() {
     for (const h of this.holds.values()) h.on = null;
     this.pad.cruise = this.pad.action = false;
+    this.pad.lookX = this.pad.lookY = 0;
     this.write();
   }
 
   private press(f: Finger) {
+    // Also while there is nothing to drive: photo mode, the workshop, the title.
+    if (f.on === 'look') return this.take(f, 'look');
     if (!f.on || !this.pad.active) return this.take(f, null);
     this.spots = this.measure();
     const { throttle: gas, travel } = this.spots;
@@ -87,15 +95,23 @@ export class Thumbs {
   private take(f: Finger, on: Control | null, pushed = 0) {
     for (const h of this.holds.values()) if (h.on === on) h.stale = true;
     this.holds.delete(f.id);
-    this.holds.set(f.id, { on, x: f.x, y: f.y, x0: f.x, y0: f.y + pushed, stale: false });
+    this.holds.set(f.id, { on, x: f.x, y: f.y, x0: f.x, y0: f.y + pushed, stale: false, far: false });
     // Touching gas or brake, anywhere, is all it takes to free a locked gas.
     if (on === 'throttle' || on === 'brake') this.pad.cruise = false;
   }
 
   private move(h: Hold, f: Finger) {
-    if (f.x !== h.x || f.y !== h.y) h.stale = false;
+    const dx = f.x - h.x, dy = f.y - h.y;
+    if (dx || dy) h.stale = false;
     h.x = f.x;
     h.y = f.y;
+    if (h.on === 'look') {
+      h.far ||= Math.hypot(h.x - h.x0, h.y - h.y0) > SLOP;
+      if (!h.far) return;
+      this.pad.lookX += dx;
+      this.pad.lookY += dy;
+      return;
+    }
     if (!h.on || h.on === 'steer' || h.on === 'action') return;
     const to = this.under(f, h.on);
     if (to !== h.on) this.take(f, to);
@@ -138,6 +154,7 @@ export class Thumbs {
     p.boost = this.holding.has('boost') && go !== 'brake';
     p.handbrake = this.holding.has('handbrake');
     p.horn = this.holding.has('horn');
+    p.looking = this.holding.has('look');
     // Gentle centre, full lock at the rim; +1 is left.
     p.steer = this.turn && -Math.sign(this.turn) * Math.abs(this.turn) ** 1.35;
   }

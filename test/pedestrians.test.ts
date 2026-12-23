@@ -88,9 +88,9 @@ describe('pedestrians', () => {
     expect([...alive].filter((h) => Math.hypot(h.pos.x - pos.x, h.pos.z - pos.z) < 120).length).toBeGreaterThan(45);
   });
 
-  it('greets a honking driver and fills the currais with dancers after dark', () => {
+  it.each([['at noon', 0], ['after dark', 1]])('greets a honking driver and has dancers outside the currais %s', (_, night) => {
     const { people, alive } = fakePeople();
-    G.uNight.value = 1;
+    G.uNight.value = night;
     try {
       const peds = new Pedestrians(layout, people, 'high', 9);
       const stop = layout.place('curral_garantido').stop;

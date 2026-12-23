@@ -188,7 +188,7 @@ function scene(search: string) {
   };
   const jobs: Record<string, JobHud> = {
     gas: job,
-    pax: { ...job, kind: 'pax', icon: 'pax', title: STORY[2].title[lang], client: 'Tia Nazaré', cargo: null, mood: 0.78, stops: [{ label: pt ? 'Pegar a galera' : 'Pick up the crew', done: true }, { label: 'Curral do Garantido', done: false }] },
+    pax: { ...job, kind: 'pax', icon: 'pax', title: STORY[2].title[lang], client: 'Tia Nazaré', cargo: null, mood: 0.78, stops: [{ label: pt ? 'Pegar a galera' : 'Pick up the crew', done: true }, { label: 'Cidade Garantido', done: false }] },
     fish: { ...job, kind: 'fish', icon: 'fish', title: STORY[1].title[lang], client: 'Dona Socorro', cargo: { total: 3, aboard: 3, delivered: 0, integrity: 0.9 }, fresh: 0.3, timeLeft: 9, stops: [{ label: 'Mercado Municipal', done: true }, { label: 'Peixaria da Dona Socorro', done: false }] },
     lanche: { ...job, kind: 'lanche', icon: 'tacaca', keep: 'hot', title: pt ? 'Tacacá pelando' : 'Piping hot tacacá', client: 'Dona Neuza', cargo: { total: 3, aboard: 3, delivered: 0, integrity: 0.94 }, fresh: 0.72, stops: [{ label: 'Praça dos Bois', done: false }] },
     flau: { ...job, kind: 'lanche', icon: 'flau', keep: 'cold', title: pt ? 'Flau pra molecada' : 'Ice pops for the kids', client: 'Maninha', cargo: { total: 4, aboard: 3, delivered: 0, integrity: 0.8 }, fresh: 0.41, stops: [{ label: 'Campinho da Baixa', done: false }] },
@@ -196,7 +196,7 @@ function scene(search: string) {
   };
   const objectives: Record<string, HudState['objective']> = {
     gas: { icon: 'gas', color: 0xff8a1f, title: pt ? 'Entregue em Rua Jonathas Pedrosa, 214' : 'Deliver to Rua Jonathas Pedrosa, 214', detail: 'Depósito Boto Gás', distance: 340 },
-    pax: { icon: 'pax', color: 0xff4fa0, title: pt ? 'Leva a galera pro curral' : 'Take the crew to rehearsal', detail: 'Curral do Garantido', distance: 1240 },
+    pax: { icon: 'pax', color: 0xff4fa0, title: pt ? 'Leva a galera pro curral' : 'Take the crew to rehearsal', detail: 'Cidade Garantido', distance: 1240 },
     fish: { icon: 'fish', color: 0x35c3d6, title: pt ? 'Corre com o pirarucu!' : 'Rush the pirarucu!', detail: 'Peixaria da Dona Socorro', distance: 86 },
     lanche: { icon: 'drop', color: 0xff9e6b, title: pt ? 'Entregue em Praça dos Bois' : 'Deliver to Praça dos Bois', detail: 'Dona Neuza', distance: 310 },
     flau: { icon: 'drop', color: 0xff9e6b, title: pt ? 'Entregue em Campinho da Baixa' : 'Deliver to Campinho da Baixa', detail: 'Maninha', distance: 270 },
