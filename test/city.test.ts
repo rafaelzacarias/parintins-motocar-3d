@@ -1,8 +1,10 @@
+import { Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createParked, Traffic } from '../src/actors/traffic';
 import { RouteBot } from '../src/game/bot';
 import { STEP } from '../src/physics/physics';
 import { MotocarSim, type DriveInput } from '../src/vehicle/sim';
+import { MOTOCAR } from '../src/vehicle/spec';
 import { STOCK, tuneFor } from '../src/vehicle/tune';
 import { createArena, createCurrais } from '../src/world/arena';
 import { createBuildings } from '../src/world/buildings';
@@ -10,8 +12,10 @@ import { createCityLandmarks } from '../src/world/landmarks/city';
 import { createRiverLandmarks } from '../src/world/landmarks/river';
 import { createVegetation } from '../src/world/nature';
 import { PropSystem } from '../src/world/props';
-import { Layout, pointInPoly } from '../src/world/layout';
+import { Layout, alongPoly, pointInPoly } from '../src/world/layout';
 import { createStreets } from '../src/world/streets';
+import { buildStreetArt } from '../src/world/streets/art';
+import { Ground } from '../src/world/streets/ground';
 import { installFakeDom } from './fakeDom';
 import { makeWorld } from './stubs';
 
@@ -34,6 +38,28 @@ describe('the assembled city', () => {
     const L = new Layout();
     const outside = L.lots.filter((l) => !pointInPoly(l.x - Math.sin(l.heading) * 2, l.z - Math.cos(l.heading) * 2, L.blocks[l.blockId].inner));
     expect(outside.map((l) => l.id)).toEqual([]);
+  });
+
+  it('paints both sides of Av. Amazonas but leaves the driving lines clear', () => {
+    const layout = new Layout(), ground = new Ground();
+    buildStreetArt(layout, ground);
+    const paint = ground.build();
+    const probe = new Raycaster(new Vector3(), new Vector3(0, -1, 0));
+    for (const e of layout.edges.filter((e) => e.median)) {
+      const painted = (offset: number) => {
+        for (let s = 0; s < e.length; s++) {
+          const { x, z, dx, dz } = alongPoly(e.pts, s);
+          probe.ray.origin.set(x - dz * offset, 20, z + dx * offset);
+          if (probe.intersectObjects(paint).length) return true;
+        }
+        return false;
+      };
+      for (const side of [-1, 1]) {
+        expect(painted(side * (e.width / 2 - 1))).toBe(true);
+        const lane = side * layout.laneOffset(e);
+        for (const dx of [-MOTOCAR.halfW, 0, MOTOCAR.halfW]) expect(painted(lane + dx)).toBe(false);
+      }
+    }
   });
 
   it('holding reverse gets out of the tightest crashes, but does not fight what is behind', async () => {

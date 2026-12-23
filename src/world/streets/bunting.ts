@@ -112,7 +112,9 @@ function festoon(k: Kit, e: RoadEdge, f: Festoon, rng: Rng) {
   for (const start of f.lattice ? [0, 1] : [0]) {
     for (let i = 0; i < n; i++) {
       const a = anchor((i + start) % 2, f.s0 + i * f.step + 0.02), b = anchor((i + start + 1) % 2, f.s0 + (i + 1) * f.step - 0.02);
-      if (a && b) string(k, a, b, f, e, f.s0 + i * f.step, rng);
+      // Let the bulbs take the crossing strings and leave gaps to see the arena through.
+      const flags = start === 0 && (!e.median || i % 2 === 0);
+      if (a && b) string(k, a, b, f, e, f.s0 + i * f.step, rng, flags);
     }
   }
 }
@@ -127,39 +129,32 @@ function post(k: Kit, x: number, z: number, i: number) {
   b.cyl('woodPainted', 0, TOP + 0.1, 0, 0.09, 0.0, 0.22, 4, { color: 0xffc21c, caps: false });
 }
 
-function string(k: Kit, a: readonly [number, number, number], b: readonly [number, number, number], f: Festoon, e: RoadEdge, s: number, rng: Rng) {
+function string(k: Kit, a: readonly [number, number, number], b: readonly [number, number, number], f: Festoon, e: RoadEdge, s: number, rng: Rng, flags: boolean) {
   const dx = b[0] - a[0], dz = b[2] - a[2];
   const L = Math.hypot(dx, dz);
   const ux = dx / L, uz = dz / L;
   const sag = 0.3 + L * 0.028 * rng.range(0.8, 1.2);
   const buf = k.fine.at('flag', (a[0] + b[0]) / 2, (a[2] + b[2]) / 2);
-  const pal = palette((a[0] + b[0]) / 2, (a[2] + b[2]) / 2, s);
+  const pal = f.emblems ? null : palette((a[0] + b[0]) / 2, (a[2] + b[2]) / 2, s);
   const at = (d: number): [number, number, number] => {
     const t = d / L;
     return [a[0] + dx * t, a[1] + (b[1] - a[1]) * t - 4 * sag * t * (1 - t), a[2] + dz * t];
   };
-  const twine = rgb(0xe8dcc4);
-  let prev = -1;
-  const seg = Math.max(4, Math.round(L / 2.6));
-  for (let i = 0; i <= seg; i++) {
-    const p = at((i / seg) * L);
-    const v = buf.v(p[0], p[1] + 0.012, p[2], uz, 0, -ux, 0, 0, twine);
-    buf.v(p[0], p[1] - 0.006, p[2], uz, 0, -ux, 0, 0, twine);
-    if (prev >= 0) buf.q(prev, prev + 1, v + 1, v);
-    prev = v;
-  }
   const style = rng.chance(0.5) ? 1 : 0;
   const w = 0.235, h = style === 1 ? 0.34 : 0.31;
   const n = Math.floor((L - 0.7) / f.pitch);
   const phase = rng.int(0, 7);
   for (let i = 0; i < n; i++) {
     if (rng.next() < 0.025) continue;
+    // Sample every tie, even on bare twine: the same seed places posts on later streets.
+    const hh = h * (0.94 + 0.12 * rng.next());
+    const skew = (rng.next() - 0.5) * 0.05;
+    if (!flags) continue;
     const d = 0.35 + i * f.pitch;
     const p = at(d), q = at(d + w);
     const emblem = f.emblems && k.dense && (i + phase) % 9 === 4;
-    const c = emblem ? rgb(0xfffdf6) : pal[(i + phase) % pal.length];
-    const hh = h * (0.94 + 0.12 * rng.next());
-    const skew = (rng.next() - 0.5) * 0.05;
+    const cloth = pal ?? (p[0] < 0 ? RED : BLUE);
+    const c = emblem ? rgb(0xfffdf6) : cloth[(i + phase) % cloth.length];
     const v = buf.v(p[0], p[1], p[2], uz, 0, -ux, 0, 0, c);
     buf.v(q[0], q[1], q[2], uz, 0, -ux, w, 0, c);
     if (style === 1 && !emblem) {
@@ -172,11 +167,23 @@ function string(k: Kit, a: readonly [number, number, number], b: readonly [numbe
     // Two overlapping triangles leave the swallow-tail notch of a festa junina flag.
     buf.t(v, v + 3, v + 1);
     buf.t(v, v + 2, v + 1);
-    if (emblem) badge(buf, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2 - hh * 0.36, (p[2] + q[2]) / 2], ux, uz, 0.075, hh, (a[0] + b[0]) / 2 < 0 || (Math.abs(a[0] + b[0]) < 4 && i % 2 === 0));
+    if (emblem) badge(buf, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2 - hh * 0.36, (p[2] + q[2]) / 2], ux, uz, 0.075, hh, p[0] < 0);
   }
-  if (f.bulbs && rng.chance(0.55)) for (let d = 0.8; d < L; d += 1.35) {
+  const bulbs = f.bulbs && rng.chance(0.55);
+  if (!flags && !bulbs) return;
+  const twine = rgb(0xe8dcc4);
+  let prev = -1;
+  const seg = Math.max(4, Math.round(L / 2.6));
+  for (let i = 0; i <= seg; i++) {
+    const p = at((i / seg) * L);
+    const v = buf.v(p[0], p[1] + 0.012, p[2], uz, 0, -ux, 0, 0, twine);
+    buf.v(p[0], p[1] - 0.006, p[2], uz, 0, -ux, 0, 0, twine);
+    if (prev >= 0) buf.q(prev, prev + 1, v + 1, v);
+    prev = v;
+  }
+  if (bulbs) for (let d = 0.8; d < L; d += 1.35) {
     const p = at(d);
-    const c = Math.abs(teamBias(p[0])) < 0.5 ? [0xffd27a, 0xff6a5a, 0x7ab4ff, 0x9affa0][Math.floor(d) % 4] : p[0] < 0 ? 0xff8a6a : 0x8ab8ff;
+    const c = !f.emblems && Math.abs(teamBias(p[0])) < 0.5 ? [0xffd27a, 0xff6a5a, 0x7ab4ff, 0x9affa0][Math.floor(d) % 4] : p[0] < 0 ? 0xff8a6a : 0x8ab8ff;
     k.lights.halo(p[0], p[1] - 0.03, p[2], 0.3, c, hash(e.id, d) * 0.5, 0.85);
   }
 }
@@ -212,25 +219,18 @@ function banners(k: Kit) {
   const put = (name: string, x: number, z: number, key: string, flip = false) => {
     const hit = k.layout.nearestEdge(x, z, (e) => e.name === name);
     const e = k.layout.edges[hit.edge];
-    const q: Station = { s: hit.s, x: hit.x, z: hit.z, dx: hit.dx, dz: hit.dz };
     const w = Math.min(e.width - 0.6, 9.6);
     const h = w / 8;
-    const lanes = e.median ? [-1, 1] : [0];
-    for (const l of lanes) {
-      const [cx, cz] = side(q, l * (e.width / 4 + 0.7));
-      const width = e.median ? 6.6 : w;
-      const height = e.median ? 6.6 / 8 : h;
-      const y = standY(k.layout, cx, cz) + 5.75;
-      k.small.at(cx, y, cz, Math.atan2(q.dx, q.dz) + (flip ? Math.PI : 0));
-      k.signs.board(k.small, `bn:${key}`, 0, -height / 2, 0, width, height, { both: true });
-      const p = side(q, l * (e.width / 4 + 0.7) - width / 2), r = side(q, l * (e.width / 4 + 0.7) + width / 2);
-      const o = side(q, -e.width / 2 - 0.55), t = side(q, e.width / 2 + 0.55);
-      for (const [a, b] of [[o, p], [r, t]] as const) for (const dy of [0, -height]) wire(k.fine, [a[0], standY(k.layout, a[0], a[1]) + 6.2 + dy * 0.6, a[1]], [b[0], y + dy, b[1]], 0.08, 0.008, 3, BLACK);
+    const y = standY(k.layout, hit.x, hit.z) + 5.75;
+    k.small.at(hit.x, y, hit.z, Math.atan2(hit.dx, hit.dz) + (flip ? Math.PI : 0));
+    k.signs.board(k.small, `bn:${key}`, 0, -h / 2, 0, w, h, { both: true });
+    for (const s of [-1, 1]) {
+      const a = side(hit, s * (e.width / 2 + 0.55)), b = side(hit, s * w / 2);
+      for (const dy of [0, -h]) wire(k.fine, [a[0], standY(k.layout, a[0], a[1]) + 6.2 + dy * 0.6, a[1]], [b[0], y + dy, b[1]], 0.08, 0.008, 3, BLACK);
     }
   };
-  put('Av. Amazonas', 0, 200, 'welcome', true);
-  put('Av. Amazonas', 0, 297, 'one');
-  put('Av. Amazonas', 0, 398, 'arena');
+  put('Av. Amazonas', 0, 194, 'welcome', true);
+  put('Av. Amazonas', 0, 294, 'one');
   put('Av. Amazonas', 0, 62, 'welcome');
   put('Rua Clarindo Chaves', -404, 337, 'red');
   put('Rua Clarindo Chaves', 396, 339, 'blue');
