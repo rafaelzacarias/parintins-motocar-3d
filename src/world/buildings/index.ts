@@ -10,11 +10,11 @@ import { segGround } from './fronts';
 import { bx, CHUNK, Kit } from './kit';
 import { shedShop, shop } from './shops';
 import { planBlock, type Site } from './site';
-import { balconyHouse, galleryHouse, shopHouse, SignDeck, stairHouse, terraceHouse } from './sobrados';
+import { balconyHouse, galleryHouse, shopHouse, SignDeck, type Signs, stairHouse, terraceHouse } from './sobrados';
 import { vacantLot } from './vacant';
 import { closeBlock, yardGround, yardLife } from './yards';
 
-type Build = (k: Kit, s: Site, deck: SignDeck) => void;
+type Build = (k: Kit, s: Site, deck: Signs) => void;
 type Option = [name: string, build: Build, weight: (s: Site, b: Block, outskirts: boolean) => number];
 
 const HOUSES: Option[] = [
@@ -74,7 +74,7 @@ export function createBuildings(layout: Layout, quality: Quality): WorldModule {
       if (s.corner) cornerStep(k, s);
       if (s.lot.kind === 'vacant') { vacantLot(k, s); last.unshift('vacant'); continue; }
       const o = choose(s.lot.kind === 'house' ? HOUSES : s.lot.kind === 'sobrado' ? SOBRADOS : SHOPS, s, block, last);
-      o[1](k, s, deck);
+      o[1](k, s, s.lot.shop ? deck.named(s.lot.shop) : deck);
       last.unshift(o[0]);
     }
   }

@@ -28,6 +28,34 @@ function sack(k: Kit, x: number, y: number, z: number, r: number, h: number, fil
   b.sphere('fabric', x, y + h * 0.86, z, r * 0.94, r * 0.42, r * 0.94, 6, { color: fill, half: true });
 }
 
+/** Hanging bunch of plantains: three tiers of fruit curling up around the stem. */
+function bunch(k: Kit, rng: Rng, x: number, y: number, z: number, r: number) {
+  const b = k.det, green = rng.chance(0.4);
+  b.tube('woodPainted', [x, y + 0.92, z], [x, y - 0.04, z], 0.022, 5, { color: 0x6f8a36 });
+  for (let t = 0; t < 3; t++) {
+    const q = r * (0.78 + 0.13 * t), h = y + 0.16 + t * 0.22;
+    for (let i = 0; i < 7; i++) {
+      const a = ((i + t * 0.5) / 7) * Math.PI * 2, s = Math.sin(a), c = Math.cos(a);
+      b.tube('metalPaint', [x + s * 0.03, h, z + c * 0.03], [x + s * q, h + 0.03, z + c * q], 0.03, 4, { color: green ? 0x8fae2e : 0xf2b81c });
+      b.tube('metalPaint', [x + s * q, h + 0.03, z + c * q], [x + s * q * 1.02, h + 0.2, z + c * q * 1.02], 0.027, 4, { color: green ? 0xa8c23a : 0xffd43a });
+    }
+  }
+  b.sphere('metalPaint', x, y - 0.1, z, 0.06, 0.1, 0.06, 6, { color: 0x7a1f4a });
+}
+
+/** Zinc basin with `n` dark backs breaking the water. */
+function basin(k: Kit, rng: Rng, x: number, y: number, z: number, r: number, n: number) {
+  const b = k.det;
+  b.cyl('metalPaint', x, y, z, r * 0.76, r, 0.2, 12, { color: 0xc9d1d6, caps: false });
+  b.cyl('metalPaint', x, y + 0.13, z, r * 0.92, r * 0.92, 0.02, 12, { color: 0x4f7f78 });
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + rng.range(-0.4, 0.4), s = Math.sin(a), c = Math.cos(a), q = r * 0.46, l = r * 0.42, px = x + s * q, pz = z + c * q;
+    b.sphere('metalPaint', px, y + 0.16, pz, 0.06 + Math.abs(c) * l * 0.6, 0.055, 0.06 + Math.abs(s) * l * 0.6, 6, { color: i % 2 ? 0x4a3c26 : 0x2f2618 });
+    b.triangle('metalPaint', [px - c * 0.07, y + 0.18, pz + s * 0.07], [px + c * 0.07, y + 0.18, pz - s * 0.07], [px, y + 0.32, pz], { color: 0x6a5430 });
+    b.triangle('metalPaint', [px + c * 0.07, y + 0.18, pz - s * 0.07], [px - c * 0.07, y + 0.18, pz + s * 0.07], [px, y + 0.32, pz], { color: 0x6a5430 });
+  }
+}
+
 function tyres(k: Kit, x: number, y: number, z: number, n: number) {
   for (let i = 0; i < n; i++) {
     k.det.cyl('metalPaint', x, y + i * 0.2, z, 0.3, 0.33, 0.1, 8, { color: TYRE, caps: false });
@@ -158,6 +186,45 @@ export function goods(k: Kit, rng: Rng, kind: Goods, x: number, y: number, w: nu
     case 'plants':
       for (let i = 0, n = Math.max(2, Math.floor(w / 0.55)); i < n; i++) plant(k, rng, x + (i - (n - 1) / 2) * 0.55, y, 0.35, rng.range(0.9, 1.4));
       return 0.8;
+    case 'banana': {
+      const n = Math.max(2, Math.floor(w / 0.62));
+      for (const s of [-1, 1]) b.tube('woodPainted', [x + (s * w) / 2, y, z], [x + (s * w) / 2, y + 2.1, z], 0.035, 5, { color: 0x8a5c30 });
+      b.tube('woodPainted', [x - w / 2 - 0.08, y + 2.08, z], [x + w / 2 + 0.08, y + 2.08, z], 0.035, 5, { color: 0x8a5c30 });
+      for (let i = 0; i < n; i++) bunch(k, rng, x + ((i + 0.5) / n - 0.5) * w, y + 1.12, z, 0.2);
+      crate(k, rng, x - w * 0.22, y, z, 0.55);
+      crate(k, rng, x + w * 0.24, y, z + 0.06, 0.55);
+      return 1.9;
+    }
+    case 'basin': {
+      bx(b, 'woodPainted', x - w / 2, x + w / 2, y + 0.44, y + 0.5, 0.06, 0.78, 0x9a6b3c, 'flrtb');
+      for (const s of [-1, 1]) for (const q of [0.12, 0.7]) bx(b, 'woodPainted', x + s * (w / 2 - 0.08) - 0.03, x + s * (w / 2 - 0.08) + 0.03, y, y + 0.44, q - 0.03, q + 0.03, 0x7a4a22, 'flrk');
+      const n = Math.max(1, Math.floor(w / 0.72));
+      for (let i = 0; i < n; i++) basin(k, rng, x + (i - (n - 1) / 2) * 0.72, y + 0.5, z, 0.33, 4);
+      return 0.8;
+    }
+    case 'cooler': {
+      const n = Math.max(1, Math.floor(w / 0.8));
+      for (let i = 0; i < n; i++) {
+        const xx = x + (i - (n - 1) / 2) * 0.8;
+        bx(b, 'woodPainted', xx - 0.34, xx + 0.34, y, y + 0.4, 0.12, 0.7, rng.pick([0xff8fc0, 0x28b4c8, 0xffc21c]), 'flrt');
+        bx(b, 'metalPaint', xx - 0.33, xx + 0.33, y + 0.4, y + 0.76, 0.14, 0.68, 0xf7fbfa, 'flrt');
+        face(b, 'metalPaint', xx - 0.24, xx + 0.24, y + 0.5, y + 0.64, 0.685, 0x1f6be0);
+        for (let j = 0; j < 12; j++) b.tube('metalPaint', [xx - 0.25 + (j % 6) * 0.1, y + 0.74, 0.3 + (j > 5 ? 0.2 : 0)], [xx - 0.26 + (j % 6) * 0.105, y + 0.92 + (j % 3) * 0.02, 0.32 + (j > 5 ? 0.22 : 0)], 0.032, 5, { color: [0xfff3d6, 0xf28a1a, 0x5a1f70, 0xffcf2e, 0xff7f95, 0x9ccf5a][(j * 5 + i) % 6] });
+      }
+      return 0.95;
+    }
+    case 'fryer': {
+      // Glass warmer full of temptation, on a red cart.
+      const h = Math.min(w, 1.5) / 2;
+      bx(b, 'metalPaint', x - h, x + h, y + 0.08, y + 0.82, 0.12, 0.74, 0xc8301c, 'flrt', 'metalPaint', 0xe8edf0);
+      face(b, 'metalPaint', x - h + 0.08, x + h - 0.08, y + 0.3, y + 0.62, 0.745, 0xffc21c);
+      for (const s of [-1, 1]) for (const q of [0.16, 0.7]) bx(b, 'metalPaint', x + s * (h - 0.03) - 0.02, x + s * (h - 0.03) + 0.02, y + 0.82, y + 1.34, q - 0.02, q + 0.02, STEEL, 'flrk');
+      bx(b, 'metalPaint', x - h - 0.03, x + h + 0.03, y + 1.34, y + 1.4, 0.1, 0.77, 0xc8301c, 'flrtb');
+      bx(b, 'lampGlow', x - h + 0.1, x + h - 0.1, y + 1.31, y + 1.34, 0.4, 0.46, 0xffd9a0, 'fkb');
+      const n = Math.floor((h * 2 - 0.2) / 0.12);
+      for (let r = 0; r < 3; r++) for (let j = 0; j < 3 - r; j++) for (let i = 0; i < n - r; i++) b.sphere('metalPaint', x + (i - (n - r - 1) / 2) * 0.12, y + 0.88 + r * 0.09, 0.32 + r * 0.06 + j * 0.12, 0.062, 0.058, 0.062, 5, { color: (i + j + r) % 3 ? 0xd9922e : 0xe8ae4a });
+      return 1.35;
+    }
     case 'bike':
       bike(k, x, y, 0.35, rng.pick(PLASTIC));
       return 0.9;

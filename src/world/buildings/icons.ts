@@ -6,7 +6,7 @@ export type G2 = CanvasRenderingContext2D;
 export type IconName =
   | 'cross' | 'basket' | 'bowl' | 'bread' | 'pc' | 'scissors' | 'fish' | 'hook' | 'wrench' | 'hotdog' | 'sack' | 'pencil' | 'steak'
   | 'glasses' | 'tyre' | 'icecream' | 'fan' | 'fruit' | 'pot' | 'bricks' | 'bolt' | 'nut' | 'dumbbell' | 'paw' | 'wheel' | 'feather'
-  | 'chair' | 'shirt' | 'hammock' | 'comb' | 'drop' | 'shoe' | 'tooth' | 'moon' | 'camera' | 'heart' | 'star' | 'pastel' | 'cup';
+  | 'chair' | 'shirt' | 'hammock' | 'comb' | 'drop' | 'shoe' | 'tooth' | 'moon' | 'camera' | 'heart' | 'star' | 'pastel' | 'cup' | 'banana' | 'icepop' | 'fritters';
 
 export function path(g: G2, pts: number[], close = true) {
   g.beginPath();
@@ -90,6 +90,23 @@ const ICONS: Record<IconName, (g: G2, c: string, d: string) => void> = {
   star: (g, c) => { g.fillStyle = c; starPath(g, 0, 0.03, 0.5); g.fill(); },
   pastel: (g, c, d) => { g.fillStyle = c; g.beginPath(); g.arc(0, 0.16, 0.46, Math.PI, TAU); g.closePath(); g.fill(); for (let i = 0; i < 9; i++) disc(g, -0.42 + i * 0.105, 0.18, 0.055, d); disc(g, -0.12, -0.08, 0.04, d); disc(g, 0.14, 0, 0.04, d); },
   cup: (g, c, d) => { poly(g, c, -0.28, -0.32, 0.28, -0.32, 0.2, 0.44, -0.2, 0.44); poly(g, d, -0.25, -0.12, 0.25, -0.12, 0.2, 0.38, -0.2, 0.38); ell(g, 0, -0.34, 0.3, 0.1, '#fffdf4'); line(g, 0.05, '#e8442f', 0.06, -0.3, 0.2, -0.5); },
+  banana: (g, _c, d) => {
+    for (const [a, tone] of [[-0.42, '#e8b01c'], [0, '#ffd43a'], [0.42, '#ffe57a']] as const) {
+      g.save(); g.translate(-0.1, -0.42); g.rotate(a); g.fillStyle = tone; g.strokeStyle = d; g.lineWidth = 0.035; g.beginPath(); g.moveTo(-0.03, 0);
+      g.bezierCurveTo(-0.16, 0.3, -0.04, 0.68, 0.26, 0.82); g.lineTo(0.32, 0.76); g.bezierCurveTo(0.12, 0.6, 0.08, 0.3, 0.07, 0); g.closePath(); g.fill(); g.stroke(); g.restore();
+    }
+    poly(g, '#5a7a22', -0.2, -0.48, 0.06, -0.48, 0.03, -0.34, -0.17, -0.34);
+  },
+  icepop: (g, c, d) => {
+    for (const [x, a, tone] of [[-0.2, -0.24, '#5a1f70'], [0.2, 0.24, '#ff9a1c'], [0, 0, '#ffe27a']] as const) {
+      g.save(); g.translate(x, 0.04); g.rotate(a); g.fillStyle = tone; g.strokeStyle = d; g.lineWidth = 0.035; g.beginPath(); g.roundRect(-0.1, -0.28, 0.2, 0.68, 0.09); g.fill(); g.stroke();
+      poly(g, c, 0, -0.28, 0.1, -0.46, -0.1, -0.46); line(g, 0.04, 'rgba(255,255,255,.75)', -0.045, -0.16, -0.045, 0.2); g.restore();
+    }
+  },
+  fritters: (g, c, d) => {
+    for (const [x, y] of [[-0.24, 0.02], [0.24, 0.02], [0, 0.04], [-0.12, -0.18], [0.12, -0.18], [0, -0.36]]) { disc(g, x, y, 0.145, d); disc(g, x, y, 0.12, '#e09a34'); disc(g, x - 0.035, y - 0.04, 0.04, '#ffd98a'); }
+    poly(g, c, -0.46, 0.12, 0.46, 0.12, 0.34, 0.42, -0.34, 0.42); line(g, 0.04, d, -0.34, 0.24, 0.34, 0.24);
+  },
 };
 
 /** Draws an icon of side `s` centred at (x, y) in main colour `c`; `d` is the contrasting detail colour. */

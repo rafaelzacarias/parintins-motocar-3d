@@ -2,7 +2,10 @@ import type { HornType, MarkerSpec, Quality, Team } from '../core/contracts';
 import type { Lang, Txt } from '../core/lang';
 import type { CargoKind, Loadout, PaintId } from '../vehicle/contracts';
 
-export type JobKind = 'gas' | 'express' | 'fish' | 'ice' | 'pax' | 'acai' | 'race' | 'tourist' | 'move' | 'float' | 'boi';
+export type JobKind = 'gas' | 'express' | 'feira' | 'fish' | 'ice' | 'lanche' | 'pax' | 'acai' | 'race' | 'tourist' | 'move' | 'float' | 'boi';
+
+/** What time takes away from the cargo: freshness, frost or heat. */
+export type Keep = 'fresh' | 'cold' | 'hot';
 
 export interface JobKindDef {
   kind: JobKind;
@@ -21,6 +24,7 @@ export interface JobKindDef {
 export interface JobOffer {
   id: string;
   kind: JobKind;
+  icon: MarkerSpec['icon'];
   title: string;
   client: string;
   from: string;

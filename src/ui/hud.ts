@@ -1,12 +1,11 @@
 /** Driving HUD. `update` runs every frame: it compares values and touches the DOM only when they change. */
 import { getLang } from '../core/lang';
-import type { JobKind } from '../game/types';
 import type { Layout } from '../world/layout';
 import { CityBase, hexOf, lum, MiniMap } from './citymap';
 import type { HudState, JobHud } from './contracts';
 import { $, anim, bindClass, bindNum, bindText, clock, dec, el, html, money, num, raw, reducedMotion, signed } from './dom';
 import { Gauges } from './gauges';
-import { t, type StrKey } from './i18n';
+import { KEEP_KEYS, t, type StrKey } from './i18n';
 import { icon } from './icons';
 
 const RING = 2 * Math.PI * 45;
@@ -34,9 +33,9 @@ export class Hud {
   private stopsKind = '';
   private goalsSig: { text: string; value: number; done: boolean }[] = [];
   private pipSig = -1;
-  private pipKind = '';
+  private pipIcon = '';
   private moodAt = -1;
-  private freshKind = '';
+  private freshIcon = '';
   private street = '';
   private streetAt = 0;
   private warn: HudState['warning'] = null;
@@ -130,7 +129,7 @@ export class Hud {
     this.stopsKind = '';
     this.goalsSig = [];
     this.moodAt = -1;
-    this.freshKind = '';
+    this.freshIcon = '';
     this.warn = null;
     $(r, '.warn').classList.add('hide');
     this.gauges.relabel();
@@ -246,7 +245,7 @@ export class Hud {
     if (j.cargo) {
       const c = j.cargo;
       const sig = c.total * 10000 + c.aboard * 100 + c.delivered;
-      if (sig !== this.pipSig || j.kind !== this.pipKind) this.pips(c, sig, j.kind);
+      if (sig !== this.pipSig || j.icon !== this.pipIcon) this.pips(c, sig, j.icon);
       n.it(c.integrity);
       n.itLow(c.integrity < 0.45);
     }
@@ -267,10 +266,10 @@ export class Hud {
     }
     n.fr(j.fresh === null);
     if (j.fresh !== null) {
-      if (j.kind !== this.freshKind) {
-        this.freshKind = j.kind;
-        $(this.root, '.fi').innerHTML = icon(j.kind === 'ice' ? 'ice' : j.kind === 'fish' ? 'fish' : j.kind).s;
-        this.n.fl(t(j.kind === 'ice' ? 'freshIce' : j.kind === 'fish' ? 'freshFish' : 'freshCargo'));
+      if (j.icon !== this.freshIcon) {
+        this.freshIcon = j.icon;
+        $(this.root, '.fi').innerHTML = icon(j.icon).s;
+        this.n.fl(t(KEEP_KEYS[j.keep]));
       }
       n.fb(j.fresh);
       n.fLow(j.fresh < 0.35);
@@ -284,13 +283,13 @@ export class Hud {
     }
   }
 
-  private pips(c: NonNullable<JobHud['cargo']>, sig: number, kind: JobKind) {
+  private pips(c: NonNullable<JobHud['cargo']>, sig: number, ic: JobHud['icon']) {
     const box = $(this.root, '.pips');
-    const drop = sig < this.pipSig && kind === this.pipKind;
+    const drop = sig < this.pipSig && ic === this.pipIcon;
     this.pipSig = sig;
-    this.pipKind = kind;
+    this.pipIcon = ic;
     box.classList.toggle('many', c.total > 8);
-    box.innerHTML = Array.from({ length: c.total }, (_, i) => `<span class="${i < c.delivered ? 'done' : i < c.delivered + c.aboard ? 'on' : 'none'}">${(i < c.delivered ? icon('check') : icon(kind === 'pax' || kind === 'tourist' ? 'pax' : kind)).s}</span>`).join('');
+    box.innerHTML = Array.from({ length: c.total }, (_, i) => `<span class="${i < c.delivered ? 'done' : i < c.delivered + c.aboard ? 'on' : 'none'}">${(i < c.delivered ? icon('check') : icon(ic)).s}</span>`).join('');
     if (drop) anim(box, [{ transform: 'translateX(-.4rem)' }, { transform: 'translateX(.4rem)' }, { transform: 'translateX(-.2rem)' }, { transform: 'none' }], 320);
   }
 

@@ -66,6 +66,10 @@ export const DELIVERY = {
     good: [T('Já?! Eu nem desliguei o telefone!', "Already?! I hadn't even hung up!"), T('Tu voa, é?', 'Do you fly or what?')],
     bad: [T('Encomendei pra ontem...', 'I needed this yesterday...')],
   },
+  feira: {
+    good: [T('Chegou o almoço! Entra, tem café.', 'Lunch is here! Come in, there is coffee.')],
+    bad: [T('A feira veio andando, foi?', 'Did the groceries walk here?')],
+  },
   fish: {
     good: [T('Tá pulando ainda! Fresquinho!', "It's still jumping! So fresh!"), T('Esse vai direto pra brasa.', 'This goes straight on the coals.')],
     bad: [T('Esse peixe já se aposentou.', 'This fish has already retired.')],
@@ -73,6 +77,10 @@ export const DELIVERY = {
   ice: {
     good: [T('Gelo de verdade! Salvou a cerveja.', 'Actual ice! You saved the beer.')],
     bad: [T('Pedi gelo e veio um balde de água.', 'I ordered ice and got a bucket of water.')],
+  },
+  lanche: {
+    good: [T('Cheirou longe! Senta e come também.', 'I smelled it a mile off! Sit and have some.')],
+    bad: [T('Isso já foi comida um dia.', 'This was food once.')],
   },
   acai: {
     good: [T('Grosso, roxo e cheio! Do jeito certo.', 'Thick, purple and full! Just right.')],
@@ -98,9 +106,12 @@ export const NEWS = {
     T('DIA CALMO: SÓ TRÊS GALINHAS ASSUSTADAS', 'CALM DAY: ONLY THREE CHICKENS STARTLED'),
     T('TUCUPI SOBE, MOTOCAR DESCE A RAMPA', 'TUCUPI PRICES UP, MOTOCAR DOWN THE RAMP'),
     T('BOTO É VISTO NO PORTO USANDO CHAPÉU', 'DOLPHIN SPOTTED AT PORT WEARING A HAT'),
+    T('BODÓ FOGE DA BACIA E PEDE CARONA', 'BODÓ ESCAPES BASIN, HITCHES A RIDE'),
+    T('FLAU, FLAL OU DIN-DIN? DEBATE DERRETE NA PRAÇA', 'FLAU, FLAL OR DIN-DIN? DEBATE MELTS IN THE SQUARE'),
   ],
   bad: [
     T('MORADOR ENCONTRA BOTIJÃO DENTRO DA PISCINA', 'LOCAL FINDS GAS CANISTER IN HIS POOL'),
+    T('RUA AMANHECE COBERTA DE TUCUPI; VIZINHOS TRAZEM CUIA', 'STREET WAKES UP COVERED IN TUCUPI; NEIGHBOURS BRING BOWLS'),
     T('MURO DA RUA CORDOVIL PEDE INDENIZAÇÃO', 'WALL ON CORDOVIL STREET DEMANDS COMPENSATION'),
     T('CACHORRO CARAMELO DIRIGE MELHOR, DIZ PESQUISA', 'CARAMEL DOG DRIVES BETTER, STUDY FINDS'),
   ],

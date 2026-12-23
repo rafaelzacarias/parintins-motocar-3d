@@ -8,6 +8,7 @@ import { Rng } from '../../core/rng';
 import { releaseCanvas } from '../../gfx/canvas';
 import { G } from '../../gfx/globals';
 import { disc, type G2, heartPath, icon, type IconName, starPath } from './icons';
+import { SHOPS } from '../shops';
 import { BAND_PAINTERS, MURAL_PAINTERS, SHELF_PAINTERS } from './murals';
 
 export interface Cell {
@@ -20,7 +21,7 @@ export interface Cell {
 }
 
 export type Goods =
-  | 'none' | 'grocery' | 'fruit' | 'bar' | 'hammock' | 'fishing' | 'clothes' | 'tyre' | 'hardware' | 'appliance' | 'sacks' | 'water' | 'furniture' | 'plants' | 'bike';
+  | 'none' | 'grocery' | 'fruit' | 'bar' | 'hammock' | 'fishing' | 'clothes' | 'tyre' | 'hardware' | 'appliance' | 'sacks' | 'water' | 'furniture' | 'plants' | 'bike' | 'banana' | 'basin' | 'cooler' | 'fryer';
 
 export interface Sign {
   cell: Cell;
@@ -37,14 +38,17 @@ export interface Sign {
 const SIZE = 2048;
 const ROWS = 15;
 const RH = 96;
+/** The boards of the named shops go below everything else, so the atlas grows with them. */
+const Y_NAMED = SIZE;
+const HEIGHT = Y_NAMED + Math.ceil(SHOPS.length / 2) * RH;
 
 function cell(x: number, y: number, w: number, h: number, pad = 2): Cell {
-  return { u0: (x + pad) / SIZE, v0: 1 - (y + h - pad) / SIZE, u1: (x + w - pad) / SIZE, v1: 1 - (y + pad) / SIZE, aspect: (w - pad * 2) / (h - pad * 2) };
+  return { u0: (x + pad) / SIZE, v0: 1 - (y + h - pad) / HEIGHT, u1: (x + w - pad) / SIZE, v1: 1 - (y + pad) / HEIGHT, aspect: (w - pad * 2) / (h - pad * 2) };
 }
 
-type Def = [pre: string, name: string, tag: string, icon: IconName, goods: Goods, shelf: number, bg: string, fg: string, shadow: string, accent: string, style: number];
+export type SignDef = [pre: string, name: string, tag: string, icon: IconName, goods: Goods, shelf: number, bg: string, fg: string, shadow: string, accent: string, style: number];
 
-const WIDE: Def[] = [
+const WIDE: SignDef[] = [
   ['DROGARIA', 'CURA TUDO', 'até dor de cotovelo', 'cross', 'none', 1, '#fbfaf2', '#0f8a45', '#a9dcb9', '#0f8a45', 0],
   ['MERCADINHO', 'DEUS É MAIS', 'secos, molhados e fofoca fresca', 'basket', 'grocery', 0, '#ffcf24', '#d01c1c', '#8a1010', '#d01c1c', 1],
   ['AÇAITERIA', 'ROXO DE RAIVA', 'com farinha, do jeito certo', 'bowl', 'fruit', 0, '#5b1a72', '#ffffff', '#2b0938', '#a8e04a', 0],
@@ -77,7 +81,7 @@ const WIDE: Def[] = [
   ['PASTELARIA', 'VENTO PURO', 'recheio sob consulta', 'pastel', 'bar', 0, '#fff7e0', '#e2471c', '#ffcf7a', '#1f8a4a', 0],
 ];
 
-const MEDIUM: Def[] = [
+const MEDIUM: SignDef[] = [
   ['', 'MODA BOI', 'vermelho, azul e fiado', 'shirt', 'clothes', 2, '#ffffff', '#c8171c', '#1450a8', '#1450a8', 0],
   ['', 'REDE & CIA', 'balançou, dormiu', 'hammock', 'hammock', 2, '#ffc21c', '#a3271a', '#fff3c4', '#1f7a3a', 2],
   ['SALÃO DA', 'NEIDE', 'unha, escova e fofoca', 'comb', 'none', 1, '#f7a8cc', '#7a1f8a', '#ffffff', '#7a1f8a', 2],
@@ -102,19 +106,21 @@ const FAIXA_DEFS: [text: string, icon: IconName, bg: string, fg: string, accent:
 const PLACAS: [lines: string[], bg: string, fg: string, accent: string][] = [
   [['VENDE-SE', 'tratar com a sogra'], '#fffdf4', '#d01c1c', '#1b1b20'],
   [['FIADO SÓ', 'AMANHÃ'], '#ffe14a', '#1450a8', '#d01c1c'],
-  [['DINDIN', 'R$ 1  cupuaçu e tucumã'], '#ffffff', '#d61f7a', '#0f8f94'],
+  [['FLAU', 'R$ 1  cupuaçu e tucumã'], '#ffffff', '#d61f7a', '#0f8f94'],
   [['ALUGA-SE', 'quarto com rede'], '#fff3cc', '#1f7a3a', '#1b1b20'],
   [['CUIDADO', 'vó brava'], '#fffdf4', '#1b1b20', '#d01c1c'],
   [['CONSERTA-SE', 'quase tudo'], '#bfe6f5', '#7a1f0c', '#1450a8'],
 ];
 
 const hex = (s: string) => parseInt(s.slice(1), 16);
-const toSign = (d: Def, x: number, y: number, w: number): Sign => ({ cell: cell(x, y, w, RH), badge: cell(x + 10, y + 3, 90, 90, 0), goods: d[4], shelf: d[5], bg: hex(d[6]), accent: hex(d[9]) });
+const toSign = (d: SignDef, x: number, y: number, w: number): Sign => ({ cell: cell(x, y, w, RH), badge: cell(x + 10, y + 3, 90, 90, 0), goods: d[4], shelf: d[5], bg: hex(d[6]), accent: hex(d[9]) });
 
 /** 8:1 boards. */
 export const WIDE_SIGNS: Sign[] = WIDE.map((d, i) => toSign(d, (i % 2) * 768, (i >> 1) * RH, 768));
 /** 5.3:1 boards. */
 export const MEDIUM_SIGNS: Sign[] = MEDIUM.map((d, i) => toSign(d, 1536, i * RH, 512));
+/** Boards of the named shops, by shop id. */
+export const NAMED_SIGNS: Record<string, Sign> = Object.fromEntries(SHOPS.map((s, i) => [s.id, toSign(s.sign, (i % 2) * 1024, Y_NAMED + (i >> 1) * RH, 768)]));
 export const FAIXAS: Cell[] = FAIXA_DEFS.map((_, i) => cell(1536, (MEDIUM.length + i) * RH, 512, RH));
 const Y_MURAL = ROWS * RH;
 const Y_SHELF = Y_MURAL + 256;
@@ -201,7 +207,7 @@ function wear(g: G2, rng: Rng, w: number, h: number, n = 26) {
   for (let i = 0; i < n; i++) disc(g, rng.range(6, w - 6), rng.range(0, h), rng.range(0.4, 1.5), 'rgba(60,40,20,.22)');
 }
 
-function paintSign(g: G2, rng: Rng, d: Def, w: number, h: number) {
+function paintSign(g: G2, rng: Rng, d: SignDef, w: number, h: number) {
   const [pre, name, tag, ic, , , bg, fg, shadow, accent, style] = d;
   g.fillStyle = bg;
   g.fillRect(0, 0, w, h);
@@ -277,7 +283,7 @@ function paintFlag(g: G2, i: number, w: number, h: number) {
 function paintAtlas(g: G2) {
   const rng = new Rng(4242);
   g.fillStyle = '#c9b89a';
-  g.fillRect(0, 0, SIZE, SIZE);
+  g.fillRect(0, 0, SIZE, HEIGHT);
   g.textBaseline = 'alphabetic';
   WIDE.forEach((d, i) => region(g, (i % 2) * 768, (i >> 1) * RH, 768, RH, () => paintSign(g, rng, d, 768, RH)));
   MEDIUM.forEach((d, i) => region(g, 1536, i * RH, 512, RH, () => paintSign(g, rng, d, 512, RH)));
@@ -287,6 +293,7 @@ function paintAtlas(g: G2) {
   PLACAS.forEach((_, i) => region(g, 1024 + (i % 3) * 256, Y_SHELF + (i > 2 ? 128 : 0), 256, 128, () => paintBoard(g, rng, i, 256, 128)));
   for (const i of [0, 1]) region(g, 1792 + i * 128, Y_SHELF, 128, 256, () => paintFlag(g, i, 128, 256));
   BAND_PAINTERS.forEach((p, i) => region(g, (i % 2) * 1024, Y_BAND + (i >> 1) * 48, 1024, 48, () => p(g, 1024, 48)));
+  SHOPS.forEach((s, i) => region(g, (i % 2) * 1024, Y_NAMED + (i >> 1) * RH, 768, RH, () => paintSign(g, rng, s.sign, 768, RH)));
 }
 
 /** Tint for atlas quads that must stay dark at night (murals, cloth). Pure white glows. */
@@ -299,7 +306,8 @@ export function createSignMaterial(quality: Quality): THREE.MeshStandardMaterial
   if (typeof document !== 'undefined') {
     const k = quality === 'ultra' ? 1.5 : quality === 'low' ? 0.5 : 1;
     const cv = document.createElement('canvas');
-    cv.width = cv.height = SIZE * k;
+    cv.width = SIZE * k;
+    cv.height = HEIGHT * k;
     const g = cv.getContext('2d')!;
     g.scale(k, k);
     paintAtlas(g);

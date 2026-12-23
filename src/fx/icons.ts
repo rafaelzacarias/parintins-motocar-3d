@@ -9,9 +9,11 @@ import { releaseCanvas } from '../gfx/canvas';
 type IconName = MarkerSpec['icon'];
 export const ICONS: IconName[] = [
   'gas', 'fish', 'pax', 'acai', 'tourist', 'move', 'float', 'express', 'race', 'star', 'garage', 'fuel', 'drop', 'boi', 'flag', 'ice', 'feather',
+  'feira', 'banana', 'tacaca', 'piracui', 'flau', 'caboquinho',
 ];
 const COLS = 5;
-const ROWS = 4;
+/** Room for every icon plus the two special cells at the end. */
+const ROWS = Math.ceil((ICONS.length + 2) / COLS);
 /** Cell painted plain white, for untextured parts of the race gate. */
 const BLANK = COLS * ROWS - 1;
 /** Opaque cell with the ox-head medallion that crowns the race gate. */
@@ -234,6 +236,48 @@ const GLYPHS: Record<IconName, Op[]> = {
     { d: 'M-28 -4V13M-28 18V20', line: '#ffffff', w: 4.6 },
     { d: 'M12 12L24 6V18Z', fill: '#a6e3ff' },
     { d: 'M29 -47C30 -38 32 -36 41 -35C32 -34 30 -32 29 -23C28 -32 26 -34 17 -35C26 -36 28 -38 29 -47Z', fill: '#ffffff' },
+  ],
+  feira: [
+    { d: 'M-9 -4C-15 -26 -6 -43 11 -48L16 -41C5 -34 3 -20 9 -4Z', fill: GOLD },
+    { d: 'M14 -30C16 -44 30 -50 40 -46C40 -34 30 -26 14 -30Z', fill: GREEN },
+    { d: dot(-22, -12, 13), fill: RED },
+    { d: dot(22, -13, 13), fill: '#ff9a1c' },
+    { d: 'M-41 -4H41L32 37C31 42 28 44 23 44H-23C-28 44 -31 42 -32 37Z', fill: WOOD },
+    { d: 'M-20 -2L-16 42M0 -2V42M20 -2L16 42', line: '#7c4a26', w: 3.4 },
+    { d: 'M-37 12H37M-34 27H34', line: CREAM, w: 3.4 },
+  ],
+  banana: [
+    { d: 'M-6 -38C-30 -20 -42 8 -37 33L-28 38C-20 20 -8 0 4 -30Z', fill: '#eba81a' },
+    { d: 'M1 -38C9 -14 21 10 37 28L42 19C35 -4 22 -26 8 -40Z', fill: '#ffe27a' },
+    { d: 'M-5 -38C-17 -12 -17 18 -5 43L6 42C9 18 9 -8 7 -36Z', fill: GOLD },
+    { d: 'M-10 -47H10L8 -31H-8Z', fill: '#7a9a2a' },
+    { d: `${dot(-32, 35, 3.6)}${dot(1, 42, 3.6)}${dot(39, 23, 3.6)}`, fill: LINE },
+  ],
+  tacaca: [
+    { d: 'M-36 -4C-34 -18 -18 -25 0 -25C18 -25 34 -18 36 -4Z', fill: '#f7b916' },
+    { d: 'M10 -8C10 -28 26 -38 38 -35C39 -18 28 -7 10 -8Z', fill: GREEN },
+    { d: 'M-24 -8C-27 -36 4 -42 9 -18L0 -13C-2 -26 -13 -25 -12 -8Z', fill: '#ff7a3c' },
+    { d: 'M-17 36H17L21 45H-21Z', fill: WOOD },
+    { d: 'M-42 -7H42C41 22 24 38 0 38C-24 38 -41 22 -42 -7Z', fill: '#5a2a18' },
+    { d: 'M-32 12C-24 3 -20 3 -11 12C-4 3 4 3 11 12C20 3 24 3 32 12', line: '#ffb02e', w: 4.4 },
+  ],
+  piracui: [
+    ...[[0, -31], [-13, -12], [13, -12], [-26, 7], [26, 7], [0, 7]].flatMap(([x, y]): Op[] => [{ d: dot(x, y, 14), fill: '#e39a32' }, { d: `M${x - 6} ${y - 5}l5 -3`, line: '#ffe0a0', w: 4 }]),
+    { d: 'M-43 13H43L33 40H-33Z', fill: STEEL },
+    { d: 'M-27 26H27', line: RED, w: 5 },
+  ],
+  flau: [
+    { d: 'M-13 -20C-13 -27 -6 -29 -5 -33L-15 -47H15L5 -33C6 -29 13 -27 13 -20V29C13 40 8 45 0 45C-8 45 -13 40 -13 29Z', fill: '#7a2f9a', spin: -26 },
+    { d: 'M-5 -12V24', line: '#c79bf0', w: 5, spin: -26 },
+    { d: 'M-13 -20C-13 -27 -6 -29 -5 -33L-15 -47H15L5 -33C6 -29 13 -27 13 -20V29C13 40 8 45 0 45C-8 45 -13 40 -13 29Z', fill: '#ff8fc0', spin: 22 },
+    { d: 'M-5 -12V24', line: '#ffffff', w: 5.4, spin: 22 },
+  ],
+  caboquinho: [
+    { d: 'M-42 12H42C42 28 34 35 24 35H-24C-34 35 -42 28 -42 12Z', fill: '#d28a34' },
+    { d: 'M-45 3H45L38 21L30 10L22 23L14 10L6 23L-2 10L-10 23L-18 10L-26 23L-34 10L-40 19Z', fill: '#ff8a12' },
+    { d: 'M-43 -7H43V4H-43Z', fill: '#fff2cf' },
+    { d: 'M-42 -7C-42 -29 -24 -37 0 -37C24 -37 42 -29 42 -7Z', fill: '#eaa94c' },
+    { d: 'M-20 -21C-8 -27 8 -27 20 -21', line: CREAM, w: 5 },
   ],
   feather: [
     { d: 'M0 -48C20 -36 24 -4 9 26L2 33H-2L-9 26C-22 -4 -17 -36 0 -48Z', fill: RED, spin: 34 },

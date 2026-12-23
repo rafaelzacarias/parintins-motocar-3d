@@ -734,7 +734,7 @@ const defs = {
   'peix.menu': {
     w: 176, h: 224,
     draw: (c, w, h) => {
-      menu(c, w, h, 'HOJE TEM', [['Pirarucu de casaca', '48'], ['Tambaqui na brasa', '45'], ['Jaraqui frito', '25'], ['Bolinho de piracuí', '15'], ['Caldeirada', '52'], ['Pimenta', 'cuidado']], { bg: '#14324f', head: GOLD, ink: '#fff', price: '#8fe3ff', frame: '#c9a15c' });
+      menu(c, w, h, 'HOJE TEM', [['Pirarucu de casaca', '48'], ['Tambaqui na brasa', '45'], ['Jaraqui frito', '25'], ['Bolinho de piracuí', '15'], ['Caldeirada de bodó', '52'], ['Pimenta', 'cuidado']], { bg: '#14324f', head: GOLD, ink: '#fff', price: '#8fe3ff', frame: '#c9a15c' });
     },
   },
   'taca.main': {

@@ -36,6 +36,8 @@ const TX = {
   late: T('Atraso', 'Late'),
   tips: T('Gorjeta', 'Tips'),
   fresh: T('Frescor', 'Freshness'),
+  cold: T('Friagem', 'Chill'),
+  hot: T('Quentura', 'Warmth'),
   show: T('Show de rua', 'Street show'),
   home: T('Bônus da torcida', 'Home crowd bonus'),
   win: T('1º lugar', '1st place'),
@@ -108,7 +110,8 @@ export class Runner {
 
   private spawnClient(p: StopPlan, happy = false) {
     if (this.client) this.g.w.people.remove(this.client);
-    const h = this.g.w.people.spawn({ seed: this.job.seed + this.idx * 31 + 7, kind: this.job.kind === 'fish' || this.job.kind === 'acai' ? 'vendor' : undefined });
+    const stall = p === this.job.pickup && (this.job.good || this.job.kind === 'fish');
+    const h = this.g.w.people.spawn({ seed: this.job.seed + this.idx * 31 + 7, kind: stall ? 'vendor' : undefined });
     h.pos.set(p.px, this.g.groundY(p.px, p.pz), p.pz);
     h.heading = headingOf(p.x - p.px, p.z - p.pz);
     h.anim = happy ? 'cheer' : 'wave';
@@ -152,7 +155,7 @@ export class Runner {
 
     if (this.phase === 'run' || this.phase === 'drop' || this.phase === 'photo') {
       this.timeLeft -= dt * (this.phase === 'photo' ? 0 : 1);
-      if (j.decay) this.fresh = clamp(this.fresh - j.decay * dt * (g.night > 0.5 && j.kind === 'ice' ? 0.6 : 1));
+      if (j.decay) this.fresh = clamp(this.fresh - j.decay * dt * (g.night > 0.5 && j.keep === 'cold' ? 0.6 : 1));
       if (this.timeLeft <= 0) {
         this.late += dt;
         if (!this.warned) {
@@ -418,7 +421,7 @@ export class Runner {
     this.phase = 'over';
     this.g.sim.locked = false;
     this.g.finishJob(this, {
-      ok: false, kind: this.job.kind, title: this.job.title, stars: 0, lines: [], total: 0, fame: 0, comment: why,
+      ok: false, kind: this.job.kind, icon: this.icon, title: this.job.title, stars: 0, lines: [], total: 0, fame: 0, comment: why,
     });
   }
 
@@ -474,11 +477,12 @@ export class Runner {
         }
         if (j.decay) {
           const f = this.fresh;
-          lines.push({ label: tr(TX.fresh), amount: Math.round(pay * (f - 0.55) * 0.6) });
+          lines.push({ label: tr(TX[j.keep]), amount: Math.round(pay * (f - 0.55) * 0.6) });
           if (f < 0.35) stars--;
         }
         const bank = DELIVERY[j.kind as keyof typeof DELIVERY];
-        if (bank) comment = tr(g.rng.pick(stars >= 4 ? bank.good : bank.bad));
+        const said = stars >= 4 ? (j.good?.good ?? bank?.good) : (j.good?.bad ?? bank?.bad);
+        if (said) comment = tr(g.rng.pick(said));
       } else {
         const m = g.cabin.mood;
         const tip = Math.round(pay * clamp((m - 0.4) * 0.9, 0, 0.6) * tune.tips);
@@ -495,7 +499,7 @@ export class Runner {
     stars = clamp(stars, 1, 5);
     const total = Math.max(3, lines.reduce((s, l) => s + l.amount, 0));
     const fame = Math.round(j.fame * (j.story ? 1 : 0.35 + stars * 0.13) * tune.fame);
-    g.finishJob(this, { ok: true, kind: j.kind, title: j.title, stars, lines, total, fame, comment });
+    g.finishJob(this, { ok: true, kind: j.kind, icon: this.icon, title: j.title, stars, lines, total, fame, comment });
   }
 
   // ---- presentation
@@ -505,12 +509,12 @@ export class Runner {
     const g = this.g;
     const total = j.load.length;
     return {
-      kind: j.kind, title: j.title, client: j.client, timeLeft: this.phase === 'go' || this.phase === 'load' ? j.time : Math.max(0, this.timeLeft), timeTotal: j.time,
+      kind: j.kind, icon: this.icon, title: j.title, client: j.client, timeLeft: this.phase === 'go' || this.phase === 'load' ? j.time : Math.max(0, this.timeLeft), timeTotal: j.time,
       pay: Math.round(j.pay * (this.late > 0 ? 0.6 : 1)),
       stops: j.plan.map((p, i) => ({ label: p.label, done: i < this.idx })),
       cargo: total ? { total, aboard: this.phase === 'go' ? 0 : g.bay.aboard.length, delivered: this.delivered, integrity: this.phase === 'go' ? 1 : g.bay.items.length ? g.bay.integrity : 1 } : null,
       mood: j.riders.length ? g.cabin.mood : null,
-      fresh: j.decay ? this.fresh : null,
+      fresh: j.decay ? this.fresh : null, keep: j.keep,
       race: j.kind === 'race' && this.rival ? { place: this.place, of: 2, gate: Math.min(this.gate, j.gates.length - 1), gates: j.gates.length - 1 } : null,
     };
   }
@@ -549,7 +553,7 @@ export class Runner {
   }
 
   get icon() {
-    return JOBS[this.job.kind].icon;
+    return this.job.icon;
   }
   get color() {
     return this.job.story ? 0xffd23c : JOBS[this.job.kind].color;

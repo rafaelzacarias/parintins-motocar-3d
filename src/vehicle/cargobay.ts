@@ -39,10 +39,7 @@ export interface BayEvents {
   broken: { item: BayItem; pos: THREE.Vector3 };
 }
 
-const FRAGILITY: Partial<Record<CargoKind, number>> = {
-  botijao: 0.55, galao: 0.6, caixaPeixe: 0.7, pirarucu: 0.35, acai: 1, gelo: 0.9, farinha: 0.45, remedio: 0.8, geladeira: 0.9, tv: 1.5, sofa: 0.4,
-  colchao: 0.15, alegoriaOnca: 1.1, alegoriaArara: 1.1, alegoriaCobra: 1.1, boiGarantido: 0.6, boiCaprichoso: 0.6,
-};
+const fragility = (k: CargoKind) => CARGO[k].fragile ?? 0.6;
 
 const tmp = new THREE.Vector3();
 const tmpQ = new THREE.Quaternion();
@@ -146,7 +143,7 @@ export class CargoBay {
     if (hit <= 0) return;
     for (const i of this.items) {
       if (i.state !== 'aboard') continue;
-      this.hurt(i, hit * 0.05 * (FRAGILITY[i.kind] ?? 0.6));
+      this.hurt(i, hit * 0.05 * fragility(i.kind));
       i.strain += (hit * 0.13 * i.luck) / sim.tune.hold;
     }
   }
@@ -192,7 +189,7 @@ export class CargoBay {
         i.off.addScaledVector(i.vel, dt);
         if (i.off.y < 0) {
           i.off.y = 0;
-          if (i.vel.y < -0.8) this.hurt(i, (-i.vel.y - 0.8) * 0.045 * sim.tune.shock * (FRAGILITY[i.kind] ?? 0.6));
+          if (i.vel.y < -0.8) this.hurt(i, (-i.vel.y - 0.8) * 0.045 * sim.tune.shock * fragility(i.kind));
           i.vel.y *= -0.22;
         }
         i.off.x = clamp(i.off.x, -0.2, 0.2);
@@ -200,11 +197,11 @@ export class CargoBay {
         const load = (lat * i.luck) / (HOLD_G * hold);
         const lift = Math.max(0, i.off.y - 0.045) * 24;
         i.strain = Math.max(0, i.strain + (Math.max(0, load - 1) * 2.3 + (lift * i.luck) / hold - 0.35) * dt);
-        // Open baskets slosh over well before they fall.
-        if (i.kind === 'acai' && load > 0.95) this.hurt(i, (load - 0.95) * 0.3 * dt);
+        // Open baskets and bowls slosh over well before they fall.
+        if (load > 0.95 && CARGO[i.kind].spills) this.hurt(i, (load - 0.95) * 0.3 * dt);
         if (i.strain > 1) {
           i.strain = 0.35;
-          if (i.fixed) this.hurt(i, 0.09 * (FRAGILITY[i.kind] ?? 1) / hold);
+          if (i.fixed) this.hurt(i, 0.09 * fragility(i.kind) / hold);
           else this.eject(i, sim);
         }
       } else if (i.state === 'loose' && i.body) {
@@ -262,7 +259,7 @@ export class CargoBay {
     i.body = body;
     i.state = 'loose';
     i.age = 0;
-    this.hurt(i, 0.12 * (FRAGILITY[i.kind] ?? 0.6));
+    this.hurt(i, 0.12 * fragility(i.kind));
     this.events.emit('drop', { item: i, pos: p.clone() });
   }
 

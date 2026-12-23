@@ -66,6 +66,18 @@ describe('cargo in the bed', () => {
     expect(out[2].n, out[2].r).toBe(0);
   });
 
+  it('open bowls slosh in corners that sealed food shrugs off', () => {
+    const [bowls, rolls] = (['tacaca', 'caboquinho'] as const).map((kind) => {
+      const s = setup(0, [kind], 13);
+      s.run(1.5, { steer: 1, throttle: 0.6 });
+      expect(s.drops()).toBe(0);
+      const left = s.bay.integrity;
+      s.end();
+      return left;
+    });
+    expect(bowls).toBeLessThan(rolls - 0.05);
+  });
+
   it('speed bumps make loose cargo hop, straps keep it down', () => {
     const hop = [0, 3].map((tier) => {
       const s = setup(tier, gas, 14);

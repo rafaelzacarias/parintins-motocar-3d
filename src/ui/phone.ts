@@ -6,7 +6,7 @@ import { badge, BigMap, type CityBase, hexOf, lum, PLACE_COLOR } from './citymap
 import type { HudState, JobHud } from './contracts';
 import { motocarSvg } from './art';
 import { $, clock, dist, el, html, money, type Raw } from './dom';
-import { t, type StrKey } from './i18n';
+import { KEEP_KEYS, t, type StrKey } from './i18n';
 import { icon, PLACE_ICON } from './icons';
 import { actions, type Stage } from './stage';
 
@@ -147,7 +147,7 @@ export class Phone {
       const no = o.locked ?? (s.active ? t('busyAccept') : null);
       return html`<article class="jobcard ${o.story ? 'story' : ''} ${o.locked ? 'locked' : ''}" style="--jc:${hexOf(def.color)};--i:${i}">
         ${o.story ? html`<span class="ribbon">${icon('star')}${t('story')}</span>` : ''}
-        <div class="jb-top">${disc(def.icon, def.color)}<div class="jb-t"><h3>${o.title}</h3><p>${o.client}</p></div><b class="jb-pay">${money(o.pay)}</b></div>
+        <div class="jb-top">${disc(o.icon, def.color)}<div class="jb-t"><h3>${o.title}</h3><p>${o.client}</p></div><b class="jb-pay">${money(o.pay)}</b></div>
         <div class="jb-way"><span>${o.from}</span>${icon('arrow')}<span>${o.stops > 1 ? t('stopsN', { n: o.stops }) : o.to}</span></div>
         <div class="chips"><span>${icon('trip')}${dist(o.distance)}</span><span>${icon('clock')}${o.time > 0 && Number.isFinite(o.time) ? clock(o.time) : t('timeFree')}</span>${cargo ? html`<span>${icon('box')}${cargo}</span>` : ''}${o.passengers ? html`<span>${icon('pax')}${o.passengers}</span>` : ''}${o.tags.map((x) => html`<span class="tag">${x}</span>`)}</div>
         <div class="jb-act">${o.locked ? html`<span class="lockmsg">${icon('lock')}${o.locked}</span>` : ''}<button class="iconbtn" data-a="see" data-id="${o.id}" aria-label="${t('seeMap')}" title="${t('seeMap')}">${icon('drop')}</button><button class="btn sm ${o.story ? '' : 'green'}" data-a="accept" data-id="${o.id}" ${no ? html`aria-disabled="true" title="${no}"` : ''}>${icon(o.locked ? 'lock' : 'check')}${t('accept')}</button></div>
@@ -172,9 +172,9 @@ export class Phone {
     if (!j) return el(html`<div class="empty">${motocarSvg('mc', undefined, 'none')}<h3>${t('noActive')}</h3><p>${t('noActiveSub')}</p><button class="btn" data-a="jobs">${icon('box')}${t('goJobs')}</button></div>`);
     const def = JOBS[j.kind];
     const bar = (ic: string, l: string, v: number) => html`<div class="ac-bar">${icon(ic)}<span>${l}</span><span class="bar"><i style="transform:scaleX(${v.toFixed(3)})"></i></span></div>`;
-    return el(html`<div class="act" style="--jc:${hexOf(def.color)}"><div class="ac-top">${disc(def.icon, def.color, 'big')}<div><h3>${j.title}</h3><p>${j.client}</p></div></div>
+    return el(html`<div class="act" style="--jc:${hexOf(def.color)}"><div class="ac-top">${disc(j.icon, def.color, 'big')}<div><h3>${j.title}</h3><p>${j.client}</p></div></div>
       <div class="ac-nums"><div><small>${t('payNow')}</small><b>${money(j.pay)}</b></div>${j.timeTotal > 0 && Number.isFinite(j.timeTotal) ? html`<div><small>${t('timeLeft')}</small><b>${clock(j.timeLeft)}</b></div>` : ''}<div><small>${t('stops')}</small><b>${j.stops.filter((x) => x.done).length}/${j.stops.length}</b></div></div>
-      ${j.cargo ? bar('box', t('cargo'), j.cargo.integrity) : ''}${j.mood !== null ? bar('pax', t('mood'), j.mood) : ''}${j.fresh !== null ? bar(j.kind === 'ice' ? 'ice' : 'fish', t(j.kind === 'ice' ? 'freshIce' : 'freshFish'), j.fresh) : ''}
+      ${j.cargo ? bar('box', t('cargo'), j.cargo.integrity) : ''}${j.mood !== null ? bar('pax', t('mood'), j.mood) : ''}${j.fresh !== null ? bar(j.icon, t(KEEP_KEYS[j.keep]), j.fresh) : ''}
       <ol class="ac-stops">${j.stops.map((x) => html`<li class="${x.done ? 'done' : ''}"><span>${x.done ? icon('check') : ''}</span>${x.label}</li>`)}</ol>
       <button class="btn red" data-a="abandon">${icon('close')}${t('abandon')}</button></div>`);
   }
@@ -203,7 +203,7 @@ export class Phone {
     const m = this.map, h = this.hud();
     m.names = { river: t('river'), lagoon: t('lagoon'), lake: t('lake'), you: t('you') };
     m.me = h ? h.map : null;
-    m.pins = this.s!.offers.map((o) => ({ x: o.x, z: o.z, icon: JOBS[o.kind].icon, color: hexOf(JOBS[o.kind].color), label: o.title, hot: o.id === this.hot })).sort((p, q) => Number(p.hot) - Number(q.hot));
+    m.pins = this.s!.offers.map((o) => ({ x: o.x, z: o.z, icon: o.icon, color: hexOf(JOBS[o.kind].color), label: o.title, hot: o.id === this.hot })).sort((p, q) => Number(p.hot) - Number(q.hot));
     m.canvas.tabIndex = 0;
     m.canvas.setAttribute('aria-label', t('tabMap'));
     const kinds = ['garage', 'fuel', 'gasDepot', 'arena', 'market', 'port', 'food', 'hospital', 'ice'];
@@ -220,7 +220,7 @@ export class Phone {
       x.querySelector('i')!.append(i);
       let at = 0;
       x.addEventListener('click', () => {
-        const ps = this.layout.places.filter((p) => p.kind === k);
+        const ps = [...this.layout.places, ...this.layout.shops].filter((p) => p.kind === k);
         const p = ps[at++ % ps.length];
         this.stage.sfx('uiMove');
         m.focusOn(p.x, p.z, 1.7);
