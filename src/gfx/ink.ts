@@ -22,12 +22,14 @@ export const VEIL = {
   blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
 } as const;
 
-export class InkEffect extends Effect {
-  constructor() {
-    super('Ink', /* glsl */ `
+/**
+ * `inked()` returns the colour of a pixel with its lines drawn. Whoever includes this provides `inputBuffer`, `cameraNear` and
+ * `readDepth()`, and shares the `uStep` of the InkEffect.
+ */
+export const INK = /* glsl */ `
       uniform vec2 uStep;
       float inkNear(vec2 uv) { return 1.0 - readDepth(uv); }
-      void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor) {
+      vec3 inked(vec4 colour, vec2 uv, float depth) {
         // 1 - depth is proportional to 1 / distance, which is linear across any flat surface: its second difference
         // vanishes inside a face and jumps where something stands in front of something else.
         vec2 q = vec2(uStep.x, -uStep.y);
@@ -42,14 +44,21 @@ export class InkEffect extends Effect {
         line *= smoothstep(110.0, 25.0, cameraNear * k);
         // Both sides have a say: what this pixel shows, and the nearest thing around it.
         vec2 at = n.x > max(n.y, max(n.z, n.w)) ? uStep : n.y > max(n.z, n.w) ? -uStep : n.z > n.w ? q : -q;
-        line *= min(1.0, min(inputColor.a, texture2D(inputBuffer, uv + at).a));
+        line *= min(1.0, min(colour.a, texture2D(inputBuffer, uv + at).a));
         // Everything around it is closer: a hairline crack between two tiles. Heal it instead of inking it. The sky is at
         // zero, and so is everything around it: the margin keeps it from counting as one big crack.
         float crack = step(c * 1.03 + 1e-6, min(min(n.x, n.y), min(n.z, n.w)));
-        vec3 base = crack > 0.5 ? min(texture2D(inputBuffer, uv + uStep).rgb, vec3(48.0)) : inputColor.rgb;
+        vec3 base = crack > 0.5 ? min(texture2D(inputBuffer, uv + uStep).rgb, vec3(48.0)) : colour.rgb;
         // Blue-black on anything bright, and always darker than what it outlines, so it never glows at night.
         vec3 ink = min(vec3(0.008, 0.009, 0.018), base * 0.4);
-        outputColor = vec4(mix(base, ink, line * (1.0 - crack)), 1.0);
+        return mix(base, ink, line * (1.0 - crack));
+      }`;
+
+export class InkEffect extends Effect {
+  constructor() {
+    super('Ink', /* glsl */ `${INK}
+      void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor) {
+        outputColor = vec4(inked(inputColor, uv, depth), 1.0);
       }`, {
       blendFunction: BlendFunction.SRC,
       attributes: EffectAttribute.DEPTH | EffectAttribute.CONVOLUTION,

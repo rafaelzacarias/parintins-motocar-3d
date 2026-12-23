@@ -1,13 +1,12 @@
 /** Renderer, post-processing chain, quality tiers and dynamic resolution. */
-import {
-  BlendFunction, BloomEffect, Effect, EffectAttribute, EffectComposer, EffectPass, RenderPass, SMAAEffect, SMAAPreset, ToneMappingEffect, ToneMappingMode,
-} from 'postprocessing';
+import { BlendFunction, BloomEffect, Effect, EffectAttribute, EffectPass, SMAAEffect, SMAAPreset, ToneMappingEffect, ToneMappingMode } from 'postprocessing';
 import * as THREE from 'three';
 import '../gfx/fog';
-import { InkEffect } from '../gfx/ink';
+import { INK, InkEffect } from '../gfx/ink';
 import '../gfx/toon';
 import type { Quality } from './contracts';
 import { clamp, damp } from './math';
+import { isPhone } from './pace';
 
 /** Final look: exposure trim, contrast curve, split-toned saturation, vignette, film grain. Runs after tone mapping. */
 class GradeEffect extends Effect {
@@ -42,15 +41,37 @@ class GradeEffect extends Effect {
   }
 }
 
-/** One NaN or infinite pixel would be smeared over the whole screen by the bloom pyramid: stop it here. */
+/** Drops NaN, infinite and negative values: one such pixel would be smeared over the whole screen by the bloom pyramid. */
+const SAFE = /* glsl */ `vec3 safe(vec3 c) { return mix(vec3(0.0), min(c, vec3(48.0)), greaterThanEqual(c, vec3(0.0))); }`;
+
 class SafeEffect extends Effect {
   constructor() {
     super('Safe', /* glsl */ `
-      void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor){
-        outputColor = vec4(mix(vec3(0.0), min(inputColor.rgb, vec3(48.0)), greaterThanEqual(inputColor.rgb, vec3(0.0))), inputColor.a);
-      }`, { blendFunction: BlendFunction.SRC });
+      ${SAFE}
+      void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor){ outputColor = vec4(safe(inputColor.rgb), inputColor.a); }`,
+      { blendFunction: BlendFunction.SRC });
   }
 }
+
+/** What glows. The bloom reads the raw scene: broken pixels have to stop here, and the ink has to cut into bright surfaces. */
+const GLOW = /* glsl */ `
+uniform mediump sampler2D inputBuffer;
+uniform highp sampler2D depthBuffer;
+uniform float threshold, smoothing, cameraNear;
+varying vec2 vUv;
+${SAFE}
+float readDepth(vec2 uv) { return texture2D(depthBuffer, uv).r; }
+${INK}
+float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+void main() {
+  vec4 seen = texture2D(inputBuffer, vUv);
+  seen.rgb = safe(seen.rgb);
+  gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+  // Few pixels get past this point, and ink never makes one brighter.
+  if (luma(seen.rgb) <= threshold) return;
+  vec3 c = inked(seen, vUv, readDepth(vUv));
+  gl_FragColor.rgb = c * smoothstep(threshold, threshold + smoothing, luma(c));
+}`;
 
 /** Radial speed blur plus a touch of chromatic fringing. Its pass is disabled below cruising speed. */
 class SpeedEffect extends Effect {
@@ -73,24 +94,22 @@ class SpeedEffect extends Effect {
 
 interface Tier {
   maxRatio: number;
-  smaa: SMAAPreset | null;
-  bloom: boolean;
+  smaa: SMAAPreset;
   lamps: number;
 }
 
 export const TIERS: Record<Quality, Tier> = {
-  low: { maxRatio: 1, smaa: SMAAPreset.LOW, bloom: true, lamps: 0 },
-  medium: { maxRatio: 1.5, smaa: SMAAPreset.LOW, bloom: true, lamps: 2 },
-  high: { maxRatio: 1.75, smaa: SMAAPreset.MEDIUM, bloom: true, lamps: 4 },
-  ultra: { maxRatio: 2, smaa: SMAAPreset.HIGH, bloom: true, lamps: 6 },
+  low: { maxRatio: 1, smaa: SMAAPreset.LOW, lamps: 0 },
+  medium: { maxRatio: 1.5, smaa: SMAAPreset.LOW, lamps: 2 },
+  high: { maxRatio: 1.75, smaa: SMAAPreset.MEDIUM, lamps: 4 },
+  ultra: { maxRatio: 2, smaa: SMAAPreset.HIGH, lamps: 6 },
 };
 
 export function detectQuality(gl: WebGLRenderingContext | WebGL2RenderingContext): Quality {
   const ext = gl.getExtension('WEBGL_debug_renderer_info');
   const name = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)).toLowerCase();
-  const mobile = /android|iphone|ipad|mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 2 && /mac/i.test(navigator.platform));
   if (/swiftshader|llvmpipe|software|basic render/.test(name)) return 'low';
-  if (mobile) return /apple (m\d|gpu)|adreno.*(7[3-9]\d|8\d\d)|xclipse/.test(name) ? 'medium' : 'low';
+  if (isPhone()) return /apple (m\d|gpu)|adreno.*(7[3-9]\d|8\d\d)|xclipse/.test(name) ? 'medium' : 'low';
   if (/rtx|radeon rx [67-9]\d{3}|rx 9\d{3}|apple m[1-9]|geforce gtx 1[06]|arc/.test(name)) return 'high';
   if (/intel|uhd|iris|vega|radeon\(tm\) graphics|mx\d{3}/.test(name)) return 'medium';
   return 'high';
@@ -101,17 +120,29 @@ export class Engine {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(62, 1, 0.12, 4200);
   readonly quality: Quality;
-  private composer: EffectComposer;
-  private grade = new GradeEffect();
-  private speed = new SpeedEffect();
-  private speedPass: EffectPass;
-  private tone: ToneMappingEffect;
-  private bloom: BloomEffect;
+  /** The scene as lit, with its depth. Everything after it is finished colour, for which eight bits are enough. */
+  private readonly view = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(1, 1, THREE.FloatType) });
+  private readonly picture = new THREE.WebGLRenderTarget(1, 1, { colorSpace: THREE.SRGBColorSpace, depthBuffer: false });
+  private readonly blurred = this.picture.clone();
+  /** Ink, bloom, tone mapping and grading in one pass. */
+  private readonly finish: EffectPass;
+  private readonly speedPass: EffectPass;
+  private readonly smooth: EffectPass;
+  private readonly grade = new GradeEffect();
+  private readonly speed = new SpeedEffect();
+  private readonly bloom: BloomEffect;
   private ratio: number;
   private maxRatio: number;
   private acc = 0;
   private frames = 0;
   private cool = 2;
+  private slow = 0;
+  /** The picture on screen no longer fits the window. */
+  stale = true;
+  /** Milliseconds between pictures as planned by the pacer, 0 when there is no plan. */
+  pace = 0;
+  /** This pace is slower than what the game asks for at full tilt, so meeting it says nothing about spare power. */
+  easy = false;
   /** Fixed scale for deterministic screenshots. */
   adaptive = true;
   fps = 60;
@@ -130,21 +161,30 @@ export class Engine {
 
     this.maxRatio = Math.min(devicePixelRatio || 1, t.maxRatio);
     this.ratio = this.maxRatio;
-    this.composer = new EffectComposer(r, { frameBufferType: THREE.HalfFloatType, multisampling: 0 });
-    this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.composer.addPass(new EffectPass(this.camera, new SafeEffect(), new InkEffect()));
     this.bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: 1.05, luminanceSmoothing: 0.25, intensity: 0.9, radius: 0.72, levels: this.quality === 'low' ? 5 : 7 });
-    this.tone = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
-    this.composer.addPass(new EffectPass(this.camera, this.bloom, this.tone, this.grade));
+    const ink = new InkEffect();
+    const glow = this.bloom.luminanceMaterial;
+    glow.fragmentShader = GLOW;
+    Object.assign(glow.uniforms, { uStep: ink.uniforms.get('uStep'), cameraNear: { value: this.camera.near }, depthBuffer: { value: this.view.depthTexture } });
+    this.finish = new EffectPass(this.camera, new SafeEffect(), ink, this.bloom, new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC }), this.grade);
     this.speedPass = new EffectPass(this.camera, this.speed);
     this.speedPass.enabled = false;
-    if (t.smaa !== null) {
-      // The composer draws its last pass to the screen, so one that gets switched off must never come last.
-      this.composer.addPass(this.speedPass);
-      this.composer.addPass(new EffectPass(this.camera, new SMAAEffect({ preset: t.smaa })));
+    this.smooth = new EffectPass(this.camera, new SMAAEffect({ preset: t.smaa }));
+    this.smooth.renderToScreen = true;
+    for (const p of this.passes) p.initialize(r, false, THREE.HalfFloatType);
+    this.finish.setDepthTexture(this.view.depthTexture!);
+    // Glows are smooth and need no alpha: half the bytes will do.
+    if (r.extensions.has('EXT_color_buffer_float')) {
+      const { renderTarget } = this.bloom.luminancePass as unknown as { renderTarget: THREE.WebGLRenderTarget };
+      const mips = this.bloom.mipmapBlurPass as unknown as Record<'downsamplingMipmaps' | 'upsamplingMipmaps', THREE.WebGLRenderTarget[]>;
+      for (const { texture } of [renderTarget, ...mips.downsamplingMipmaps, ...mips.upsamplingMipmaps]) Object.assign(texture, { format: THREE.RGBFormat, type: THREE.UnsignedInt101111Type });
     }
     this.resize();
     addEventListener('resize', () => this.resize());
+  }
+
+  private get passes() {
+    return [this.finish, this.speedPass, this.smooth];
   }
 
   resize() {
@@ -153,7 +193,11 @@ export class Engine {
     this.camera.updateProjectionMatrix();
     this.renderer.setPixelRatio(this.ratio);
     this.renderer.setSize(w, h);
-    this.composer.setSize(w, h);
+    const { width, height } = this.renderer.domElement;
+    // The speed blur needs a second picture, which weak machines never allocate.
+    for (const b of [this.view, this.picture, ...(this.quality === 'low' ? [] : [this.blurred])]) b.setSize(width, height);
+    for (const p of this.passes) p.setSize(width, height);
+    this.stale = true;
   }
 
   /**
@@ -163,7 +207,7 @@ export class Engine {
   async preload(): Promise<void> {
     const r = this.renderer;
     // A shader is built for the kind of buffer it draws to: compiled for the canvas, none of these would ever be used.
-    r.setRenderTarget(this.composer.inputBuffer);
+    r.setRenderTarget(this.view);
     const shaders = r.compileAsync(this.scene, this.camera);
     r.setRenderTarget(null);
     const found = new Set<THREE.Texture>();
@@ -180,7 +224,7 @@ export class Engine {
     for (const t of found) r.initTexture(t);
     await shaders;
     this.speedPass.enabled = this.quality !== 'low';
-    this.composer.render(1 / 60);
+    this.draw(1 / 60);
   }
 
   /** Overall brightness trim on top of the atmosphere's suggestion. */
@@ -198,6 +242,11 @@ export class Engine {
     this.bloom.intensity = 0.7 + o.night * 0.12;
   }
 
+  /** Hopelessly slow: the lowest resolution does not help either. */
+  get struggling() {
+    return this.slow > 3;
+  }
+
   /** Scales the render resolution to hold the frame budget. */
   private adapt(dt: number) {
     this.acc += dt;
@@ -210,15 +259,26 @@ export class Engine {
     this.cool -= 0.75;
     if (this.cool > 0) return;
     const min = this.maxRatio * 0.55;
+    // No need to beat 60 pictures a second, however fast the screen.
+    const goal = Math.max(1000 / 60, this.pace), late = ms > goal + 4.3;
     let next = this.ratio;
-    if (ms > 21) next = Math.max(min, this.ratio * clamp(17 / ms, 0.8, 0.94));
-    else if (ms < 17.4 && this.ratio < this.maxRatio) next = Math.min(this.maxRatio, this.ratio * 1.05);
+    this.slow = late && this.ratio < min * 1.02 ? this.slow + 1 : 0;
+    if (late) next = Math.max(min, this.ratio * clamp((goal * 1.02) / ms, 0.8, 0.94));
+    else if (ms < goal * 1.044 && !this.easy && this.ratio < this.maxRatio) next = Math.min(this.maxRatio, this.ratio * 1.05);
     if (Math.abs(next - this.ratio) > 0.01) {
       // Growing back is slow and shrinking is fast, otherwise it oscillates.
       this.cool = next > this.ratio ? 4 : 1;
       this.ratio = next;
       this.resize();
     }
+  }
+
+  /** Changes the plan; frames timed under the old one no longer count. */
+  plan(pace: number, easy: boolean) {
+    if (pace === this.pace && easy === this.easy) return;
+    this.pace = pace;
+    this.easy = easy;
+    this.acc = this.frames = 0;
   }
 
   render(dt: number) {
@@ -228,6 +288,17 @@ export class Engine {
     amount.value = damp(amount.value, this.speedAmount, 6, dt);
     this.speedPass.enabled = this.quality !== 'low' && amount.value > 0.02;
     this.grade.uniforms.get('uTimeSeed')!.value = (this.grade.uniforms.get('uTimeSeed')!.value + dt * 7.13) % 10;
-    this.composer.render(dt);
+    this.draw(dt);
+    this.stale = false;
+  }
+
+  /** Every target is cleared before it is drawn to, which spares the tile memory of a phone from loading its old content. */
+  private draw(dt: number) {
+    const r = this.renderer;
+    r.setRenderTarget(this.view);
+    r.render(this.scene, this.camera);
+    this.finish.render(r, this.view, this.picture, dt);
+    if (this.speedPass.enabled) this.speedPass.render(r, this.picture, this.blurred, dt);
+    this.smooth.render(r, this.speedPass.enabled ? this.blurred : this.picture, null, dt);
   }
 }

@@ -1,6 +1,7 @@
 /** Growable indexed vertex buffers grouped by map chunk, for geometry that needs hand-written normals, colours or alpha. */
 import * as THREE from 'three';
 import { packGeometry, type SoupPart, type VertexSoup } from '../../gfx/geometry';
+import { prepare, SlicedMesh } from '../../gfx/slices';
 import { flatColor } from '../../gfx/materials';
 
 export type Rgb = readonly [number, number, number];
@@ -103,7 +104,7 @@ export class ChunkSet {
   build(matOf: (key: string) => THREE.Material, o: { cast?: boolean; receive?: boolean } = {}): THREE.Mesh[] {
     const out: THREE.Mesh[] = [];
     const add = (key: string, parts: SoupPart[]) => {
-      const m = new THREE.Mesh(packGeometry(parts, key !== 'flat'), matOf(key));
+      const m = new SlicedMesh(prepare(packGeometry(parts, key !== 'flat')), matOf(key));
       m.name = key;
       m.castShadow = o.cast ?? false;
       m.receiveShadow = o.receive ?? true;

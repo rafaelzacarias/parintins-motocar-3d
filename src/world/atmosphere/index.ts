@@ -3,12 +3,13 @@
  *
  *   const atmo = new Atmosphere(renderer, scene, quality);
  *   scene.add(atmo.group);
- *   each frame: atmo.setTime(hour, storm); atmo.follow(target, forward); atmo.update(ctx);
+ *   each frame: atmo.setTime(hour, storm); atmo.follow(target, forward, dt); atmo.update(ctx);
  */
 import * as THREE from 'three';
 import type { FrameCtx, Quality } from '../../core/contracts';
 import { clamp, lerp, smoothstep } from '../../core/math';
 import { fogParams } from '../../gfx/fog';
+import { ShadowLayers } from '../../gfx/shadows';
 import { bakeNoise } from './bake';
 import { bakeClouds } from './clouds';
 import { F, newSample, sampleKeys } from './keys';
@@ -33,6 +34,12 @@ const MOON_TILT = (50 * Math.PI) / 180;
 const SUNRISE = 5.85;
 const SUNSET = 18.15;
 const SHADOW_DISTANCE = 280;
+/**
+ * With the city's shadows in a layer of their own, seconds until it is drawn again and metres its framing may lag behind.
+ * In that time the sun moves a shadow by less than a texel.
+ */
+const HOLD = 0.06;
+const LAG = 1.25;
 
 const UP = new THREE.Vector3(0, 1, 0);
 const bz = new THREE.Vector3();
@@ -79,6 +86,9 @@ export class Atmosphere {
   private readonly grey = new THREE.Color();
   private readonly hemiBase = { sky: new THREE.Color(), ground: new THREE.Color() };
   private readonly bounce = new THREE.Color();
+  private layers: ShadowLayers | null = null;
+  private held = 0;
+  private readonly framed = new THREE.Vector3();
 
   constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, quality: Quality) {
     this.group.name = 'atmosphere';
@@ -216,12 +226,24 @@ export class Atmosphere {
     return lerp(density, 0.0021, s * s);
   }
 
+  /** Draws the shadows of `still`, children of the scene, only a few times a second. */
+  layerShadows(renderer: THREE.WebGLRenderer, scene: THREE.Scene, still: THREE.Object3D[]): void {
+    this.layers = new ShadowLayers(renderer, this.sun, scene, still);
+  }
+
   /** Frames the shadow map around the action. `target` is what the camera looks at, `forward` its view direction. */
-  follow(target: THREE.Vector3, forward: THREE.Vector3): void {
+  follow(target: THREE.Vector3, forward: THREE.Vector3, dt = 0): void {
     const cam = this.sun.shadow.camera;
     const extent = cam.right;
     const flat = Math.hypot(forward.x, forward.z) || 1;
     centre.set(target.x + (forward.x / flat) * extent * 0.42, target.y, target.z + (forward.z / flat) * extent * 0.42);
+    if (this.layers) {
+      this.held += dt;
+      if (!this.layers.stale && this.held < HOLD && centre.distanceToSquared(this.framed) < LAG * LAG) return;
+      this.layers.stale = true;
+      this.held = 0;
+      this.framed.copy(centre);
+    }
 
     // The basis only turns in steps too small to see, so between steps the texel grid is nailed to the world.
     const step = 0.0012 * this.castDir.y * this.castDir.y;

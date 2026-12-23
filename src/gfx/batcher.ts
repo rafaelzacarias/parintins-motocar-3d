@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { packGeometry, type SoupPart } from './geometry';
 import { flatColor, mat, type MatName } from './materials';
+import { prepare, SlicedMesh } from './slices';
 
 export type V3 = [number, number, number];
 
@@ -455,7 +456,7 @@ export class Batcher {
   build(o: { cast?: boolean | ((m: MatName) => boolean); receive?: boolean } = {}): THREE.Group {
     const group = new THREE.Group();
     const add = (chunk: string, name: MatName, parts: SoupPart[], cast: boolean) => {
-      const mesh = new THREE.Mesh(packGeometry(parts, name !== 'flat'), mat(name));
+      const mesh = new SlicedMesh(prepare(packGeometry(parts, name !== 'flat')), mat(name));
       mesh.name = `${chunk}|${name}`;
       mesh.castShadow = cast;
       mesh.receiveShadow = o.receive ?? true;

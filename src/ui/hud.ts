@@ -174,6 +174,7 @@ export class Hud {
     this.combo(h.combo);
     this.prompt(h.prompt);
     this.goals(h.goals);
+    this.map.rest = this.compact ? 30 : 0;
     this.map.draw(h.map, h.speed, now, dt);
   }
 

@@ -62,6 +62,8 @@ function avenueCrowd(layout: Layout): CrowdPoint[] {
 export async function buildWorld(engine: Engine, layout: Layout, ui: GameUi, input: Input, audio: AudioSystem, step: (progress: number, key: string) => void): Promise<Built> {
   const { scene, renderer, camera, quality } = engine;
   const updates: ((c: FrameCtx) => void)[] = [];
+  /** Everything but animals, people and vehicles. */
+  const still: THREE.Object3D[] = [];
   let done = 0;
   const TOTAL = 15;
   const mark = async (key: string) => {
@@ -75,6 +77,7 @@ export async function buildWorld(engine: Engine, layout: Layout, ui: GameUi, inp
   const add = (m: WorldModule, name: string) => {
     m.group.name = name;
     scene.add(m.group);
+    if (name !== 'fauna') still.push(m.group);
     if (m.colliders.length) physics.addStatic(m.colliders);
     if (m.update) updates.push((c) => m.update!(c));
     return m;
@@ -190,6 +193,8 @@ export async function buildWorld(engine: Engine, layout: Layout, ui: GameUi, inp
   };
 
   await mark('lights');
+  // Weak machines draw the shadows of whatever stands still less often than those of whatever moves.
+  if (quality === 'low' || quality === 'medium') atmosphere.layerShadows(renderer, scene, still);
   const headlight = (on: boolean, tier: number, dt: number) => {
     beam.intensity = damp(beam.intensity, on ? [70, 150, 230][tier] : 0, 10, dt);
   };

@@ -1,0 +1,155 @@
+/**
+ * Merged city geometry comes in few, large meshes, and most of a large mesh is usually out of sight. Its triangles are sorted
+ * along a curve that keeps neighbours together, so that whatever is in view lies in one short run of the index buffer. The
+ * mesh then draws only that run: far fewer triangles, not a single draw call more.
+ */
+import * as THREE from 'three';
+
+/** Edge of a slice on the ground, metres. */
+const CELL = 16;
+/** Below this many triangles a mesh is not worth slicing. */
+const MIN_TRIANGLES = 600;
+/** Room for what the vertex shaders move about: flags, banners. */
+const SLACK = 0.6;
+const SIDE = 64;
+
+export interface Slices {
+  /** First index of every slice, then the end of the last. */
+  start: Uint32Array;
+  /** Corners of every slice: min xyz, max xyz. */
+  box: Float32Array;
+}
+
+/** Position along a Hilbert curve through a SIDE x SIDE grid. */
+function hilbert(x: number, y: number): number {
+  let d = 0;
+  for (let s = SIDE >> 1; s > 0; s >>= 1) {
+    const rx = x & s ? 1 : 0, ry = y & s ? 1 : 0;
+    d += s * s * ((3 * rx) ^ ry);
+    if (!ry) {
+      if (rx) {
+        x = SIDE - 1 - x;
+        y = SIDE - 1 - y;
+      }
+      [x, y] = [y, x];
+    }
+  }
+  return d;
+}
+
+/** Sorts the triangles of `idx` in place. Null when the mesh is too small to bother. */
+export function slice(pos: Float32Array, idx: Uint16Array | Uint32Array): Slices | null {
+  const n = idx.length / 3;
+  if (n < MIN_TRIANGLES) return null;
+  let x0 = Infinity, z0 = Infinity;
+  for (let i = 0; i < pos.length; i += 3) {
+    x0 = Math.min(x0, pos[i]);
+    z0 = Math.min(z0, pos[i + 2]);
+  }
+  const cell = (v: number) => Math.min(SIDE - 1, Math.floor(v / CELL));
+  const key = new Uint16Array(n), size = new Uint32Array(SIDE * SIDE);
+  for (let t = 0; t < n; t++) {
+    const a = idx[t * 3] * 3, b = idx[t * 3 + 1] * 3, c = idx[t * 3 + 2] * 3;
+    key[t] = hilbert(cell((pos[a] + pos[b] + pos[c]) / 3 - x0), cell((pos[a + 2] + pos[b + 2] + pos[c + 2]) / 3 - z0));
+    size[key[t]]++;
+  }
+  const start: number[] = [], slot = new Int32Array(size.length), next = new Uint32Array(size.length);
+  let at = 0;
+  for (let k = 0; k < size.length; k++) {
+    if (!size[k]) continue;
+    slot[k] = start.length;
+    start.push(at * 3);
+    next[k] = at;
+    at += size[k];
+  }
+  if (start.length < 2) return null;
+  const box = new Float32Array(start.length * 6);
+  for (let i = 0; i < box.length; i++) box[i] = i % 6 < 3 ? Infinity : -Infinity;
+  const from = idx.slice();
+  // Within a slice the order stays as authored: of two coplanar faces the later one still wins.
+  for (let t = 0; t < n; t++) {
+    const to = next[key[t]]++ * 3, o = slot[key[t]] * 6;
+    for (let j = 0; j < 3; j++) {
+      const v = (idx[to + j] = from[t * 3 + j]) * 3;
+      for (let c = 0; c < 3; c++) {
+        box[o + c] = Math.min(box[o + c], pos[v + c] - SLACK);
+        box[o + 3 + c] = Math.max(box[o + 3 + c], pos[v + c] + SLACK);
+      }
+    }
+  }
+  return { start: Uint32Array.from([...start, at * 3]), box };
+}
+
+const planes = new Float64Array(24);
+
+/** Moves the planes of the frustum into the frame of the mesh, which is cheaper than moving every box out of it. */
+function localise(f: THREE.Frustum, m: THREE.Matrix4) {
+  const e = m.elements;
+  for (let i = 0; i < 6; i++) {
+    const { normal: n, constant } = f.planes[i];
+    for (let c = 0; c < 4; c++) planes[i * 4 + c] = n.x * e[c * 4] + n.y * e[c * 4 + 1] + n.z * e[c * 4 + 2] + (c === 3 ? constant : 0);
+  }
+}
+
+function seen(b: ArrayLike<number>, o: number): boolean {
+  for (let i = 0; i < 24; i += 4) {
+    const x = planes[i], y = planes[i + 1], z = planes[i + 2];
+    // The corner furthest along the normal: when even that one is behind the plane, so is everything else.
+    if (x * b[o + (x > 0 ? 3 : 0)] + y * b[o + (y > 0 ? 4 : 1)] + z * b[o + (z > 0 ? 5 : 2)] + planes[i + 3] < 0) return false;
+  }
+  return true;
+}
+
+interface Run {
+  start: number;
+  count: number;
+}
+
+/** A mesh made by `packGeometry`, drawn only as far as it is in view. Tests boxes, where three.js would test one big ball. */
+export class SlicedMesh extends THREE.Mesh {
+  private run: Run = { start: 0, count: Infinity };
+  /** Shadows are culled after the picture but drawn before it: its run waits here in the meantime. */
+  private kept: Run = { start: 0, count: Infinity };
+
+  override intersectsFrustum(f: THREE.Frustum): boolean {
+    const g = this.geometry, s = g.userData.slices as Slices | null, bounds = g.userData.bounds as number[];
+    localise(f, this.matrixWorld);
+    if (!seen(bounds, 0)) return false;
+    let from = 0, to = 1;
+    if (s) {
+      to = s.start.length - 1;
+      while (from < to && !seen(s.box, from * 6)) from++;
+      if (from === to) return false;
+      while (!seen(s.box, (to - 1) * 6)) to--;
+    }
+    [this.run, this.kept] = [this.kept, this.run];
+    this.run.start = s ? s.start[from] : 0;
+    this.run.count = s ? s.start[to] - s.start[from] : Infinity;
+    return true;
+  }
+
+  override onBeforeRender() {
+    this.geometry.setDrawRange(this.run.start, this.run.count);
+  }
+
+  override onAfterRender() {
+    this.geometry.setDrawRange(0, Infinity);
+  }
+
+  override onBeforeShadow() {
+    this.onBeforeRender();
+  }
+
+  override onAfterShadow() {
+    this.onAfterRender();
+    [this.run, this.kept] = [this.kept, this.run];
+  }
+}
+
+/** Prepares fresh geometry for a SlicedMesh. Call while its arrays are still there. */
+export function prepare(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const { min, max } = g.boundingBox!;
+  g.userData.bounds = [min.x - SLACK, min.y - SLACK, min.z - SLACK, max.x + SLACK, max.y + SLACK, max.z + SLACK];
+  g.userData.slices = slice(g.getAttribute('position').array as Float32Array, g.index!.array as Uint16Array | Uint32Array);
+  return g;
+}

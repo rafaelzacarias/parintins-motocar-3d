@@ -125,6 +125,7 @@ export class SettingsScreen {
     const n = el(html`<section class="scr sheet settings"><div class="sh-card paper"><header><h2>${t('settings')}</h2><button class="xbtn" data-a="x" aria-label="${t('close')}">${icon('close')}</button></header><div class="st-list scroll">
       ${row('flag', 'setLang', seg('lang', [{ v: 'pt', l: 'Português' }, { v: 'en', l: 'English' }]))}
       ${row('paint', 'setQuality', seg('quality', [{ v: 'auto', l: t('qAuto') }, { v: 'low', l: t('qLow') }, { v: 'medium', l: t('qMedium') }, { v: 'high', l: t('qHigh') }, { v: 'ultra', l: t('qUltra') }]))}
+      ${row('battery', 'setSaver', seg('saver', [{ v: 'auto', l: t('tAuto') }, { v: 'on', l: t('on') }, { v: 'off', l: t('off') }]))}
       ${row('speaker', 'setMaster', range('master', 0, 100, 1, t('setMaster')))}
       ${row('sound', 'setMusic', range('music', 0, 100, 1, t('setMusic')))}
       ${row('horn', 'setSfx', range('sfx', 0, 100, 1, t('setSfx')))}

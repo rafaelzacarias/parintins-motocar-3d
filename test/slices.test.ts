@@ -1,0 +1,63 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { Rng } from '../src/core/rng';
+import { Batcher } from '../src/gfx/batcher';
+import { SlicedMesh } from '../src/gfx/slices';
+
+const rng = new Rng(8);
+const camera = new THREE.PerspectiveCamera(62, 2.1, 0.1, 500);
+const frustum = new THREE.Frustum();
+const aim = (from: THREE.Vector3, to: THREE.Vector3) => {
+  camera.position.copy(from);
+  camera.lookAt(to);
+  camera.updateMatrixWorld();
+  frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+};
+
+/** A block of 180 x 140 m full of boxes, turned and moved like a landmark would be. */
+function block() {
+  const b = new Batcher(0);
+  for (let i = 0; i < 400; i++) b.box('plaster', rng.range(-90, 90), rng.range(0, 8), rng.range(-70, 70), rng.range(0.5, 6), rng.range(0.5, 6), rng.range(0.5, 6));
+  const g = b.build();
+  g.position.set(30, 2, -12);
+  g.rotation.y = 0.7;
+  g.updateMatrixWorld(true);
+  return g.children[0] as SlicedMesh;
+}
+
+describe('sliced meshes', () => {
+  const mesh = block(), g = mesh.geometry, pos = g.getAttribute('position'), idx = g.index!;
+  const a = new THREE.Vector3();
+  const visible = (t: number) => [0, 1, 2].some((j) => frustum.containsPoint(a.fromBufferAttribute(pos, idx.getX(t + j)).applyMatrix4(mesh.matrixWorld)));
+
+  it('draw everything in view and leave out much of the rest', () => {
+    let drawn = 0;
+    const views = 60;
+    for (let i = 0; i < views; i++) {
+      const from = new THREE.Vector3(rng.range(-80, 140), rng.range(1, 10), rng.range(-120, 100));
+      aim(from, from.clone().add(new THREE.Vector3(rng.range(-1, 1), rng.range(-0.2, 0.1), rng.range(-1, 1))));
+      const on = mesh.intersectsFrustum(frustum);
+      mesh.onBeforeRender();
+      const { start, count } = g.drawRange;
+      if (on) drawn += count;
+      for (let t = 0; t < idx.count; t += 3) if (visible(t)) expect(on && t >= start && t < start + count).toBe(true);
+      mesh.onAfterRender();
+    }
+    expect(drawn / views).toBeLessThan(idx.count * 0.6);
+    expect(g.drawRange).toEqual({ start: 0, count: Infinity });
+  });
+
+  it('keep the run of the picture while the shadows are drawn in between', () => {
+    aim(new THREE.Vector3(-60, 3, -60), new THREE.Vector3(-90, 3, -60));
+    mesh.intersectsFrustum(frustum);
+    mesh.onBeforeRender();
+    const picture = { ...g.drawRange };
+    aim(new THREE.Vector3(120, 3, 40), new THREE.Vector3(60, 3, 0));
+    expect(mesh.intersectsFrustum(frustum)).toBe(true);
+    mesh.onBeforeShadow();
+    expect(g.drawRange).not.toEqual(picture);
+    mesh.onAfterShadow();
+    mesh.onBeforeRender();
+    expect(g.drawRange).toEqual(picture);
+  });
+});

@@ -3,7 +3,7 @@ import type { Settings } from '../game/types';
 const KEY = 'motocar-parintins-settings-v1';
 
 export const DEFAULTS: Settings = {
-  lang: /^pt/i.test(navigator.language || 'pt') ? 'pt' : 'en', quality: 'auto', master: 0.85, music: 0.6, sfx: 0.9, cameraShake: true, invertY: false, units: 'kmh', fov: 62, touch: 'auto',
+  lang: /^pt/i.test(navigator.language || 'pt') ? 'pt' : 'en', quality: 'auto', master: 0.85, music: 0.6, sfx: 0.9, cameraShake: true, invertY: false, units: 'kmh', fov: 62, touch: 'auto', saver: 'auto',
 };
 
 export function loadSettings(): Settings {
