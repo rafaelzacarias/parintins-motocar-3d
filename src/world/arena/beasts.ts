@@ -4,7 +4,7 @@ import type { V3 } from '../../gfx/batcher';
 import type { FloatPart } from './boiuna';
 import { HUE, mix, type Paint, PAT, Sculpt } from './kit';
 import type { LightRig } from './lit';
-import { cap, ell, meshSdf, smax, smin } from './sdf';
+import { cap, ell, meshSdf, smax, smin } from '../../gfx/sdf';
 
 const vec = (v: V3) => new THREE.Vector3(...v);
 

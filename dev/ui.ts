@@ -15,7 +15,7 @@ import { JOBS, LEVELS, SPEAKERS, STORY, type Speaker } from '../src/game/data';
 import { GOODS } from '../src/game/goods';
 import type { JobOffer, LifeStats, Settings, VehicleStats } from '../src/game/types';
 import { createUi } from '../src/ui';
-import { crest, logo, motocarSvg, oxSvg } from '../src/ui/art';
+import { logo, motocarSvg, oxSvg } from '../src/ui/art';
 import type { Blip, GameUi, HudState, JobHud, ShopState } from '../src/ui/contracts';
 import { icon, ICONS } from '../src/ui/icons';
 import { portrait } from '../src/ui/portraits';
@@ -162,7 +162,7 @@ function artSheet() {
   document.body.innerHTML = `<style>.ic{width:40px;height:40px}.i{display:inline-block;width:62px;text-align:center;margin:3px}.face{width:150px;border-radius:50%;border:5px solid #fff3dc}.logo{width:640px}.ox{width:250px}.crest{width:330px}.mc{width:320px}</style>
   <div style="display:flex">${logo()}<div>${motocarSvg('mc')}<br>${oxSvg('garantido')}${oxSvg('caprichoso')}</div></div>
   <div>${(Object.keys(SPEAKERS) as Speaker[]).map((s) => portrait(s, 'Caprichoso')).join('')}</div>
-  <div>${crest('garantido')}${crest('caprichoso')}</div>
+  <div>${oxSvg('garantido', 'crest')}${oxSvg('caprichoso', 'crest')}</div>
   <div style="background:#10201a;padding:6px">${Object.keys(ICONS).map((k) => `<span class="i">${icon(k)}<br>${k}</span>`).join('')}</div>`;
 }
 

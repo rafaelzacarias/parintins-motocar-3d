@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import type { MarkerSpec } from '../core/contracts';
+import { boiShapes } from '../gfx/boiface';
 import { releaseCanvas } from '../gfx/canvas';
 
 type IconName = MarkerSpec['icon'];
@@ -53,6 +54,8 @@ function starPath(r: number, inner: number, cx = 0, cy = 0): string {
 }
 
 const HEART = 'M0 24C-26 6 -28 -8 -22 -17C-15 -26 -4 -23 0 -13C4 -23 15 -26 22 -17C28 -8 26 6 0 24Z';
+
+const ox = boiShapes({ k: 0.235, x: -47, y: -51 });
 
 /** Drawn in a 100 x 100 box centred on the origin, y down. */
 const GLYPHS: Record<IconName, Op[]> = {
@@ -206,17 +209,9 @@ const GLYPHS: Record<IconName, Op[]> = {
     { clip: 'M-12 -44H12C15 -44 17 -42 17 -39V-3H31C37 -3 39 2 35 6L5 41C2 44 -2 44 -5 41L-35 6C-39 2 -37 -3 -31 -3H-17V-39C-17 -42 -15 -44 -12 -44Z', draw: (g) => { g.fillStyle = '#efcf96'; g.fill(new Path2D('M6 -50H40V44H-4C20 24 20 8 6 4Z')); } },
   ],
   boi: [
-    ...both('M-14 -13C-36 -9 -47 -24 -42 -46C-36 -34 -28 -30 -10 -30Z', '#f3dcae'),
-    ...both('M-42 -46C-46 -34 -45 -26 -41 -21L-34 -32C-38 -36 -40 -40 -42 -46Z', '#7a5636'),
-    ...both('M-19 -9C-33 -14 -43 -6 -46 1C-36 8 -26 6 -18 2Z', '#e8d3b4'),
-    { d: 'M0 -33C16 -33 24 -24 23 -9C22 6 19 14 18 25C17 38 9 45 0 45C-9 45 -17 38 -18 25C-19 14 -22 6 -23 -9C-24 -24 -16 -33 0 -33Z', fill: CREAM },
-    { d: 'M-17 24C-11 16 11 16 17 24C19 38 10 45 0 45C-10 45 -19 38 -17 24Z', fill: '#f2a08e' },
-    { d: `${dot(-7, 32, 2.8)}${dot(7, 32, 2.8)}`, fill: LINE },
-    { d: `${dot(-13.5, 4, 4.4)}${dot(13.5, 4, 4.4)}`, fill: LINE },
-    { d: `${dot(-12.2, 2.4, 1.5)}${dot(14.8, 2.4, 1.5)}`, fill: '#ffffff' },
-    { d: dot(0, -17, 9.5), fill: GOLD },
-    { d: 'M0 -23.500C-9 -23.500 -9 -10.500 0 -10.500Z', fill: RED },
-    { d: 'M0 -23.500C9 -23.500 9 -10.500 0 -10.500Z', fill: BLUE },
+    { d: ox.horns, fill: '#ecd3a6' }, { d: ox.tips, fill: '#5a321d' },
+    { d: ox.ears, fill: CREAM }, { d: ox.hollows, fill: '#c0905f' },
+    { d: ox.head, fill: CREAM }, { d: ox.nose, fill: LINE }, { d: ox.eyes, fill: LINE },
   ],
   flag: [
     { d: 'M-35 -42H-27V46H-35Z', fill: WOOD },

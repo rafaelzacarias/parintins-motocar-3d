@@ -1,5 +1,6 @@
 /** Illustrations: painted logo, ox heads, feathers and the little side-view motocar. All inline SVG. */
 import type { Team } from '../core/contracts';
+import { boiFaceSvg } from '../gfx/boiface';
 import { raw, type Raw } from './dom';
 import { HEART, starPath } from './icons';
 
@@ -16,7 +17,7 @@ function plume(x: number, y: number, deg: number, len: number, w: number, c: str
 }
 
 /** Feather headdress fan, red on the left and blue on the right. */
-export function plumes(cx: number, cy: number, n: number, len: number, w: number, spread: number, team?: Team): string {
+export function plumes(cx: number, cy: number, n: number, len: number, w: number, spread: number): string {
   const red = [['#e01f26', '#a80f16', '#ffc21c'], ['#fff3dc', '#e5cfa5', '#e01f26'], ['#ff7a1f', '#d14f0c', '#fff3dc']];
   const blue = [['#1463d8', '#0b3f9c', '#ffc21c'], ['#fff3dc', '#e5cfa5', '#1463d8'], ['#19a5d8', '#0d78ab', '#fff3dc']];
   const order = Array.from({ length: n }, (_, i) => i).sort((a, b) => Math.abs(b - (n - 1) / 2) - Math.abs(a - (n - 1) / 2));
@@ -24,8 +25,8 @@ export function plumes(cx: number, cy: number, n: number, len: number, w: number
   for (const i of order) {
     const k = n > 1 ? i / (n - 1) - 0.5 : 0;
     const mid = Math.abs(k) < 0.001;
-    const set = team ? (team === 'garantido' ? red : blue) : k < 0 ? red : blue;
-    const c = mid && !team ? ['#ffc21c', '#e08a00', '#fff3dc'] : set[Math.round(Math.abs(k) * (n - 1)) % 3];
+    const set = k < 0 ? red : blue;
+    const c = mid ? ['#ffc21c', '#e08a00', '#fff3dc'] : set[Math.round(Math.abs(k) * (n - 1)) % 3];
     const odd = i % 2;
     const s = plume(cx, cy, k * spread, len * (odd ? 0.86 : 1), w * (odd ? 0.92 : 1), c[0], c[1], c[2]);
     if (odd) back += s;
@@ -137,46 +138,7 @@ export function logo(): Raw {
 
 // ------------------------------------------------------------ the two oxen
 
-/** Front view of the cloth ox, 400 x 430. */
-export function oxHead(team: Team): string {
-  const g = team === 'garantido';
-  const P = g
-    ? { face: '#fffaf0', shade: '#e6d6bb', tuft: '#f1e3c9', line: '#2a120c', horn: '#ffd873', horn2: '#d98a1f', tip: '#5a2c10', ear: '#f2e4ca', earIn: '#f09a8b', muz: '#f7b8a6', muz2: '#e58d7c', c: '#e01f26', c2: '#8f0d14', eye: '#23130d', iris: '#6b3513', lid: '#e6d6bb' }
-    : { face: '#232a38', shade: '#141926', tuft: '#10141f', line: '#05070d', horn: '#fff0c2', horn2: '#d8b25a', tip: '#3a2a16', ear: '#1b2130', earIn: '#4d6296', muz: '#55617c', muz2: '#39435a', c: '#1f78ff', c2: '#0a2f78', eye: '#05070d', iris: '#2f8bff', lid: '#141926' };
-  const mir = (s: string) => `${s}<g transform="translate(400 0) scale(-1 1)">${s}</g>`;
-  const horn = `<path d="M136 122C78 116 30 82 34 12c18 40 52 62 118 72z" fill="${P.horn}" stroke="${P.line}" stroke-width="9"/><path d="M134 116C88 108 48 84 38 34c22 38 54 56 106 64z" fill="${P.horn2}"/><path d="M34 12c4 10 10 20 18 29-4 6-8 10-12 11-5-12-7-25-6-40z" fill="${P.tip}"/><path d="M84 76l-14 30M104 86l-10 28" stroke="${P.c}" stroke-width="8"/>`;
-  const ear = `<path d="M104 158C66 132 28 144 8 178c30 28 76 28 108 6z" fill="${P.ear}" stroke="${P.line}" stroke-width="9"/><path d="M98 164c-28-16-52-10-70 13 24 15 54 14 76 3z" fill="${P.earIn}"/><path d="M30 186c-4 14-2 26 4 36M44 192c-3 12-1 22 4 30" stroke="${P.c}" stroke-width="7" fill="none"/>`;
-  const eye = `<ellipse cx="140" cy="214" rx="23" ry="26" fill="${g ? '#fff' : '#fff8e6'}" stroke="${P.line}" stroke-width="7"/><circle cx="144" cy="217" r="16" fill="${P.iris}"/><circle cx="145" cy="218" r="10.500" fill="${P.eye}"/><circle cx="151" cy="210" r="5.500" fill="#fff"/><path d="M113 204c10-19 36-24 53-8-17-3-33 0-53 8z" fill="${P.lid}" stroke="${P.line}" stroke-width="6"/><path d="M114 202l-12-9M121 193l-9-12" stroke="${P.line}" stroke-width="6"/>`;
-  const rosette = (() => {
-    let s = '';
-    for (let i = 0; i < 8; i++) s += `<ellipse cx="0" cy="-15" rx="8.500" ry="12" transform="rotate(${i * 45})" fill="${i % 2 ? '#fff3dc' : P.c}" stroke="${P.line}" stroke-width="3.500"/>`;
-    return `<g transform="translate(126 112)"><path d="M-6 12-24 62l14-7 8 13L6 14zM8 12 14 60l10-10 12 9L18 6z" fill="${P.c}" stroke="${P.line}" stroke-width="4"/>${s}<circle r="9" fill="#ffc21c" stroke="${P.line}" stroke-width="4"/></g>`;
-  })();
-  const mark = g
-    ? `<g transform="translate(200 160) scale(3.350) translate(-16 -16.300)"><path d="${HEART}" fill="${P.c}" stroke="#ffc21c" stroke-width="3.600" stroke-linejoin="round" paint-order="stroke"/><path d="M16 28.200c7.700-5.600 12.800-10.200 12.800-16.300 0-3-1.600-5.300-4-6.300 1.400 8.400-3 15.600-8.800 22.600z" fill="${P.c2}" opacity=".55"/><path d="M7.200 12.300c0-2.300 1.400-3.700 3.200-3.900" stroke="#fff" stroke-width="2.200" fill="none"/></g>`
-    : `<g transform="translate(200 158)"><path d="${starPath(0, 2, 58, 25)}" fill="#fff" stroke="#ffc21c" stroke-width="9" paint-order="stroke"/><path d="${starPath(0, 2, 45, 19)}" fill="${P.c}"/><path d="M0 -43 10.500 -13.500 0 2zM42.800 -11.900 18 7.900 0 2zM26.400 38.400 0 21 0 2zM-26.400 38.400 -18 7.900 0 2zM-42.800 -11.900 -11 -13.500 0 2z" fill="${P.c2}" opacity=".5"/></g>`;
-  let band = '';
-  for (let i = 0; i < 9; i++) band += `<path d="M${132 + i * 15.200} ${283 - 6 * Math.sin((i / 8) * Math.PI) * -1}l7.600-13 7.600 13z" fill="${i % 2 ? '#fff3dc' : P.c}"/>`;
-  return `<g stroke-linejoin="round" stroke-linecap="round">
-  ${mir(horn)}${mir(ear)}
-  <path d="M200 72c50 0 92 14 102 54 8 36-8 72-20 106-10 32-12 70-24 100-10 24-30 38-58 38s-48-14-58-38c-12-30-14-68-24-100-12-34-28-70-20-106 10-40 52-54 102-54z" fill="${P.face}" stroke="${P.line}" stroke-width="10"/>
-  <path d="M262 82c22 8 36 22 40 44 8 36-8 72-20 106-10 32-12 70-24 100-10 24-30 38-58 38-6 0-12-.6-17-2 38-4 52-34 57-72 6-44 30-88 34-134 2-30-2-56-12-80z" fill="${P.shade}"/>
-  ${g ? '' : `<path d="M112 116c6-20 26-32 54-37" stroke="#4d6cb8" stroke-width="6" fill="none"/><path d="M107 150c1 22 9 44 17 66" stroke="#39508a" stroke-width="5" fill="none"/>`}
-  ${mir(eye)}
-  <path d="M126 262c46 16 102 16 148 0l-4 32c-42 14-98 14-140 0z" fill="#ffc21c" stroke="${P.line}" stroke-width="7"/>${band}
-  <path d="M200 296c40 0 62 16 62 42s-26 48-62 48-62-22-62-48 22-42 62-42z" fill="${P.muz}" stroke="${P.line}" stroke-width="8"/>
-  <path d="M222 298c26 5 40 19 40 40 0 26-26 48-62 48 32-18 38-52 22-88z" fill="${P.muz2}" opacity=".7"/>
-  <ellipse cx="174" cy="328" rx="10" ry="13" fill="${P.line}"/><ellipse cx="226" cy="328" rx="10" ry="13" fill="${P.line}"/><path d="M168 358c18 14 46 14 64 0" fill="none" stroke="${P.line}" stroke-width="7"/>
-  <path d="M146 96c2-34 34-48 54-22 20-26 52-12 54 22-16 16-34 8-54 18-20-10-38-2-54-18z" fill="${P.tuft}" stroke="${P.line}" stroke-width="8"/><path d="M172 74c4 10 12 18 22 24M230 74c-4 10-12 18-22 24" stroke="${P.line}" stroke-width="5" fill="none"/>
-  ${mark}${mir(rosette)}
-  </g>`;
-}
-
-export const oxSvg = (team: Team, cls = 'ox'): Raw => raw(`<svg class="${cls}" viewBox="-6 -6 412 408" aria-hidden="true">${oxHead(team)}</svg>`);
-
-/** Full crest for the team screen: headdress behind the ox. */
-export const crest = (team: Team): Raw =>
-  raw(`<svg class="crest" viewBox="-130 -190 660 600" aria-hidden="true">${plumes(200, 250, 13, 410, 42, 150, team)}<g>${oxHead(team)}</g></svg>`);
+export const oxSvg = (team: Team, cls = 'ox'): Raw => raw(`<svg class="${cls}" viewBox="-6 20 412 388" aria-hidden="true">${boiFaceSvg(team)}</svg>`);
 
 /** Sunburst used behind heroic moments. */
 export function rays(n: number, a: string, b: string): Raw {

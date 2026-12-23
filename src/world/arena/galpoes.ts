@@ -6,9 +6,9 @@ import type { V3 } from '../../gfx/batcher';
 import { type ArtName, artUv } from './art';
 import { flagpole, type Parts } from './bowl';
 import { face, HUE, mix, type Paint, PAT, teamShape } from './kit';
-import { oxHead } from './oxhead';
+import { festivalOx } from './ox';
 import { fence, lampPost, palm, planter } from './plaza';
-import { cap, ell, meshSdf, smin } from './sdf';
+import { cap, ell, meshSdf, smin } from '../../gfx/sdf';
 import type { Site } from './site';
 
 const HW = 25;
@@ -36,7 +36,7 @@ export function buildGalpao(site: Site, team: Team): V3 {
   shed(p, team, main, deep, hot, M);
 
   // Work in progress.
-  const spark: V3 = red ? headFloat(p, M, main) : dolphinFloat(p, M);
+  const spark: V3 = red ? oxFloat(p, M) : dolphinFloat(p, M);
   if (red) fishFloat(p, M * 16.2, -4.5, 0.5 * M, [HUE.red, HUE.gold, 0xff7a1c]);
   else lilyFloat(p, M * 16.2, -4.5);
   yardFloat(p, -M * 27, 19, main, red);
@@ -168,7 +168,7 @@ function shed(p: Parts, team: Team, main: number, deep: number, hot: number, M: 
     }
     b.tube('metalPaint', [-HW, 7.6, z], [HW, 7.6, z], 0.12, 5, { color: 0x8d949c }).tube('metalPaint', [-HW, 6.7, z], [HW, 6.7, z], 0.1, 5, { color: 0x8d949c });
     for (let i = 0; i < 20; i++) b.tube('metal', [-HW + i * 2.5, i % 2 ? 6.7 : 7.6, z], [-HW + (i + 1) * 2.5, i % 2 ? 7.6 : 6.7, z], 0.05, 4);
-    for (const x of [-16, 0, 16]) b.tube('metal', [x, 6.7, z], [x, 6.1, z], 0.02, 4).lathe('metalPaint', x, 5.7, z, [[0.42, 0], [0.34, 0.2], [0.1, 0.4]], 12, { color: 0x2f6a4a }).cyl('lampGlow', x, 5.66, z, 0.3, 0.3, 0.06, 10, { color: 0xfff0d0, bottomCap: true });
+    for (const x of red && k === 2 ? [-16, 16] : [-16, 0, 16]) b.tube('metal', [x, 6.7, z], [x, 6.1, z], 0.02, 4).lathe('metalPaint', x, 5.7, z, [[0.42, 0], [0.34, 0.2], [0.1, 0.4]], 12, { color: 0x2f6a4a }).cyl('lampGlow', x, 5.66, z, 0.3, 0.3, 0.06, 10, { color: 0xfff0d0, bottomCap: true });
   }
   p.sign.push(-M * 16, 4.9, BACK + 0.3).poster(6, 4.5, artUv(red ? 'muralG' : 'muralC'), { c: 0xffffff, glow: 0.1 }).pop();
 }
@@ -188,30 +188,22 @@ function chassis(p: Parts, x: number, y: number, z: number, w: number, d: number
 
 const TUBE: Paint = { c: 0x8d949c, metal: 0.8 };
 
-/** Ox head with its feather collar only half mounted: bare spokes show what is missing. */
-function headFloat(p: Parts, M: number, main: number): V3 {
-  const x = 0, z = -4.6;
+/** The red ox before his skirt is sewn on: under the hide there is only the steel frame it will hang from. */
+function oxFloat(p: Parts, M: number): V3 {
+  const x = 0, z = -4.6, k = 3.2;
   chassis(p, x, 0, z, 6.4, 7.4);
   const s = p.art;
-  // Raw foam neck, still unpainted, bolted to the deck.
-  s.add(new THREE.CylinderGeometry(1.15, 1.75, 3.1, 14, 2), (_px, py) => ({ c: py > 0.6 ? 0xfbf6ea : 0xf1ead6, pat: PAT.velvet }), new THREE.Matrix4().makeRotationX(0.22).setPosition(x, 2.4, z - 1.1));
-  s.push(x, 4.5, z + 0.3, 0, 0.06, 0, 4.7);
-  oxHead(s, { team: () => 'garantido', cell: 0.04, detail: 0.8, eyeGlow: 0.6, flowers: false });
+  s.push(x, 0.92, z - 0.4, 0, 0, 0, k);
+  festivalOx(s, 'garantido', false);
+  const hoop = (a: number, y: number) => {
+    const r = 1 / (Math.abs(Math.sin(a) / 0.34) ** 2.4 + Math.abs(Math.cos(a) / 0.52) ** 2.4) ** (1 / 2.4) * (1 + 0.35 * (1 - y / 0.95));
+    return new THREE.Vector3(Math.sin(a) * r, y, -0.16 + Math.cos(a) * r);
+  };
+  for (const y of [0.02, 0.5]) s.tube(Array.from({ length: 33 }, (_, i) => hoop((i / 32) * Math.PI * 2, y)), () => 0.013, 5, () => TUBE);
+  for (let i = 0; i < 10; i++) s.tube([0.02, 0.5, 0.95].map((y) => hoop(((i + 0.5) / 10) * Math.PI * 2, y)), () => 0.011, 5, () => TUBE);
   s.pop();
-  for (let i = 0; i < 25; i++) {
-    const a = -0.45 + ((Math.PI + 0.9) * i) / 24;
-    const dir = Math.cos(a) * M;
-    s.push(x + Math.cos(a) * 1.7, 4.7 + Math.sin(a) * 1.7, z - 1.4, 0, 0, a - Math.PI / 2);
-    if (dir < 0.12) s.feather(3.6 + (i % 2) * 0.4, 0.8, [HUE.redDeep, i % 2 ? main : 0xff7a1c, i % 2 ? HUE.gold : HUE.white], { bend: 0.2, seg: 5 });
-    else s.tube([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 3.4, 0)], () => 0.035, 5, () => TUBE);
-    s.pop();
-  }
-  for (const r of [2.6, 4.2]) s.tube(Array.from({ length: 14 }, (_, i) => {
-    const a = (i / 13) * 1.9 - 0.4;
-    return new THREE.Vector3(x + M * Math.cos(a) * r, 4.7 + Math.sin(a) * r, z - 1.42);
-  }), () => 0.04, 5, () => TUBE);
   scaffold(p, x + M * 4.9, z + 0.4, 1.6, 3.4, 5);
-  return [x + M * 3.4, 6.2, z - 1.2];
+  return [x + M * 1.4, 2.6, z - 0.6];
 }
 
 /** Pink river dolphin leaping off its trailer, tail end still raw foam. */

@@ -1,6 +1,6 @@
 /** Dialogue portraits: flat poster faces built from one skeleton plus per-character layers. */
 import { SPEAKERS, type Speaker } from '../game/data';
-import { oxHead } from './art';
+import { boiFaceSvg } from '../gfx/boiface';
 import { raw, type Raw } from './dom';
 
 const K = '#1d130e';
@@ -90,7 +90,7 @@ export function portrait(who: Speaker, ox = ''): Raw {
   let burst = '';
   for (let i = 0; i < 12; i++) burst += `<path d="M100 100 ${(100 + 150 * Math.cos((i * Math.PI) / 6)).toFixed(1)} ${(100 + 150 * Math.sin((i * Math.PI) / 6)).toFixed(1)} ${(100 + 150 * Math.cos(((i + 0.5) * Math.PI) / 6)).toFixed(1)} ${(100 + 150 * Math.sin(((i + 0.5) * Math.PI) / 6)).toFixed(1)}z"/>`;
   const blue = /capri/i.test(ox);
-  const art = who === 'radio' ? radio : who === 'boi' ? `<g transform="translate(14 16) scale(.43)">${oxHead(blue ? 'caprichoso' : 'garantido')}</g>` : face(FACES[who]);
+  const art = who === 'radio' ? radio : who === 'boi' ? `<g transform="translate(10 4) scale(.45)">${boiFaceSvg(blue ? 'caprichoso' : 'garantido')}</g>` : face(FACES[who]);
   const bg = who === 'boi' ? (blue ? '#1463d8' : '#e01f26') : c;
   return raw(`<svg class="face" viewBox="0 0 200 200" aria-hidden="true"><rect width="200" height="200" fill="${bg}"/><g fill="#fff" opacity=".2">${burst}</g><g stroke-linecap="round" stroke-linejoin="round">${art}</g></svg>`);
 }

@@ -1,6 +1,7 @@
 /** Painters for the square murals, the shop interiors seen through open fronts and the geometric friezes. */
 import { TAU } from '../../core/math';
 import type { Rng } from '../../core/rng';
+import { paintBoi } from '../../gfx/boiface';
 import { disc, type G2, heartPath, path, starPath } from './icons';
 
 const fillPoly = (g: G2, c: string, ...p: number[]) => { g.fillStyle = c; path(g, p); g.fill(); };
@@ -47,62 +48,6 @@ function feather(g: G2, x: number, y: number, a: number, len: number, w: number,
   g.restore();
 }
 
-function ox(g: G2, hide: string, shade: string, muzzle: string, horn: string, eye: string) {
-  g.save();
-  g.translate(128, 132);
-  for (const s of [-1, 1]) {
-    g.save();
-    g.scale(s, 1);
-    g.fillStyle = horn;
-    g.beginPath();
-    g.moveTo(38, -58);
-    g.bezierCurveTo(92, -58, 112, -86, 98, -122);
-    g.bezierCurveTo(90, -92, 70, -84, 34, -84);
-    g.fill();
-    g.fillStyle = shade;
-    g.beginPath();
-    g.ellipse(78, -36, 34, 14, 0.28, 0, TAU);
-    g.fill();
-    g.fillStyle = muzzle;
-    g.beginPath();
-    g.ellipse(80, -35, 22, 7, 0.28, 0, TAU);
-    g.fill();
-    g.restore();
-  }
-  g.fillStyle = hide;
-  g.beginPath();
-  g.moveTo(-52, -70);
-  g.bezierCurveTo(-30, -92, 30, -92, 52, -70);
-  g.bezierCurveTo(66, -30, 48, 10, 38, 60);
-  g.lineTo(-38, 60);
-  g.bezierCurveTo(-48, 10, -66, -30, -52, -70);
-  g.fill();
-  g.fillStyle = shade;
-  for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 50, -10); g.quadraticCurveTo(s * 34, 24, s * 38, 60); g.lineTo(s * 26, 60); g.quadraticCurveTo(s * 26, 20, s * 50, -10); g.fill(); }
-  g.fillStyle = muzzle;
-  g.beginPath();
-  g.ellipse(0, 68, 45, 29, 0, 0, TAU);
-  g.fill();
-  for (const s of [-1, 1]) {
-    g.fillStyle = '#2a1512';
-    g.beginPath();
-    g.ellipse(s * 18, 64, 7, 10, s * 0.4, 0, TAU);
-    g.fill();
-    g.fillStyle = '#ffffff';
-    g.beginPath();
-    g.ellipse(s * 35, -18, 12, 9, s * 0.3, 0, TAU);
-    g.fill();
-    disc(g, s * 34, -17, 6.5, eye);
-    disc(g, s * 36, -19, 2, '#ffffff');
-  }
-  g.strokeStyle = '#2a1512';
-  g.lineWidth = 3;
-  g.beginPath();
-  g.arc(0, 74, 16, 0.35, Math.PI - 0.35);
-  g.stroke();
-  g.restore();
-}
-
 export const MURAL_PAINTERS: ((g: G2, rng: Rng) => void)[] = [
   (g) => {
     rays(g, '#fff0dc', '#ffc9b8');
@@ -124,17 +69,14 @@ export const MURAL_PAINTERS: ((g: G2, rng: Rng) => void)[] = [
     rays(g, '#c5121a', '#e2352c', 128, 118, 22);
     disc(g, 128, 118, 104, '#ffc21c');
     disc(g, 128, 118, 94, '#ffd95e');
-    ox(g, '#fffaf0', '#e4d6c4', '#f2b3a8', '#5b3a22', '#2a1512');
-    g.fillStyle = '#d7141a'; heartPath(g, 128, 92, 46); g.fill();
+    paintBoi(g, 'garantido', 128, 118, 196);
     hem(g, 230, 26, '#fff6e6', '#d7141a');
   },
   (g) => {
     rays(g, '#0c43aa', '#2468d8', 128, 118, 22);
     disc(g, 128, 118, 104, '#ffffff');
     disc(g, 128, 118, 95, '#bfe0ff');
-    ox(g, '#17171c', '#34343e', '#5a4a4c', '#e8d9b8', '#ffc21c');
-    g.fillStyle = '#ffffff'; starPath(g, 128, 90, 28, 0.45); g.fill();
-    g.fillStyle = '#1f6be0'; starPath(g, 128, 90, 22, 0.45); g.fill();
+    paintBoi(g, 'caprichoso', 128, 118, 196);
     hem(g, 230, 26, '#ffffff', '#0f4fc4');
   },
   (g) => {

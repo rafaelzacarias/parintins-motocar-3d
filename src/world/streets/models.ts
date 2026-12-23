@@ -1,9 +1,10 @@
 /** Street furniture models. Each draws into the batcher's current frame: origin on the ground, front towards +z. */
 import * as THREE from 'three';
 import type { Batcher, V3 } from '../../gfx/batcher';
+import { boiGeometry, boiHead } from '../../gfx/boi';
+import { BOI } from '../../gfx/boiface';
 import { Rng } from '../../core/rng';
 import { type Kit, TEAM } from './kit';
-import { heartShape, starShape } from './painter';
 import type { P2 } from '../layout';
 import type { Food } from './signs';
 
@@ -96,40 +97,6 @@ export function planter(b: Batcher, c: Paint, rng: Rng) {
     b.box('concrete', 0, 0, 0, 1.3, 0.42, 0.5, { color: c.pale, skip: '+y' }).box('concrete', 0, 0.36, 0, 1.36, 0.08, 0.56, { color: c.main, top: 'matte', topColor: 0x4a3222 });
     for (const x of [-0.42, 0, 0.42]) { b.push(x, 0, 0); shrub(b, 0.42, 0.26, bloom, rng); b.pop(); }
   }
-}
-
-/** Smooth tapered horn through the given points, ivory darkening to a black tip. */
-function horn(b: Batcher, pts: V3[], radii: number[]) {
-  const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)));
-  const N = 9, S = 8;
-  const pos: number[] = [], nor: number[] = [], col: number[] = [], idx: number[] = [];
-  const side = new THREE.Vector3(), up = new THREE.Vector3(), n = new THREE.Vector3();
-  for (let i = 0; i <= N; i++) {
-    const t = i / N;
-    const p = curve.getPoint(t), d = curve.getTangent(t);
-    side.set(0, 0, 1).cross(d).normalize();
-    up.crossVectors(d, side);
-    const f = t * (radii.length - 1), k = Math.min(radii.length - 2, Math.floor(f));
-    const r = radii[k] + (radii[k + 1] - radii[k]) * (f - k);
-    const tip = Math.max(0, Math.min(1, (t - 0.68) / 0.16));
-    for (let j = 0; j <= S; j++) {
-      const a = (j / S) * Math.PI * 2;
-      n.copy(side).multiplyScalar(Math.cos(a)).addScaledVector(up, Math.sin(a));
-      pos.push(p.x + n.x * r, p.y + n.y * r, p.z + n.z * r);
-      nor.push(n.x, n.y, n.z);
-      col.push(0.86 - 0.8 * tip, 0.76 - 0.72 * tip, 0.54 - 0.51 * tip);
-    }
-  }
-  for (let i = 0; i < N; i++) for (let j = 0; j < S; j++) {
-    const a = i * (S + 1) + j, c = a + S + 1;
-    idx.push(a, a + 1, c, c, a + 1, c + 1);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.setIndex(idx);
-  b.add('plastic', g);
 }
 
 /** Spoked cart wheel lying in the local YZ plane. */
@@ -273,50 +240,24 @@ export function nameSign(k: Kit, b: Batcher, a: string, h1: number, c: string, h
   k.signs.board(b, `st:${c}`, 0, 2.5, 0, 1.0, 0.25, { rotY: h2, both: true });
 }
 
+const phoneHeads = new Map<string, THREE.BufferGeometry>();
+
 /**
  * The famous public telephone of Parintins: a fibreglass ox head looking at the street, with the phone tucked into the
  * hollow at the back of his neck.
  */
 export function oxPhone(b: Batcher, team: 'garantido' | 'caprichoso') {
-  const white = team === 'garantido';
-  const hide = white ? 0xfcf8f0 : 0x17181f, shade = white ? 0xe9ddca : 0x23252f;
   const c = TEAM[team];
   b.cyl('concrete', 0, 0, 0, 0.42, 0.38, 0.12, 16, { color: 0xd8d2c4 });
-  b.cyl('metalPaint', 0, 0.12, 0, 0.085, 0.075, 1.35, 10, { color: c.main }).cyl('metalPaint', 0, 0.12, 0, 0.13, 0.1, 0.12, 10, { color: 0xffc21c });
+  b.cyl('metalPaint', 0, 0.12, 0, 0.085, 0.075, 1.35, 10, { color: c.main });
   b.push(0, 1.78, 0.02);
   // Hollow neck, open at the back.
   b.push(0, 0, 0.05, 0, -Math.PI / 2);
-  b.lathe('plastic', 0, 0, 0, [[0.2, -0.06], [0.45, 0.02], [0.53, 0.3], [0.57, 0.68], [0.52, 0.67], [0.49, 0.32], [0.4, 0.08], [0, 0.06]], 18, { color: hide });
-  b.lathe('plastic', 0, 0.54, 0, [[0.56, 0], [0.61, 0.05], [0.61, 0.13], [0.55, 0.17]], 18, { color: c.main });
+  b.lathe('plastic', 0, 0, 0, [[0.2, -0.06], [0.4, 0.02], [0.48, 0.3], [0.52, 0.68], [0.48, 0.67], [0.44, 0.32], [0.36, 0.08], [0, 0.06]], 18, { color: BOI[team].hide });
   b.pop();
-  for (let i = 0; i < 7; i++) { const a = Math.PI * (0.05 + (0.9 * i) / 6); b.sphere('plastic', Math.cos(a) * 0.61, Math.sin(a) * 0.61, -0.57, 0.055, 0.055, 0.055, 5, { color: i % 2 ? 0xffc21c : c.pale }); }
-  // Skull, brow, muzzle.
-  b.sphere('plastic', 0, 0.06, 0.2, 0.42, 0.42, 0.44, 14, { color: hide });
-  b.sphere('plastic', 0, -0.12, 0.5, 0.31, 0.3, 0.4, 12, { color: hide });
-  b.sphere('plastic', 0, -0.24, 0.72, 0.285, 0.23, 0.26, 12, { color: white ? 0xf2b3a4 : 0x3d4256 });
-  b.sphere('plastic', 0, -0.4, 0.62, 0.21, 0.13, 0.25, 9, { color: shade });
-  // Curly forelock between the horns.
-  for (const [x, z, r] of [[-0.09, 0.18, 0.12], [0.09, 0.18, 0.12], [0, 0.28, 0.11]]) b.sphere('plastic', x, 0.44, z, r, r * 0.75, r, 6, { color: shade });
-  for (const s of [-1, 1]) {
-    b.sphere('plastic', s * 0.12, -0.18, 0.94, 0.05, 0.036, 0.03, 6, { color: 0x2a1212 });
-    b.sphere('plastic', s * 0.3, 0.1, 0.47, 0.095, 0.105, 0.08, 9, { color: 0xffffff });
-    b.sphere('plastic', s * 0.325, 0.095, 0.53, 0.05, 0.06, 0.04, 7, { color: white ? 0x2a1408 : 0x123c9a });
-    b.sphere('plastic', s * 0.33, 0.115, 0.565, 0.016, 0.016, 0.012, 4, { color: 0xffffff });
-    b.push(s * 0.29, 0.19, 0.47, 0, 0, s * -0.3).sphere('plastic', 0, 0, 0, 0.125, 0.045, 0.1, 7, { color: shade }).pop();
-    // Drooping ears with a coloured lining.
-    b.push(s * 0.45, 0.12, 0.06, s * 0.3, 0, s * -0.42);
-    b.sphere('plastic', s * 0.17, 0, 0, 0.24, 0.095, 0.06, 8, { color: hide }).sphere('plastic', s * 0.18, -0.01, 0.035, 0.17, 0.06, 0.04, 6, { color: white ? 0xf0a79a : c.main });
-    b.pop();
-    // Horns: ivory with dark tips, ribboned at the root.
-    const H: V3[] = [[0.25, 0.36, 0.12], [0.46, 0.46, 0.13], [0.62, 0.62, 0.15], [0.66, 0.82, 0.18], [0.6, 1.0, 0.22]];
-    const R = [0.085, 0.075, 0.06, 0.04, 0.012];
-    horn(b, H.map(([x, y, z]): V3 => [x * s, y, z]), R);
-    b.tube('plastic', [s * 0.27, 0.37, 0.12], [s * 0.36, 0.41, 0.125], 0.1, 9, { r1: 0.092, color: c.main, caps: true });
-  }
-  // Forehead emblem, tipped back with the skull.
-  const em = (size: number) => (white ? heartShape(size) : starShape(size * 0.56));
-  plaque(b, em(0.4), 0, 0.31, 0.5, 0.03, white ? 0xf6d9a8 : 0xe8edf6, { tilt: -0.62 });
-  plaque(b, em(0.32), 0, 0.315, 0.515, 0.035, white ? 0xe01420 : 0x1f62e0, { tilt: -0.62 });
+  const head = phoneHeads.get(team) ?? boiGeometry(boiHead(team, 0.062));
+  phoneHeads.set(team, head);
+  b.add('plastic', head, new THREE.Matrix4().makeScale(1.08, 1.08, 1.08).setPosition(0, 0.02, 0.24));
   // The telephone itself.
   b.box('metalPaint', 0, -0.3, -0.2, 0.3, 0.46, 0.14, { color: 0x1d5fae, bottom: true });
   b.box('metalPaint', 0.04, 0.02, -0.275, 0.17, 0.09, 0.02, { color: 0xcfe2c8 });

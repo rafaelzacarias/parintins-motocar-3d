@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { Team } from '../../core/contracts';
 import { Rng } from '../../core/rng';
+import { paintBoi } from '../../gfx/boiface';
 import { releaseCanvas } from '../../gfx/canvas';
 
 type G2 = CanvasRenderingContext2D;
@@ -71,70 +72,16 @@ function fit(g: G2, s: string, x: number, y: number, w: number, size: number, fo
   g.restore();
 }
 
-/** Front view of a boi: white with a heart or black with a star. */
-function ox(g: G2, x: number, y: number, s: number, t: Team) {
-  const w = t === 'garantido';
-  const skin = w ? '#fdfaf2' : '#1b1e28', shade = w ? '#d9d2c4' : '#0c0e14', nose = w ? '#3a2c2c' : '#59617a';
-  g.save();
-  g.translate(x, y);
-  g.scale(s, s);
-  g.lineJoin = 'round';
-  for (const k of [-1, 1]) {
-    g.save();
-    g.scale(k, 1);
-    g.beginPath();
-    g.moveTo(0.16, -0.24);
-    g.bezierCurveTo(0.42, -0.24, 0.56, -0.38, 0.45, -0.62);
-    g.bezierCurveTo(0.72, -0.34, 0.6, -0.08, 0.2, -0.1);
-    g.closePath();
-    g.fillStyle = '#f2e2bd';
-    g.fill();
-    g.lineWidth = 0.02;
-    g.strokeStyle = '#6b4a22';
-    g.stroke();
-    g.beginPath();
-    g.ellipse(0.4, 0.02, 0.17, 0.075, 0.25, 0, 7);
-    g.fillStyle = shade;
-    g.fill();
-    g.beginPath();
-    g.ellipse(0.4, 0.03, 0.11, 0.04, 0.25, 0, 7);
-    g.fillStyle = '#d98a86';
-    g.fill();
-    g.restore();
-  }
+/** Front view of a boi, `s` high from horn tips to chin. */
+const ox = (g: G2, x: number, y: number, s: number, t: Team) => paintBoi(g, t, x, y - 0.05 * s, s * 1.15);
+
+/** The same in front of a plain disc that sets off his hide. */
+function medallion(g: G2, x: number, y: number, s: number, t: Team) {
+  g.fillStyle = t === 'garantido' ? GOLD : '#bfe0ff';
   g.beginPath();
-  g.moveTo(-0.26, -0.24);
-  g.bezierCurveTo(-0.12, -0.32, 0.12, -0.32, 0.26, -0.24);
-  g.bezierCurveTo(0.34, -0.02, 0.2, 0.2, 0.2, 0.36);
-  g.bezierCurveTo(0.18, 0.54, -0.18, 0.54, -0.2, 0.36);
-  g.bezierCurveTo(-0.2, 0.2, -0.34, -0.02, -0.26, -0.24);
-  g.fillStyle = skin;
+  g.arc(x, y - 0.02 * s, 0.44 * s, 0, 7);
   g.fill();
-  g.strokeStyle = shade;
-  g.lineWidth = 0.022;
-  g.stroke();
-  g.beginPath();
-  g.ellipse(0, 0.37, 0.185, 0.125, 0, 0, 7);
-  g.fillStyle = nose;
-  g.fill();
-  for (const k of [-1, 1]) {
-    g.beginPath();
-    g.ellipse(0.085 * k, 0.35, 0.036, 0.026, 0, 0, 7);
-    g.fillStyle = '#0a0a0c';
-    g.fill();
-    g.beginPath();
-    g.ellipse(0.165 * k, 0.045, 0.052, 0.045, 0, 0, 7);
-    g.fillStyle = w ? '#2a1712' : '#8fd2ff';
-    g.fill();
-    g.beginPath();
-    g.arc(0.152 * k, 0.03, 0.015, 0, 7);
-    g.fillStyle = '#fff';
-    g.fill();
-  }
-  emblem(g, t, 0, -0.1, w ? 0.23 : 0.25);
-  g.fillStyle = w ? RED : '#2f8bff';
-  g.fill();
-  g.restore();
+  ox(g, x, y, s, t);
 }
 
 /** Fan of feathers behind a mural's centrepiece. */
@@ -221,8 +168,6 @@ function mural(g: G2, n: ArtName, t: Team) {
     g.lineTo(cx + Math.cos(a + 0.17) * w, cy + Math.sin(a + 0.17) * w);
     g.fill();
   }
-  fan(g, cx, cy, h * 0.62, 17, red ? ['#ffd23c', '#fff6e6', '#b30d14'] : ['#7fe0ff', '#fff6e6', '#0b2f86'], -Math.PI * 1.08, Math.PI * 0.08);
-  fan(g, cx, cy, h * 0.46, 15, red ? ['#ff7a1c', '#d7141a'] : ['#1f7bff', '#12b3a6'], -Math.PI * 1.08, Math.PI * 0.08);
   g.fillStyle = red ? '#5c0a14' : '#06163f';
   for (let k = 0; k < 3; k++) {
     g.beginPath();
@@ -232,12 +177,7 @@ function mural(g: G2, n: ArtName, t: Team) {
     g.fillStyle = red ? ['#a51220', '#7c0d1a', '#4e0912'][k] : ['#0e4aa8', '#0a3480', '#061f55'][k];
     g.fill();
   }
-  ox(g, cx, cy, h * 0.74, t);
-  g.fillStyle = GOLD;
-  for (let i = 0; i < 9; i++) {
-    emblem(g, t, x + w * (0.06 + 0.88 * ((i * 0.618) % 1)), y + h * (0.08 + 0.3 * ((i * 0.37) % 1)), h * 0.05);
-    g.fill();
-  }
+  medallion(g, cx, cy - h * 0.06, h * 0.8, t);
   g.restore();
 }
 
@@ -316,11 +256,10 @@ function poster(g: G2, n: ArtName, bg: [string, string], t: Team | null, big: st
   gr.addColorStop(1, bg[1]);
   g.fillStyle = gr;
   g.fillRect(x + 3, y + 3, w - 6, h - 6);
-  fan(g, x + w / 2, y + h * 0.52, h * 0.34, 11, [GOLD, CREAM, RED], -Math.PI, 0);
-  if (t) ox(g, x + w / 2, y + h * 0.5, h * 0.44, t);
+  if (t) medallion(g, x + w / 2, y + h * 0.42, h * 0.54, t);
   else {
-    ox(g, x + w * 0.32, y + h * 0.5, h * 0.33, 'garantido');
-    ox(g, x + w * 0.68, y + h * 0.5, h * 0.33, 'caprichoso');
+    medallion(g, x + w * 0.36, y + h * 0.26, h * 0.38, 'garantido');
+    medallion(g, x + w * 0.64, y + h * 0.56, h * 0.38, 'caprichoso');
   }
   g.fillStyle = CREAM;
   fit(g, big, x + w / 2, y + h * 0.82, w * 0.86, h * 0.11);
@@ -410,14 +349,12 @@ function drawAtlas(g: G2) {
   riverMural(g);
   for (const [n, t] of [['faceG', 'garantido'], ['faceC', 'caprichoso']] as [ArtName, Team][]) {
     const [x, y, w, h] = R[n];
-    fan(g, x + w / 2, y + h * 0.56, h * 0.47, 13, t === 'garantido' ? [GOLD, '#ff5a2a'] : ['#7fe0ff', '#2f8bff'], -Math.PI * 1.02, Math.PI * 0.02);
-    ox(g, x + w / 2, y + h * 0.56, h * 0.72, t);
+    medallion(g, x + w / 2, y + h * 0.52, h * 0.8, t);
   }
   {
     const [x, y, w, h] = R.faceN;
-    fan(g, x + w / 2, y + h * 0.6, h * 0.5, 15, [RED, GOLD, BLUE, '#12b3a6'], -Math.PI, 0);
-    ox(g, x + w * 0.31, y + h * 0.58, h * 0.5, 'garantido');
-    ox(g, x + w * 0.69, y + h * 0.58, h * 0.5, 'caprichoso');
+    medallion(g, x + w * 0.26, y + h * 0.52, h * 0.44, 'garantido');
+    medallion(g, x + w * 0.74, y + h * 0.52, h * 0.44, 'caprichoso');
   }
   poster(g, 'posterA', ['#8f0c14', '#e2341d'], 'garantido', 'BAIXA EM FESTA', 'sexta, a partir das 20h');
   poster(g, 'posterB', ['#0a2c78', '#1a86d8'], 'caprichoso', 'NOITE AZUL', 'sábado, a partir das 20h');

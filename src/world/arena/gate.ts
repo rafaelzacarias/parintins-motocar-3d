@@ -1,16 +1,17 @@
-/** North gate: a colossal two-toned ox looking up the avenue, its embroidered skirt drawn open like a stage curtain. */
+/** North gate: Garantido and Caprichoso side by side, looking up the avenue over a satin skirt drawn open like a stage curtain. */
 import * as THREE from 'three';
 import type { V3 } from '../../gfx/batcher';
+import { BOI } from '../../gfx/boiface';
 import { type ArtName, artUv } from './art';
 import { bandUv, doorway, LIVERY, type Parts } from './bowl';
 import { face, glyph, HUE, mix, PAT, Sculpt, teamShape } from './kit';
-import { oxField, oxHead, foreheadEmblem, snap } from './oxhead';
+import { oxBust } from './ox';
 import { GATE_HW, LOWER, northArc, pt, type Side, stations, sweep, UPPER } from './plan';
 
 const FRONT = -62, BACK = -45.2, HALF = 19.5, TOP = 14.4;
 const SPRING = 8, APEX = 10.3;
-/** Scale and position of the head. */
-const HEAD = { s: 19.5, y: 26.6, z: -56.4, tilt: 0.16 };
+/** Scale and position of the two heads. */
+const HEAD = { s: 12.4, x: 10.9, y: 23.3, z: -57.2, tilt: 0.12 };
 
 /** Opening outline from the ground on one side over the crown to the other. */
 function arch(grow = 0, n = 18): [number, number][] {
@@ -32,49 +33,12 @@ export function buildGate(p: Parts) {
   }
   lettering(p);
   const s = new Sculpt();
-  crown(s);
-  s.push(0, HEAD.y, HEAD.z, Math.PI, HEAD.tilt, 0, HEAD.s);
-  // Rotated to face north, the ox's +X points west: that half is Garantido.
-  oxHead(s, { team: (x) => (x > 0 ? 'garantido' : 'caprichoso'), cell: 0.029, detail: 1.3, eyeGlow: 1.9, flowers: true });
-  foreheadEmblem(s, 'garantido', 0.152, 0.35, 0.225, 0.02);
-  foreheadEmblem(s, 'caprichoso', -0.152, 0.35, 0.236, 0.02);
-  // Gilded seam between the two oxen.
-  const seam: THREE.Vector3[] = [];
-  for (let i = 0; i <= 26; i++) {
-    const t = i / 26;
-    seam.push(snap(oxField, new THREE.Vector3(0, 0.56 - t * 0.78, 0.12 + t * 0.62), 0.004));
-  }
-  s.tube(seam, () => 0.011, 6, () => ({ c: HUE.gold, metal: 1, glow: 0.7 }));
-  // Neck that carries the head down into the gatehouse roof.
-  s.pop();
-  s.add(new THREE.CylinderGeometry(5.6, 7.4, 13, 28, 4), (x) => ({ c: x < 0 ? 0xf1eadc : 0x171a26, pat: PAT.velvet }), new THREE.Matrix4().makeTranslation(0, 20, -52.4));
-  // Feather ruff lying on the roof around the neck.
-  for (let layer = 0; layer < 2; layer++) for (let i = 0; i < 26 - layer * 4; i++) {
-    const a = ((i + layer * 0.5) / (26 - layer * 4)) * Math.PI * 2;
-    const x = Math.sin(a), z = Math.cos(a);
-    const w = x < 0;
-    s.push(x * 6.2, TOP + 0.5 + layer * 0.7, -52.4 + z * 5.6, a, 1.25 - layer * 0.3);
-    s.feather((layer ? 4.2 : 6.6) * (0.75 + 0.35 * Math.abs(x)), 1.7, w ? [HUE.redDeep, (i + layer) % 2 ? HUE.red : HUE.white, HUE.gold] : [HUE.blueDeep, (i + layer) % 2 ? HUE.blue : 0x18b6c9, HUE.gold], { bend: -0.25, seg: 5, tipGlow: 0.5 }).pop();
+  for (const side of [-1, 1] as Side[]) {
+    s.push(side * HEAD.x, HEAD.y, HEAD.z, Math.PI, HEAD.tilt, 0, HEAD.s);
+    oxBust(s, LIVERY[side].team, (HEAD.y - TOP) / HEAD.s + 0.04, 0.03);
+    s.pop();
   }
   return s;
-}
-
-/** Fan of giant feathers framing the head, red in the west, blue in the east. */
-function crown(s: Sculpt) {
-  const cx = 0, cy = 24;
-  const ring = (n: number, r0: number, len: number, w: number, z: number, a0: number, colors: (west: boolean, i: number) => [number, number, number], bend: number) => {
-    for (let i = 0; i < n; i++) {
-      const a = a0 + ((Math.PI - 2 * a0) * i) / (n - 1);
-      const x = Math.cos(a), y = Math.sin(a);
-      const l = len * (0.84 + 0.4 * Math.max(0, Math.sin(a)) ** 3 + (i % 2 ? 0.05 : 0));
-      s.push(cx + x * r0, cy + y * r0, z + (i % 2) * 0.18, Math.PI, 0, Math.PI / 2 - a);
-      s.feather(l, w, colors(x < 0, i), { bend, seg: 7, tipGlow: 0.9, glow: 0.12 });
-      s.pop();
-    }
-  };
-  ring(33, 8.2, 12.4, 2.2, -51.6, -0.42, (w, i) => (w ? [0x7c0b12, HUE.red, i % 2 ? HUE.gold : 0xff7a1c] : [HUE.blueDeep, HUE.blue, i % 2 ? HUE.gold : 0x4fc3ff]), 0.24);
-  ring(28, 7.2, 8.6, 1.9, -52.5, -0.34, (w, i) => (w ? [0xffffff, i % 2 ? HUE.white : HUE.gold, HUE.redHot] : [0x0a1a4a, i % 2 ? 0x18b6c9 : HUE.white, HUE.blueHot]), 0.2);
-  ring(23, 6.2, 6, 1.7, -53.3, -0.25, (w, i) => (w ? [HUE.redDeep, i % 2 ? HUE.redHot : HUE.red, HUE.white] : [HUE.blueDeep, i % 2 ? HUE.blueHot : HUE.blue, HUE.white]), 0.2);
 }
 
 function gatehouse(p: Parts) {
@@ -133,7 +97,7 @@ function gatehouse(p: Parts) {
   p.solids.box(0, APEX, (FRONT + BACK) / 2, GATE_HW * 2, TOP - APEX, BACK - FRONT, 0, 'concrete', 'gate');
 }
 
-/** Half of the ox's festival skirt: a swept velvet curtain with folds, embroidered hem and gold fringe. */
+/** Half of the festival skirt: a swept curtain in the colour of the ox above it, with a plain hem and gold fringe. */
 function skirt(p: Parts, side: Side) {
   const c = LIVERY[side];
   const west = side < 0;
@@ -173,8 +137,7 @@ function skirt(p: Parts, side: Side) {
     const f = Math.sin(u * FOLDS * Math.PI * 2);
     return { c: mix(velvet, shade, Math.max(0, -f) * 0.75 + t * 0.08), pat: PAT.velvet };
   });
-  const [u0, v0, u1, v1] = artUv(c.art.band);
-  grid(p.sign, 0.8, 0.965, 3, 0.02, (u, t) => [u0 + (u1 - u0) * u, v1 + (v0 - v1) * t], () => ({ c: 0xffffff, glow: 0.45 }));
+  grid(p.art, 0.8, 0.965, 3, 0.02, (u, t) => [u, t], () => ({ c: c.main, glow: 0.45 }));
   grid(p.art, 0.965, 1, 1, 0.02, (u, t) => [u, t], () => ({ c: HUE.gold, metal: 0.9, glow: 0.25 }));
   const q = new THREE.Vector3(), r = new THREE.Vector3();
   const hem: V3[] = [], trim: V3[] = [];
@@ -190,13 +153,11 @@ function skirt(p: Parts, side: Side) {
     at(0, i / 20, 0.12, q);
     return [q.x, q.y, q.z] as V3;
   }), 0.12, { c: HUE.gold, glow: 1 });
-  // Appliqué hearts and stars on the crests of the folds.
-  for (let k = 0; k < 3; k++) for (let i = k % 2 ? 1 : 2; i < FOLDS; i += 2) {
-    const u = (i + 0.25) / FOLDS;
-    at(u, 0.2 + k * 0.215, 0.1, q);
-    const size = 1.35 + k * 0.2;
-    p.art.push(q.x, q.y, q.z, Math.PI).emblem(teamShape(c.team, size * 1.18), 0.07, 0.05, { c: HUE.gold, metal: 1, glow: 0.3 }, { c: HUE.gold, metal: 1 }, 3).push(0, 0, 0.12).emblem(teamShape(c.team, size * 0.9), 0.06, 0.04, { c: c.main, glow: 0.9, pat: PAT.sequin }, { c: c.hot }, 3).pop().pop();
-  }
+  // One big heart or star, as on the forehead above.
+  at(6.25 / FOLDS, 0.5, 0.1, q);
+  p.art.push(q.x, q.y, q.z, Math.PI);
+  if (!west) p.art.push(0, 0, -0.06).emblem(teamShape(c.team, 5), 0.07, 0.05, { c: BOI.caprichoso.edge, glow: 0.3 }, { c: BOI.caprichoso.edge }, 6).pop();
+  p.art.push(0, 0, 0.06).emblem(teamShape(c.team, 4), 0.1, 0.06, { c: BOI[c.team].emblem, glow: 0.9 }, { c: c.hot }, 10).pop().pop();
 }
 
 /** The name in marquee letters, bowed around the entrance. */
