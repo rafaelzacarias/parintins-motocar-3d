@@ -38,7 +38,7 @@ export const quayY = (x: number, z: number) => terrainHeight(x, Math.max(z, bank
 /** Height of the walking surface: sidewalk, promenade or road. */
 export function standY(layout: Layout, x: number, z: number): number {
   if (onPromenade(x, z) && !(Math.abs(x + 170) < 6.2 && z > -8)) return quayY(x, z);
-  return groundY(x, z) + (layout.blockAt(x, z) ? CURB_H : 0);
+  return groundY(x, z) + (layout.blockAt(x, z) ? CURB_H : (layout.bumpAt(x, z)?.rise ?? 0));
 }
 
 /**

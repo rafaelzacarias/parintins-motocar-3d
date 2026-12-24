@@ -126,6 +126,7 @@ export async function buildWorld(engine: Engine, layout: Layout, ui: GameUi, inp
   peds.useBenches(streets.colliders);
   // With part of a crowd still missing, the voice could come from an empty spot.
   for (const { h, talk } of crowds) if (talk) peds.useCrowd(talk, () => h.visible && h.density > 0.98);
+  peds.useStatues(currais.colliders);
   atmosphere.onLightning = (delay) => void setTimeout(() => audio.play('thunder', { gain: 0.9 - Math.min(0.5, delay * 0.12) }), delay * 1000);
   await mark('traffic');
   const traffic = new Traffic(layout, physics, quality);

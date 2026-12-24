@@ -48,11 +48,37 @@
 .logo { display: block; width: 100%; height: auto; overflow: visible; }
 .tt-tag { font-size: 1.18rem; font-weight: 700; text-align: center; color: #ffe7ae; margin: -.4rem 0 .6rem; text-shadow: 0 .1rem .2rem #000; }
 .tt-col .menu { margin-left: 1rem; }
+/* With games to go back to the menu is one line longer. */
+.tt-col:has(.mbtn:nth-child(5)) { top: 2rem; } .tt-col:has(.mbtn:nth-child(5)) .tt-logo { width: 90%; align-self: center; } .tt-col:has(.mbtn:nth-child(5)) .menu { gap: .42rem; } .mpui .tt-col:has(.mbtn:nth-child(5)) .mbtn { min-height: 3.1rem; padding-top: .3rem; padding-bottom: .3rem; }
 .langs { position: absolute; right: max(1.8rem, env(safe-area-inset-right)); bottom: 1.5rem; display: flex; background: var(--ink); border-radius: var(--leaf); padding: .22rem; box-shadow: 0 0 0 .12rem var(--paper); }
 .mpui .langs button { font: 400 1.02rem/1 var(--disp); padding: .6rem 1rem .55rem; border-radius: .3rem 1.1rem .3rem 1.1rem; }
 .mpui .langs [aria-pressed='true'] { background: var(--gold); color: #2b1600; }
 .tt-foot { position: absolute; left: max(4.4rem, env(safe-area-inset-left)); bottom: 1.3rem; font-size: .95rem; opacity: .85; }
 .tt-foot span { display: flex; align-items: center; gap: .45rem; }
+
+/* ---------------------------------------------------------------- saved games: three bays of one garage */
+.slots { display: grid; place-items: center; align-content: center; gap: 1.6rem; background: linear-gradient(180deg, #06120ce0, #06120cb8); animation: in-fade .2s; }
+.slots header { text-align: center; }
+.slots h2 { font-size: 2.1rem; color: var(--gold); }
+.slots header p { font-size: 1.15rem; font-weight: 700; margin-top: .5rem; text-shadow: 0 .1rem .2rem #000; }
+.bays { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.3rem; width: min(66rem, 94vw); }
+.bay { position: relative; display: grid; border-radius: .5rem 2rem .5rem 2rem; animation: in-up .4s var(--out) backwards; }
+.bay:nth-child(2) { animation-delay: .06s; } .bay:nth-child(3) { animation-delay: .12s; }
+.mpui .bay > button:first-child { display: grid; justify-items: center; align-content: start; gap: .2rem; min-height: 23rem; padding: 1rem 1rem 4.6rem; text-align: center; border-radius: inherit; border: .18rem solid var(--ink); box-shadow: inset 0 0 0 .14rem #fff3dc, .3rem .4rem 0 #0007; transition: transform .2s var(--spring), filter .15s; }
+.bay.g > button:first-child { background: var(--weave), linear-gradient(180deg, #d7141a, #8f0d14); } .bay.c > button:first-child { background: var(--weave), linear-gradient(180deg, #1463d8, #0a2f78); }
+.mpui .bay > button:first-child:hover, .mpui.kb .bay > button:first-child:focus { transform: translateY(-.3rem); filter: brightness(1.1); }
+.bay-n { justify-self: start; font: 400 .9rem/1 var(--disp); color: var(--gold); }
+.bay em { position: absolute; right: 1.2rem; top: .75rem; font-size: .85rem; font-weight: 800; line-height: 1; padding: .36rem .7rem .3rem; color: #2b1600; background: var(--gold); border-radius: .2rem .7rem .2rem .7rem; }
+.bay-face .face { width: 8.6rem; height: 8.6rem; border-radius: 50%; border: .24rem solid var(--ink); box-shadow: 0 0 0 .18rem #fff3dc; margin: .9rem 0 .7rem; display: block; }
+.bay b { font: 400 1.25rem/1.05 var(--disp); text-wrap: balance; }
+.bay small { font-size: 1.05rem; font-weight: 700; color: #ffe7ae; }
+.bay-row { display: flex; flex-wrap: wrap; justify-content: center; gap: .2rem .9rem; margin-top: .5rem; font-weight: 700; } .bay-row span, .bay-done { display: flex; align-items: center; gap: .35rem; }
+.bay-row .ic { font-size: 1.05rem; } .bay-done { margin-top: .4rem; font-weight: 800; color: var(--gold); --ia: var(--gold); }
+.mpui .bay-x { position: absolute; left: 50%; bottom: .95rem; transform: translateX(-50%); display: flex; align-items: center; gap: .45rem; padding: .5rem 1rem .45rem; font-weight: 700; line-height: 1; white-space: nowrap; background: #0b151199; border-radius: .3rem 1rem .3rem 1rem; --ib: #0b1511; }
+.mpui .bay-x:hover { background: #0b1511; } .bay-x .ic { font-size: 1.15rem; }
+.mpui .bay.free > button:first-child { align-content: center; padding-bottom: 1rem; background: repeating-linear-gradient(135deg, #17382a 0 1.4rem, #143123 1.4rem 2.8rem); border-style: dashed; border-color: #fff3dc99; box-shadow: .3rem .4rem 0 #0007; }
+.free .bay-n { position: absolute; left: 1.1rem; top: 1.1rem; }
+.bay-plus { width: 5.4rem; height: 5.4rem; display: grid; place-items: center; font-size: 2.6rem; border-radius: 50%; background: #0b151180; margin-bottom: .8rem; --ia: var(--gold); }
 
 /* ---------------------------------------------------------------- team */
 .team { display: flex; background: var(--ink); overflow: hidden; animation: in-fade .3s; }
@@ -90,10 +116,9 @@
 .cf-card::before { content: ''; position: absolute; left: 2.4rem; right: .8rem; top: .35rem; height: .55rem; background: var(--band) 0 0 / auto 100% repeat-x; }
 .cf-art { width: 10rem; margin: -6.6rem auto .3rem; position: relative; }
 .cf-art svg { width: 100%; display: block; overflow: visible; }
+.cf-art .face { width: 8rem; margin: 0 auto 1rem; overflow: hidden; border-radius: 50%; border: .24rem solid var(--ink); box-shadow: 0 0 0 .2rem #fff3dc; }
 .cf-card h2 { font: 400 1.6rem/1.08 var(--disp); }
 .cf-card p { font-size: 1.12rem; line-height: 1.22; margin-top: .5rem; text-wrap: balance; }
-.cf-warn { display: flex; align-items: center; gap: .7rem; text-align: left; background: #ffd9a0; border: .12rem solid #c25a00; border-radius: .4rem 1rem .4rem 1rem; padding: .5rem .8rem; font-weight: 700; color: #6b2a00; }
-.cf-warn .ic { font-size: 1.8rem; --ia: #c22d0c; --ib: #fff3dc; }
 .cf-row { display: flex; justify-content: center; gap: 1rem; margin-top: 1.3rem; flex-wrap: wrap; }
 
 /* ---------------------------------------------------------------- pause */
@@ -155,7 +180,13 @@
   .menu { gap: .32rem; }
   .mpui .mbtn { min-height: 2.6rem; width: 19rem; padding: .22rem 1rem .22rem .4rem; }
   .mb-ic { width: 2rem; height: 2rem; font-size: 1.3rem; }
+  /* The long menu puts its last two side by side: a phone held sideways has no room for five in a column. */
+  .tt-col:has(.mbtn:nth-child(5)) { top: 1.4rem; } .tt-col:has(.mbtn:nth-child(5)) .menu { grid-template-columns: 1fr 1fr; width: 22rem; gap: .32rem .4rem; } .mpui .tt-col:has(.mbtn:nth-child(5)) .mbtn { width: 100%; min-height: 2.6rem; padding-top: .22rem; padding-bottom: .22rem; }
+  .tt-col .mbtn:nth-child(-n+3):nth-last-child(n+3) { grid-column: 1 / -1; } .mpui .tt-col .mbtn:nth-child(n+4) { gap: .55rem; padding-right: .5rem; } .tt-col .mbtn:nth-child(n+4) .mb-t b { font-size: 1rem; }
   .mb-t b { font-size: 1.08rem; } .mb-t small { font-size: .82rem; }
+  .slots { gap: .7rem; } .slots h2 { font-size: 1.4rem; } .slots header p { font-size: .95rem; margin-top: .2rem; } .bays { gap: .8rem; }
+  .mpui .bay > button:first-child { min-height: 14.5rem; padding: .6rem .7rem 3rem; gap: .05rem; } .bay-face .face { width: 4.6rem; height: 4.6rem; margin: .1rem 0 .35rem; } .bay b { font-size: 1rem; } .bay small { font-size: .9rem; } .bay-row { margin-top: .2rem; font-size: .88rem; gap: .1rem .6rem; }
+  .bay em { right: .8rem; top: .5rem; font-size: .75rem; } .mpui .bay-x { bottom: .55rem; padding: .42rem .8rem .36rem; font-size: .9rem; } .bay-done { margin-top: .1rem; font-size: .88rem; } .bay-plus { width: 3.6rem; height: 3.6rem; font-size: 1.8rem; margin-bottom: .4rem; }
   .crest { margin-top: .3rem; }
   .hf-in { inset: 4.6rem 4rem .9rem; } .hf-n { font-size: 2.3rem; margin-top: 0; } .hf-m { margin: .15rem 0 .5rem; font-size: 1rem; }
   .half .btn { font-size: .95rem; padding: .6rem 1rem; }
@@ -176,6 +207,11 @@
   .tt-foot { display: none; }
   .mpui .mbtn { width: min(24rem, 84vw); }
   .langs { bottom: 1.2rem; }
+  .slots { gap: 1rem; padding-top: 3.4rem; } .slots h2 { font-size: 1.6rem; } .slots header p { font-size: 1rem; max-width: 24rem; } .bays { grid-template-columns: 1fr; gap: .8rem; width: calc(100vw - 2rem); }
+  .mpui .bay > button:first-child { min-height: 9.4rem; grid-template-columns: 7.4rem 1fr; grid-auto-rows: min-content; align-content: center; justify-items: start; column-gap: 1rem; text-align: left; padding: .9rem 1rem; }
+  .bay > button > * { grid-column: 2; } .bay-face { grid-area: 1 / 1 / span 6 !important; align-self: center; } .bay-face .face { width: 7.4rem; height: 7.4rem; margin: 0; } .bay-row { justify-content: flex-start; font-size: .95rem; margin-top: .3rem; }
+  .bay em { top: auto; bottom: .9rem; right: 1rem; } .mpui .bay-x { left: auto; right: .8rem; top: .8rem; bottom: auto; transform: none; padding: .6rem; } .bay-x span { display: none; }
+  .mpui .bay.free > button:first-child { padding-bottom: .9rem; } .free .bay-n { position: static; } .bay-plus { grid-area: 1 / 1 / span 3 !important; justify-self: center; margin: 0; }
   .team { flex-direction: column; }
   .half.g { margin: 0 0 -2rem; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 4rem), 0 100%); }
   .half.c { margin: -2rem 0 0; clip-path: polygon(0 4rem, 100% 0, 100% 100%, 0 100%); }

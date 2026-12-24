@@ -21,10 +21,10 @@ Versão final: `npm run build` gera um site estático em `dist/`, que roda em qu
 
 ## Como funciona / The loop
 
-1. **Pega um frete**: siga a linha no chão até um marcador, ou abra o *Zap do Frete* no celular.
+1. **Pega um frete**: siga a linha amarela do mapa até um marcador, ou abra o *Zap do Frete* no celular.
 2. **Carrega e dirige**: a carga é física. Corda velha + curva forte = botijão rolando na rua (dá pra voltar e pegar).
 3. **Entrega e recebe**: rapidez, carga inteira, passageiro feliz e manobras aumentam o pagamento e as estrelas. O freguês sempre tem uma última palavra, boa ou não.
-4. **Melhora o motocar** na Oficina do Seu Zeca: 11 peças, pinturas e buzinas. Cada uma muda a direção e o visual.
+4. **Melhora o motocar** na Oficina do Seu Zeca: 11 peças que mudam a direção e o visual, mais pinturas, buzinas e enfeites. Cada peça, pintura, buzina e enfeite fica refletido no visual da máquina.
 5. **Ganha fama**: cada nível libera um tipo de frete e uma missão da história, até a grande noite no Bumbódromo.
 
 | Frete | O que muda |
@@ -41,6 +41,36 @@ Versão final: `npm run build` gera um site estático em `dist/`, que roda em qu
 | Mudança e alegorias | Carga alta e pesada que quer tombar o motocar |
 
 **A rua fala:** quem tu passa perto, assusta, raspa ou atende responde num balão, conforme a hora, a chuva, a carga, a velocidade e o lado do boi. *(Everybody you get close to has something to say, depending on the hour, the rain, your load, your speed and your ox.)*
+
+**Lombada e valeta:** a maioria das quadras tem lombada, e muita esquina tem valeta, que é a lombada ao contrário. Quando chove ela enche, e demora a secar. Freia antes: com corda velha, a carga pula fora. *(Most blocks have a speed bump, many corners its opposite: a gutter that fills up when it rains.)*
+
+### Enfeites / Extras
+
+Na aba **Enfeites** da oficina dá para usar quantos quiser ao mesmo tempo; tocar de novo num que está em uso tira. Não mudam a direção, só o respeito. *(Wear as many as you like; press one again to take it off. Looks only.)*
+
+![Os nove enfeites juntos, no motocar do Garantido e no do Caprichoso](docs/enfeites.jpg)
+
+| Enfeite | O que é |
+| --- | --- |
+| Penas no guidão, testeira e leque de penas | Pena artificial nas cores do teu boi: no guidão, em volta do farol e nos cantos da carroceria |
+| Colar de sementes | Açaí, tento e jarina no farol e na tampa traseira, com anel de tucumã |
+| Franja de palha | Palha de caranã balançando debaixo da carroceria |
+| Paneiro de arumã | Cesto trançado na lateral, com pacovã dentro |
+| Faixa de grafismo | Losangos cor de urucum e jenipapo por cima de qualquer pintura |
+| Par de remos | Pintados à mão, em pé ao lado da carroceria |
+| Arara de madeira | Vermelha no Garantido, azul e amarela no Caprichoso, de olho na carga |
+
+## Quem dirige e onde guarda / Your driver and your saves
+
+![Três vagas de jogo salvo, a escolha da roupa, o espelho da oficina e a cunhantã na rua](docs/motorista.jpg)
+
+**Motorista:** antes do primeiro dia tu escolhe sexo, pele, cabelo e roupa. Sem paciência? **Sortear** joga o dado e **Pular** fica com o curumim de sempre. Dá para mudar tudo depois, de graça, no **Espelho** da oficina.
+
+A ilha repara: é curumim ou cunhantã, motocarreiro ou motocarreira, Rei ou Rainha da Rampa, na boca do povo, no jornal, na camisa e na carroceria. Passageiro comenta o chapéu, a camisa e até a cor do cabelo. E ninguém aqui tem roupa na cor do contrário.
+
+**Jogos salvos:** cabem três no mesmo aparelho, cada um com seu boi, seu motocar e seu motorista. **Continuar** abre o último que foi jogado. **Novo jogo** ocupa a primeira vaga livre e nunca apaga nada: para abrir espaço, só em **Jogos salvos → Apagar**. Quem já jogava encontra o progresso na vaga 1.
+
+*Pick your driver's sex, skin, hair and clothes, roll the dice or skip; change it any time at the workshop's mirror. The story, the crowd and the lettering follow. Three save slots; existing progress is in slot 1.*
 
 ## Controles / Controls
 
@@ -62,7 +92,7 @@ Versão final: `npm run build` gera um site estático em `dist/`, que roda em qu
 
 No celular e no tablet os botões aparecem na tela, e a interface fica enxuta para deixar a rua livre: avisos curtos no canto, um de cada vez.
 
-Arrasta o dedo na rua para olhar em volta, também no modo foto. Soltou, a câmera volta para o caminho.
+Arrasta o dedo no motocar para olhar em volta. Soltou, a câmera volta para o caminho. No resto da tela o dedo não mexe na câmera: errar o guidão não tira teu olho da rua. No modo foto e na oficina, arrasta em qualquer lugar.
 
 **De fone:** gira a câmera quando uma moto passar ou um recreio cruzar a orla. Dá pra ouvir de que lado vem. Se a chuva parar, o chiado dos pneus continua até a pista secar.
 
@@ -82,7 +112,7 @@ TypeScript, [three.js](https://threejs.org), [Rapier](https://rapier.rs) e Vite.
 | --- | --- |
 | `src/world` | Planta da cidade (`layout.ts`), relevo, ruas, casas, marcos, rio, céu e floresta |
 | `src/gfx` | O visual de gibi: luz chapada (`toon.ts`), contorno a nanquim (`ink.ts`), paleta (`materials.ts`), o construtor de malhas e os dois bois (`boi.ts` em 3D, `boiface.ts` em desenho). O que poupa a placa de vídeo: malhas que só desenham o trecho visível (`slices.ts`) e a sombra da cidade guardada entre um quadro e outro (`shadows.ts`) |
-| `src/vehicle` | Física do motocar (`sim.ts`), ajuste das peças (`tune.ts`), carga solta (`cargobay.ts`) e modelos |
+| `src/vehicle` | Física do motocar (`sim.ts`), ajuste das peças (`tune.ts`), carga solta (`cargobay.ts`), as opções do motorista (`look.ts`) e modelos |
 | `src/actors` | Trânsito, pedestres e torcida |
 | `src/game` | Fretes, cardápio (`goods.ts`), economia, história, ciclo do dia. Balanceamento em `data.ts` e `tune.ts`. As falas: fregueses (`cast.ts`), despedidas (`farewells.ts`) e rua (`chatter.ts`) |
 | `src/core` | O que todo o resto usa: renderização (`engine.ts`), ritmo dos quadros (`pace.ts`), controles, idioma e matemática |
@@ -122,10 +152,29 @@ Toda fala tem português e inglês, e nada disso vai para o save. *(Every line c
 
 O mesmo `seed` desenha a pessoa na porta e o retrato na conversa. Para escolher um rosto, abra `/dev/ui.html?screen=cast`. `npm test` confere os tamanhos.
 
-Só mexa em `KEY` ou no `v` do save (`src/game/progress.ts`) com uma migração: `ownedPaints`, `ownedHorns` e `storyDone` ficam gravados, então pinturas e buzinas não podem mudar de `id`, e missões novas entram no fim de `STORY`.
+### Enfeite novo / Adding an accessory
+
+1. O `id` em `AccessoryId` (`src/vehicle/contracts.ts`), mais nome, preço e frase em `ACCESSORIES` (`src/game/data.ts`) e um ícone com o mesmo `id` em `src/ui/icons.ts`.
+2. O modelo em `src/vehicle/model/accessories.ts`. Veja em `/dev/motocar.html`, por exemplo com `__car(0, 'MID', { accessories: ['arara'] }); __shot('rear')` no console.
+3. `npm test` confere se ele aparece, se sai e se não invade o espaço da carga com nenhuma carroceria, cobertura ou caixa de som.
+
+Só mexa em `KEY` ou no `v` do save (`src/game/progress.ts`) com uma migração: `ownedPaints`, `ownedHorns`, `ownedAccessories`, `look` e `storyDone` ficam gravados, então pinturas, buzinas, enfeites e opções do motorista não podem mudar de `id`, e missões novas entram no fim de `STORY`. A vaga 1 usa a `KEY` de quando só existia uma; as outras acrescentam `-2` e `-3`.
+
+### Cabelo ou roupa nova / Adding looks
+
+1. **Opção**: uma entrada em `src/vehicle/look.ts` com nome, cor (se for cor) e a chance de sair no sorteio. Cores não precisam de mais nada.
+2. **Modelo**: cabelo em `hair.ts`, chapéu em `hats.ts`, estampa em `wardrobe.ts` e corte em `rider.ts`, todos em `src/vehicle/model`. Todo cabelo precisa funcionar solto, debaixo de chapéu e no que sobra do capacete.
+3. **Desenho**: o mesmo em `src/ui/driver.ts`, para os retratos e o motocar dos menus.
+4. Confira em `/dev/motocar.html` (`__cast([{ hair: 'liso' }, …])` e `__line('bust', 0, 4)` no console) e em `/dev/ui.html?screen=wardrobe`. O `npm test` reclama de opção que não aparece no modelo e de motorista com triângulos demais.
+
+### Texto que fala com quem dirige / Lines about the driver
+
+Escreva as duas formas entre chaves, a dele e a dela: `Bora, man{o|a}!`, `{Rei|Rainha} da Rampa`. O `tr()` escolhe a certa em qualquer lugar do jogo, também em inglês (`{man|girl}`). *(Anything said to or about the driver carries both forms.)*
 
 ## Sobre a cidade / About the setting
 
 O mapa é uma Parintins estilizada, não uma reprodução fiel: ruas, distâncias e lojas foram adaptadas para o jogo, e os personagens e comércios são inventados. Os lugares de verdade levam o nome que a cidade usa: Cidade Garantido (com o Curral Lindolfo Monteverde), Curral Zeca Xibelão, Galpão Mestre Jair Mendes, Praça Cristo Redentor, Mercado Municipal Leopoldo Neves. Quem toca é a Batucada do Garantido e a Marujada de Guerra do Caprichoso. As toadas de 2026 são citadas só pelo título ou bordão: a trilha do jogo é original.
+
+Os enfeites juntam duas coisas de verdade: os triciclos que a cidade veste para o Festival, nas cores do boi e com bichos da Amazônia, e os materiais do artesanato de Parintins e da Feira de Artesanato Indígena, que são semente, fibra, madeira e pena artificial. As penas são artificiais de propósito: vender pena de animal silvestre é crime (Lei 9.605/1998), como lembra a campanha *Turismo sem Penas*. O grafismo do jogo é uma geometria genérica, não copia o desenho de nenhum povo, e objetos sagrados, como o porantim e as luvas da tucandeira dos Sateré-Mawé, ficaram de fora.
 
 Garantido e Caprichoso aparecem como homenagem ao Festival Folclórico de Parintins; este projeto não tem vínculo com as associações dos bois.

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { PersonLook } from '../src/core/contracts';
-import { tr } from '../src/core/lang';
+import { getLang, setLang, tr } from '../src/core/lang';
 import { Rng } from '../src/core/rng';
 import { CLIENTS, TOURISTS } from '../src/game/cast';
 import { JOBS, SPEAKERS, STORY, type Line } from '../src/game/data';
+import { ARRIVALS, ENDINGS, MEDICINE, REMARKS } from '../src/game/farewells';
 import { Game } from '../src/game/game';
 import { GOODS } from '../src/game/goods';
 import { makeJob, type Job } from '../src/game/jobs';
@@ -59,7 +60,18 @@ async function driver(level = 8) {
 describe('the last word', () => {
   it('fits the panel, whoever says it', () => {
     const own = [...CLIENTS, ...TOURISTS].flatMap((l) => l.bye), menu = GOODS.flatMap((g) => [...(g.bye ?? []), ...(g.sorry ?? [])]);
-    expect([...own, ...menu].flatMap((l) => [l.pt, l.en]).filter((l) => l.length < 20 || l.length > 130)).toEqual([]);
+    const texts = (o: unknown): { pt: string; en: string }[] => (!o || typeof o !== 'object' ? [] : 'pt' in o && 'en' in o ? [o as { pt: string; en: string }] : Object.values(o).flatMap(texts));
+    const all = [...own, ...menu, ...texts([ENDINGS, MEDICINE, ARRIVALS, REMARKS])], previous = getLang();
+    try {
+      for (const language of ['pt', 'en'] as const) {
+        setLang(language);
+        for (const sex of ['m', 'f'] as const) {
+          expect(all.map((line) => tr(line, undefined, sex)).filter((line) => line.length < 20 || line.length > 130)).toEqual([]);
+        }
+      }
+    } finally {
+      setLang(previous);
+    }
   });
 
   it.each(KINDS)('after a %s job belongs to whoever it was done for', async (kind) => {

@@ -2,7 +2,7 @@
  * The regulars: everybody who orders something or books a tour. A name always comes with the same face, at the door and in
  * the dialogue panel, and with its own way of saying goodbye. `seed` was picked by eye: /dev/ui.html?screen=cast shows them all.
  *
- * The driver is a kid ("curumim"): people feed him, bless him and tease him, nothing else.
+ * The driver is a kid ("curumim" or "cunhantã"): people feed, bless and tease them, nothing else.
  */
 import type { PersonKind, PersonLook } from '../core/contracts';
 import type { Txt } from '../core/lang';
@@ -19,17 +19,17 @@ export interface Local {
 const who = (name: string, kind: PersonKind, seed: number, ...bye: Txt[]): Local => ({ name, look: { seed, kind }, bye });
 
 export const CLIENTS: Local[] = [
-  who('Dona Neuza', 'elder', 22, T('Deus te abençoe, meu filho. Se a vizinha perguntar quanto custou, foi o dobro.', 'God bless you, dear. If my neighbour asks what it cost, it was double.')),
+  who('Dona Neuza', 'elder', 22, T('Deus te abençoe, {meu filho|minha filha}. Se a vizinha perguntar quanto custou, foi o dobro.', 'God bless you, dear. If my neighbour asks what it cost, it was double.')),
   who('Seu Raimundo', 'elder', 78, T('Teu avô entregava aqui em casa. Também dizia “já tô chegando” e também chegava. Às vezes.', 'Your grandpa used to deliver here. He also used to say “almost there”, and he also used to arrive. Sometimes.')),
-  who('Tia Cleide', 'woman', 97, T('Hoje já chegou a chuva, a visita e a conta de luz. Tu foi o único que eu gostei de ver.', "So far today I got rain, visitors and the power bill. You're the only one I was glad to see.")),
+  who('Tia Cleide', 'woman', 97, T('Hoje já chegou a chuva, a visita e a conta de luz. Tu foi {o único|a única} que eu gostei de ver.', "So far today I got rain, visitors and the power bill. You're the only one I was glad to see.")),
   who('Dona Marlene', 'woman', 439, T('A rua toda tá na janela. Buzina na saída, que aí eu tenho assunto até amanhã.', "The whole street is at the window. Honk on your way out and I'll have gossip until tomorrow.")),
   who('Seu Ademir', 'man', 427, T('Entrega no ângulo, sem chance pro goleiro! Se o meu time jogasse como tu dirige, saía da lanterna.', "Top corner, no chance for the keeper! If my team played the way you drive, we wouldn't be bottom of the table.")),
   who('Dona Graça', 'elder', 1211, T('Acendi uma vela pra Nossa Senhora do Carmo quando tu saiu. Não queimou nem a metade!', "I lit a candle to Our Lady of Carmo when you set off. It hasn't even burned halfway!")),
-  who('Seu Manduca', 'elder', 45, T('Ligeiro, hein? Ontem peguei um pirarucu assim: três metros, de óculos e falando inglês.', 'Quick, eh? Yesterday I caught a pirarucu like that: ten feet long, in glasses, speaking English.')),
+  who('Seu Manduca', 'elder', 45, T('Ligeir{o|a}, hein? Ontem peguei um pirarucu assim: três metros, de óculos e falando inglês.', 'Quick, eh? Yesterday I caught a pirarucu like that: ten feet long, in glasses, speaking English.')),
   who('Curica', 'man', 800, T('Me chamam de Curica porque qualquer vento me leva. Hoje quem trouxe o vento foi tu!', 'They call me Curica, like the paper kite: any breeze carries me off. Today the breeze was you!')),
   who('Professor Bosco', 'elder', 19, T('Nota dez. Menos um décimo pela buzina na hora da leitura. Nove e nove: passou direto.', 'Ten out of ten. Minus a tenth for honking during reading time. Nine point nine: you pass.')),
-  who('Dona Zuleide', 'woman', 620, T('Pontual e educado. Vou te recomendar pra todo mundo, menos pra minha cunhada, que só compra fiado.', "Punctual and polite. I'll recommend you to everyone but my sister-in-law, who never pays.")),
-  who('Seu Pororoca', 'man', 237, T('CHEGOU! Desculpa o grito, maninho, isso sou eu cochichando. Quando eu grito, o rio sobe.', 'IT IS HERE! Sorry, friend, that was me whispering. When I shout, the river rises.')),
+  who('Dona Zuleide', 'woman', 620, T('Pontual e educad{o|a}. Vou te recomendar pra todo mundo, menos pra minha cunhada, que só compra fiado.', "Punctual and polite. I'll recommend you to everyone but my sister-in-law, who never pays.")),
+  who('Seu Pororoca', 'man', 237, T('CHEGOU! Desculpa o grito, maninh{o|a}, isso sou eu cochichando. Quando eu grito, o rio sobe.', 'IT IS HERE! Sorry, friend, that was me whispering. When I shout, the river rises.')),
   who('Mestre Jair', 'worker', 13, T('Ano que vem tu sai numa alegoria: dez metros de altura, mexendo a cabeça e piscando o olho.', "Next year you're going on a float: ten metres tall, nodding your head and winking.")),
   who('Dona Iracema', 'woman', 56, T('Eu disse pro meu marido que tu não demorava. Ele apostou a louça da semana. Obrigada, viu?', "I told my husband you wouldn't be long. He bet a week of dishes on it. Thank you, dear.")),
   who('Seu Valdir', 'man', 105, T('Tá, chegou direito. Eu ia pedir desconto, mas a patroa tá olhando. Vai, antes que eu crie coragem.', 'Fine, it arrived in one piece. I was going to ask for a discount, but my wife is watching. Go, before I find the courage.')),
@@ -37,9 +37,9 @@ export const CLIENTS: Local[] = [
   who('Dona Conceição', 'elder', 65, T('Só saio do portão quando tu dobrar a esquina. Gosto de ver se vai com Deus ou se vai com pressa.', 'I stay at the gate until you turn the corner. I like to see whether you go with God or in a hurry.')),
   // The boto comes ashore as a man in white who never takes his hat off: it hides the blowhole.
   who('Seu Tucuxi', 'man', 3872,
-    T('Agradecido, moço. Não, o chapéu eu não tiro, não. Costume. ...Tem festa na beira do rio hoje?', 'Much obliged. No, no, the hat stays on. Habit. ...Any parties by the river tonight?'),
+    T('Agradecido, {moço|moça}. Não, o chapéu eu não tiro, não. Costume. ...Tem festa na beira do rio hoje?', 'Much obliged. No, no, the hat stays on. Habit. ...Any parties by the river tonight?'),
     T('Se um dia tu cair n’água, chama meu nome. Eu moro perto. Bem perto. Quase dentro.', 'If you ever fall in the river, call my name. I live close by. Very close. Practically in it.')),
-  who('Maninha', 'woman', 114, T('Maninho do céu! Já te dei cinco estrelas. Dava seis, mas o Zap do Frete não deixa.', "Oh my days! Five stars, done. I'd give six, but the app won't let me.")),
+  who('Maninha', 'woman', 114, T('{Maninho|Maninha} do céu! Já te dei cinco estrelas. Dava seis, mas o Zap do Frete não deixa.', "Oh my days! Five stars, done. I'd give six, but the app won't let me.")),
   who('Dona Rosilda', 'vendor', 58, T('Já almoçou? Mentira, tá na tua cara. Leva essa marmita e me devolve o pote, que o pote é da família.', "Had lunch? Liar, it's written on your face. Take this lunchbox and bring back the tub: that tub is family.")),
   who('Seu Bené', 'elder', 66, T('Cinquenta anos de rabeta e nunca cheguei tão ligeiro em canto nenhum. Também, o rio faz cada curva...', 'Fifty years at the tiller of a canoe and I never got anywhere this fast. Then again, that river does love a bend...')),
 ];

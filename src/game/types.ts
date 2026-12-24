@@ -1,7 +1,8 @@
 import type { HornType, MarkerSpec, Quality, Team } from '../core/contracts';
 import type { Lang, Txt } from '../core/lang';
 import type { Saver } from '../core/pace';
-import type { CargoKind, Loadout, PaintId } from '../vehicle/contracts';
+import type { AccessoryId, CargoKind, Loadout, PaintId } from '../vehicle/contracts';
+import type { DriverLook } from '../vehicle/look';
 
 export type JobKind = 'gas' | 'express' | 'feira' | 'fish' | 'ice' | 'lanche' | 'pax' | 'acai' | 'race' | 'tourist' | 'move' | 'float' | 'boi';
 
@@ -80,6 +81,14 @@ export interface HornDef {
   cost: number;
 }
 
+export interface AccessoryDef {
+  id: AccessoryId;
+  name: Txt;
+  /** What it is made of, and what for. */
+  desc: Txt;
+  cost: number;
+}
+
 /** 0..100 bars shown in the garage. */
 export interface VehicleStats {
   speed: number;
@@ -120,6 +129,7 @@ export interface DayGoal {
 export interface SaveData {
   v: 1;
   team: Team;
+  look: DriverLook;
   day: number;
   money: number;
   fame: number;
@@ -128,6 +138,8 @@ export interface SaveData {
   loadout: Loadout;
   ownedPaints: PaintId[];
   ownedHorns: HornType[];
+  /** Bought, whether worn or not; `loadout.accessories` lists the worn ones. */
+  ownedAccessories: AccessoryId[];
   fuel: number;
   health: number;
   feathers: number[];

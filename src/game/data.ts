@@ -1,7 +1,7 @@
 /** Static game design data: jobs, upgrades, levels, story. Balance lives here. */
 import type { PersonLook } from '../core/contracts';
 import type { Txt } from '../core/lang';
-import type { HornDef, JobKind, JobKindDef, PaintDef, UpgradeDef } from './types';
+import type { AccessoryDef, HornDef, JobKind, JobKindDef, PaintDef, UpgradeDef } from './types';
 
 const T = (pt: string, en: string): Txt => ({ pt, en });
 
@@ -115,16 +115,33 @@ export const HORNS: HornDef[] = [
   { id: 'toada', name: T('Refrão de toada', 'Toada riff'), cost: 350 },
 ];
 
+/**
+ * Ornaments for the motocar, out of what the craftspeople of Parintins work with: feathers, seeds, straw, basketry and painted
+ * wood. Looks only. Feathers are artificial, as in the festival workshops: selling the real ones is a crime in Brazil. Sacred
+ * things, such as the porantim or the tucandeira gloves of the Sateré-Mawé, are not ornaments and stay out of the shop.
+ */
+export const ACCESSORIES: AccessoryDef[] = [
+  { id: 'penas', name: T('Penas no guidão', 'Handlebar plumes'), cost: 60, desc: T('Pena artificial, como manda a lei. A arara continua com as dela.', 'Artificial feathers, as the law requires. The macaws kept theirs.') },
+  { id: 'sementes', name: T('Colar de sementes', 'Seed necklace'), cost: 80, desc: T('Açaí, tento e jarina, com anel de tucumã. Dizem que segura olho gordo.', 'Açaí, tento and jarina seeds with a tucumã ring. Said to keep envy away.') },
+  { id: 'palha', name: T('Franja de palha', 'Straw fringe'), cost: 95, desc: T('Palha de caranã. Esconde a lama e dança melhor que o passageiro.', 'Caranã palm straw. Hides the mud and dances better than the passengers.') },
+  { id: 'paneiro', name: T('Paneiro de arumã', 'Arumã basket'), cost: 120, desc: T('Trançado à mão. Cabe a farinha, a pacovã e a fofoca da feira.', 'Woven by hand. Fits the farinha, the plantains and the market gossip.') },
+  { id: 'grafismo', name: T('Faixa de grafismo', 'Grafismo trim'), cost: 150, desc: T('Losangos cor de urucum e jenipapo. Seu Zeca só segurou a lata.', 'Diamonds in urucum red and jenipapo black. Seu Zeca just held the tin.') },
+  { id: 'remos', name: T('Par de remos', 'Pair of paddles'), cost: 180, desc: T('Pintados à mão. Se a gasolina acabar na beira do rio, tu já sabe.', 'Painted by hand. If the petrol runs out by the river, you know what to do.') },
+  { id: 'testeira', name: T('Testeira de penas', 'Feather brow band'), cost: 220, desc: T('Todo boi leva enfeite na testa. Por que o motocar não?', 'Every ox wears something on its brow. Why not the motocar?') },
+  { id: 'arara', name: T('Arara de madeira', 'Wooden macaw'), cost: 280, desc: T('Fica de olho na carga. Até hoje não avisou nada.', 'Keeps an eye on the cargo. Has yet to say a word.') },
+  { id: 'leque', name: T('Leque de penas', 'Feather fan'), cost: 450, desc: T('Feito no galpão, com sobra de alegoria e três noites sem dormir.', 'Made in the float workshop out of leftovers and three sleepless nights.') },
+];
+
 /** Fame needed to REACH level index+1. */
 export const LEVELS: { fame: number; title: Txt }[] = [
-  { fame: 0, title: T('Curumim do Frete', 'Freight Kid') },
+  { fame: 0, title: T('{Curumim|Cunhantã} do Frete', 'Freight Kid') },
   { fame: 45, title: T('Ajudante de Motocar', 'Motocar Hand') },
-  { fame: 120, title: T('Motocarreiro', 'Motocar Driver') },
-  { fame: 220, title: T('Motocarreiro Raiz', 'True Motocar Driver') },
+  { fame: 120, title: T('Motocarreir{o|a}', 'Motocar Driver') },
+  { fame: 220, title: T('Motocarreir{o|a} Raiz', 'True Motocar Driver') },
   { fame: 350, title: T('Chefe da Praça', 'Boss of the Square') },
-  { fame: 510, title: T('Rei da Rampa', 'King of the Ramp') },
+  { fame: 510, title: T('{Rei|Rainha} da Rampa', '{King|Queen} of the Ramp') },
   { fame: 700, title: T('Lenda da Ilha', 'Island Legend') },
-  { fame: 920, title: T('Motocarreiro do Festival', 'Festival Driver') },
+  { fame: 920, title: T('Motocarreir{o|a} do Festival', 'Festival Driver') },
 ];
 export const MAX_LEVEL = LEVELS.length;
 
@@ -170,18 +187,22 @@ export interface StoryMission {
   fame: number;
 }
 
-/** One mission per level; `{boi}` is the player's ox, `{cor}` its colour, `{casa}` where it rehearses, `{banda}` who drums for it and `{turma}` who pushes its floats. */
+/**
+ * One mission per level; `{boi}` is the player's ox, `{cor}` its colour, `{casa}` where it rehearses, `{banda}` who drums
+ * for it and `{turma}` who pushes its floats. Whoever speaks to the driver, or about the driver, needs both forms,
+ * such as "{meu filho|minha filha}" (see core/lang.ts).
+ */
 export const STORY: StoryMission[] = [
   { id: 's1', kind: 'gas', level: 1, title: T('O primeiro gás', 'First gas run'), pay: 60, fame: 46,
     brief: [
-      { who: 'zeca', text: T('Curumim, esse motocar era do teu avô. Tá velho, mas tem alma.', "Kid, this motocar was your grandpa's. She's old, but she's got soul.") },
+      { who: 'zeca', text: T('{Curumim|Cunhantã}, esse motocar era do teu avô. Tá velho, mas tem alma.', "Kid, this motocar was your grandpa's. She's old, but she's got soul.") },
       { who: 'zeca', text: T('O Festival tá chegando. Quem tiver fama leva o {boi} pra arena. Quem não tem, assiste.', 'The Festival is coming. Whoever earns the fame carries {boi} into the arena. Everyone else watches.') },
       { who: 'zeca', text: T('Começa pelo gás: pega os botijões no depósito e entrega. Devagar nas lombadas!', 'Start with gas: load canisters at the depot and deliver them. Easy on the speed bumps!') },
     ],
     outro: [{ who: 'zeca', text: T('Égua, chegou inteiro! Toma tua parte. Junta grana e melhora essa máquina na oficina.', 'Égua, it arrived in one piece! Here is your cut. Save up and upgrade this machine at the shop.') }] },
   { id: 's2', kind: 'fish', level: 2, title: T('Pirarucu do almoço', 'Lunchtime pirarucu'), pay: 110, fame: 40,
     brief: [
-      { who: 'socorro', text: T('Meu filho, tem um pirarucu do teu tamanho me esperando no Mercado.', 'Honey, there is a pirarucu your size waiting for me at the Market.') },
+      { who: 'socorro', text: T('{Meu filho|Minha filha}, tem um pirarucu do teu tamanho me esperando no Mercado.', 'Honey, there is a pirarucu your size waiting for me at the Market.') },
       { who: 'socorro', text: T('O restaurante enche meio-dia. Peixe parado estraga, então voa!', 'We fill up at noon. Fish that sits goes bad, so fly!') },
     ],
     outro: [{ who: 'socorro', text: T('Olha o brilho desse bicho! Senta aí que tem caldeirada até o tucupi.', 'Look at that shine! Sit down, there is stew up to your eyeballs.') }] },
@@ -193,7 +214,7 @@ export const STORY: StoryMission[] = [
     outro: [{ who: 'nazare', text: T('Chegamos com emoção! Escuta {banda}: a galera já tá cantando teu nome.', 'What a ride! Hear {banda}? The crowd is already singing your name.') }] },
   { id: 's4', kind: 'race', level: 4, title: T('O contrário', 'The other side'), pay: 200, fame: 55,
     brief: [
-      { who: 'rival', text: T('Então é tu o motocar do {boi}? Ouvi dizer que freia com o chinelo.', 'So you are the {boi} driver? I heard you brake with your flip-flop.') },
+      { who: 'rival', text: T('Então é tu {o motocar|a motocarreira} do {boi}? Ouvi dizer que freia com o chinelo.', 'So you are the {boi} driver? I heard you brake with your flip-flop.') },
       { who: 'rival', text: T('Uma volta pela cidade. Quem perder lava o motocar do outro.', 'One lap around town. Loser washes the winner’s motocar.') },
     ],
     outro: [{ who: 'rival', text: T('Tá, tá... corre muito. Mas na arena quem ganha é o meu boi!', "Fine, fine... you're quick. But in the arena, my ox wins!") }] },
@@ -208,7 +229,7 @@ export const STORY: StoryMission[] = [
       { who: 'nazare', text: T('Vou alugar minha casa pro Festival e dormir na minha irmã. Leva minhas coisas?', "I'm renting my house for the Festival and staying with my sister. Will you move my things?") },
       { who: 'nazare', text: T('A geladeira é de 1987 e tem mais personalidade que tu. Cuidado com ela!', 'The fridge is from 1987 and has more character than you. Be careful with her!') },
     ],
-    outro: [{ who: 'nazare', text: T('Nem um arranhão! Tu é chibata mesmo, meu filho.', 'Not a scratch! You really are something, kid.') }] },
+    outro: [{ who: 'nazare', text: T('Nem um arranhão! Tu é chibata mesmo, {meu filho|minha filha}.', 'Not a scratch! You really are something, kid.') }] },
   { id: 's7', kind: 'float', level: 7, title: T('A onça vai passar', 'Make way for the jaguar'), pay: 380, fame: 80,
     brief: [
       { who: 'pajé', text: T('Seis meses de isopor, pena e fé. A cabeça da onça precisa chegar inteira na arena.', 'Six months of foam, feathers and faith. The jaguar head must reach the arena whole.') },
@@ -221,7 +242,7 @@ export const STORY: StoryMission[] = [
       { who: 'zeca', text: T('Teu avô sonhou com isso a vida toda. Vai lá e faz a arena tremer.', 'Your grandpa dreamed of this his whole life. Go make that arena shake.') },
     ],
     outro: [
-      { who: 'radio', text: T('O {boi} ENTROU NA ARENA! E quem trouxe foi ele: o motocar mais famoso da ilha!', '{boi} IS IN THE ARENA! And look who brought him: the most famous motocar on the island!') },
-      { who: 'zeca', text: T('Agora sim. Descansa, curumim. Amanhã tem gás pra entregar.', 'There it is. Rest up, kid. Tomorrow there is gas to deliver.') },
+      { who: 'radio', text: T('O {boi} ENTROU NA ARENA! E quem trouxe foi {ele: o motocar mais famoso|ela: a motocarreira mais famosa} da ilha!', '{boi} IS IN THE ARENA! And look who brought him: the most famous motocar on the island!') },
+      { who: 'zeca', text: T('Agora sim. Descansa, {curumim|cunhantã}. Amanhã tem gás pra entregar.', 'There it is. Rest up, kid. Tomorrow there is gas to deliver.') },
     ] },
 ];

@@ -116,7 +116,7 @@ export const GOODS: Good[] = [
     ],
     sorry: [
       T('Axi, que pitiú! Até o gato cheirou, pensou na vida e foi embora.', 'Ugh, what a stink! Even the cat had a sniff, thought about his life and left.'),
-      T('Esse peixe viu coisa no caminho, maninho. Dá pra ver no olho dele.', 'This fish saw things on the way, friend. You can tell from his eyes.'),
+      T('Esse peixe viu coisa no caminho, maninh{o|a}. Dá pra ver no olho dele.', 'This fish saw things on the way, friend. You can tell from his eyes.'),
     ],
   },
   {
@@ -128,7 +128,7 @@ export const GOODS: Good[] = [
     bad: [T('Esse bodó desistiu no caminho.', 'This bodó gave up along the way.')],
     bye: [
       T('Vivo e de mau humor: é assim que bodó tem que chegar. Hoje aparece parente que eu nem conheço.', "Alive and in a foul mood: just how a bodó should arrive. Tonight I'll meet relatives I never knew I had."),
-      T('Feio desse jeito, só a minha foto da carteira. E a foto não dá caldeirada. Valeu, maninho!', "The only thing this ugly is my ID photo, and you can't make stew out of that. Thanks, friend!"),
+      T('Feio desse jeito, só a minha foto da carteira. E a foto não dá caldeirada. Valeu, maninh{o|a}!', "The only thing this ugly is my ID photo, and you can't make stew out of that. Thanks, friend!"),
     ],
     sorry: [T('Bodó respira fora d’água, passa dias na lama, sobrevive a tudo. Menos à tua direção.', 'A bodó breathes air, lives in mud for days, survives anything. Except your driving.')],
   },
@@ -142,7 +142,7 @@ export const GOODS: Good[] = [
     bad: [T('Cadê o tucupi? Tá todo no teu motocar!', "Where's the tucupi? It's all over your motocar!")],
     bye: [
       T('A Tia Nazaré não atravessa nem a cozinha dela sem derramar. Tu atravessou a ilha!', "Tia Nazaré can't cross her own kitchen without spilling some. You crossed the island!"),
-      T('Pelando, com jambu e camarão, nesse calorão. A gente sua, maninho, mas sua feliz.', 'Boiling hot, with jambu and shrimp, in this heat. We sweat, friend, but we sweat happy.'),
+      T('Pelando, com jambu e camarão, nesse calorão. A gente sua, maninh{o|a}, mas sua feliz.', 'Boiling hot, with jambu and shrimp, in this heat. We sweat, friend, but we sweat happy.'),
     ],
     sorry: [T('A cuia chegou, o camarão chegou. O tucupi, pelo visto, desceu antes pra dar uma volta.', 'The bowl arrived, the shrimp arrived. The tucupi, it seems, got off early for a stroll.')],
   },
@@ -154,7 +154,7 @@ export const GOODS: Good[] = [
     bad: [T('Isso aqui já é farofa de piracuí.', 'This is piracuí crumble by now.')],
     bye: [
       T('Eram quarenta, né? Me dá um minuto. ...Eram trinta e quatro. Que entrega maravilhosa!', 'There were forty, right? Give me a minute. ...There were thirty-four. What a marvellous delivery!'),
-      T('Quentinho e crocante! Vai embora, maninho, antes que eu te ofereça um e me arrependa.', 'Hot and crunchy! Off you go, friend, before I offer you one and regret it.'),
+      T('Quentinho e crocante! Vai embora, maninh{o|a}, antes que eu te ofereça um e me arrependa.', 'Hot and crunchy! Off you go, friend, before I offer you one and regret it.'),
     ],
     sorry: [T('Bolinho não chegou nenhum, mas a farofa dá pra família inteira. Vou dizer que eu pedi assim.', "Not one fritter made it, but there's crumble for the whole family. I'll say I ordered it like this.")],
   },
@@ -198,7 +198,7 @@ export const GOODS: Good[] = [
     from: ['francesa'], to: ['acaiteria', 'shop'], n: [3, 6], reach: [220, 560], tags: ['fragile'], pay: 1.25, fame: 1.4, time: 1.05,
     bye: [
       T('Grosso, roxo e com farinha, do jeito que a natureza mandou. Se pedirem granola, eu ligo pra polícia.', "Thick, purple and with farinha, as nature intended. If anybody asks for granola, I'm calling the police."),
-      T('Meu dente vai ficar roxo até domingo e a minha rede já tá me chamando. Açaí é isso, maninho.', "My teeth will be purple until Sunday and my hammock is already calling. That's açaí for you, friend."),
+      T('Meu dente vai ficar roxo até domingo e a minha rede já tá me chamando. Açaí é isso, maninh{o|a}.', "My teeth will be purple until Sunday and my hammock is already calling. That's açaí for you, friend."),
     ],
     sorry: [T('A rua bebeu metade. Espia lá o asfalto: roxo e satisfeito.', 'The road drank half of it. Look at that tarmac: purple and satisfied.')],
   },

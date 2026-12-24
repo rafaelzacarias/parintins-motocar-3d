@@ -2,8 +2,13 @@ import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Pedestrians } from '../src/actors/pedestrians';
 import type { PeopleSystem, PersonHandle, PersonLook } from '../src/core/contracts';
+import { angleDiff } from '../src/core/math';
 import { G } from '../src/gfx/globals';
+import { createCurrais } from '../src/world/arena';
 import { Layout } from '../src/world/layout';
+import { installFakeDom } from './fakeDom';
+
+installFakeDom();
 
 /** Stand-in for the renderer: only keeps the handles. */
 function fakePeople() {
@@ -123,6 +128,41 @@ describe('pedestrians', () => {
     expect(peds.engage(pos, 0, 0, 1)).toBeNull();
     for (let i = 0; i < 7 / DT; i++) peds.step(DT, { pos, vel, honking: false });
     expect(peds.engage(pos, 0, 0, 1)).not.toBeNull();
+  });
+
+  it.each(['low', 'high'] as const)('nobody lines up around the boi of a curral: visitors move about and take pictures (%s)', (quality) => {
+    const { colliders, gatherings } = createCurrais(layout, quality);
+    for (const id of ['curral_garantido', 'curral_caprichoso']) {
+      const { people, alive } = fakePeople(), peds = new Pedestrians(layout, people, quality, 21);
+      peds.useStatues(colliders);
+      const place = layout.place(id), { stop } = place, boi = colliders.find((c) => c.tag === 'statue' && Math.sign((c as { pos: number[] }).pos[0]) === Math.sign(place.x)) as { pos: number[]; r: number };
+      const from = (p: { x: number; z: number }) => Math.hypot(p.x - boi.pos[0], p.z - boi.pos[2]);
+      expect(gatherings.flatMap((g) => g.points).filter((p) => from(p) < 10)).toEqual([]);
+
+      // Arrives along the street rather than out of thin air: they have to be there before anybody can see them pop up.
+      const pos = new THREE.Vector3(stop.x - 140, 0, stop.z), vel = new THREE.Vector3(12, 0, 0);
+      for (; pos.x < stop.x; pos.x += 12 * DT) peds.step(DT, { pos, vel, honking: false });
+      vel.set(0, 0, 0);
+      const inside = () => [...alive].filter((h) => from(h.pos) < 14);
+      const start = new Map(inside().map((h) => [h, h.pos.clone()])), far = new Map<PersonHandle, number>();
+      expect(start.size).toBeGreaterThan(6);
+      let staring = 0, seen = 0, shots = 0;
+      for (let i = 0; i < 60 / DT; i++) {
+        peds.step(DT, { pos, vel, honking: false });
+        for (const [h, p] of start) far.set(h, Math.max(far.get(h) ?? 0, h.pos.distanceTo(p)));
+        if (i % 30) continue;
+        for (const h of inside()) {
+          expect(from(h.pos)).toBeGreaterThan(boi.r + 0.2);
+          seen++;
+          if (h.anim === 'photo') shots++;
+          else if (h.speed === 0 && Math.abs(angleDiff(h.heading, Math.atan2(boi.pos[0] - h.pos.x, boi.pos[2] - h.pos.z))) < 0.7) staring++;
+        }
+      }
+      expect(Math.min(...far.values())).toBeGreaterThan(2);
+      expect(shots / seen).toBeGreaterThan(0.1);
+      expect(shots / seen).toBeLessThan(0.5);
+      expect(staring / seen).toBeLessThan(0.1);
+    }
   });
 
   it.each([['at noon', 0], ['after dark', 1]])('greets a honking driver and has dancers outside the currais %s', (_, night) => {

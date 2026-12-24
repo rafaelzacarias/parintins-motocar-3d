@@ -1,12 +1,17 @@
-/** Loading, title and team selection. */
+/** Loading, title, saved games and the way into a new one. */
 import { getLang, tr, type Lang } from '../core/lang';
 import type { Team } from '../core/contracts';
-import { TEAM_INFO } from '../game/data';
+import { LEVELS, TEAM_INFO } from '../game/data';
+import type { SaveData } from '../game/types';
+import { defaultLook, type DriverLook } from '../vehicle/look';
 import { logo, motocarSvg, oxSvg, rays } from './art';
-import { $, el, html } from './dom';
+import type { SavedGames } from './contracts';
+import { $, el, hours, html, money, type Raw } from './dom';
+import { driverFace } from './driver';
 import { t, TIPS } from './i18n';
 import { icon } from './icons';
-import { actions, bunting, type Stage } from './stage';
+import { Mirror } from './mirror';
+import { actions, bunting, type Stage, type Surface } from './stage';
 
 // ------------------------------------------------------------ loading
 
@@ -75,36 +80,46 @@ export class Loading {
 
 // ------------------------------------------------------------ title
 
-export interface TitleOpts {
-  hasSave: boolean;
-  day?: number;
-  level?: number;
-}
-
+/** Everything between the logo and the first day: the menu, the three saved games, picking a side and dressing the driver. */
 export class Title {
-  private o: TitleOpts | null = null;
-  private team = false;
+  private o: SavedGames | null = null;
+  private step: 'menu' | 'slots' | 'team' | 'look' = 'menu';
+  /** The new game so far. */
+  private slot = 0;
+  private team: Team = 'garantido';
+  /** The driver on the way to a new game, kept when somebody goes back to change sides. */
+  private draft: DriverLook | null = null;
+  private mirror!: Mirror;
 
   constructor(private stage: Stage, private openSettings: () => void, private openControls: () => void) {}
 
-  show(o: TitleOpts) {
+  show(o: SavedGames) {
+    const listing = this.o && this.step === 'slots';
     this.o = o;
-    this.team = false;
-    this.stage.unmount('team');
-    this.render();
+    this.close('team', 'look');
+    // Some of what the menu says may have changed, whether it can be seen or not.
+    this.menu();
+    if (listing) this.list();
+    else this.close('slots');
   }
 
   hide() {
     this.o = null;
-    this.team = false;
-    this.stage.unmount('team');
-    this.stage.unmount('title');
+    this.step = 'menu';
+    this.close('slots', 'team', 'look', 'title');
   }
 
   relang() {
     if (!this.o) return;
-    this.render();
-    if (this.team) this.pick();
+    const { step } = this;
+    if (step === 'look') return this.dress();
+    this.menu();
+    if (step === 'slots') this.list();
+    if (step === 'team') this.pick();
+  }
+
+  private close(...names: Surface[]) {
+    for (const n of names) this.stage.unmount(n);
   }
 
   private setLang(l: Lang) {
@@ -114,28 +129,34 @@ export class Title {
     this.stage.focus.refocus(`[data-l="${l}"]`);
   }
 
-  private render() {
-    const o = this.o!;
+  // ---- menu
+
+  private menu() {
+    this.step = 'menu';
+    const { slots, last } = this.o!, save = slots[last], used = slots.filter(Boolean).length, free = slots.indexOf(null);
     const item = (a: string, ic: string, label: string, sub = '') => html`<button class="mbtn" data-a="${a}"><span class="mb-ic">${icon(ic)}</span><span class="mb-t"><b>${label}</b>${sub ? html`<small>${sub}</small>` : ''}</span></button>`;
     const n = el(html`<section class="scr title">${bunting()}
       <div class="tt-col"><h1 class="tt-logo">${logo()}</h1><p class="tt-tag">${t('tagline')}</p>
         <nav class="menu">
-          ${o.hasSave ? item('continue', 'play', t('continue'), o.day ? t('saveSub', { d: o.day, l: o.level ?? 1 }) : '') : ''}
-          ${item('new', 'flag', t('newGame'), o.hasSave ? '' : t('newSub'))}
+          ${save ? item('continue', 'play', t('continue'), `${used > 1 ? `${t('slot', { n: last + 1 })} · ` : ''}${t('saveSub', { d: save.day, l: save.level })}`) : ''}
+          ${item('new', 'flag', t('newGame'), !used ? t('newSub') : free < 0 ? t('newFull') : t('newIn', { n: free + 1 }))}
+          ${used ? item('slots', 'park', t('saves'), t('savesSub', { n: used, m: slots.length })) : ''}
           ${item('settings', 'gear', t('settings'))}
           ${item('controls', 'pad', t('controls'))}
         </nav></div>
       <div class="langs" role="group" aria-label="${t('language')}">${(['pt', 'en'] as const).map((l) => html`<button data-a="lang" data-l="${l}" aria-pressed="${String(getLang() === l)}" aria-label="${l === 'pt' ? 'Português' : 'English'}">${l.toUpperCase()}</button>`)}</div>
       <footer class="tt-foot"><span><kbd class="keycap">↑↓</kbd><kbd class="keycap">Enter</kbd> ${t('pressHint')}</span></footer></section>`);
     actions(n, {
-      continue: () => {
-        this.stage.sfx('uiSelect');
-        this.hide();
-        this.stage.cb.onContinue();
-      },
+      continue: () => this.load(last),
       new: () => {
         this.stage.sfx('uiSelect');
-        this.pick();
+        // With nowhere to put it, something has to go first.
+        if (free < 0) this.list();
+        else this.start(free);
+      },
+      slots: () => {
+        this.stage.sfx('uiSelect');
+        this.list();
       },
       settings: () => this.openSettings(),
       controls: () => this.openControls(),
@@ -144,8 +165,67 @@ export class Title {
     this.stage.mount('title', n, { initial: '.mbtn' });
   }
 
+  private load(slot: number) {
+    this.stage.sfx('uiSelect');
+    this.hide();
+    this.stage.cb.onContinue(slot);
+  }
+
+  private start(slot: number) {
+    this.slot = slot;
+    this.draft = null;
+    this.mirror = new Mirror(this.stage, (l) => (this.draft = l));
+    this.pick();
+  }
+
+  // ---- saved games
+
+  private list() {
+    this.step = 'slots';
+    const { slots, last } = this.o!, full = slots.every(Boolean);
+    const bay = (s: SaveData | null, i: number): Raw => {
+      const n = html`<span class="bay-n">${t('slot', { n: i + 1 })}</span>`;
+      if (!s) return html`<li class="bay free"><button data-a="fresh" data-n="${i}">${n}<span class="bay-plus">${icon('plus')}</span><b>${t('slotFree')}</b><small>${t('slotFreeSub')}</small></button></li>`;
+      return html`<li class="bay ${s.team === 'garantido' ? 'g' : 'c'}"><button data-a="load" data-n="${i}">${n}${i === last && !full ? html`<em>${t('slotLast')}</em>` : ''}<span class="bay-face">${driverFace(s.look, s.team)}</span><b>${tr(LEVELS[s.level - 1].title, undefined, s.look.sex)}</b><small>${t('saveSub', { d: s.day, l: s.level })}</small>
+        <span class="bay-row"><span>${icon(s.team === 'garantido' ? 'heart' : 'star')}${tr(TEAM_INFO[s.team].name)}</span><span>${icon('coin')}${money(Math.floor(s.money))}</span><span>${icon('clock')}${hours(s.stats.playSeconds)}</span></span>${s.finished ? html`<span class="bay-done">${icon('trophy')}${t('slotDone')}</span>` : ''}</button>
+        <button class="bay-x" data-a="erase" data-n="${i}" aria-label="${t('eraseQ', { n: i + 1 })}">${icon('trash')}<span>${t('erase')}</span></button></li>`;
+    };
+    const n = el(html`<section class="scr slots"><header><h2 class="paint">${t('saves')}</h2><p>${t(full ? 'slotsFull' : 'slotsSub')}</p></header><ol class="bays">${slots.map(bay)}</ol><button class="btn wood sm tm-back" data-a="back">${icon('arrow')}${t('back')}</button></section>`);
+    const back = () => {
+      this.stage.sfx('uiBack');
+      this.step = 'menu';
+      this.stage.unmount('slots');
+    };
+    actions(n, {
+      back,
+      load: (b) => this.load(Number(b.dataset.n)),
+      fresh: (b) => {
+        this.stage.sfx('uiSelect');
+        this.start(Number(b.dataset.n));
+      },
+      erase: (b) => void this.erase(Number(b.dataset.n)),
+    });
+    this.stage.mount('slots', n, { back, initial: `[data-n="${Math.max(0, last)}"]` });
+  }
+
+  private async erase(slot: number) {
+    const s = this.o!.slots[slot]!;
+    this.stage.sfx('uiSelect');
+    const ok = await this.stage.confirm({
+      title: t('eraseQ', { n: slot + 1 }), art: driverFace(s.look, s.team), tone: 'red', yes: t('erase'), no: t('eraseNo'), careful: true,
+      text: t('eraseText', { t: tr(LEVELS[s.level - 1].title, undefined, s.look.sex), d: s.day, l: s.level, m: money(Math.floor(s.money)).replace(' ', '\u00a0') }),
+    });
+    if (!ok) return;
+    // The game answers with showTitle(), which brings this list up to date.
+    this.stage.cb.onErase(slot);
+    this.stage.focus.refocus(`[data-n="${slot}"]`);
+  }
+
+  // ---- new game: the side
+
   private pick() {
-    this.team = true;
+    const from = this.step === 'slots' ? 'slots' : 'menu';
+    this.step = 'team';
     const half = (team: Team) => {
       const i = TEAM_INFO[team];
       const g = team === 'garantido';
@@ -157,7 +237,7 @@ export class Title {
       <button class="btn wood sm tm-back" data-a="back">${icon('arrow')}${t('back')}</button></section>`);
     const back = () => {
       this.stage.sfx('uiBack');
-      this.team = false;
+      this.step = from;
       this.stage.unmount('team');
     };
     let hot: HTMLElement | null = null;
@@ -173,19 +253,44 @@ export class Title {
       h.addEventListener('focus', () => this.stage.root.classList.contains('kb') && heat(h));
     });
     actions(n, { back, pick: (b) => void this.choose(b.dataset.team as Team) });
-    this.stage.mount('team', n, { back, initial: '.half' });
+    this.stage.mount('team', n, { back, initial: `[data-team="${this.team}"]` });
   }
 
   private async choose(team: Team) {
-    const o = this.o!;
     const name = tr(TEAM_INFO[team].name);
     this.stage.sfx('uiSelect');
     const ok = await this.stage.confirm({
       title: t('teamConfirm', { n: name }), text: t('teamForever'), art: oxSvg(team), tone: team === 'garantido' ? 'red' : 'blue', yes: t('teamYes'), no: t('teamNo'),
-      warn: o.hasSave ? (o.day ? t('teamOverwrite', { d: o.day, l: o.level ?? 1 }) : t('teamOverwrite0')) : undefined,
     });
     if (!ok) return;
-    this.hide();
-    this.stage.cb.onNewGame(team);
+    this.team = team;
+    this.dress();
+  }
+
+  // ---- new game: the driver
+
+  /** The right half stays clear: the driver sits there in 3D, trying everything on. */
+  private dress() {
+    this.step = 'look';
+    const n = el(html`<section class="scr shop make"><div class="sp-panel"><header class="sp-head"><div class="sp-sign"><h2>${t('lookQ')}</h2><small>${t('lookSub')}</small></div><b class="sp-cash">${icon('park')}<span>${t('slot', { n: this.slot + 1 })}</span></b></header>
+      <div class="sp-body"></div>
+      <footer class="sp-foot"><div class="fx"><button class="btn wood sm" data-a="back">${icon('arrow')}${t('back')}</button><button class="btn wood sm" data-a="skip">${t('skip')}</button><button class="btn" data-a="go">${icon('flag')}${t('teamYes')}</button></div></footer></div></section>`);
+    const back = () => {
+      this.stage.sfx('uiBack');
+      this.stage.cb.onTryLook(null, this.team);
+      this.menu();
+      this.pick();
+      this.stage.unmount('look');
+    };
+    const go = (chosen: DriverLook) => {
+      this.stage.sfx('uiSelect');
+      const { team, slot } = this;
+      this.hide();
+      this.stage.cb.onNewGame(team, chosen, slot);
+    };
+    actions(n, { back, skip: () => go(defaultLook(this.team)), go: () => go(this.mirror.look) });
+    $(n, '.sp-body').append(this.mirror.hang(this.draft ?? defaultLook(this.team), this.team));
+    this.stage.mount('look', n, { back, initial: '[aria-checked="true"]' });
+    this.close('team', 'slots', 'title');
   }
 }

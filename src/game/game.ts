@@ -2,14 +2,16 @@
 import * as THREE from 'three';
 import type { MarkerSpec, PersonHandle, Team } from '../core/contracts';
 import { tr, type Txt } from '../core/lang';
-import { clamp, damp, dist2, headingOf, smoothstep } from '../core/math';
+import { angleDiff, clamp, damp, dist2, headingOf, smoothstep } from '../core/math';
 import { Rng } from '../core/rng';
 import type { Action } from '../core/input';
 import { GROUP, STEP } from '../physics/physics';
 import type { DaySummary, HudState, JobResult, ShopState } from '../ui/contracts';
 import { CargoBay } from '../vehicle/cargobay';
-import { CARGO } from '../vehicle/contracts';
+import { CARGO, type AccessoryId } from '../vehicle/contracts';
+import { defaultLook, type DriverLook } from '../vehicle/look';
 import { MotocarSim } from '../vehicle/sim';
+import { STOCK } from '../vehicle/tune';
 import type { Place } from '../world/layout';
 import { BOUNDS } from '../world/layout';
 import { WATER_Y } from '../world/terrain';
@@ -39,7 +41,7 @@ const T = (pt: string, en: string): Txt => ({ pt, en });
 const TX = {
   day: T('Dia {n}', 'Day {n}'),
   pick: T('Escolhe um frete', 'Pick a job'),
-  pickD: T('Siga a linha até um marcador ou abra o celular', 'Follow the line to a marker or open your phone'),
+  pickD: T('Siga o mapa ou abra o Zap', 'Follow the map or open Zap'),
   mission: T('Missão: {t}', 'Mission: {t}'),
   take: T('Pegar: {t} · R$ {p}', 'Take: {t} · R$ {p}'),
   garage: T('Entrar na oficina', 'Enter the workshop'),
@@ -49,7 +51,7 @@ const TX = {
   empty: T('Acabou a gasolina! Aperta {k} pra chamar socorro (R$ {p})', 'Out of fuel! Press {k} to call for help (R$ {p})'),
   rescue: T('Chamar socorro · R$ {p}', 'Call for help · R$ {p}'),
   rescued: T('O Bodó chegou com um galão. Bora!', 'Bodó showed up with a jerrycan. Go!'),
-  stuck: T('Preso? Volta pra rua', 'Stuck? Back to the road'),
+  stuck: T('Pres{o|a}? Volta pra rua', 'Stuck? Back to the road'),
   lowFuel: T('Tanque na reserva! Tem posto no mapa', 'Running on fumes! Fuel stations are on the map'),
   broke: T('O motocar tá um caco. Conserta na oficina!', 'The motocar is a wreck. Get it repaired!'),
   river: T('Resgatado do rio! O boto mandou lembrança', 'Fished out of the river! The dolphin says hi'),
@@ -64,7 +66,7 @@ const TX = {
   lost: T('Essa já era...', "That one's gone..."),
   combo: T('Show de rua! +{p}', 'Street show! +{p}'),
   comboLost: T('Perdeu o combo!', 'Combo lost!'),
-  headline1: T('CURUMIM HERDA MOTOCAR DO AVÔ', "KID INHERITS GRANDPA'S MOTOCAR"),
+  headline1: T('{CURUMIM|CUNHANTÃ} HERDA MOTOCAR DO AVÔ', "KID INHERITS GRANDPA'S MOTOCAR"),
   finaleKick: T('Noite do Festival', 'Festival night'),
   finaleT: T('{boi} na arena', '{boi} in the arena'),
   finaleS: T('O sonho do teu avô', "Your grandpa's dream"),
@@ -82,6 +84,8 @@ const STUCK_AFTER = 2.2;
 const STUCK_OFFER = 5;
 /** Seconds between the end of a job and the last word on it: time for the goods to land and the passengers to get off. */
 const BREATH = 0.9;
+/** Top of the tallest canopy above the bed floor, metres. */
+const ROOF = 1.75;
 export const FEATHERS = 30;
 
 export class Game {
@@ -109,6 +113,8 @@ export class Game {
   hour = 16.7;
   night = 0;
   rain = 0;
+  /** How full the valetas are, 0..1: half a minute of rain fills them, and they take their time to drain. */
+  flood = 0;
   festival = 0;
   festivalNight = false;
   flash = 0;
@@ -135,6 +141,10 @@ export class Game {
   private timers: { t: number; fn: () => void }[] = [];
   private lastPos = new THREE.Vector3();
   private titleShot = -1;
+  /** The camera is at the mirror: somebody is changing the driver's looks. */
+  private fitting = false;
+  /** Which way the screen was held when the camera was last placed beside a panel. */
+  private tall = false;
   private stats = { jobs: 0, stars: 0, earned: 0, tips: 0, fuel: 0, repair: 0, fame: 0, combo: 0, crashes: 0 };
   private busy = false;
   private hud: HudState;
@@ -169,9 +179,9 @@ export class Game {
     return TEAM_INFO[this.team].name;
   }
 
-  /** Hour used for lighting: the workshop always gets flattering afternoon light. */
+  /** Hour used for lighting: the workshop always gets flattering afternoon light, and a new driver the morning sun in the face. */
   get lookHour() {
-    return this.mode === 'shop' ? 15.6 : this.hour;
+    return this.mode === 'shop' ? 15.6 : this.fitting ? 8 : this.hour;
   }
 
   /** Rain on screen: the workshop has a roof. */
@@ -404,45 +414,126 @@ export class Game {
     this.timers.length = 0;
     this.busy = false;
     this.hour = 16.75;
-    this.rain = 0;
+    this.rain = this.flood = 0;
     this.festivalNight = false;
     this.clearMarkers();
-    this.w.fx.setRoute(null);
-    const save = Progress.peek(this.w.store);
-    if (save) this.progress.start(save);
-    this.applyLoadout();
+    this.fitting = false;
     const s = this.w.layout.place('oficina').stop;
     this.sim.teleport(s.x, this.groundY(s.x, s.z), s.z, s.heading);
     this.sim.locked = true;
     this.titleShot = -1;
     // The menu covers the left of the screen.
     this.rig.shift = this.w.camera.aspect > 1 ? 0.21 : 0;
+    this.rig.lift = 0;
     this.w.ui.cinema(false);
-    this.w.ui.showTitle({ hasSave: !!save, day: save?.day, level: save?.level });
+    this.offerSaves();
     this.w.audio.music('menu');
   }
 
-  newGame(team: Team) {
+  /** The title menu, with the motocar of the last game parked behind it. */
+  private offerSaves() {
+    const { store } = this.w;
+    const slots = Progress.slots(store), last = Progress.last(store);
+    this.progress.start(slots[last] ?? newSave('garantido'), slots[last] ? last : null);
+    this.applyLoadout();
+    this.w.ui.showTitle({ slots, last });
+  }
+
+  /**
+   * Goes into `slot`, or the first free one. Never over another game: one played in another tab may have moved in since the menu
+   * was drawn. With no slot left it is back to the menu, to choose what to give up first.
+   */
+  newGame(team: Team, look: DriverLook = defaultLook(team), slot = -1) {
     if (this.busy) return;
-    this.progress.start(newSave(team));
+    const { store } = this.w;
+    if (slot < 0 || Progress.peek(store, slot)) slot = Progress.slots(store).indexOf(null);
+    if (slot < 0) return this.toTitle();
+    this.progress.start(newSave(team, look), slot);
     this.progress.save();
     void this.startDay();
   }
 
-  continueGame() {
+  continueGame(slot = Progress.last(this.w.store)) {
     if (this.busy) return;
-    const s = Progress.peek(this.w.store);
-    if (!s) return;
-    this.progress.start(s);
+    const s = Progress.peek(this.w.store, slot);
+    // Deleted in another tab, perhaps.
+    if (!s) return this.toTitle();
+    this.progress.start(s, slot);
     void this.startDay();
   }
 
+  eraseGame(slot: number) {
+    if (this.busy || this.mode !== 'title') return;
+    Progress.erase(this.w.store, slot);
+    this.offerSaves();
+  }
+
   private applyLoadout() {
-    const l = this.progress.s.loadout;
-    this.w.model.setLoadout(l);
+    const { loadout, look, team } = this.progress.s;
+    this.w.model.setLoadout(loadout);
+    this.w.model.setDriver(look);
+    this.w.ui.setDriver(look, team);
     this.sim.tune = this.progress.tune;
     this.cabin.comfort = this.progress.tune.comfort;
   }
+
+  // ------------------------------------------------------------ mirror
+
+  /**
+   * Shows a driver being made up, close by: at the title on the motocar that comes with a new game, at the workshop on
+   * their own. Null puts everything back. Nothing is kept until `wear` or `newGame`.
+   */
+  tryLook(look: DriverLook | null, team: Team = this.team) {
+    // Once a new game is under way its driver is already dressed.
+    if (this.mode === 'title' ? this.busy : this.mode !== 'shop') return;
+    if (this.mode === 'shop' && this.fitting !== !!look) this.rig.ease(0.7);
+    if (!look) {
+      if (!this.fitting) return;
+      this.dressUp();
+      if (this.mode === 'shop') this.aim();
+      else {
+        this.rig.orbitAround(null);
+        this.rig.shift = this.w.camera.aspect > 1 ? 0.21 : 0;
+        this.rig.lift = 0;
+        this.titleShot = -1;
+      }
+      return;
+    }
+    if (this.mode === 'title') this.w.model.setLoadout({ ...STOCK, team });
+    this.w.model.setDriver(look);
+    if (this.fitting) return;
+    this.fitting = true;
+    this.aim();
+  }
+
+  /**
+   * Places the camera beside a panel: eye to eye with the driver at the mirror, else on the whole motocar in the workshop. Both
+   * sway a little and can be dragged. The panel covers the left of a wide screen and the bottom of a tall one.
+   */
+  private aim() {
+    const tall = (this.tall = this.w.camera.aspect < 1), h = this.sim.heading, p = this.sim.pos;
+    if (this.fitting) this.rig.orbitAround(new THREE.Vector3(p.x + Math.sin(h) * 0.22, p.y, p.z + Math.cos(h) * 0.22), tall ? 3.1 : 2.5, 1.62, 0.35, h + 0.45, 1.26, 0.3, tall ? 46 : 30);
+    else {
+      const { spot: g, camera } = this.w.garage, [px, , pz] = camera.pos;
+      this.rig.orbitAround(new THREE.Vector3(g.x, g.y, g.z), tall ? 6.6 : 4.7, 1.75, 0.32, headingOf(px - g.x, pz - g.z), 0.78, 0.3);
+    }
+    this.rig.shift = tall ? 0 : 0.2;
+    this.rig.lift = tall ? 0.31 : 0;
+  }
+
+  /** However the mirror was left, the helmet goes back on. */
+  private dressUp() {
+    this.fitting = false;
+    this.applyLoadout();
+  }
+
+  /** Changed at the workshop's mirror: free of charge and for good. */
+  wear(look: DriverLook) {
+    this.progress.wear(look);
+    this.w.ui.setDriver(look, this.team);
+    this.progress.save();
+  }
+
 
   private jobContext = (): JobContext => ({
     layout: this.w.layout, rng: this.rng, level: this.progress.s.level, team: this.team, tune: this.progress.tune, tiers: (id: UpgradeId) => this.progress.tier(id),
@@ -467,10 +558,12 @@ export class Game {
     const s = this.progress.s;
     await ui.fade(1, 0.45);
     this.mode = 'cut';
+    this.fitting = false;
     this.dropJob();
     this.applyLoadout();
-    this.rig.shift = 0;
+    this.rig.shift = this.rig.lift = 0;
     this.hour = DAY_START;
+    this.flood = 0;
     this.festivalNight = false;
     this.festival = 0;
     this.stats = { jobs: 0, stars: 0, earned: 0, tips: 0, fuel: 0, repair: 0, fame: 0, combo: 0, crashes: 0 };
@@ -516,7 +609,7 @@ export class Game {
 
   private enterDrive() {
     this.stuckT = 0;
-    this.rig.shift = 0;
+    this.rig.shift = this.rig.lift = 0;
     this.mode = 'drive';
     this.sim.locked = false;
     this.w.ui.cinema(false);
@@ -709,7 +802,7 @@ export class Game {
   // ------------------------------------------------------------ finale
 
   private async finale(res: JobResult) {
-    const { ui, audio, arena, fx } = this.w;
+    const { ui, audio, arena } = this.w;
     this.busy = true;
     this.mode = 'cut';
     this.sim.locked = true;
@@ -717,7 +810,6 @@ export class Game {
     // The ox that was just unloaded gives way to the one that dances.
     this.doorsteps.clear();
     this.clearMarkers();
-    fx.setRoute(null);
     ui.cinema(true);
     this.finaleT = 0.001;
     audio.music('festival', 1);
@@ -738,7 +830,7 @@ export class Game {
     s.finished = true;
     this.progress.addFame(res.fame);
     this.progress.save();
-    await ui.ending({ team: this.team, stats: s.stats, days: s.day });
+    await ui.ending({ team: this.team, look: s.look, stats: s.stats, days: s.day });
     await ui.fade(1, 0.8);
     this.finaleT = 0;
     this.dancer = null;
@@ -759,16 +851,12 @@ export class Game {
     const { ui, audio, garage } = this.w;
     await ui.fade(1, 0.3);
     this.mode = 'shop';
+    this.fitting = false;
     this.clearMarkers();
-    this.w.fx.setRoute(null);
     const g = garage.spot;
     this.sim.teleport(g.x, g.y, g.z, g.heading);
     this.sim.locked = true;
-    const [px, , pz] = garage.camera.pos;
-    const c = new THREE.Vector3(g.x, g.y, g.z);
-    // Hero turntable: a slow sway around the workshop's best angle, and the player can drag to look around.
-    this.rig.orbitAround(c, 4.7, 1.75, 0.32, headingOf(px - g.x, pz - g.z), 0.78, 0.3);
-    this.rig.shift = 0.2;
+    this.aim();
     audio.music('garage');
     ui.showShop(this.shopState());
     await ui.fade(0, 0.35);
@@ -778,17 +866,18 @@ export class Game {
   shopState(): ShopState {
     const s = this.progress.s;
     return {
-      money: s.money, level: s.level, loadout: s.loadout, ownedPaints: s.ownedPaints, ownedHorns: s.ownedHorns, health: s.health, repairCost: this.progress.repairCost,
+      money: s.money, level: s.level, loadout: s.loadout, look: s.look, ownedPaints: s.ownedPaints, ownedHorns: s.ownedHorns, ownedAccessories: s.ownedAccessories, health: s.health, repairCost: this.progress.repairCost,
       stats: this.progress.stats, preview: (id) => this.progress.preview(id), canEndDay: true,
     };
   }
 
-  private shopChanged(ok: boolean) {
-    this.w.audio.play(ok ? 'buy' : 'uiDeny');
+  /** `off`: something came off, which is no reason to celebrate. */
+  private shopChanged(ok: boolean, off = false) {
+    this.w.audio.play(!ok ? 'uiDeny' : off ? 'uiBack' : 'buy');
     if (ok) {
       this.applyLoadout();
       const p = this.sim.pos;
-      this.w.fx.emit('stars', new THREE.Vector3(p.x, p.y + 1.2, p.z), { n: 18 });
+      if (!off) this.w.fx.emit('stars', new THREE.Vector3(p.x, p.y + 1.2, p.z), { n: 18 });
       this.progress.save();
     } else this.w.ui.toast(tr(TX.noMoney), 'coin');
     if (this.mode === 'shop') this.w.ui.showShop(this.shopState());
@@ -802,6 +891,10 @@ export class Game {
       this.w.audio.horn(true, id);
       this.after(0.7, () => this.w.audio.horn(false, id));
     }
+  }
+  accessory(id: AccessoryId) {
+    const off = this.progress.s.loadout.accessories.includes(id);
+    this.shopChanged(this.progress.accessory(id), off);
   }
   repair() {
     const s = this.progress.s;
@@ -822,6 +915,7 @@ export class Game {
     this.busy = true;
     await this.w.ui.fade(1, 0.3);
     this.w.ui.hideShop();
+    this.dressUp();
     this.parkAtGarage();
     this.rig.snap(this.sim);
     this.refreshStory();
@@ -845,10 +939,10 @@ export class Game {
     const s = this.progress.s;
     await ui.fade(1, 0.5);
     ui.hideShop();
+    this.dressUp();
     this.dropJob();
     this.mode = 'summary';
     this.clearMarkers();
-    this.w.fx.setRoute(null);
     this.sim.locked = true;
     const upkeep = Math.min(s.money, 6 + s.level * 4);
     s.money -= upkeep;
@@ -938,7 +1032,6 @@ export class Game {
         break;
       case 'camera':
         this.rig.cycle();
-        this.w.model.setRiderVisible(this.rig.mode !== 'hood');
         break;
       case 'reset':
         if (Math.abs(this.sim.speed) < 4) this.respawn(this.sim.pos.x, this.sim.pos.z, false);
@@ -990,6 +1083,15 @@ export class Game {
     this.w.ui.hidePause();
   }
 
+  /**
+   * Whether a finger can turn the camera from this point of the screen while driving: by the motocar, roof and load included,
+   * or by anything if that is out of the picture, as there would be no way to look back. Units as in `CameraRig.shows`.
+   */
+  grabs(x: number, y: number, r: number) {
+    const roof = this.progress.s.loadout.canopy > 0 && this.w.model.root.userData.canopy !== false;
+    return this.rig.away || this.rig.shows(x, y, r, Math.max(roof ? ROOF : 0, ...this.bay.aboard.map((i) => i.home.y + CARGO[i.kind].size[1])));
+  }
+
   setPhoto(on: boolean) {
     this.photo = on;
     this.rig.ease(0.6);
@@ -1010,12 +1112,12 @@ export class Game {
     return best;
   }
 
+  /** The line on the maps, and how far there is to go. */
   refreshRoute(force = false) {
     if (this.mode !== 'drive' && this.mode !== 'cut') return;
     const goal = this.runner ? this.runner.goal : this.suggestion;
     if (!goal) {
       this.route = null;
-      this.w.fx.setRoute(null);
       return;
     }
     const moved = dist2(goal.x, goal.z, this.routeGoal.x, this.routeGoal.z) > 3;
@@ -1029,33 +1131,11 @@ export class Game {
         off = Math.min(off, Math.hypot(a.x + dx * t - p.x, a.z + dz * t - p.z));
       }
     }
-    const L = this.w.layout;
-    const r = L.route(p.x, p.z, goal.x, goal.z);
+    const r = this.w.layout.route(p.x, p.z, goal.x, goal.z);
     this.routeLen = r.length;
     if (!force && !moved && off < 13) return;
     this.routeGoal = { x: goal.x, z: goal.z };
-    // Paint it on the right-hand lane.
-    const pts: THREE.Vector3[] = [];
-    const raw = r.points;
-    const lane = (i: number, j: number) => {
-      const p = raw[Math.max(0, i)], q = raw[Math.min(raw.length - 1, j)];
-      const e = L.edges[L.nearestEdge((p.x + q.x) / 2, (p.z + q.z) / 2).edge];
-      return e.name === 'Pista de Pouso' ? 2 : L.laneOffset(e);
-    };
-    for (let i = 0; i < raw.length; i++) {
-      const a = raw[Math.max(0, i - 1)], b = raw[Math.min(raw.length - 1, i + 1)];
-      const dx = b.x - a.x, dz = b.z - a.z;
-      const l = Math.hypot(dx, dz) || 1;
-      const o = (lane(i - 1, i) + lane(i, i + 1)) / 2;
-      const x = raw[i].x - (dz / l) * o, z = raw[i].z + (dx / l) * o;
-      const last = pts[pts.length - 1];
-      if (last && Math.hypot(last.x - x, last.z - z) < 1.5) continue;
-      pts.push(new THREE.Vector3(x, L.groundAt(raw[i].x, raw[i].z).y, z));
-    }
-    if (pts.length < 2) pts.push(new THREE.Vector3(goal.x, this.groundY(goal.x, goal.z), goal.z));
-    this.route = pts.map((v) => ({ x: v.x, z: v.z }));
-    const job = this.runner?.job ?? this.suggestion;
-    this.w.fx.setRoute(pts, this.bay.loose.length ? 0xff5a3c : this.runner ? this.runner.color : job?.story ? 0xffd23c : 0x7fe0ff);
+    this.route = r.points;
   }
 
   private clearMarkers() {
@@ -1076,7 +1156,7 @@ export class Game {
         if (this.story) put(this.story.id, this.story.x, this.story.z, 'star', 0xffd23c, { beam: true, radius: 5 });
       } else if (r.phase === 'race' || r.phase === 'countdown') {
         const gates = r.job.gates;
-        for (let i = r.gate; i < Math.min(r.gate + 2, gates.length); i++) put(`gate${i}`, gates[i].x, gates[i].z, 'flag', i === r.gate ? 0xffd23c : 0xffffff, { radius: 6, beam: i === r.gate });
+        for (let i = r.gate; i < Math.min(r.gate + 2, gates.length); i++) put(`gate${i}`, gates[i].x, gates[i].z, 'flag', i === r.gate ? 0xffd23c : 0xffffff, { radius: 6, beam: i === r.gate, heading: gates[i].heading });
       } else {
         const t = r.target;
         if (t) put('target', t.x, t.z, r.phase === 'go' || r.phase === 'load' ? r.icon : r.job.kind === 'boi' ? 'boi' : 'drop', r.color, { beam: true, radius: 5, progress: r.progress });
@@ -1110,6 +1190,8 @@ export class Game {
     this.sim.step(BOOST);
     const probe = { pos: this.sim.pos, vel: this.sim.vel, heading: this.sim.heading, honking: honk, hornPower: 0.5 + (s.loadout.horn === 'bibi' ? 0 : 0.5) };
     w.traffic?.step(dt, probe);
+    // Nobody drives between the driver and the mirror.
+    if (this.fitting) w.traffic?.clearAround(w.camera.position.x, w.camera.position.z, 4.5);
     w.peds?.step(dt, probe);
     w.physics.step();
     this.sim.after();
@@ -1269,6 +1351,7 @@ export class Game {
     }
     this.rain = damp(this.rain, inStorm && this.mode !== 'title' ? 1 : 0, 0.32, dt);
     this.wetness = damp(this.wetness, this.rain > 0.2 ? 1 : 0, this.rain > 0.2 ? 0.35 : 0.06, dt);
+    this.flood = damp(this.flood, this.rain > 0.2 ? 1 : 0, this.rain > 0.2 ? 0.1 : 0.015, dt);
     const base = this.night * clamp(0.18 + 0.075 * this.progress.s.level + (this.progress.s.finished ? 0.6 : 0));
     this.festival = damp(this.festival, this.festivalNight ? 1 : base, 0.8, dt);
     this.showLevel = damp(this.showLevel, this.finaleT > 0 ? 1 : this.festivalNight ? 0.45 : this.festival * 0.25, 0.7, dt);
@@ -1283,6 +1366,8 @@ export class Game {
     pose.headlight = this.finaleT <= 0 && (this.lights ?? (this.night > 0.25 || this.rain > 0.5));
     pose.damage = 1 - this.progress.s.health;
     pose.horn = w.input.horn && this.mode === 'drive';
+    // At the mirror the driver looks at whoever is choosing.
+    pose.gaze = this.fitting ? clamp(angleDiff(this.sim.heading, headingOf(w.camera.position.x - this.viewPos.x, w.camera.position.z - this.viewPos.z)), -1, 1) * 0.8 : undefined;
     const dirt = this.sim.surface === 'dirt' && this.sim.speed > 3 ? 1 : this.rain > 0.4 ? 0 : -1;
     pose.dirt = clamp(pose.dirt + dirt * dt * (dirt > 0 ? 0.02 : 0.004) - this.rain * dt * 0.03);
     w.model.update(pose, dt, this.night);
@@ -1300,8 +1385,12 @@ export class Game {
       }
     }
 
-    if (this.mode === 'title') this.cycleTitle();
+    if (this.mode === 'title' && !this.fitting) this.cycleTitle();
+    // Somebody turned the phone.
+    if ((this.fitting || this.mode === 'shop') && this.tall !== w.camera.aspect < 1) this.aim();
     this.rig.update(dt, this.viewPos, this.viewQuat, this.sim, w.input.lookX, w.input.lookY, w.input.lookBack, w.input.looking);
+    // Out of the way only while looking through the driver's own eyes: the workshop, the mirror and the story show everybody.
+    w.model.setRiderVisible(this.rig.cinematic || this.rig.mode !== 'hood');
     this.fillHud();
     w.ui.setHud(this.hud);
   }

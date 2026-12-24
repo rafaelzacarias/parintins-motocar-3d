@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { clamp, damp, dampAngle, lerp, smoothstep, wrapAngle } from '../core/math';
 import { GROUP, type Physics } from '../physics/physics';
 import type { MotocarSim } from '../vehicle/sim';
+import { MOTOCAR } from '../vehicle/spec';
 import { terrainHeight } from '../world/terrain';
 
 export type CamMode = 'chase' | 'far' | 'hood';
@@ -21,6 +22,15 @@ const want = new THREE.Vector3();
 const dir = new THREE.Vector3();
 const euler = new THREE.Euler();
 const qShake = new THREE.Quaternion();
+const ray = new THREE.Ray();
+const toRide = new THREE.Matrix4();
+const ONE = new THREE.Vector3(1, 1, 1);
+
+const block = (halfW: number, y0: number, y1: number, z0: number, z1: number) => new THREE.Box3(new THREE.Vector3(-halfW, y0, z0), new THREE.Vector3(halfW, y1, z1));
+/** What there is to see of the motocar, roughly and in its own space. */
+const BED = block(0.75, 0.35, 1.15, -1.75, -0.02), DRIVER = block(0.45, 0.3, 1.7, -0.02, 0.7), HANDLEBAR = block(0.5, 0, 1.15, 0.55, 0.85);
+/** A fingertip is tried in its middle and around its rim. */
+const PROBES = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 
 export class CameraRig {
   mode: CamMode = 'chase';
@@ -33,6 +43,8 @@ export class CameraRig {
   private orbitX = 0;
   private orbitY = 0;
   private orbitIdle = 9;
+  /** On the move, when the view finds its own way back to the road. */
+  private rolling = false;
   private dist = 6;
   private trauma = 0;
   private t = 0;
@@ -40,13 +52,17 @@ export class CameraRig {
   private lookPos = new THREE.Vector3();
   private shot: Shot | null = null;
   private shotT = 0;
-  private orbit: { center: THREE.Vector3; radius: number; height: number; speed: number; a: number; lookY: number; sway: number; t: number } | null = null;
-  /** Fraction of the screen width the subject is pushed to the right (a menu covers the left). */
+  private orbit: { center: THREE.Vector3; radius: number; height: number; speed: number; a: number; lookY: number; sway: number; fov: number; t: number } | null = null;
+  /** Fractions of the screen the subject is pushed to the right (a menu covers the left) and up (it covers the bottom). */
   shift = 0;
+  lift = 0;
   private shifted = 0;
+  private lifted = 0;
   private blend = 1;
   private fromPos = new THREE.Vector3();
   private fromQuat = new THREE.Quaternion();
+  /** Where the motocar was last drawn. */
+  private ride = new THREE.Matrix4();
 
   constructor(private cam: THREE.PerspectiveCamera, private physics: Physics) {}
 
@@ -79,8 +95,8 @@ export class CameraRig {
   }
 
   /** Circles a point; with `sway` it swings that many radians either side of `start` instead. Dragging always adds to it. */
-  orbitAround(center: THREE.Vector3 | null, radius = 7, height = 2.4, speed = 0.25, start = 0, lookY = 1, sway = 0) {
-    this.orbit = center ? { center: center.clone(), radius, height, speed, a: start, lookY, sway, t: 0 } : null;
+  orbitAround(center: THREE.Vector3 | null, radius = 7, height = 2.4, speed = 0.25, start = 0, lookY = 1, sway = 0, fov = 48) {
+    this.orbit = center ? { center: center.clone(), radius, height, speed, a: start, lookY, sway, fov, t: 0 } : null;
     if (center) this.shot = null;
   }
 
@@ -90,7 +106,7 @@ export class CameraRig {
 
   /** Jumps behind the vehicle without interpolation. */
   snap(sim: MotocarSim) {
-    this.shift = 0;
+    this.shift = this.lift = 0;
     this.yaw = sim.heading;
     this.shot = null;
     this.orbit = null;
@@ -106,14 +122,38 @@ export class CameraRig {
     else this.orbitIdle += dt;
     this.orbitX = wrapAngle(this.orbitX - lookX);
     this.orbitY = clamp(this.orbitY + lookY, -0.35, 0.8);
-    if (this.orbitIdle > 1.4 && v > 2) {
+    this.rolling = v > 2;
+    if (this.orbitIdle > 1.4 && this.rolling) {
       this.orbitX = damp(this.orbitX, 0, 2.6, dt);
       this.orbitY = damp(this.orbitY, 0, 2.6, dt);
     }
   }
 
+  /**
+   * Whether the motocar shows at a point of the screen, which runs from -1 to 1 both ways, or up to `r` half screen heights
+   * away from it. `load`: how far above the bed floor whatever stands there reaches, metres.
+   */
+  shows(x: number, y: number, r = 0, load = 0): boolean {
+    const { cam } = this;
+    BED.max.y = MOTOCAR.bed.floorY + Math.max(0.5, load);
+    toRide.copy(this.ride).invert();
+    return PROBES.some(([i, j]) => {
+      ray.origin.setFromMatrixPosition(cam.matrixWorld);
+      ray.direction.set(x + (i * r) / cam.aspect, y + j * r, 0.5).unproject(cam).sub(ray.origin).normalize();
+      ray.applyMatrix4(toRide);
+      // Nobody sees what the lens is inside of: from the hood camera that is the driver.
+      return [BED, DRIVER, HANDLEBAR].some((b) => !b.containsPoint(ray.origin) && ray.intersectsBox(b));
+    });
+  }
+
+  /** Parked, the view stays where it was left. From the saddle that can be where the handlebar is out of the picture. */
+  get away() {
+    return this.mode === 'hood' && !this.rolling && (Math.abs(this.orbitX) > 0.7 || this.orbitY < -0.05);
+  }
+
   update(dt: number, pos: THREE.Vector3, quat: THREE.Quaternion, sim: MotocarSim, lookX: number, lookY: number, lookBack: boolean, held = false) {
     const cam = this.cam;
+    this.ride.compose(pos, quat, ONE);
     this.t += dt;
     const v = Math.abs(sim.speed);
     let fov = this.baseFov;
@@ -140,7 +180,7 @@ export class CameraRig {
       look.y += o.lookY;
       cam.up.set(0, 1, 0);
       cam.lookAt(look);
-      fov = 48;
+      fov = o.fov;
     } else if (this.mode === 'hood') {
       this.swing(dt, lookX, lookY, held, v);
       cam.position.set(0, 1.42, 0.05).applyQuaternion(quat).add(pos);
@@ -196,11 +236,12 @@ export class CameraRig {
       const n = (f: number, o: number) => Math.sin(this.t * f + o) * Math.sin(this.t * f * 0.63 + o * 2.1);
       cam.quaternion.multiply(qShake.setFromEuler(euler.set(n(47, 1) * 0.05 * s, n(41, 4) * 0.05 * s, n(53, 9) * 0.07 * s)));
     }
-    const shift = damp(this.shifted, this.shift, 5, dt);
-    if (Math.abs(cam.fov - this.fov) > 0.01 || Math.abs(shift - this.shifted) > 1e-4) {
+    const shift = damp(this.shifted, this.shift, 5, dt), lift = damp(this.lifted, this.lift, 5, dt);
+    if (Math.abs(cam.fov - this.fov) > 0.01 || Math.abs(shift - this.shifted) + Math.abs(lift - this.lifted) > 1e-4) {
       cam.fov = this.fov;
       this.shifted = shift;
-      if (Math.abs(shift) > 0.002) cam.setViewOffset(1000 * cam.aspect, 1000, -shift * 1000 * cam.aspect, 0, 1000 * cam.aspect, 1000);
+      this.lifted = lift;
+      if (Math.abs(shift) + Math.abs(lift) > 0.002) cam.setViewOffset(1000 * cam.aspect, 1000, -shift * 1000 * cam.aspect, lift * 1000, 1000 * cam.aspect, 1000);
       else cam.clearViewOffset();
       cam.updateProjectionMatrix();
     }

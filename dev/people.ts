@@ -17,7 +17,7 @@ const CAST: [PersonKind, number, Team | null][] = [
   ['man', 3, null], ['woman', 5, null], ['kid', 2, null], ['elder', 4, null], ['tourist', 1, null], ['fan', 6, 'garantido'],
   ['fan', 3, 'caprichoso'], ['worker', 2, null], ['vendor', 7, null], ['woman', 12, null], ['kid', 9, null], ['man', 14, null],
 ];
-const ANIMS: PersonAnim[] = ['idle', 'walk', 'run', 'sit', 'hold', 'wave', 'cheer', 'dance', 'talk', 'panic', 'carry'];
+const ANIMS: PersonAnim[] = ['idle', 'walk', 'run', 'sit', 'hold', 'wave', 'cheer', 'dance', 'talk', 'panic', 'carry', 'photo', 'pose', 'selfie'];
 const SPEED: Partial<Record<PersonAnim, number>> = { walk: 1.35, run: 3.8 };
 
 /** Terraces 60 m wide: west half red, east half blue. */
@@ -97,7 +97,7 @@ harness((h) => {
     for (let k = 0; k < 2; k++) {
       const [kind, seed, team] = CAST[(i * 5 + k * 7) % CAST.length];
       const p = people.spawn({ seed: seed + 20 + k, kind, team });
-      p.pos.set((i - 5) * 1.35, 0, -12 - k * 1.8);
+      p.pos.set((i - (ANIMS.length - 1) / 2) * 1.35, 0, -12 - k * 1.8);
       p.anim = anim;
       p.speed = SPEED[anim] ?? 0;
     }

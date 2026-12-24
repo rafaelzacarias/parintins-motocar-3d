@@ -150,9 +150,29 @@ export class Physics {
     if (!hit) return dy < -0.9 && filter & GROUP.TERRAIN ? this.seamHit(ox, oy, oz, max) : null;
     const t = hit.timeOfImpact;
     const x = ox + dx * t, y = oy + dy * t, z = oz + dz * t;
-    let info = this.infoOf(hit.collider);
-    if (info.tag === 'terrain' && this.layout) info = { surface: this.layout.groundAt(x, z).surface, tag: 'terrain' };
-    return { dist: t, x, y, z, nx: hit.normal.x, ny: hit.normal.y, nz: hit.normal.z, info, collider: hit.collider };
+    const info = this.infoOf(hit.collider);
+    const out: RayHit = { dist: t, x, y, z, nx: hit.normal.x, ny: hit.normal.y, nz: hit.normal.z, info, collider: hit.collider };
+    if (info.tag !== 'terrain' || !this.layout) return out;
+    out.info = { surface: this.layout.groundAt(x, z).surface, tag: 'terrain' };
+    return this.sink(out, dy, max);
+  }
+
+  /** The heightfield is too coarse for a valeta, so a ray that ends in one travels on to the bottom of the gutter. */
+  private sink(h: RayHit, dy: number, max: number): RayHit | null {
+    const dip = dy < -0.5 ? this.layout!.bumpAt(h.x, h.z) : null;
+    if (!dip || dip.rise > 0) return h;
+    h.dist += dip.rise / dy;
+    h.y += dip.rise;
+    const l = h.ny || 1, nx = h.nx / l - dip.slope * Math.sin(dip.bump.heading), nz = h.nz / l - dip.slope * Math.cos(dip.bump.heading), k = 1 / Math.hypot(nx, 1, nz);
+    h.nx = nx * k;
+    h.ny = k;
+    h.nz = nz * k;
+    return h.dist > max ? null : h;
+  }
+
+  /** Bodies roll over a valeta as if it were level: what lies in one has to be drawn this much lower. */
+  dip(x: number, z: number): number {
+    return Math.min(0, this.layout?.bumpAt(x, z)?.rise ?? 0);
   }
 
   /** Rays falling exactly on a heightfield grid line can miss every triangle: answer from the analytic terrain. */
@@ -160,7 +180,7 @@ export class Physics {
     const h = terrainHeight(x, z);
     if (!this.layout || !this.terrain || y - h > max || y < h) return null;
     const [nx, ny, nz] = terrainNormal(x, z);
-    return { dist: y - h, x, y: h, z, nx, ny, nz, info: { surface: this.layout.groundAt(x, z).surface, tag: 'terrain' }, collider: this.terrain };
+    return this.sink({ dist: y - h, x, y: h, z, nx, ny, nz, info: { surface: this.layout.groundAt(x, z).surface, tag: 'terrain' }, collider: this.terrain }, -1, max);
   }
   private terrain: RAPIER.Collider | null = null;
 

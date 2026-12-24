@@ -1,8 +1,9 @@
 /** Boundary between game logic and the DOM interface. */
 import type { HornType, MarkerSpec, SfxName, Team } from '../core/contracts';
 import type { Line } from '../game/data';
-import type { DayGoal, JobKind, JobOffer, Keep, LifeStats, Settings, UpgradeId, VehicleStats } from '../game/types';
-import type { Loadout, PaintId } from '../vehicle/contracts';
+import type { DayGoal, JobKind, JobOffer, Keep, LifeStats, SaveData, Settings, UpgradeId, VehicleStats } from '../game/types';
+import type { AccessoryId, Loadout, PaintId } from '../vehicle/contracts';
+import type { DriverLook } from '../vehicle/look';
 
 export interface Blip {
   x: number;
@@ -90,8 +91,10 @@ export interface ShopState {
   money: number;
   level: number;
   loadout: Loadout;
+  look: DriverLook;
   ownedPaints: PaintId[];
   ownedHorns: HornType[];
+  ownedAccessories: AccessoryId[];
   health: number;
   repairCost: number;
   stats: VehicleStats;
@@ -117,9 +120,21 @@ export interface DaySummary {
   headline: string;
 }
 
+/** What there is to go back to, one entry per slot. */
+export interface SavedGames {
+  slots: readonly (SaveData | null)[];
+  /** The one to continue; -1 when there is none. */
+  last: number;
+}
+
 export interface UiCallbacks {
-  onNewGame(team: Team): void;
-  onContinue(): void;
+  onNewGame(team: Team, look: DriverLook, slot: number): void;
+  onContinue(slot: number): void;
+  onErase(slot: number): void;
+  /** Shows a driver being made up at the mirror; null when it is put away. */
+  onTryLook(look: DriverLook | null, team: Team): void;
+  /** Keeps what was changed at the workshop's mirror. */
+  onLook(look: DriverLook): void;
   onPause(): void;
   onResume(): void;
   onQuit(): void;
@@ -131,11 +146,15 @@ export interface UiCallbacks {
   onBuy(id: UpgradeId): void;
   onPaint(id: PaintId): void;
   onHorn(id: HornType): void;
+  /** Buys it, puts it on or takes it off. */
+  onAccessory(id: AccessoryId): void;
   onRepair(): void;
   onCloseShop(): void;
   onEndDay(): void;
   onPhotoMode(on: boolean): void;
   sfx(name: SfxName): void;
+  /** Whether a finger at this point of the window, give or take `r` pixels, has hold of the motocar and may turn the camera. */
+  grabs(x: number, y: number, r: number): boolean;
 }
 
 /** Virtual pad written by the on-screen controls; merged with keyboard and gamepad by src/core/input.ts */
@@ -150,7 +169,10 @@ export interface TouchPad {
   horn: boolean;
   /** The gas is locked: full throttle until somebody touches gas or brake. Shared by every device. */
   cruise: boolean;
-  /** A finger rests on the view, and how many pixels it dragged it since the reader last cleared them. Works without `active`. */
+  /**
+   * A finger holds the view, and how many pixels it dragged it since the reader last cleared them. While `active` it has to
+   * come down on the motocar for that; otherwise there is nothing to drive and anywhere will do.
+   */
   looking: boolean;
   lookX: number;
   lookY: number;
@@ -167,7 +189,10 @@ export interface GameUi {
   readonly blocking: boolean;
   loading(progress: number, label: string): void;
   setHud(h: HudState): void;
-  showTitle(o: { hasSave: boolean; day?: number; level?: number }): void;
+  /** The title menu; while its list of saved games is open, that is brought up to date instead. */
+  showTitle(o: SavedGames): void;
+  /** Whoever is driving appears in every drawing of the motocar. */
+  setDriver(look: DriverLook, team: Team): void;
   showPause(stats: LifeStats): void;
   hidePause(): void;
   showPhone(o: { offers: JobOffer[]; active: JobHud | null; money: number }): void;
@@ -182,7 +207,7 @@ export interface GameUi {
   jobResult(r: JobResult): void;
   levelUp(o: { level: number; title: string; unlocks: string[] }): void;
   summary(s: DaySummary): Promise<void>;
-  ending(o: { team: Team; stats: LifeStats; days: number }): Promise<void>;
+  ending(o: { team: Team; look: DriverLook; stats: LifeStats; days: number }): Promise<void>;
   /** Stunt / combo pop near the vehicle: short, stacked, self-dismissing. The compact layout only keeps the money. */
   pop(text: string, tone?: 'good' | 'great' | 'bad' | 'money' | 'info'): void;
   /** `minor`: the screen already tells it some other way, so the compact layout skips it. */

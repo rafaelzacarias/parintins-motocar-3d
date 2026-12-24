@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Bystander, Doing, PersonHandle, PersonKind, Team } from '../src/core/contracts';
 import { Emitter } from '../src/core/events';
-import { tr, type Txt } from '../src/core/lang';
+import { getLang, setLang, tr, type Txt } from '../src/core/lang';
 import { Rng } from '../src/core/rng';
 import type { Moment } from '../src/game/banter';
 import * as chatter from '../src/game/chatter';
@@ -27,7 +27,17 @@ describe('what gets said', () => {
 
   it('in the street fits two lines of a balloon on a phone, in both languages', () => {
     expect(lines.length).toBeGreaterThan(200);
-    expect(lines.flatMap((l) => [l.pt, l.en]).filter((s) => !s || s.length > 48)).toEqual([]);
+    const previous = getLang();
+    try {
+      for (const language of ['pt', 'en'] as const) {
+        setLang(language);
+        for (const sex of ['m', 'f'] as const) {
+          expect(lines.map((l) => tr(l, undefined, sex)).filter((s) => !s || s.length > 48)).toEqual([]);
+        }
+      }
+    } finally {
+      setLang(previous);
+    }
   });
 
   it('always exists, whoever is asked and whenever', () => {
@@ -93,6 +103,19 @@ async function town() {
 }
 
 describe('street talk', () => {
+  it('offers remarks about the driver alongside passenger boarding lines', async () => {
+    const { g, w, until } = await town();
+    g.progress.wear({ ...g.progress.s.look, hat: 'palha' });
+    const spy = vi.spyOn(g.banter, 'aboard');
+    const job = makeJob({ layout: w.layout, rng: new Rng(5), level: 8, team: g.team, tune: g.progress.tune, tiers: () => 3, x: 0, z: 222 }, 'pax');
+    void g.accept(job);
+    await flush();
+    g.sim.teleport(job.pickup.x, g.groundY(job.pickup.x, job.pickup.z), job.pickup.z, 0);
+    until(() => g.runner?.phase === 'run');
+    expect(g.runner?.phase).toBe('run');
+    expect(spy).toHaveBeenCalledWith(job.client, expect.arrayContaining([...chatter.PAX.board, ...chatter.remarks(g.progress.s.look)]));
+  });
+
   it('starts when somebody gets close, ends by itself and leaves room to breathe', async () => {
     const { street, run, until, voice, person } = await town();
     run(6);

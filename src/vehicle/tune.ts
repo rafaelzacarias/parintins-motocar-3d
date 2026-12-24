@@ -94,5 +94,5 @@ export function statsFor(l: Loadout): VehicleStats {
 
 export const STOCK: Omit<Loadout, 'team'> = {
   engine: 0, tires: 0, brakes: 0, suspension: 0, tank: 0, bed: 0, straps: 0, canopy: 0, guarana: 0, sound: 0, lights: 0,
-  horn: 'bibi', paint: 'ferrugem',
+  horn: 'bibi', paint: 'ferrugem', accessories: [],
 };

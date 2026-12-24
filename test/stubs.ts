@@ -30,7 +30,7 @@ export function stubMotocar(): MotocarModel {
   bed.position.set(0, MOTOCAR.bed.floorY, MOTOCAR.bed.z);
   root.add(bed);
   return {
-    root, bed, setLoadout() {}, update() {}, exhaustPos: (o) => o, setRiderVisible() {}, dispose() {},
+    root, bed, setLoadout() {}, setDriver() {}, update() {}, exhaustPos: (o) => o, setRiderVisible() {}, dispose() {},
     seats: () => [0, 1, 2, 3].map((i) => ({ x: i % 2 ? 0.4 : -0.4, y: 0.4, z: i > 1 ? 0.4 : -0.4, heading: 0 })),
   };
 }

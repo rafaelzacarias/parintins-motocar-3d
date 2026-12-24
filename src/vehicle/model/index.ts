@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { clamp, damp } from '../../core/math';
 import { G } from '../../gfx/globals';
 import type { Loadout, MotocarModel, MotocarPose } from '../contracts';
+import { defaultLook, type DriverLook, NICKNAME } from '../look';
 import { MOTOCAR as M } from '../spec';
 import { ATLAS_H, ATLAS_W, drawAtlas } from './atlas';
 import { bakeOcclusion, skinnedMesh, toGeometry } from './assemble';
@@ -57,6 +58,10 @@ class Motocar implements MotocarModel {
   private readonly tmp = new THREE.Vector3();
   private readonly headlight = { x: 0, y: LAMP.y, z: LAMP.z };
   private loadout: Loadout | null = null;
+  /** What the rider and the printed surfaces were last made for. */
+  private worn = '';
+  private printed = '';
+  private lettered = '';
   private places: Seat[] = [];
   private alive = true;
   private puff = 0;
@@ -64,7 +69,7 @@ class Motocar implements MotocarModel {
   private beat = 0;
   private t = 0;
 
-  constructor(l: Loadout) {
+  constructor(l: Loadout, private driver: DriverLook, private name?: string) {
     this.root.name = 'motocar';
     this.bed.name = 'bed';
     this.bed.position.set(0, M.bed.floorY, M.bed.z);
@@ -103,8 +108,29 @@ class Motocar implements MotocarModel {
     this.setLoadout(l);
   }
 
+  setDriver(d: DriverLook, name?: string) {
+    this.driver = d;
+    this.name = name;
+    this.dress();
+  }
+
+  /** Rebuilds the rider, the prints and the lettering, whichever of them changed. */
+  private dress() {
+    const { team, paint, bed, accessories } = this.loadout!, { sex, top, cloth, skin } = this.driver;
+    const worn = [team, ...Object.values(this.driver)].join(), name = this.name ?? NICKNAME[sex];
+    const printed = [team, name, sex, top, cloth, top === 'regata' ? skin : ''].join(), lettered = [team, paint, bed, sex, accessories.includes('grafismo')].join();
+    if (worn !== this.worn) this.rider.dress(this.driver, team);
+    if (printed !== this.printed) withFonts(() => drawAtlas(this.atlas, { look: this.driver, team: this.loadout!.team, name: this.name ?? NICKNAME[this.driver.sex] }), () => this.alive);
+    if (lettered !== this.lettered) {
+      withFonts(() => drawPaint(this.paint, this.loadout!, this.driver.sex), () => this.alive);
+      const f = FINISH[paint];
+      this.look.uShine.value = f.metal;
+      this.look.uRust.value = f.rust;
+    }
+    [this.worn, this.printed, this.lettered] = [worn, printed, lettered];
+  }
+
   setLoadout(l: Loadout) {
-    const old = this.loadout;
     this.loadout = { ...l };
     this.places = seatPlan(l);
     const dirty = new Set<Layer>();
@@ -120,16 +146,7 @@ class Motocar implements MotocarModel {
     for (const p of WHEEL_PARTS) this.rebuild(p, l, dirty, true);
     for (const n of wide ? LAYERS : dirty) this.merge(n);
 
-    if (!old || old.team !== l.team) {
-      this.rider.dress(l.team);
-      withFonts(() => this.loadout && drawAtlas(this.atlas, this.loadout.team), () => this.alive);
-    }
-    if (!old || old.team !== l.team || old.paint !== l.paint || old.bed !== l.bed) {
-      withFonts(() => this.loadout && drawPaint(this.paint, this.loadout.paint, this.loadout.team, this.loadout.bed), () => this.alive);
-      const f = FINISH[l.paint];
-      this.look.uShine.value = f.metal;
-      this.look.uRust.value = f.rust;
-    }
+    this.dress();
   }
 
   private rebuild(p: Part, l: Loadout, dirty: Set<Layer>, own: boolean): boolean {
@@ -247,4 +264,4 @@ class Motocar implements MotocarModel {
   }
 }
 
-export const createMotocar = (loadout: Loadout): MotocarModel => new Motocar(loadout);
+export const createMotocar = (loadout: Loadout, driver: DriverLook = defaultLook(loadout.team), name?: string): MotocarModel => new Motocar(loadout, driver, name);

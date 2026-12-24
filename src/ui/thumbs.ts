@@ -8,7 +8,7 @@ import { clamp } from '../core/math';
 import type { TouchPad } from './contracts';
 
 export type Pedal = 'throttle' | 'brake' | 'handbrake' | 'boost' | 'horn';
-/** `look`: the open view, where a finger turns the camera. */
+/** `look`: the open view. Not every finger there gets to turn the camera, see `press`. */
 export type Control = Pedal | 'steer' | 'action' | 'look';
 
 export interface Finger {
@@ -37,7 +37,7 @@ interface Hold {
 
 /** Share of the travel after which the gas stays up when let go. */
 const LATCH = 0.6;
-/** Pixels a finger has to travel before the view turns: a thumb that just missed a pedal must not swing the camera. */
+/** Pixels a finger has to travel before the view turns: one that only rests on the motocar must not swing the camera. */
 const SLOP = 8;
 
 export class Thumbs {
@@ -50,7 +50,8 @@ export class Thumbs {
   private holds = new Map<number, Hold>();
   private spots!: Spots;
 
-  constructor(private pad: TouchPad, private measure: () => Spots) {}
+  /** `grabs`: has a finger that came down here taken hold of the motocar? */
+  constructor(private pad: TouchPad, private measure: () => Spots, private grabs: (x: number, y: number) => boolean) {}
 
   /** Letting go now would lock the gas. */
   get armed() {
@@ -81,8 +82,9 @@ export class Thumbs {
   }
 
   private press(f: Finger) {
-    // Also while there is nothing to drive: photo mode, the workshop, the title.
-    if (f.on === 'look') return this.take(f, 'look');
+    // On the road only the motocar turns the camera: a thumb that missed the handlebar must not take the eyes off it. With
+    // nothing to drive (photo mode, the workshop) there is nothing to miss either.
+    if (f.on === 'look') return this.take(f, this.pad.active && !this.grabs(f.x, f.y) ? null : 'look');
     if (!f.on || !this.pad.active) return this.take(f, null);
     this.spots = this.measure();
     const { throttle: gas, travel } = this.spots;

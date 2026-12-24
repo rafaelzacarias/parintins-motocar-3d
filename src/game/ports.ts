@@ -6,6 +6,7 @@ import type { DriveInput } from '../vehicle/sim';
 import type { Physics } from '../physics/physics';
 import type { GameUi } from '../ui/contracts';
 import type { CargoKind, Loadout, MotocarModel } from '../vehicle/contracts';
+import type { DriverLook } from '../vehicle/look';
 import type { Layout } from '../world/layout';
 import type { PropSystem } from '../world/props';
 import type { Store } from './progress';
@@ -65,7 +66,8 @@ export interface World {
   ui: GameUi;
   input: InputPort;
   model: MotocarModel;
-  makeMotocar(l: Loadout): MotocarModel;
+  /** `name` is what the driver's jersey says. */
+  makeMotocar(l: Loadout, driver?: DriverLook, name?: string): MotocarModel;
   makeCargo(k: CargoKind, seed: number): THREE.Object3D;
   traffic: TrafficPort | null;
   peds: PedsPort | null;

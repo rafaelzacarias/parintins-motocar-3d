@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import type { FxKind, HornType, Team } from '../core/contracts';
+import type { DriverLook } from './look';
 
 /** What is bolted onto the motocar. Tiers are 0-based; the model must show every one of them. */
 export interface Loadout {
@@ -27,8 +28,13 @@ export interface Loadout {
   lights: number;
   horn: HornType;
   paint: PaintId;
+  /** Ornaments on top of all that, in any combination. */
+  accessories: readonly AccessoryId[];
   team: Team;
 }
+
+/** Saved games name these: never rename one. */
+export type AccessoryId = 'penas' | 'sementes' | 'palha' | 'paneiro' | 'grafismo' | 'remos' | 'testeira' | 'arara' | 'leque';
 
 export type PaintId = 'ferrugem' | 'vermelho' | 'azul' | 'amarelo' | 'verde' | 'boto' | 'onca' | 'arara' | 'festival' | 'ouro';
 
@@ -55,6 +61,8 @@ export interface MotocarPose {
   horn: boolean;
   /** 0..1 engine revs: vibration. */
   rpm: number;
+  /** Where the driver looks instead of at the road: radians from straight ahead, positive to the left. */
+  gaze?: number;
 }
 
 export interface WheelPose {
@@ -71,6 +79,8 @@ export interface MotocarModel {
   /** Empty group in bed space: origin at the centre of the bed floor. Cargo and passengers hang from it. */
   bed: THREE.Group;
   setLoadout(l: Loadout): void;
+  /** Dresses whoever is driving. `name` is written on the back, the driver's nickname unless told otherwise. */
+  setDriver(d: DriverLook, name?: string): void;
   update(p: MotocarPose, dt: number, night: number): void;
   /** Local-space seat transforms for passengers for the current canopy tier (relative to `bed`). */
   seats(): { x: number; y: number; z: number; heading: number }[];

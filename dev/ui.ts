@@ -1,9 +1,9 @@
 /**
  * Interface bench with mock data; no WebGL.
- *   /dev/ui.html?screen=hud|title|loading|team|overwrite|phone|map|see|active|help|pause|settings|controls|photo|shop|paint|horn
- *               |summary|dialogue|outro|farewell|speech|ending|result|fail|levelup|chapter|feedback|touch|art|cast
+ *   /dev/ui.html?screen=hud|title|loading|slots|erase|team|side|look|overwrite|phone|map|see|active|help|pause|settings|controls|photo|shop|paint
+ *               |horn|extras|mirror|summary|dialogue|outro|farewell|speech|ending|result|fail|levelup|chapter|feedback|touch|art|cast|wardrobe
  *   screen=farewell &who=0..27 &cross=1; screen=speech &x=0..1 &y=0..1 (where the head is) &name=... &text=... &aboard=1
- *   &lang=pt|en &night=1 &save=0 &static=1 (freeze the fake drive) &job=gas|pax|fish|lanche|flau|race|none &menu=1 (offers from the menu) &combo=3 &warn=fuel &prompt=1
+ *   &lang=pt|en &night=1 &save=0..3 (games saved) &sex=f &part=hair|wear (of the mirror) &static=1 (freeze the fake drive) &job=gas|pax|fish|lanche|flau|race|none &menu=1 (offers from the menu) &combo=3 &warn=fuel &prompt=1
  *   window.__go("screen=shop&lang=en", ms) switches scene without reloading and shows it `ms` later.
  *   ?host=1 runs every scene in a disposable frame instead; there &size=844x390 picks the viewport, scaled to fit.
  *   window.__check() drives menus, dialogue, phone, shop and touch with synthetic input and lists what failed.
@@ -11,17 +11,20 @@
  *   short-lived things (stamps, pops, title cards) do not depend on how busy the machine is.
  */
 import type { SfxName } from '../src/core/contracts';
-import { setLang, type Lang } from '../src/core/lang';
+import { setLang, setSex, tr, type Lang } from '../src/core/lang';
 import { CLIENTS, tint, TOURISTS } from '../src/game/cast';
 import { JOBS, LEVELS, SPEAKERS, STORY, type Speaker } from '../src/game/data';
 import { GOODS } from '../src/game/goods';
+import { newSave, SLOTS } from '../src/game/progress';
 import type { JobOffer, LifeStats, Settings, VehicleStats } from '../src/game/types';
 import { createUi } from '../src/ui';
-import { logo, motocarSvg, oxSvg } from '../src/ui/art';
+import { logo, motocarSvg, oxSvg, setDriver } from '../src/ui/art';
 import type { Blip, GameUi, HudState, JobHud, ShopState } from '../src/ui/contracts';
+import { bottomSvg, driverFace, topSvg } from '../src/ui/driver';
 import { localPortrait } from '../src/ui/faces';
 import { icon, ICONS } from '../src/ui/icons';
 import { portrait } from '../src/ui/portraits';
+import { BOTTOMS, defaultLook, type DriverLook, HAIRS, HATS, TOPS } from '../src/vehicle/look';
 import { Layout } from '../src/world/layout';
 
 const w = window as unknown as Record<string, unknown>;
@@ -159,6 +162,20 @@ function backdrop(night: boolean) {
   for (let i = -1; i < 2; i++) g.fillRect(W / 2 + i * 40 * u - 16 * u, H * 0.565, 32 * u, 50 * u);
 }
 
+/** Everything the driver may look like: hair by hat for him and for her, then every garment, on its hanger and in the saddle. */
+function wardrobeSheet() {
+  document.body.style.cssText = 'margin:0;background:#2c5a44;overflow:auto';
+  const as = (o: Partial<DriverLook>, team: 'garantido' | 'caprichoso') => ({ ...defaultLook(team), ...o }) as DriverLook;
+  const row = (cells: string[]) => `<div style="white-space:nowrap">${cells.join('')}</div>`;
+  const heads = (['m', 'f'] as const).map((sex, s) => HATS.map((h, j) => row(HAIRS.map((x, i) => driverFace(as({ sex, hat: h.id, hair: x.id, skin: (['p2', 'p4', 'p6', 'p8'] as const)[(i + j) % 4], dye: (['preto', 'castanho', 'loiro', 'ruivo', 'boi'] as const)[(i + s) % 5], top: TOPS[(i + j) % 6].id, cloth: (['boi', 'branco', 'amarelo', 'verde'] as const)[i % 4] }, s ? 'caprichoso' : 'garantido'), s ? 'caprichoso' : 'garantido').s))).join('')).join('');
+  const rides = (['m', 'f'] as const).map((sex, s) => row(HAIRS.map((x, i) => {
+    setDriver(as({ sex, hair: x.id, hat: HATS[i % 5].id, top: TOPS[i % 6].id, bottom: BOTTOMS[i % 4].id, cloth: i % 2 ? 'amarelo' : 'boi', skin: 'p4', dye: i % 2 ? 'castanho' : 'preto' }, s ? 'caprichoso' : 'garantido'), s ? 'caprichoso' : 'garantido');
+    return motocarSvg('mc').s;
+  }))).join('');
+  const garb = row([...TOPS.flatMap((x) => (['boi', 'branco'] as const).map((cloth) => topSvg(as({ top: x.id, cloth }, 'garantido'), 'garantido').s)), ...BOTTOMS.map((x) => bottomSvg(as({ bottom: x.id }, 'garantido'), 'garantido').s)]);
+  document.body.innerHTML = `<style>.face{width:118px;border-radius:50%;border:3px solid #fff3dc;margin:2px}.mc{width:240px}.garb{width:88px}</style>${heads}${garb}${rides}`;
+}
+
 /** Contact sheet of every icon, portrait and illustration. */
 function artSheet() {
   document.body.style.cssText = 'margin:0;background:#2c5a44;color:#fff3dc;font:600 11px "Baloo 2 Variable";overflow:auto';
@@ -183,6 +200,7 @@ function scene(search: string) {
   const screen = q.get('screen') ?? 'title';
   if (screen === 'art') return artSheet();
   if (screen === 'cast') return castSheet();
+  if (screen === 'wardrobe') return wardrobeSheet();
   const lang = (q.get('lang') as Lang) || 'pt';
   const pt = lang === 'pt';
   const night = q.get('night') === '1';
@@ -192,6 +210,14 @@ function scene(search: string) {
   backdrop(night);
 
   const stats: LifeStats = { jobs: 43, perfect: 17, earned: 8420, distance: 128400, bestCombo: 18250, bestAir: 2.4, topSpeed: 98, smashed: 212, gas: 96, pax: 38, playSeconds: 14520 };
+  const sex = q.get('sex') === 'f' ? 'f' : 'm';
+  setSex(sex);
+  const me3: DriverLook = sex === 'f' ? { sex, skin: 'p4', hair: 'liso', dye: 'castanho', hat: 'palha', top: 'pesca', cloth: 'verde', bottom: 'jeans' } : defaultLook('garantido');
+  const saves = [
+    { ...newSave('garantido', me3), day: 4, level: 3, money: 640, stats },
+    { ...newSave('caprichoso', { ...defaultLook('caprichoso'), sex: 'f', hair: 'cacheado', hat: 'nada', dye: 'boi', top: 'regata', cloth: 'branco' } as DriverLook), day: 23, level: 8, money: 12480, finished: true, stats: { ...stats, playSeconds: 41200 } },
+    { ...newSave('garantido', { ...defaultLook('garantido'), skin: 'p7', hair: 'black', hat: 'faixa', top: 'camiseta', cloth: 'amarelo' } as DriverLook), day: 2, level: 1, money: 12, stats: { ...stats, playSeconds: 840 } },
+  ];
   const settings: Settings = { lang, quality: 'auto', master: 0.8, music: 0.6, sfx: 0.9, cameraShake: true, invertY: false, units: 'kmh', fov: 64, touch: screen === 'touch' || q.get('touch') === '1' ? 'on' : 'auto', saver: 'auto' };
 
   const job: JobHud = {
@@ -223,7 +249,7 @@ function scene(search: string) {
     { x: start.x - 50, z: start.z - 60, icon: 'pax', color: 0xff4fa0 },
   ];
   const hud: HudState = {
-    visible: true, money: 1240, level: 3, title: LEVELS[2].title[lang], fame: 168, fameFrom: 120, fameTo: 220, day: 4, clock: night ? '19:20' : '14:35', dayProgress: night ? 0.93 : 0.56,
+    visible: true, money: 1240, level: 3, title: tr(LEVELS[2].title), fame: 168, fameFrom: 120, fameTo: 220, day: 4, clock: night ? '19:20' : '14:35', dayProgress: night ? 0.93 : 0.56,
     speed: 55, rpm: 0.62, fuel: q.get('warn') === 'fuel' ? 0.1 : 0.64, health: q.get('warn') === 'damage' ? 0.15 : 0.86, boost: Number(q.get('boost') ?? 0.55), boosting: false, cruise: q.get('cruise') === '1',
     street: 'Rua Sá Peixoto', objective: objectives[kind], job: kind === 'none' ? null : jobs[kind],
     prompt: ({ 1: { key: 'E', text: pt ? 'Segure para abastecer · R$ 6/L' : 'Hold to refuel · R$ 6/L', progress: 0.6 }, 2: { key: '', text: pt ? 'Carregando' : 'Loading', progress: 0.4 }, 3: { key: pt ? 'ESPAÇO' : 'SPACE', text: pt ? 'Segura na curva pra fazer drift e encher o guaraná' : 'Hold in a corner to drift and fill the guaraná' } } as Record<string, HudState['prompt']>)[q.get('prompt') ?? ''] ?? null,
@@ -243,24 +269,38 @@ function scene(search: string) {
 
   const vs = (n: number): VehicleStats => ({ speed: 38 + n, accel: 34 + n, grip: 46, braking: 40, stability: 52, capacity: 33, protection: 28, comfort: 22 });
   const shop: ShopState = {
-    money: 640, level: 3, health: 0.58, repairCost: 42, canEndDay: true, ownedPaints: ['ferrugem', 'amarelo'], ownedHorns: ['bibi'],
-    loadout: { engine: 1, tires: 1, brakes: 0, suspension: 2, tank: 0, bed: 1, straps: 0, canopy: 1, guarana: 1, sound: 0, lights: 2, horn: 'bibi', paint: 'amarelo', team: 'garantido' },
+    money: 640, level: 3, health: 0.58, repairCost: 42, canEndDay: true, ownedPaints: ['ferrugem', 'amarelo'], ownedHorns: ['bibi'], ownedAccessories: ['penas', 'sementes'], look: me3,
+    loadout: { engine: 1, tires: 1, brakes: 0, suspension: 2, tank: 0, bed: 1, straps: 0, canopy: 1, guarana: 1, sound: 0, lights: 2, horn: 'bibi', paint: 'amarelo', accessories: ['sementes'], team: 'garantido' },
     stats: vs(0),
     preview: (id) => (id === 'engine' ? { ...vs(12), stability: 49 } : id === 'tires' ? { ...vs(0), grip: 60, stability: 56 } : { ...vs(0), braking: 52, protection: 40, comfort: 30 }),
   };
 
   const log: string[] = [];
   const t0 = Date.now();
-  const cb = new Proxy({}, { get: (_, k: string) => (...a: unknown[]) => void log.push(k === 'sfx' ? `sfx:${a[0] as SfxName}` : `${k}(${JSON.stringify(a)})`) });
+  // As seen from the driver's seat: the motocar fills the lower half of the view, also behind the controls.
+  const grabs = (_: number, y: number) => y > innerHeight / 2;
+  const cb = new Proxy({ grabs } as Record<string, unknown>, { get: (o, k: string) => o[k] ?? ((...a: unknown[]) => void log.push(k === 'sfx' ? `sfx:${a[0] as SfxName}` : `${k}(${JSON.stringify(a)})`)) });
   const ui: GameUi = createUi(document.body, L, cb as never, settings);
   Object.assign(w, { __ui: ui, __hud: hud, __log: log, __shop: shop, __boot: Date.now() - t0 });
 
+  ui.setDriver(me3, 'garantido');
   const click = (sel: string) => document.querySelector<HTMLElement>(sel)!.click();
+  const part = () => { if (q.get('part')) click(`[data-a="part"][data-v="${q.get('part')}"]`); };
   const show: Record<string, () => void> = {
-    title: () => ui.showTitle({ hasSave: q.get('save') !== '0', day: 4, level: 3 }),
+    title: () => {
+      const n = Number(q.get('save') ?? 2);
+      ui.showTitle({ slots: Array.from({ length: SLOTS }, (_, i) => (i < n ? saves[i] : null)), last: n ? 0 : -1 });
+    },
+    slots: () => (show.title(), click('[data-a="slots"]')),
+    erase: () => (show.slots(), click('[data-a="erase"][data-n="1"]')),
     loading: () => ui.loading(0.62, pt ? 'Pendurando bandeirinhas' : 'Hanging the bunting'),
     team: () => (show.title(), click('[data-a="new"]')),
-    overwrite: () => (show.team(), click('.half.c')),
+    side: () => (show.team(), click('.half.c')),
+    look: () => {
+      show.side();
+      click('.confirm [data-v="1"]');
+      setTimeout(part, 200);
+    },
     hud: () => {},
     touch: () => {},
     phone: () => ui.showPhone({ offers, active: null, money: hud.money }),
@@ -279,6 +319,8 @@ function scene(search: string) {
     },
     paint: () => (show.shop(), click('[data-t="paint"]')),
     horn: () => (show.shop(), click('[data-t="horn"]')),
+    extras: () => (show.shop(), click('[data-t="extras"]')),
+    mirror: () => (show.shop(), click('[data-t="look"]'), part()),
     dialogue: () => void ui.dialogue(STORY[Number(q.get('s') ?? 0)].brief, { boi: q.get('boi') ?? 'Garantido', cor: 'vermelho' }),
     outro: () => void ui.dialogue(STORY[Number(q.get('s') ?? 0)].outro, { boi: 'Caprichoso', cor: 'azul' }),
     farewell: () => {
@@ -294,7 +336,7 @@ function scene(search: string) {
     chapter: () => void ui.chapter(pt ? 'Capítulo 2' : 'Chapter 2', STORY[1].title[lang], pt ? 'O restaurante enche meio-dia' : 'The restaurant fills up at noon'),
     result: () => ui.jobResult({ ok: true, kind: 'gas', icon: 'gas', title: job.title, stars: Number(q.get('stars') ?? 5), lines: [{ label: pt ? 'Frete' : 'Fare', amount: 60 }, { label: pt ? 'Chegou inteiro' : 'Intact cargo', amount: 18 }, { label: pt ? 'Dentro do prazo' : 'On time', amount: 12 }, { label: pt ? 'Emoção' : 'Thrills', amount: 9 }], total: 99, fame: 46, comment: pt ? 'Égua, nem um amassado!' : 'Égua, not a single dent!' }),
     fail: () => ui.jobResult({ ok: false, kind: 'ice', icon: 'ice', title: pt ? 'Gelo pro recreio' : 'Ice for the riverboat', stars: 1, lines: [{ label: pt ? 'Multa do freguês' : 'Client fine', amount: -15 }], total: -15, fame: -4, comment: pt ? 'Isso aí é água, maninho.' : 'That is just water, pal.' }),
-    levelup: () => ui.levelUp({ level: 4, title: LEVELS[3].title[lang], unlocks: pt ? ['Açaí da Francesa', 'Racha com o contrário', 'Motor 200 envenenado'] : ['Açaí haul', 'Race the other side', 'Tuned 200 engine'] }),
+    levelup: () => ui.levelUp({ level: 4, title: tr(LEVELS[3].title), unlocks: pt ? ['Açaí da Francesa', 'Racha com o contrário', 'Motor 200 envenenado'] : ['Açaí haul', 'Race the other side', 'Tuned 200 engine'] }),
     feedback: () => {
       ui.toast(pt ? 'Pena sagrada 3/12' : 'Sacred feather 3/12', 'feather');
       ui.toast(pt ? 'Tanque cheio' : 'Tank full', 'fuel');
@@ -305,10 +347,10 @@ function scene(search: string) {
     },
     count: () => ui.countdown((q.get('n') === 'go' ? 'go' : Number(q.get('n') ?? 3)) as number),
     summary: () => void ui.summary({ day: 4, jobs: 7, avgStars: 4.4, earned: 486, tips: 74, fuelCost: 38, repairCost: 42, upkeep: 25, goals: [...hud.goals.slice(1), { ...hud.goals[0], value: 6, done: true }], net: 455, money: 1695, bestCombo: 4820, fameGained: 38, headline: pt ? 'Motocar voa na lombada da Rui Barbosa e pousa de pé' : 'Motocar takes flight over Rui Barbosa speed bump, lands upright' }),
-    ending: () => void ui.ending({ team: (q.get('team') as 'garantido') ?? 'garantido', stats, days: 23 }),
+    ending: () => void ui.ending({ team: (q.get('team') as 'garantido') ?? 'garantido', look: me3, stats, days: 23 }),
   };
 
-  const driving = !['title', 'loading', 'team', 'overwrite', 'settings', 'controls'].includes(screen);
+  const driving = !['title', 'loading', 'slots', 'erase', 'team', 'side', 'look', 'settings', 'controls'].includes(screen);
   if (driving) ui.setHud(hud);
   show[screen]?.();
   if (!driving) return;
@@ -357,7 +399,7 @@ async function check(): Promise<string[]> {
   const key = (code: string, repeat = false) => (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { code, repeat, bubbles: true, cancelable: true }));
   const tick = () => new Promise((r) => setTimeout(r, 0));
 
-  scene('screen=title');
+  scene('screen=title&save=1');
   ok('title blocks and focuses Continue', ui().blocking && at().a === 'continue');
   key('KeyS', true);
   ok('a key held since driving does not move the menu', at().a === 'continue');
@@ -370,12 +412,39 @@ async function check(): Promise<string[]> {
   key('Enter');
   key('Escape');
   await tick();
-  ok('Escape leaves the warning, not the team screen', !document.querySelector('.confirm:not(.out)') && document.querySelector('.team:not(.out)'));
+  ok('Escape leaves the question, not the team screen', !document.querySelector('.confirm:not(.out)') && document.querySelector('.team:not(.out)'));
   key('Enter');
   key('Enter');
   await tick();
-  ok('confirming starts the game and unblocks', log().includes('onNewGame(["caprichoso"])') && !ui().blocking);
+  const face = () => (log().filter((l) => l.startsWith('onTryLook(')).pop() ?? '');
+  ok('then somebody has to drive, helmet off', document.querySelector('.make:not(.out)') && face().includes('"hat":"nada"'));
+  key('ArrowRight');
+  key('Enter');
+  ok('the 3D driver follows every choice', face().includes('"sex":"f"') && at().v === 'f');
+  document.querySelector<HTMLElement>('[data-a="dice"]')!.click();
+  const rolled = face();
+  document.querySelector<HTMLElement>('[data-a="dice"]')!.click();
+  ok('the dice always show somebody new', face() !== rolled);
+  document.querySelector<HTMLElement>('[data-a="skip"]')!.click();
+  ok('skipping starts with the usual driver, in the free slot', log().some((l) => l.startsWith('onNewGame(["caprichoso",{"sex":"m"') && l.endsWith(',1])')) && !ui().blocking);
   ok('menus kept every key to themselves', leaked === 0);
+
+  scene('screen=slots&save=3');
+  document.querySelector<HTMLElement>('[data-a="erase"][data-n="2"]')!.click();
+  key('Enter');
+  await tick();
+  ok('a stray Enter never deletes a game', !log().some((l) => l.startsWith('onErase')) && !document.querySelector('.confirm:not(.out)'));
+  document.querySelector<HTMLElement>('[data-a="erase"][data-n="2"]')!.click();
+  document.querySelector<HTMLElement>('.confirm:not(.out) [data-v="1"]')!.click();
+  await tick();
+  ok('deleting asks first, then tells the game which one', log().includes('onErase([2])'));
+  document.querySelector<HTMLElement>('[data-a="load"][data-n="1"]')!.click();
+  ok('picking a saved game continues it', log().includes('onContinue([1])') && !ui().blocking);
+  scene('screen=title&save=3');
+  document.querySelector<HTMLElement>('[data-a="new"]')!.click();
+  ok('with every slot taken a new game leads to the list', document.querySelector('.slots:not(.out)') && !document.querySelector('.team'));
+  // A menu left open would go on eating the keys of the scenes below.
+  document.querySelector<HTMLElement>('[data-a="load"][data-n="0"]')!.click();
 
   scene('screen=hud&static=1');
   const hit = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
@@ -422,8 +491,8 @@ async function check(): Promise<string[]> {
   const hand = new Map<number, Touch>();
   /** One finger comes down, moves or lifts; the event carries the whole hand, as on a phone. `dx`, `dy` in pixels from the middle of `sel`. */
   const poke = (type: 'touchstart' | 'touchmove' | 'touchend' | 'touchcancel', id: number, sel: string, dx = 0, dy = 0) => {
-    const n = document.querySelector(sel)!, r = n.getBoundingClientRect();
-    const f = new Touch({ identifier: id, target: hand.get(id)?.target ?? n, clientX: r.left + r.width / 2 + dx, clientY: r.top + r.height / 2 + dy });
+    const n = document.querySelector(sel)!, r = n.getBoundingClientRect(), x = r.left + r.width / 2 + dx, y = r.top + r.height / 2 + dy;
+    const f = new Touch({ identifier: id, target: hand.get(id)?.target ?? document.elementFromPoint(x, y) ?? n, clientX: x, clientY: y });
     if (type === 'touchstart' || type === 'touchmove') hand.set(id, f);
     else hand.delete(id);
     f.target.dispatchEvent(new TouchEvent(type, { touches: [...hand.values()], changedTouches: [f], bubbles: true, cancelable: true }));
@@ -439,16 +508,44 @@ async function check(): Promise<string[]> {
   poke('touchstart', 3, '.tb.camera');
   poke('touchend', 3, '.tb.camera');
   ok('small buttons work while a thumb is steering', touch.camera);
-  poke('touchstart', 4, '.tb.throttle');
-  poke('touchmove', 4, '.slot', 0, -40);
-  poke('touchend', 4, '.slot', 0, -40);
-  ok('the gas stays when it is pushed up to the padlock', touch.cruise && touch.throttle === 0 && document.querySelector('.slot.cruise'));
+  const slot = document.querySelector('.slot')!, travel = slot.clientHeight - slot.clientWidth;
+  /** Pushes the gas up in small steps, so many times the length of its slot, and lets go. Nothing else may be pressed on the way. */
+  const push = (times: number) => {
+    let clean = true;
+    poke('touchstart', 4, '.slot', 0, travel / 2);
+    for (let k = 0; k <= times; k += 0.1) {
+      poke('touchmove', 4, '.slot', 0, travel * (0.5 - k));
+      clean &&= !touch.boost && !touch.handbrake;
+    }
+    poke('touchend', 4, '.slot', 0, travel * (0.5 - times));
+    return clean && touch.cruise;
+  };
+  ok('the gas stays when it is pushed up to the padlock', push(1) && touch.throttle === 0 && document.querySelector('.slot.cruise'));
+  ok('also when the push goes on far past it', push(3.5));
+  const s = slot.getBoundingClientRect(), r = s.width / 2;
+  ok('the locked gas keeps clear of every other button', [...document.querySelectorAll('.pedals .tb:not(.throttle)')].every((n) => {
+    const b = n.getBoundingClientRect();
+    return Math.hypot(b.left + b.width / 2 - s.left - r, b.top + b.height / 2 - s.top - r) - b.width / 2 - r > 4;
+  }));
   poke('touchstart', 5, '.tb.boost');
   poke('touchend', 5, '.tb.boost');
   ok('turbo leaves the lock alone', touch.cruise);
   poke('touchstart', 6, '.tb.brake');
   ok('the brake frees it at once', !touch.cruise && touch.brake === 1);
   poke('touchend', 6, '.tb.brake');
+  /** Pixels the camera is dragged by a finger that comes down there and moves 60 to the right. */
+  const drag = (sel: string, dx = 0, dy = 0) => {
+    touch.lookX = 0;
+    poke('touchstart', 8, sel, dx, dy);
+    poke('touchmove', 8, sel, dx + 60, dy);
+    poke('touchend', 8, sel, dx + 60, dy);
+    return touch.lookX;
+  };
+  const above = (sel: string) => -document.querySelector(sel)!.getBoundingClientRect().height / 2 - 12;
+  ok('a finger on the motocar turns the camera', drag('body > canvas', 0, innerHeight * 0.06) === 60);
+  ok('one on the road does not', drag('body > canvas', 0, innerHeight * -0.06) === 0);
+  ok('nor does a thumb that just missed the handlebar or a button in front of the motocar', drag('.steer', 0, above('.steer')) === 0 && drag('.tb.boost', 0, above('.tb.boost')) === 0);
+  ok('nor one on the dial', drag('.hud .dial') === 0);
   touch.cruise = true;
   poke('touchstart', 7, '.tb.throttle');
   ui().showPause({ jobs: 0, perfect: 0, earned: 0, distance: 0, bestCombo: 0, bestAir: 0, topSpeed: 0, smashed: 0, gas: 0, pax: 0, playSeconds: 0 });
@@ -492,7 +589,7 @@ async function main() {
   if (!location.search) {
     const bar = document.createElement('div');
     bar.style.cssText = 'position:fixed;z-index:99;right:0;top:0;width:96px;display:grid;gap:2px;padding:4px;background:#000c;font:12px sans-serif';
-    for (const k of 'title loading team overwrite hud touch phone map see active help pause settings controls photo shop paint horn dialogue farewell speech chapter result fail levelup feedback count summary ending art cast'.split(' ')) {
+    for (const k of 'title loading slots erase team side look overwrite hud touch phone map see active help pause settings controls photo shop paint horn extras mirror dialogue farewell speech chapter result fail levelup feedback count summary ending art cast wardrobe'.split(' ')) {
       const b = document.createElement('button');
       b.textContent = k;
       b.onclick = () => scene(`screen=${k}`);

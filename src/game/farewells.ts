@@ -41,10 +41,10 @@ export interface Parting {
 type Ending = Record<'bye' | 'sorry', Txt[]>;
 
 /** By kind of job. Items on the menu mostly speak for themselves (goods.ts), so these have to suit all of their kind. */
-const ENDINGS: Record<Exclude<JobKind, 'boi'>, Ending> = {
+export const ENDINGS: Record<Exclude<JobKind, 'boi'>, Ending> = {
   gas: {
     bye: [
-      T('O feijão já tava me xingando, maninho! Entra, que o primeiro prato é teu.', 'The beans were starting to insult me, friend! Come in, the first plate is yours.'),
+      T('O feijão já tava me xingando, maninh{o|a}! Entra, que o primeiro prato é teu.', 'The beans were starting to insult me, friend! Come in, the first plate is yours.'),
       T('O gás acabou bem no meio do bolo. Tu salvou o bolo, a festa e a paz desta casa.', 'The gas ran out halfway through the cake. You saved the cake, the party and the peace of this house.'),
       T('Da última vez o botijão chegou antes do entregador, descendo a ladeira sozinho. Prefiro contigo.', 'Last time the canister got here before the driver, rolling downhill on its own. I prefer it with you.'),
       T('Três dias de pão com ovo frio! Hoje tem peixada. Passa às oito, que eu guardo a cabeça pra ti.', "Three days of bread and cold eggs! Tonight there's fish stew. Come at eight, I'll save you the head."),
@@ -74,7 +74,7 @@ const ENDINGS: Record<Exclude<JobKind, 'boi'>, Ending> = {
     sorry: [T('Vou botar bastante limão, bastante coentro e não vou falar nada pra visita.', "I'll add plenty of lime, plenty of coriander and not a word to my guests.")],
   },
   ice: {
-    bye: [T('Gelo de verdade! Aqui isso é artigo de luxo, maninho. Vou servir em taça.', "Actual ice! Around here that's a luxury, friend. I'll be serving it in a crystal glass.")],
+    bye: [T('Gelo de verdade! Aqui isso é artigo de luxo, maninh{o|a}. Vou servir em taça.', "Actual ice! Around here that's a luxury, friend. I'll be serving it in a crystal glass.")],
     sorry: [T('Se eu quisesse água morna, abria a torneira.', "If I wanted lukewarm water, I'd open the tap.")],
   },
   lanche: {
@@ -100,10 +100,10 @@ const ENDINGS: Record<Exclude<JobKind, 'boi'>, Ending> = {
     bye: [
       T('Foi o vento. Foi o sol. Foi esse pneu. ...Tá, foi tu. Mas não espalha.', 'It was the wind. It was the sun. It was this tyre. ...Fine, it was you. Keep it quiet.'),
       T('Quero revanche! Amanhã. Hoje eu tô ocupado: pelo visto, tenho um motocar pra lavar.', "I want a rematch! Tomorrow. Today I'm busy: it seems I have a motocar to wash."),
-      T('Parabéns, contrário. Doeu falar isso. Doeu mais que perder.', 'Congratulations, other side. That hurt to say. It hurt more than losing.'),
+      T('Parabéns, {contrário|contrária}. Doeu falar isso. Doeu mais que perder.', 'Congratulations, other side. That hurt to say. It hurt more than losing.'),
     ],
     sorry: [
-      T('Não fica triste, leso. Segundo lugar também é lugar. Só não é o meu.', "Cheer up, silly. Second place is a place too. It's just not mine."),
+      T('Não fica triste, les{o|a}. Segundo lugar também é lugar. Só não é o meu.', "Cheer up, silly. Second place is a place too. It's just not mine."),
       T('Cheguei tão na frente que tomei um tacacá, paguei e ainda conferi o troco.', 'I got here so far ahead that I had a tacacá, paid for it and counted the change.'),
     ],
   },
@@ -119,7 +119,7 @@ const ENDINGS: Record<Exclude<JobKind, 'boi'>, Ending> = {
   },
   move: {
     bye: [
-      T('Chegou tudo, até o que eu queria que se perdesse. Que capricho, maninho!', 'Everything arrived, even what I was hoping you would lose. What careful work, friend!'),
+      T('Chegou tudo, até o que eu queria que se perdesse. Que capricho, maninh{o|a}!', 'Everything arrived, even what I was hoping you would lose. What careful work, friend!'),
       T('Casa nova, parede nova, vizinho novo. Só não quero que mude o motocar.', "New house, new walls, new neighbours. The one thing I won't change is the motocar."),
     ],
     sorry: [
@@ -130,7 +130,7 @@ const ENDINGS: Record<Exclude<JobKind, 'boi'>, Ending> = {
   float: {
     bye: [
       T('Espia ela! Parece que veio andando sozinha. Chama {turma}, que hoje tem choro no Bumbódromo.', "Look at her! As if she had walked here by herself. Call {turma}: there'll be tears at the Bumbódromo tonight."),
-      T('Seis meses colando pena, maninho. Seis meses! E tu atravessou a cidade com ela no colo.', 'Six months gluing feathers, friend. Six months! And you carried her across town like a baby.'),
+      T('Seis meses colando pena, maninh{o|a}. Seis meses! E tu atravessou a cidade com ela no colo.', 'Six months gluing feathers, friend. Six months! And you carried her across town like a baby.'),
     ],
     sorry: [
       T('Calma, Jair, calma... Cola tem, pena tem, noite tem. Só não tem coração pra outra dessa.', "Easy, Jair, easy... There's glue, there are feathers, there's all night. There's no heart left for another one like this."),
@@ -139,16 +139,16 @@ const ENDINGS: Record<Exclude<JobKind, 'boi'>, Ending> = {
   },
 };
 
-const MEDICINE: Ending = {
+export const MEDICINE: Ending = {
   bye: [
-    T('Remédio na mão, paciente no leito e tu de chinelo. Herói não usa capa mesmo.', "Medicine in hand, patient in bed and you in flip-flops. It's true that heroes don't wear capes."),
+    T('Remédio na mão, paciente no leito e tu de chinelo. {Herói|Heroína} não usa capa mesmo.', "Medicine in hand, patient in bed and you in flip-flops. It's true that heroes don't wear capes."),
     T('A enfermeira mandou um abraço. O doutor mandou tu ir mais devagar. Fica só com o abraço.', 'The nurse sends you a hug. The doctor says to slow down. Just take the hug.'),
   ],
   sorry: [T('A bula manda agitar antes de usar, mas não precisava ser pela ilha inteira.', 'The label does say to shake before use, but not across the whole island.')],
 };
 
 /** Passengers on their own two feet again, by where they wanted to go. */
-const ARRIVALS: Record<string, Txt[]> = {
+export const ARRIVALS: Record<string, Txt[]> = {
   porto: [T('Chegamos! Meu recreio sai às seis. Se é seis de hoje ou de amanhã, aí já é com Deus.', "We made it! My riverboat leaves at six. Whether it's six today or six tomorrow is in God’s hands.")],
   catedral: [T('Vou acender duas velas: uma pra agradecer a viagem, outra pra pedir juízo pra ti.', "I'll light two candles: one to give thanks for the trip, one to ask for some sense for you.")],
   mercado: [T('É só comprar um jaraqui e voltar. Se eu demorar, encontrei uma comadre. Se demorar muito, duas.', "I'm just buying a jaraqui. If I take long, I ran into a friend. If I take very long, two friends.")],
@@ -165,7 +165,7 @@ const ARRIVALS: Record<string, Txt[]> = {
 /** What a client who was left waiting writes on the Zap. */
 export const ZAP = {
   late: [
-    T('Deixa, maninho. O vizinho já resolveu.', 'Never mind, friend. My neighbour sorted it out.'),
+    T('Deixa, maninh{o|a}. O vizinho já resolveu.', 'Never mind, friend. My neighbour sorted it out.'),
     T('Cancelei. Até o recreio chegou antes de ti!', 'Cancelled. Even the riverboat got here before you!'),
   ],
   lost: [
@@ -183,14 +183,14 @@ const cargo = (p: Parting) => p.kind !== 'pax' && p.kind !== 'tourist' && p.kind
 const home = (p: Parting) => cargo(p) && !p.place;
 
 /** What anybody might add, whatever the job, because of how or when it happened. */
-const REMARKS: Rule<Parting>[] = [
+export const REMARKS: Rule<Parting>[] = [
   { w: 3, when: (p) => p.happy && p.rain && cargo(p), say: [
     T('Choveu tanto que eu já tava esperando uma canoa. Chegou coisa melhor.', 'It rained so hard I was expecting a canoe. Something better turned up.'),
     T('Nesse toró, e tu chega sorrindo! Leva essa toalha. A estampa é feia, mas enxuga.', 'In this downpour, and you turn up smiling! Take this towel. The pattern is ugly, but it dries.'),
   ] },
   { w: 3, when: (p) => p.happy && p.night && cargo(p), say: [
-    T('A essa hora, ou é trabalhador ou é curupira. Deixa eu ver teu pé... Pra frente. Boa noite, trabalhador!', "At this hour it's either a hard worker or the Curupira. Show me your feet... Facing forward. Good night, hard worker!"),
-    T('Vai pela sombra, maninho. É noite, eu sei, mas aqui a gente fala assim mesmo.', "Keep to the shade on your way back, friend. Yes, I know it's night. It's just what we say."),
+    T('A essa hora, ou é {trabalhador|trabalhadora} ou é curupira. Deixa eu ver teu pé... Pra frente. Boa noite, {trabalhador|trabalhadora}!', "At this hour it's either a hard worker or the Curupira. Show me your feet... Facing forward. Good night, hard worker!"),
+    T('Vai pela sombra, maninh{o|a}. É noite, eu sei, mas aqui a gente fala assim mesmo.', "Keep to the shade on your way back, friend. Yes, I know it's night. It's just what we say."),
   ] },
   { w: 2, when: (p) => p.happy && p.early && cargo(p), say: [
     T('Mas já?! Não deu nem tempo de eu reclamar da demora. E eu tinha caprichado na reclamação.', 'Already?! I never got to complain about the wait. And I had prepared such a good complaint.'),
@@ -199,7 +199,7 @@ const REMARKS: Rule<Parting>[] = [
     T('Demorou um tiquinho, mas quem vive esperando recreio não reclama de motocar.', "It took a while, but people who spend their lives waiting for riverboats don't complain about a motocar."),
   ] },
   { w: 2, when: (p) => p.perfect && cargo(p), say: [
-    T('Não amassou, não atrasou e não reclamou do calor. Tu é gente ou é encantado?', 'No dents, no delay and not a word about the heat. Are you a person or some kind of spirit?'),
+    T('Não amassou, não atrasou e não reclamou do calor. Tu é gente ou é {encantado|encantada}?', 'No dents, no delay and not a word about the heat. Are you a person or some kind of spirit?'),
   ] },
   { w: 2, when: (p) => p.happy && p.contrary && home(p), say: [
     T('Tu é do contrário, né? Entrega direitinho, viu? Mas eu nunca disse isso, e tu nunca passou aqui.', "You're from the other side, are you not? You deliver well. But I never said that, and you were never here."),
@@ -211,7 +211,7 @@ const REMARKS: Rule<Parting>[] = [
     T('Quem levou o {boi} pra arena agora tá na minha porta! Não lavo mais esse portão.', "The one who took {boi} into the arena is standing at my door! I'm never washing this gate again."),
   ] },
   { w: 4, when: (p) => !p.happy && p.lost && cargo(p), say: [
-    T('Faltou coisa, maninho. Se achar na rua, pode ficar: agora ela tem mais história que eu.', 'Something is missing, friend. If you find it on the road, keep it: it has lived more than I have by now.'),
+    T('Faltou coisa, maninh{o|a}. Se achar na rua, pode ficar: agora ela tem mais história que eu.', 'Something is missing, friend. If you find it on the road, keep it: it has lived more than I have by now.'),
   ] },
   { w: 4, when: (p) => !p.happy && p.late && cargo(p), say: [
     T('Quando eu fiz esse pedido, o rio tava cheio. Já secou, já encheu de novo, e tu chegou.', 'When I placed this order the river was high. It has gone down, it has come up again, and here you are.'),

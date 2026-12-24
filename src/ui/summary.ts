@@ -3,9 +3,11 @@ import type { Team } from '../core/contracts';
 import { tr } from '../core/lang';
 import { SPEAKERS, TEAM_INFO, type Speaker } from '../game/data';
 import type { LifeStats } from '../game/types';
+import type { DriverLook } from '../vehicle/look';
 import { logo, motocarSvg, oxSvg, rays } from './art';
 import type { DaySummary } from './contracts';
 import { $, dec, el, html, money, num, reducedMotion, roll, wait } from './dom';
+import { driverFace } from './driver';
 import { t, type StrKey } from './i18n';
 import { icon } from './icons';
 import { lifeRows } from './pause';
@@ -62,12 +64,14 @@ export class Summary {
 
 const CAST: [Speaker, StrKey][] = [['zeca', 'roleZeca'], ['socorro', 'roleSocorro'], ['nazare', 'roleNazare'], ['rival', 'roleRival'], ['pajé', 'rolePaje'], ['capitao', 'roleCapitao'], ['mano', 'roleMano'], ['radio', 'roleRadio']];
 
+type Finale = { team: Team; look: DriverLook; stats: LifeStats; days: number };
+
 export class Ending {
-  private o: { team: Team; stats: LifeStats; days: number } | null = null;
+  private o: Finale | null = null;
   private done: (() => void) | null = null;
   constructor(private stage: Stage) {}
 
-  show(o: { team: Team; stats: LifeStats; days: number }): Promise<void> {
+  show(o: Finale): Promise<void> {
     this.o = o;
     return new Promise((r) => {
       this.done = r;
@@ -87,7 +91,7 @@ export class Ending {
       <div class="en-roll scroll" tabindex="0"><div class="en-in">
         <div class="en-hero">${oxSvg(o.team)}<h2 class="paint">${t('thanks')}</h2><p>${t('endLead')}</p><p class="en-days">${t('endDays', { n: o.days })}</p></div>
         <h3>${t('statsTitle')}</h3><dl>${lifeRows(o.stats).map(([ic, l, v]) => html`<div>${icon(ic)}<dd>${v}</dd><dt>${l}</dt></div>`)}</dl>
-        <h3>${t('endCredits')}</h3><ul class="en-cast">${CAST.map(([w, k]) => html`<li>${portrait(w)}<b>${tr(SPEAKERS[w].name)}</b><span>${t(k)}</span></li>`)}<li>${portrait('boi', o.team)}<b>${tr(TEAM_INFO[o.team].name)}</b><span>${tr(TEAM_INFO[o.team].motto)}</span></li></ul>
+        <h3>${t('endCredits')}</h3><ul class="en-cast"><li>${driverFace(o.look, o.team)}<b>${t('you')}</b><span>${t('roleYou')}</span></li>${CAST.map(([w, k]) => html`<li>${portrait(w)}<b>${tr(SPEAKERS[w].name)}</b><span>${t(k)}</span></li>`)}<li>${portrait('boi', o.team)}<b>${tr(TEAM_INFO[o.team].name)}</b><span>${tr(TEAM_INFO[o.team].motto)}</span></li></ul>
         <div class="en-logo">${logo()}</div><p>${t('endMade')}</p><p class="en-note">${t('endNote')}</p></div></div>
       <button class="btn en-back" data-a="end">${icon('arrow')}${t('endBack')}</button></section>`);
     const end = () => {

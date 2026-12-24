@@ -6,7 +6,7 @@ import { clamp, dist2, headingOf } from '../core/math';
 import type { JobHud, JobResult } from '../ui/contracts';
 import { CARGO } from '../vehicle/contracts';
 import { ALARM, voiceOf, type Voice } from './banter';
-import { AWAITED, BAIL, CHANTS, DELIVERY, HAIL, LOADING, PAX, REQUESTS, RIVAL_LINES, SERVED, SNAP, type Wait } from './chatter';
+import { AWAITED, BAIL, CHANTS, DELIVERY, HAIL, LOADING, PAX, remarks, REQUESTS, RIVAL_LINES, SERVED, SNAP, type Wait } from './chatter';
 import { JOBS, SPEAKERS, TEAM_INFO } from './data';
 import { ZAP } from './farewells';
 import type { Game } from './game';
@@ -44,7 +44,7 @@ const TX = {
   home: T('Bônus da torcida', 'Home crowd bonus'),
   win: T('1º lugar', '1st place'),
   second: T('2º lugar (consolação)', '2nd place (consolation)'),
-  late1: T('Tá atrasado! Corre!', "You're late! Hurry!"),
+  late1: T('Tá atrasad{o|a}! Corre!', "You're late! Hurry!"),
   cancel: T('O cliente desistiu', 'The client gave up'),
   allLost: T('A carga foi toda embora', 'All the cargo is gone'),
   ruined: T('A carga não aguentou', 'The cargo did not survive'),
@@ -232,7 +232,7 @@ export class Runner {
           if (j.kind === 'float' || j.kind === 'boi') g.sim.speedCap = 17;
           if (this.client) this.client.anim = 'idle';
           const fans = j.riders[0]?.team;
-          if (j.riders.length) g.banter.aboard(j.client, j.kind === 'tourist' ? PAX.tourist : fans ? [...PAX.board, ...CHANTS[fans]] : PAX.board);
+          if (j.riders.length) g.banter.aboard(j.client, j.kind === 'tourist' ? PAX.tourist : [...PAX.board, ...remarks(g.progress.s.look), ...(fans ? CHANTS[fans] : [])]);
           g.w.audio.play('jobAccept');
           if (j.kind === 'gas') g.w.audio.gasJingle(true);
           this.toNext();

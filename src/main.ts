@@ -79,8 +79,11 @@ async function main() {
   };
 
   const cb: UiCallbacks = {
-    onNewGame: (team) => game?.newGame(team),
-    onContinue: () => game?.continueGame(),
+    onNewGame: (team, look, slot) => game?.newGame(team, look, slot),
+    onContinue: (slot) => game?.continueGame(slot),
+    onErase: (slot) => game?.eraseGame(slot),
+    onTryLook: (look, team) => game?.tryLook(look, team),
+    onLook: (look) => game?.wear(look),
     onPause: () => game?.pause(),
     onResume: () => game?.resume(),
     onQuit: () => {
@@ -112,11 +115,13 @@ async function main() {
     onBuy: (id) => game?.buy(id),
     onPaint: (id) => game?.paint(id),
     onHorn: (id) => game?.hornBuy(id),
+    onAccessory: (id) => game?.accessory(id),
     onRepair: () => game?.repair(),
     onCloseShop: () => void game?.closeShop(),
     onEndDay: () => void game?.endDay(),
     onPhotoMode: (on) => game?.setPhoto(on),
     sfx: (n) => audio.play(n),
+    grabs: (x, y, r) => !!game?.grabs((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2, (r / innerHeight) * 2),
   };
   const ui = createUi($('ui'), layout, cb, settings);
   ui.loading(0, '');
@@ -176,6 +181,7 @@ async function main() {
     G.uTime.value = ctx.time;
     G.uNight.value = ctx.night;
     G.uRain.value = g.mode === 'shop' ? 0 : Math.max(g.rain, g.sim.wet * 0.75);
+    G.uFlood.value = g.flood;
     G.uWind.value = ctx.wind;
     G.uFestival.value = ctx.festival;
 

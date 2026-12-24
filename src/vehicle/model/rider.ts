@@ -1,20 +1,20 @@
-/** The driver: one smooth skinned mesh, sculpted directly in the riding pose so joints deform cleanly. */
+/** The driver: one smooth skinned mesh, sculpted directly in the riding pose so joints deform cleanly. Rebuilt whenever the look changes. */
 import * as THREE from 'three';
-import { clamp, damp } from '../../core/math';
+import { clamp, damp, smoothstep as ss } from '../../core/math';
 import type { Team } from '../../core/contracts';
 import type { MotocarPose } from '../contracts';
+import { colorsOf, type DriverLook } from '../look';
 import { decalUv } from './atlas';
 import { bakeOcclusion, skinnedMesh, toGeometry } from './assemble';
 import { TEAM_PAINT } from './canvas';
+import { hair, PAD } from './hair';
+import { cap, headband, helmet, straw } from './hats';
 import { Kit, S, type V3, hull, oval } from './kit';
-import { HAND_DROP, HAND_REACH, J, JOINTS, restState, RiderPose } from './riderPose';
+import { face } from './riderHead';
+import { HAND_DROP, HAND_REACH, J, JOINTS, restState, RiderPose, SHOULDER } from './riderPose';
 
 type Sec = readonly [t: number, side: number, out: number];
 
-const ss = (a: number, b: number, v: number) => {
-  const t = clamp((v - a) / (b - a));
-  return t * t * (3 - 2 * t);
-};
 const arr = (v: THREE.Vector3): V3 => [v.x, v.y, v.z];
 
 /** Skin over a bent limb: t in 0..1 along the first bone, 1..2 along the second. `out` is the elbow / kneecap side. */
@@ -42,84 +42,119 @@ const jointSkin = (A: THREE.Vector3, M: THREE.Vector3, C: THREE.Vector3, a: numb
   return (p: THREE.Vector3) => [a, b, ss(-r, r, v.subVectors(p, M).dot(n))] as const;
 };
 
-function torso(k: Kit, R: RiderPose, team: Team) {
+const darker = (c: number, k: number) => new THREE.Color(c).multiplyScalar(k).getHex();
+
+/** Colours and measures one driver is built from. */
+interface Fit {
+  look: DriverLook;
+  team: Team;
+  R: RiderPose;
+  her: boolean;
+  skin: number;
+  hair: number;
+  cloth: number;
+}
+
+/** [distance along the spine, half width, half depth, offset ahead]: from the hem to the collar. */
+type TorsoSec = readonly [number, number, number, number];
+const HIS: readonly TorsoSec[] = [
+  [-0.045, 0.166, 0.13, 0.004], [-0.01, 0.168, 0.132, 0.004], [0.05, 0.156, 0.122, 0.002], [0.12, 0.148, 0.114, 0.0], [0.2, 0.156, 0.116, 0.002], [0.28, 0.172, 0.12, 0.006], [0.345, 0.183, 0.118, 0.006],
+  [0.395, 0.19, 0.11, 0.002], [0.435, 0.19, 0.097, -0.002], [0.464, 0.168, 0.083, -0.003], [0.49, 0.112, 0.071, -0.001], [0.508, 0.076, 0.064, 0.002]];
+const HERS: readonly TorsoSec[] = [
+  [-0.045, 0.17, 0.132, 0.004], [-0.01, 0.17, 0.133, 0.004], [0.05, 0.154, 0.119, 0.002], [0.12, 0.133, 0.103, 0.001], [0.18, 0.128, 0.099, 0.003], [0.235, 0.136, 0.101, 0.006], [0.285, 0.147, 0.104, 0.007],
+  [0.33, 0.156, 0.104, 0.006], [0.375, 0.163, 0.1, 0.003], [0.42, 0.167, 0.091, 0.0], [0.452, 0.152, 0.079, -0.002], [0.484, 0.104, 0.066, -0.001], [0.506, 0.071, 0.059, 0.002]];
+
+const COLLAR: Record<DriverLook['top'], 'ring' | 'fold' | 'high' | null> = { boi: 'ring', camiseta: 'ring', regata: null, florida: 'fold', pesca: 'high', colete: 'ring' };
+const SLEEVE: Record<DriverLook['top'], 'short' | 'long' | null> = { boi: 'short', camiseta: 'short', regata: null, florida: 'short', pesca: 'long', colete: 'short' };
+
+function torso(k: Kit, { look, R, her, skin: tone, cloth }: Fit, below: Cut) {
   const hip = R.pos[J.pelvis], chest = R.pos[J.chest], neck = R.pos[J.head];
-  const spine = (d: number) => {
-    const c = d < 0.205 ? hip.clone().lerp(chest, d / 0.205) : chest.clone().lerp(neck, (d - 0.205) / 0.306);
-    return c;
-  };
-  const skin = (p: THREE.Vector3) => [J.pelvis, J.chest, ss(hip.y + 0.04, hip.y + 0.3, p.y)] as const;
-  k.skin(skin);
+  const spine = (d: number) => (d < 0.205 ? hip.clone().lerp(chest, d / 0.205) : chest.clone().lerp(neck, (d - 0.205) / 0.306));
+  k.skin((p) => [J.pelvis, J.chest, ss(hip.y + 0.04, hip.y + 0.3, p.y)]);
   // Shirt: front and back halves each carry their own print.
-  const sec: readonly (readonly [number, number, number, number])[] = [
-    [-0.045, 0.166, 0.13, 0.004], [-0.01, 0.168, 0.132, 0.004], [0.05, 0.156, 0.122, 0.002], [0.12, 0.148, 0.114, 0.0], [0.2, 0.156, 0.116, 0.002], [0.28, 0.172, 0.12, 0.006], [0.345, 0.183, 0.118, 0.006],
-    [0.395, 0.19, 0.11, 0.002], [0.435, 0.19, 0.097, -0.002], [0.464, 0.168, 0.083, -0.003], [0.49, 0.112, 0.071, -0.001], [0.508, 0.076, 0.064, 0.002]];
   for (const f of [1, -1]) {
-    const rings = sec.map(([d, a, b, z]) => {
+    const rings = (her ? HERS : HIS).map(([d, a, b, z]) => {
       const c = spine(d);
       return Array.from({ length: 13 }, (_, j) => {
-        const t = (j / 12) * Math.PI, ct = Math.cos(t), st = Math.sin(t);
+        const t = (j / 12) * Math.PI, ct = Math.cos(t), st = Math.sin(t), x = Math.sign(ct) * Math.abs(ct) ** 0.84 * a;
         const crease = d < 0.18 ? Math.sin(t * 7 + d * 60) * 0.0022 : 0;
-        return new THREE.Vector3(c.x + Math.sign(ct) * Math.abs(ct) ** 0.84 * a, c.y - f * st * b * 0.12, c.z + z + f * st ** 0.9 * (b + crease));
+        const bust = her && f > 0 ? 0.03 * Math.exp(-(((d - 0.3) / 0.062) ** 2)) * Math.exp(-(((Math.abs(x) - 0.062) / 0.05) ** 2)) * Math.sqrt(st) : 0;
+        return new THREE.Vector3(c.x + x, c.y - f * st * b * 0.12, c.z + z + f * st ** 0.9 * (b + crease) + bust);
       });
     });
-    k.map((p) => decalUv(f > 0 ? 'shirtF' : 'shirtB', 0.5 + (f * p.x) / 0.43, (p.y - 0.825) / 0.565));
+    k.map((p) => decalUv(f > 0 ? 'shirtF' : 'shirtB', 0.5 + (f * p.x) / (her ? 0.375 : 0.43), (p.y - 0.825) / 0.565));
     k.use({ ...S.decal, d: 16, r: 0.86 }).loft(rings, { open: true, flip: f > 0 });
   }
   k.map(null);
   // Collar and neck.
-  const col = spine(0.508), up = neck.clone().sub(chest).normalize();
-  k.use(S.cloth, 0xffffff).loft([[0.083, 0.073, -0.012], [0.079, 0.07, 0.004], [0.07, 0.063, 0.01], [0.061, 0.056, 0.004]].map(([a, b, h]) => oval([col.x, col.y + up.y * h, col.z + 0.002 + up.z * h], [a, 0, 0], [0, -b * up.z, b * up.y], 20)));
+  const col = spine(her ? 0.506 : 0.508), up = neck.clone().sub(chest).normalize(), slim = her ? 0.92 : 1, style = COLLAR[look.top];
+  if (style) {
+    const rows = { ring: [[0.083, 0.073, -0.012], [0.079, 0.07, 0.004], [0.07, 0.063, 0.01], [0.061, 0.056, 0.004]], fold: [[0.106, 0.09, -0.03], [0.104, 0.09, -0.022], [0.08, 0.073, 0.018], [0.069, 0.064, 0.018], [0.062, 0.057, 0.0]], high: [[0.083, 0.073, -0.012], [0.074, 0.067, 0.008], [0.068, 0.063, 0.034], [0.06, 0.055, 0.034], [0.058, 0.053, 0.01]] }[style];
+    k.use(S.cloth, look.top === 'boi' ? 0xffffff : style === 'fold' ? cloth : darker(cloth, 0.72));
+    k.loft(rows.map(([a, b, h]) => oval([col.x, col.y + up.y * h, col.z + 0.002 + up.z * h], [a * slim, 0, 0], [0, -b * slim * up.z, b * slim * up.y], 20)));
+  }
   k.skin((p) => [J.chest, J.head, ss(neck.y - 0.02, neck.y + 0.07, p.y)]);
-  const nk = (h: number) => neck.clone().addScaledVector(up, h);
-  k.use(S.skin, SKIN[team]).loft(([[-0.05, 0.062, 0.058], [-0.015, 0.053, 0.053], [0.02, 0.049, 0.052], [0.06, 0.05, 0.055], [0.09, 0.052, 0.058]] as const).map(([h, a, b]) => {
+  const nk = (h: number) => neck.clone().addScaledVector(up, h), thin = her ? 0.86 : 1;
+  k.use(S.skin, tone).loft(([[-0.05, 0.062, 0.058], [-0.015, 0.053, 0.053], [0.02, 0.049, 0.052], [0.06, 0.05, 0.055], [0.09, 0.052, 0.058]] as const).map(([h, a, b]) => {
     const c = nk(h);
-    return oval([c.x, c.y, c.z + h * 0.1], [a, 0, 0], [0, 0, b], 16);
+    return oval([c.x, c.y, c.z + h * 0.1], [a * (h < -0.02 ? 1 : thin), 0, 0], [0, 0, b * (h < -0.02 ? 1 : thin)], 16);
   }));
-  // Shorts waist and seat.
-  k.skin(null).on(J.pelvis).use(S.cloth, SHORTS[team]);
+  // Waist and seat.
+  k.skin(null).on(J.pelvis).use(S.cloth, below.color);
   k.loft(([[-0.105, 0.09, 0.075], [-0.09, 0.128, 0.105], [-0.055, 0.156, 0.124], [0.0, 0.156, 0.122], [0.05, 0.148, 0.114]] as const).map(([d, a, b]) => {
-    const c = spine(d);
-    return oval([c.x, c.y, c.z + 0.002], [a, 0, 0], [0, 0, b], 20, 2.3);
+    const c = spine(d), wide = her ? 1.02 : 1;
+    return oval([c.x, c.y, c.z + 0.002], [a * wide, 0, 0], [0, 0, b], 20, 2.3);
   }), { cap0: true });
 }
 
-const SKIN: Record<Team, number> = { garantido: 0xa9673c, caprichoso: 0x8f5430 };
-const SHORTS: Record<Team, number> = { garantido: 0xf3efe6, caprichoso: 0x16181f };
-
-function arm(k: Kit, R: RiderPose, s: 1 | -1, team: Team) {
-  const T = TEAM_PAINT[team], i = s > 0 ? J.armL : J.armR;
+function arm(k: Kit, { look, team, R, her, skin: tone, cloth }: Fit, s: 1 | -1) {
+  const T = TEAM_PAINT[team], i = s > 0 ? J.armL : J.armR, slim = her ? 0.86 : 1, sleeve = SLEEVE[look.top];
   const S0 = R.pos[i], E = R.pos[i + 1], H = R.pos[i + 2];
-  k.skin(jointSkin(S0, E, H, i, i + 1, 0.05)).use(S.skin, SKIN[team]);
-  limb(k, S0, E, H, [[0.25, 0.046, 0.047], [0.45, 0.047, 0.049], [0.65, 0.044, 0.046], [0.82, 0.039, 0.041], [0.93, 0.0385, 0.041], [1, 0.039, 0.0425], [1.08, 0.041, 0.042], [1.22, 0.0435, 0.041], [1.4, 0.042, 0.038], [1.62, 0.035, 0.032], [1.82, 0.0295, 0.0245], [1.98, 0.0285, 0.0215], [2.08, 0.0285, 0.02]], { cap1: true });
-  // Sleeve grows out of the shoulder.
+  const cut = (sec: readonly Sec[], grow = 0): Sec[] => sec.map(([t, a, b]) => [t, a * slim + grow, b * slim + grow]);
+  const ARM: readonly Sec[] = [[0.25, 0.046, 0.047], [0.45, 0.047, 0.049], [0.65, 0.044, 0.046], [0.82, 0.039, 0.041], [0.93, 0.0385, 0.041], [1, 0.039, 0.0425], [1.08, 0.041, 0.042], [1.22, 0.0435, 0.041], [1.4, 0.042, 0.038], [1.62, 0.035, 0.032], [1.82, 0.0295, 0.0245], [1.98, 0.0285, 0.0215], [2.08, 0.0285, 0.02]];
+  const joint = jointSkin(S0, E, H, i, i + 1, 0.05);
+  k.skin(joint).use(S.skin, tone);
+  limb(k, S0, E, H, cut(sleeve === 'long' ? ARM.slice(9) : ARM), { cap1: true });
+  // Sleeve, or bare shoulder: it grows out of the torso.
   const dir = E.clone().sub(S0).normalize(), v = new THREE.Vector3();
-  k.skin((p) => [J.chest, i, ss(-0.055, 0.075, v.subVectors(p, S0).dot(dir))]);
-  k.use(S.cloth, T.hex);
+  const socket = (p: THREE.Vector3) => [J.chest, i, ss(-0.055, 0.075, v.subVectors(p, S0).dot(dir))] as const;
   const M = E.clone(), C = E.clone().add(dir), out = E.clone().sub(S0.clone().add(H).multiplyScalar(0.5));
-  limb(k, S0, M, C, [[-0.3, 0.026, 0.024], [-0.22, 0.045, 0.042], [-0.1, 0.0575, 0.056], [0.05, 0.0625, 0.0625], [0.2, 0.0615, 0.063], [0.36, 0.0595, 0.0625], [0.5, 0.0605, 0.064]], { seg: 14, cap0: true, out });
-  k.use(S.cloth, 0xffffff);
-  limb(k, S0, M, C, [[0.5, 0.0608, 0.0643], [0.56, 0.0615, 0.065], [0.572, 0.0585, 0.062], [0.55, 0.0515, 0.0535], [0.42, 0.0485, 0.05]], { seg: 14, out });
+  const CAP: readonly Sec[] = [[-0.3, 0.026, 0.024], [-0.22, 0.045, 0.042], [-0.1, 0.0575, 0.056], [0.05, 0.0625, 0.0625], [0.2, 0.0615, 0.063], [0.36, 0.0595, 0.0625], [0.5, 0.0605, 0.064]];
+  k.skin(socket);
+  if (sleeve === 'short') {
+    k.use(S.cloth, cloth);
+    limb(k, S0, M, C, cut(CAP), { seg: 14, cap0: true, out });
+    k.use(S.cloth, look.top === 'boi' ? 0xffffff : darker(cloth, look.top === 'florida' ? 0.86 : 0.74));
+    limb(k, S0, M, C, cut([[0.5, 0.0608, 0.0643], [0.56, 0.0615, 0.065], [0.572, 0.0585, 0.062], [0.55, 0.0515, 0.0535], [0.42, 0.0485, 0.05]]), { seg: 14, out });
+  } else if (sleeve === 'long') {
+    k.use(S.cloth, darker(cloth, 0.7));
+    limb(k, S0, M, C, cut([...CAP.slice(0, 4), [0.2, 0.0585, 0.0595], [0.36, 0.0535, 0.0555], [0.5, 0.051, 0.0535]]), { seg: 14, cap0: true, out });
+    k.skin(joint).use(S.cloth, cloth);
+    limb(k, S0, E, H, cut([[0.4, 0.0475, 0.0495], [0.5, 0.0495, 0.0518], ...ARM.slice(2, 10).map(([t, a, b]): Sec => [t, a + 0.0035, b + 0.0035]), [1.76, 0.0355, 0.0305], [1.8, 0.0365, 0.0315], [1.802, 0.0305, 0.0262], [1.7, 0.0305, 0.0262]]), {});
+  } else {
+    k.use(S.skin, tone);
+    limb(k, S0, M, C, cut([[-0.3, 0.024, 0.022], [-0.22, 0.041, 0.039], [-0.1, 0.0525, 0.0515], [0.05, 0.0555, 0.0555], [0.2, 0.0525, 0.0535], [0.34, 0.0488, 0.0503], [0.46, 0.0466, 0.0486]]), { seg: 14, cap0: true, out });
+  }
   k.skin(null).on(i + 1);
   // Bracelets: braided team colours left, a loud gold watch right.
-  const fd = H.clone().sub(E).normalize(), at = (t: number) => arr(E.clone().lerp(H, t));
-  if (s > 0) for (const [t, c] of [[0.84, T.hex], [0.875, 0xffc62e]] as const) k.use(S.cloth, c).lathe(at(t), arr(fd), [[0.0285, -0.005], [0.0325, -0.002], [0.0325, 0.002], [0.0285, 0.005]], { seg: 14, crease: 1.2 });
+  const fd = H.clone().sub(E).normalize(), at = (t: number) => arr(E.clone().lerp(H, t)), w0 = sleeve === 'long' ? 0.06 : 0, r = (x: number) => x * (her ? 0.9 : 1);
+  if (s > 0) for (const [t, c] of [[0.84, T.hex], [0.875, 0xffc62e]] as const) k.use(S.cloth, c).lathe(at(t + w0), arr(fd), [[r(0.0285), -0.005], [r(0.0325), -0.002], [r(0.0325), 0.002], [r(0.0285), 0.005]], { seg: 14, crease: 1.2 });
   else {
-    k.use(S.gold).lathe(at(0.86), arr(fd), [[0.0275, -0.009], [0.0325, -0.007], [0.0325, 0.007], [0.0275, 0.009]], { seg: 14, crease: 0.8 });
-    const w = E.clone().lerp(H, 0.86), z = new THREE.Vector3(0, 1, 0).addScaledVector(fd, -fd.y).normalize();
-    k.push(0, 0, 0).lathe(arr(w.addScaledVector(z, 0.027)), arr(z), [[0.017, 0], [0.0185, 0.003], [0.0175, 0.008], [0.014, 0.0085]], { seg: 14 }).use(S.lens, 0x0e2a3c).lathe(arr(w), arr(z), [[0.0145, 0.0082], [0, 0.0084]], { seg: 14 }).pop();
+    k.use(S.gold).lathe(at(0.86 + w0), arr(fd), [[r(0.0275), -0.009], [r(0.0325), -0.007], [r(0.0325), 0.007], [r(0.0275), 0.009]], { seg: 14, crease: 0.8 });
+    const w = E.clone().lerp(H, 0.86 + w0), z = new THREE.Vector3(0, 1, 0).addScaledVector(fd, -fd.y).normalize();
+    k.push(0, 0, 0).lathe(arr(w.addScaledVector(z, r(0.027))), arr(z), [[0.017, 0], [0.0185, 0.003], [0.0175, 0.008], [0.014, 0.0085]], { seg: 14 }).use(S.lens, 0x0e2a3c).lathe(arr(w), arr(z), [[0.0145, 0.0082], [0, 0.0084]], { seg: 14 }).pop();
   }
 
   // Fist closed around the grip.
-  k.on(i + 2).pushM(R.matrix(i + 2)).use(S.skin, SKIN[team]);
-  k.loft(([[-0.012, 0.027, 0.0195, 0], [0.012, 0.03, 0.0185, 0.001], [0.035, 0.037, 0.0175, 0.003], [0.058, 0.041, 0.0165, 0.005], [0.076, 0.041, 0.0145, 0.0045], [0.09, 0.037, 0.0105, 0.001]] as const).map(([y, a, b, z]) => oval([0, y, z], [a, 0, 0], [0, 0, b], 14, 2.5)), { cap0: true, cap1: true });
-  const r = 0.0272;
+  k.on(i + 2).pushM(R.matrix(i + 2)).use(S.skin, tone);
+  k.loft(([[-0.012, 0.027, 0.0195, 0], [0.012, 0.03, 0.0185, 0.001], [0.035, 0.037, 0.0175, 0.003], [0.058, 0.041, 0.0165, 0.005], [0.076, 0.041, 0.0145, 0.0045], [0.09, 0.037, 0.0105, 0.001]] as const).map(([y, a, b, z]) => oval([0, y, z], [a * (her ? 0.92 : 1), 0, 0], [0, 0, b], 14, 2.5)), { cap0: true, cap1: true });
+  const g = 0.0272;
   for (let f = 0; f < 4; f++) {
-    const x = -s * (-0.0295 + f * 0.0197), fr = [0.0091, 0.0096, 0.0093, 0.0082][f];
+    const x = -s * (-0.0295 + f * 0.0197) * (her ? 0.94 : 1), fr = [0.0091, 0.0096, 0.0093, 0.0082][f] * (her ? 0.9 : 1);
     const pts: V3[] = [];
     for (let j = 0; j <= 6; j++) {
       const a = -0.25 + (j / 6) * 3.35;
-      pts.push([x, HAND_REACH + Math.sin(a) * r, -HAND_DROP + Math.cos(a) * r]);
+      pts.push([x, HAND_REACH + Math.sin(a) * g, -HAND_DROP + Math.cos(a) * g]);
     }
     k.tube(pts, (t) => fr * (1 - t * 0.18), { sides: 6, seg: 7, caps: true });
   }
@@ -127,24 +162,70 @@ function arm(k: Kit, R: RiderPose, s: 1 | -1, team: Team) {
   k.pop();
 }
 
-function leg(k: Kit, R: RiderPose, s: 1 | -1, team: Team) {
+/** Trousers: the thigh piece ends at `thigh`, whatever covers the knee and below is a second one. */
+interface Cut {
+  color: number;
+  /** Where the leg comes out: 0..1 along the thigh, 1..2 along the shin. */
+  bare: number;
+  thigh: readonly Sec[];
+  shin?: readonly Sec[];
+  hem: { color: number; sec: readonly Sec[] };
+}
+
+const WAIST: readonly Sec[] = [[-0.12, 0.05, 0.05], [-0.06, 0.078, 0.078], [0.05, 0.09, 0.09]];
+function cutOf({ look, team }: Fit): Cut {
+  const T = TEAM_PAINT[team];
+  switch (look.bottom) {
+    case 'bermuda': return {
+      color: team === 'garantido' ? 0xf3efe6 : 0x16181f, bare: 0.45, thigh: [...WAIST, [0.2, 0.0895, 0.09], [0.4, 0.083, 0.086], [0.58, 0.081, 0.084], [0.7, 0.0825, 0.0855]],
+      hem: { color: T.hex, sec: [[0.7, 0.083, 0.086], [0.745, 0.084, 0.087], [0.75, 0.078, 0.081], [0.72, 0.069, 0.072], [0.6, 0.064, 0.067]] },
+    };
+    case 'jeans': return {
+      color: 0x34507f, bare: 1.8, thigh: [...WAIST, [0.2, 0.087, 0.088], [0.4, 0.079, 0.0815], [0.56, 0.0745, 0.0775], [0.66, 0.0722, 0.0757]],
+      shin: [[0.6, 0.068, 0.071], [0.66, 0.0722, 0.0757], [0.8, 0.0685, 0.0722], [0.9, 0.0655, 0.0702], [1, 0.0642, 0.0702], [1.07, 0.0632, 0.0672], [1.16, 0.0618, 0.0625], [1.3, 0.0632, 0.0622], [1.45, 0.0622, 0.0618], [1.6, 0.0585, 0.0582], [1.74, 0.0548, 0.0552]],
+      hem: { color: 0x7d9ac6, sec: [[1.74, 0.0556, 0.056], [1.755, 0.0572, 0.0578], [1.85, 0.0575, 0.0584], [1.856, 0.052, 0.053], [1.76, 0.046, 0.047]] },
+    };
+    case 'short': return {
+      color: 0x44679d, bare: 0.2, thigh: [...WAIST, [0.18, 0.0895, 0.09], [0.28, 0.0885, 0.0893], [0.33, 0.089, 0.0898]],
+      hem: { color: 0xdfe7f1, sec: [[0.33, 0.0892, 0.09], [0.37, 0.09, 0.0908], [0.374, 0.084, 0.085], [0.34, 0.078, 0.079], [0.26, 0.075, 0.076]] },
+    };
+    case 'legging': return {
+      color: 0x1d1e25, bare: 1.5, thigh: [...WAIST, [0.2, 0.0855, 0.0865], [0.4, 0.0735, 0.0757], [0.54, 0.0685, 0.0712]],
+      shin: [[0.48, 0.066, 0.0685], [0.54, 0.0685, 0.0712], [0.65, 0.0652, 0.0687], [0.8, 0.0597, 0.0637], [0.9, 0.0572, 0.0622], [1, 0.0567, 0.0632], [1.07, 0.0557, 0.0597], [1.16, 0.0547, 0.0547], [1.3, 0.0572, 0.0562], [1.42, 0.0567, 0.0567], [1.56, 0.0503, 0.05]],
+      hem: { color: T.hex, sec: [[1.56, 0.0507, 0.0504], [1.62, 0.048, 0.0477], [1.625, 0.0445, 0.0442], [1.56, 0.0445, 0.0442]] },
+    };
+  }
+}
+
+function leg(k: Kit, { team, R, her, skin: tone }: Fit, below: Cut, s: 1 | -1) {
   const T = TEAM_PAINT[team], i = s > 0 ? J.thighL : J.thighR;
   const H = R.pos[i], K = R.pos[i + 1], A = R.pos[i + 2];
-  k.skin(jointSkin(H, K, A, i, i + 1, 0.065)).use(S.skin, SKIN[team]);
-  limb(k, H, K, A, [[0.45, 0.068, 0.07], [0.65, 0.0625, 0.066], [0.8, 0.057, 0.061], [0.9, 0.0545, 0.0595], [1, 0.054, 0.0605], [1.07, 0.053, 0.057], [1.16, 0.052, 0.052], [1.3, 0.055, 0.054], [1.42, 0.0545, 0.0545], [1.58, 0.047, 0.0465], [1.75, 0.037, 0.037], [1.9, 0.031, 0.034], [2.02, 0.031, 0.036], [2.1, 0.026, 0.03]], { seg: 16, cap1: true });
+  // Her knees and calves are a little slimmer.
+  const cut = (sec: readonly Sec[]): Sec[] => sec.map(([t, a, b]) => { const f = her ? 1 - 0.08 * ss(0.4, 0.9, t) : 1; return [t, a * f, b * f]; });
+  const SKIN: readonly Sec[] = [[0.2, 0.0775, 0.0785], [0.32, 0.0735, 0.0752], [0.45, 0.068, 0.07], [0.65, 0.0625, 0.066], [0.8, 0.057, 0.061], [0.9, 0.0545, 0.0595], [1, 0.054, 0.0605], [1.07, 0.053, 0.057], [1.16, 0.052, 0.052], [1.3, 0.055, 0.054], [1.42, 0.0545, 0.0545], [1.58, 0.047, 0.0465], [1.75, 0.037, 0.037], [1.9, 0.031, 0.034], [2.02, 0.031, 0.036], [2.1, 0.026, 0.03]];
+  const knee = jointSkin(H, K, A, i, i + 1, 0.065);
+  k.skin(knee).use(S.skin, tone);
+  limb(k, H, K, A, cut(SKIN.filter(([t]) => t >= below.bare - 0.12)), { seg: 16, cap1: true });
   const dir = K.clone().sub(H).normalize(), v = new THREE.Vector3(), C = K.clone().add(dir), out = K.clone().sub(H.clone().add(A).multiplyScalar(0.5));
-  k.skin((p) => [J.pelvis, i, ss(-0.05, 0.09, v.subVectors(p, H).dot(dir))]).use(S.cloth, SHORTS[team]);
-  limb(k, H, K, C, [[-0.12, 0.05, 0.05], [-0.06, 0.078, 0.078], [0.05, 0.09, 0.09], [0.2, 0.0895, 0.09], [0.4, 0.083, 0.086], [0.58, 0.081, 0.084], [0.7, 0.0825, 0.0855]], { seg: 16, cap0: true, out });
-  k.use(S.cloth, T.hex);
-  limb(k, H, K, C, [[0.7, 0.083, 0.086], [0.745, 0.084, 0.087], [0.75, 0.078, 0.081], [0.72, 0.069, 0.072], [0.6, 0.064, 0.067]], { seg: 16, out });
+  k.skin((p) => [J.pelvis, i, ss(-0.05, 0.09, v.subVectors(p, H).dot(dir))]).use(S.cloth, below.color);
+  limb(k, H, K, C, cut(below.thigh), { seg: 16, cap0: true, out });
+  if (below.shin) {
+    k.skin(knee);
+    limb(k, H, K, A, cut(below.shin), { seg: 16 });
+    k.use(S.cloth, below.hem.color);
+    limb(k, H, K, A, cut(below.hem.sec), { seg: 16 });
+  } else {
+    k.use(S.cloth, below.hem.color);
+    limb(k, H, K, C, cut(below.hem.sec), { seg: 16, out });
+  }
 
-  // Foot in a flip-flop.
-  k.skin(null).on(i + 2).push(A.x, A.y, A.z, 0, s * 0.14).use(S.skin, SKIN[team]);
+  // Foot in a flip-flop: it is also the spare brake.
+  k.skin(null).on(i + 2).push(A.x, A.y, A.z, 0, s * 0.14).use(S.skin, tone);
   k.loft(([[-0.052, 0.016, 0.018, -0.036], [-0.042, 0.027, 0.031, -0.03], [-0.018, 0.031, 0.043, -0.018], [0.012, 0.0315, 0.043, -0.018], [0.045, 0.034, 0.031, -0.03], [0.085, 0.0395, 0.0215, -0.0395], [0.122, 0.0425, 0.0155, -0.0455], [0.142, 0.04, 0.012, -0.0485]] as const).map(([z, a, b, y]) => oval([-s * 0.004 * (z > 0.08 ? 1 : 0), y, z], [a, 0, 0], [0, b, 0], 14, 2.3)), { cap0: true, cap1: true });
   for (let t = 0; t < 5; t++) {
     const big = t === 0, x = -s * (0.031 - t * 0.0168) - s * 0.002, z = 0.155 - t * t * 0.0022 + (big ? 0.004 : 0);
-    k.use(S.skin, SKIN[team]).ball(x, -0.0485, z, big ? 0.0135 : 0.0092, big ? 0.0115 : 0.0088, big ? 0.021 : 0.0165, { seg: 7, rows: 4 });
-    if (big) k.use(S.lens, 0xe0b596).ball(x, -0.041 + (big ? 0.0015 : 0), z + (big ? 0.0105 : 0.008), big ? 0.008 : 0.005, 0.003, big ? 0.0075 : 0.005, { seg: 7 });
+    k.use(S.skin, tone).ball(x, -0.0485, z, big ? 0.0135 : 0.0092, big ? 0.0115 : 0.0088, big ? 0.021 : 0.0165, { seg: 7, rows: 4 });
+    if (big) k.use(S.lens, her ? T.hex : 0xe0b596).ball(x, -0.041 + 0.0015, z + 0.0105, 0.008, 0.003, 0.0075, { seg: 7 });
   }
   const sole = hull([[0, -0.034, 0.033], [-s * 0.004, 0.1, 0.0445], [-s * 0.012, 0.142, 0.036]], 12);
   k.push(0, -0.0665, 0, Math.PI / 2).use(S.rubber, T.hex).plate(sole, 0.0125, { b: 0.003 }).push(0, 0, -0.0068).use(S.rubber, 0xf2efe6).plate(sole.map(([x, y]) => [x * 0.95, 0.055 + (y - 0.055) * 0.97]), 0.0035, { b: 0.001 }).pop().pop();
@@ -152,119 +233,34 @@ function leg(k: Kit, R: RiderPose, s: 1 | -1, team: Team) {
   k.pop();
 }
 
-function head(k: Kit, R: RiderPose, team: Team) {
-  const tone = SKIN[team], T = TEAM_PAINT[team];
-  // A slightly generous head keeps him readable from the chase camera.
-  const M = R.matrix(J.head).multiply(new THREE.Matrix4().makeScale(1.09, 1.07, 1.09)), inv = M.clone().invert(), v = new THREE.Vector3();
+function head(k: Kit, { look, team, R, her, skin: tone, hair: strands }: Fit) {
+  const T = TEAM_PAINT[team], covered = look.hat === 'capacete';
+  // A slightly generous head keeps the driver readable from the chase camera.
+  const big = her ? 0.97 : 1;
+  const M = R.matrix(J.head).multiply(new THREE.Matrix4().makeScale(1.09 * big, 1.07 * big, 1.09 * big)), inv = M.clone().invert();
   k.skin(null).on(J.head).pushM(M);
-  // Face: an egg with cheeks, a firm jaw and a chin.
-  const cy = 0.147, cz = 0.016, rows = 16, cols = 24, face: THREE.Vector3[][] = [];
-  for (let i = 0; i <= rows; i++) {
-    const p = 0.03 + (i / rows) * (Math.PI - 0.06), sp = Math.sin(p), cp = Math.cos(p), low = Math.max(0, -cp);
-    face.push(Array.from({ length: cols }, (_, j) => {
-      const a = (j / cols) * Math.PI * 2, sx = Math.sin(a), sz = Math.cos(a), front = Math.max(0, sz);
-      const jaw = 1 - 0.24 * low ** 1.6;
-      const cheek = 0.006 * Math.exp(-((cp + 0.12) ** 2) / 0.05) * Math.exp(-((Math.abs(sx) - 0.55) ** 2) / 0.05) * (sz > 0 ? 1 : 0);
-      const chin = 0.012 * Math.exp(-((cp + 0.8) ** 2) / 0.03) * front ** 4;
-      const brow = 0.004 * Math.exp(-((cp - 0.3) ** 2) / 0.01) * front ** 2 - 0.0055 * Math.exp(-((cp - 0.12) ** 2) / 0.014) * Math.exp(-((Math.abs(sx) - 0.33) ** 2) / 0.02) * front;
-      return new THREE.Vector3((0.087 * jaw + cheek) * sp * sx, cy + 0.102 * cp, cz + (0.093 + cheek + chin + brow) * sp * sz);
-    }));
+  face(k, look, tone, darker(strands, 0.8), !covered);
+  hair(k, look, strands, T.hex, R.pos[J.head].y, covered ? 'helmet' : look.hat === 'bone' || look.hat === 'palha' ? 'hat' : null);
+  switch (look.hat) {
+    case 'capacete': helmet(k, inv, T.hex); break;
+    case 'bone': cap(k, inv, T.hex, T.darkHex); break;
+    case 'palha': straw(k, T.hex); break;
+    case 'faixa': headband(k, T.hex, T.darkHex, PAD[look.hair]); break;
   }
-  k.use(S.skin, tone).loft(face, { cap0: true, cap1: true });
-  k.use(S.skin, tone).loft(([[0.012, 0.0075, 0.005, 0.0945], [0.0, 0.0085, 0.0075, 0.098], [-0.012, 0.0105, 0.0115, 0.101], [-0.021, 0.0125, 0.0145, 0.1015], [-0.0275, 0.0105, 0.011, 0.099], [-0.032, 0.005, 0.0045, 0.0955]] as const).map(([y, a, b, z]) => oval([0, cy + 0.006 + y, z + 0.004], [a, 0, 0], [0, 0, b], 12)), { cap0: true, cap1: true });
-  for (const s of [1, -1]) {
-    k.use(S.skin, tone).ball(s * 0.0115, cy - 0.0175, 0.1005, 0.0075, 0.0065, 0.0085, { seg: 9 });
-    // Eyes: bright, slightly mischievous.
-    const x = s * 0.0325, y = cy + 0.014, z = 0.0915;
-    k.use(S.lens, 0xfbf8f2).ball(x, y, z, 0.0182, 0.0168, 0.0108, { seg: 14 });
-    k.use(S.lens, 0x3b1d0c).ball(x - s * 0.0015, y - 0.0005, z + 0.0072, 0.0094, 0.0098, 0.0042, { seg: 12 });
-    k.use(S.gloss, 0x050505).ball(x - s * 0.0015, y - 0.0005, z + 0.0094, 0.005, 0.0053, 0.0025, { seg: 10 });
-    k.use(S.lens, 0xffffff).ball(x + 0.0024, y + 0.004, z + 0.0116, 0.0021, 0.0022, 0.0009, { seg: 6 });
-    k.use(S.skin, tone).push(x, y, z, 0.1, 0, s * -0.08).ball(0, 0, 0, 0.0196, 0.0183, 0.0121, { seg: 14, rows: 4, from: 0, to: 0.86 }).pop();
-    k.use(S.skin, tone).push(x, y, z).ball(0, 0, 0, 0.0192, 0.0178, 0.0117, { seg: 14, rows: 3, from: 2.4, to: Math.PI }).pop();
-    k.use(S.cloth, 0x120c09).tube([[s * 0.0135, cy + 0.0415, 0.1015], [s * 0.031, cy + 0.0465, 0.0965], [s * 0.0505, cy + 0.0385, 0.083]], (t) => 0.0043 * (1 - t * 0.5), { sides: 6, seg: 7, caps: true });
-    // Sideburns below the helmet padding.
-    k.use(S.cloth, 0x120c09).ball(s * 0.0825, cy - 0.002, 0.038, 0.006, 0.024, 0.012, { seg: 8 });
-  }
-  // The grin: dark mouth, white teeth, one gold.
-  const curve = (x: number, lift: number) => {
-    const u = x / 0.029;
-    return [x * 1.12, cy - 0.0445 + lift + u * u * 0.0125, 0.1035 - u * u * 0.0145 - Math.max(0, -lift) * 0.25] as V3;
-  };
-  const strip = (c: number, surf: typeof S.lens, x0: number, x1: number, top: (u: number) => number, bot: (u: number) => number, dz: number) => {
-    const n = 8;
-    k.use(surf, c);
-    for (let i = 0; i < n; i++) {
-      const a = x0 + ((x1 - x0) * i) / n, b = x0 + ((x1 - x0) * (i + 1)) / n;
-      const f = (x: number, g: (u: number) => number) => {
-        const q = curve(x, g(x / 0.029));
-        return [q[0], q[1], q[2] + dz] as V3;
-      };
-      k.quad(f(a, bot), f(b, bot), f(b, top), f(a, top));
-    }
-  };
-  const lipT = (u: number) => 0.0035 * (1 - u * u), lipB = (u: number) => -0.0165 * Math.sqrt(Math.max(0, 1 - u * u));
-  strip(0x3a0d0c, S.lens, -0.029, 0.029, lipT, lipB, -0.0012);
-  strip(0xfffaf0, S.lens, -0.0265, 0.0265, (u) => lipT(u) - 0.0004, (u) => Math.max(lipB(u) + 0.001, lipT(u) - 0.0088), 0.0004);
-  strip(0xffb21c, S.lens, 0.0075, 0.0135, (u) => lipT(u) - 0.0006, (u) => lipT(u) - 0.0086, 0.0011);
-  k.use(S.skin, 0x91492f);
-  const lip = (g: (u: number) => number, r: number) => k.tube([-1, -0.6, -0.2, 0.2, 0.6, 1].map((u) => curve(u * 0.0295, g(u))), (t) => r * (0.45 + 0.55 * Math.sin(t * Math.PI)), { sides: 6, seg: 12 });
-  lip((u) => lipT(u) + 0.0014, 0.0034);
-  lip((u) => lipB(u) - 0.0012, 0.0042);
-
-  helmet(k, inv, v, T.hex);
   k.pop();
 }
 
-function helmet(k: Kit, inv: THREE.Matrix4, v: THREE.Vector3, team: number) {
-  const C = [0, 0.158, 0.006] as const, rad = [0.117, 0.121, 0.13] as const, LIM = 2.18;
-  // Edge polar angle: high over the brow, low over ears and nape.
-  const edge = (a: number) => 1.12 + (2.07 - 1.12) * ss(0.72, 1.18, a) + 0.08 * ss(1.6, Math.PI, a);
-  const at = (a: number, p: number, s: number, f = 1) => new THREE.Vector3(C[0] + s * Math.sin(p) * Math.sin(a) * rad[0] * f, C[1] + Math.cos(p) * rad[1] * f, C[2] + Math.sin(p) * Math.cos(a) * rad[2] * f);
-  const H = 20;
-  for (const s of [1, -1]) {
-    const grid = (f: number, from: number, N: number) => Array.from({ length: N + 1 }, (_, i) => Array.from({ length: H + 1 }, (_, j) => {
-      const a = (j / H) * Math.PI, e = edge(a);
-      const q = at(a, 0.0001 + (from + (1 - from) * (i / N)) * e, s, f * (1 + 0.012 * ss(0.8, 1, i / N)));
-      if (j === 0 || j === H) q.x = 0;
-      return q;
-    }));
-    k.map((p) => {
-      v.copy(p).applyMatrix4(inv);
-      const a = Math.atan2(Math.abs(v.x - C[0]) / rad[0], (v.z - C[2]) / rad[2]);
-      const pol = Math.acos(clamp((v.y - C[1]) / (rad[1] * 1.012), -1, 1));
-      return decalUv('helmet', 0.5 + (s * a) / (2 * Math.PI), 1 - pol / LIM);
-    });
-    k.use({ ...S.decal, r: 0.16 }).loft(grid(1, 0, 11), { open: true, sym: true, flip: s > 0 }).map(null);
-    k.use(S.cloth, 0x1a1a1c).loft(grid(0.93, 0.62, 4), { open: true, sym: true, flip: s < 0 });
+/** Everything the driver is made of, in the riding pose. */
+export function buildDriver(look: DriverLook, team: Team) {
+  const k = new Kit(), her = look.sex === 'f', R = new RiderPose(SHOULDER[look.sex]);
+  const fit: Fit = { look, team, R, her, ...colorsOf(look, team) }, below = cutOf(fit);
+  torso(k, fit, below);
+  for (const s of [1, -1] as const) {
+    arm(k, fit, s);
+    leg(k, fit, below, s);
   }
-  const rim: V3[] = [];
-  for (let j = 0; j < 36; j++) {
-    const a = (j / 36) * Math.PI * 2, b = a > Math.PI ? 2 * Math.PI - a : a;
-    const q = at(b, edge(b), a > Math.PI ? -1 : 1, 0.99);
-    rim.push([q.x, q.y, q.z]);
-  }
-  k.use(S.rubber).tube(rim, 0.0062, { loop: true, seg: 40, sides: 5 });
-  // Smoked visor flipped up, with its pivots and peak.
-  const vis = (f: number) => Array.from({ length: 6 }, (_, i) => Array.from({ length: 17 }, (_, j) => {
-    const u = (j / 16) * 2 - 1, a = u * 1.28;
-    return at(Math.abs(a), 0.5 + (i / 5) * 0.62 + Math.abs(u) ** 3 * 0.34, Math.sign(a) || 1, f + 0.055 * (1 - Math.abs(u) ** 4) * (0.45 + (i / 5) * 0.55));
-  }));
-  const smoke = { r: 0.07, m: 0.55, d: 0, c: 0x3b2a4a };
-  k.use(smoke).loft(vis(1.035), { open: true, flip: true }).loft(vis(1.018), { open: true });
-  for (const s of [1, -1]) {
-    const q = at(1.42, 1.46, s, 1.0);
-    k.use(S.gloss).lathe([q.x - s * 0.003, q.y, q.z], [s, 0.05, 0.12], [[0.0165, 0], [0.0165, 0.006], [0.0125, 0.0095], [0, 0.0095]], { seg: 16 }).use(S.chrome).lathe([q.x + s * 0.0065, q.y, q.z], [s, 0.05, 0.12], [[0.005, 0], [0.004, 0.002], [0, 0.002]], { seg: 8 });
-    // Chin strap, casually loose.
-    k.use(S.cloth, 0x17181a).ribbon([[s * 0.1, 0.108, 0.03], [s * 0.079, 0.064, 0.05], [s * 0.038, 0.038, 0.076], [0, 0.033, 0.082]], [0.2 * s, 0.25, -0.9], 0.0145, { seg: 10 });
-  }
-  k.use(S.coat, team).box(0, 0.0335, 0.083, 0.021, 0.013, 0.015, { b: 0.004 });
-  // Black hair escaping at the nape.
-  k.use(S.cloth, 0x120c09);
-  for (let i = 0; i < 11; i++) {
-    const a = Math.PI + (i - 5) * 0.2, x = Math.sin(a) * 0.082, z = Math.cos(a) * 0.09 + 0.004;
-    k.tube([[x, 0.118, z], [x * 1.05, 0.085, z * 1.04 - 0.002], [x * 1.06 + 0.004 * ((i % 3) - 1), 0.058 - (i % 2) * 0.007, z * 1.05 - 0.007]], (t) => 0.0125 * (1 - t * 0.8), { sides: 5, seg: 3, caps: true });
-  }
+  head(k, fit);
+  return { solid: k.build().solid, rest: R };
 }
 
 export class Rider {
@@ -283,15 +279,11 @@ export class Rider {
     this.mesh.visible = true;
   }
 
-  dress(team: Team) {
-    const k = new Kit(), rest = new RiderPose();
-    torso(k, rest, team);
-    for (const s of [1, -1] as const) {
-      arm(k, rest, s, team);
-      leg(k, rest, s, team);
-    }
-    head(k, rest, team);
-    const { solid } = k.build();
+  dress(look: DriverLook, team: Team) {
+    const { solid, rest } = buildDriver(look, team);
+    // Her shoulders are narrower: the skin was cut for another skeleton.
+    this.pose.shoulder = rest.shoulder;
+    this.mesh.skeleton.boneInverses.forEach((m, i) => rest.matrix(i, m).invert());
     bakeOcclusion([solid], [solid], false);
     this.mesh.geometry.dispose();
     this.mesh.geometry = toGeometry([solid]);
@@ -308,7 +300,7 @@ export class Rider {
     s.stand = damp(s.stand, p.airborne ? 1 : 0, p.airborne ? 9 : 6, dt);
     s.back = damp(s.back, p.reverse ? 1 : 0, 5, dt);
     s.brace = damp(s.brace, p.brake * clamp(v / 6), 8, dt);
-    s.look = damp(s.look, (1 - s.back) * clamp(p.steer * 0.95 + p.lean * 0.3, -0.85, 0.85), 6, dt);
+    s.look = damp(s.look, p.gaze ?? (1 - s.back) * clamp(p.steer * 0.95 + p.lean * 0.3, -0.85, 0.85), 6, dt);
     s.twist = damp(s.twist, p.throttle, 14, dt);
     s.tap = damp(s.tap, p.horn ? 1 : 0, 18, dt);
     // Seat of the pants: hips lag behind the suspension and settle.

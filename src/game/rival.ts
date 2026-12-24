@@ -3,16 +3,21 @@ import * as THREE from 'three';
 import type { Team } from '../core/contracts';
 import { angleDiff, clamp, damp, dampAngle, lerp } from '../core/math';
 import { GROUP, type Physics, RAPIER, STEP, groups } from '../physics/physics';
-import type { Loadout, MotocarModel, MotocarPose } from '../vehicle/contracts';
+import type { MotocarModel, MotocarPose } from '../vehicle/contracts';
+import type { DriverLook } from '../vehicle/look';
 import { MOTOCAR, WHEELS } from '../vehicle/spec';
 import { STOCK } from '../vehicle/tune';
 import type { Layout } from '../world/layout';
 import { terrainNormal } from '../world/terrain';
 import type { Gate } from './jobs';
+import type { World } from './ports';
 
 const up = new THREE.Vector3(0, 1, 0);
 const nrm = new THREE.Vector3();
 const qa = new THREE.Quaternion();
+
+/** Always himself, whatever the player wears. No helmet: it would flatten the quiff. */
+const TONHO: DriverLook = { sex: 'm', skin: 'p3', hair: 'curto', dye: 'preto', hat: 'nada', top: 'boi', cloth: 'boi', bottom: 'jeans' };
 
 export class Rival {
   readonly pos = new THREE.Vector3();
@@ -35,11 +40,11 @@ export class Rival {
     speed: 0, throttle: 1, brake: 0, reverse: false, boost: false, headlight: false, lean: 0, airborne: false, damage: 0, dirt: 0.2, horn: false, rpm: 0.5,
   };
 
-  constructor(private physics: Physics, private layout: Layout, private gates: Gate[], make: (l: Loadout) => MotocarModel, team: Team, level: number, losses: number, private parent: THREE.Object3D) {
+  constructor(private physics: Physics, private layout: Layout, private gates: Gate[], make: World['makeMotocar'], team: Team, level: number, losses: number, private parent: THREE.Object3D) {
     this.pace = (0.77 + Math.min(level, 8) * 0.008) * Math.max(0.72, 1 - losses * 0.07);
     const other: Team = team === 'garantido' ? 'caprichoso' : 'garantido';
     const t = clamp(Math.floor(level / 2), 1, 3);
-    this.model = make({ ...STOCK, team: other, engine: t, tires: t, suspension: t, brakes: t, bed: 1, guarana: 2, sound: 1, lights: 1, paint: other === 'garantido' ? 'vermelho' : 'azul' });
+    this.model = make({ ...STOCK, team: other, engine: t, tires: t, suspension: t, brakes: t, bed: 1, guarana: 2, sound: 1, lights: 1, paint: other === 'garantido' ? 'vermelho' : 'azul' }, TONHO, 'TROVÃO');
     parent.add(this.model.root);
     // Densify through every gate so corners are taken on the road.
     let acc = 0;

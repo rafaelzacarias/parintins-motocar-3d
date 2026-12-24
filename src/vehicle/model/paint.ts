@@ -1,7 +1,7 @@
-/** Liveries. One atlas per motocar with every painted panel, redrawn when the paint, team or bed changes. */
+/** Liveries. One atlas per motocar with every painted panel, redrawn when the paint, team, bed or driver's sex changes. */
+import { type Sex, tr } from '../../core/lang';
 import { Rng } from '../../core/rng';
-import type { Team } from '../../core/contracts';
-import type { PaintId } from '../contracts';
+import type { Loadout, PaintId } from '../contracts';
 import { type Ctx, emblem, flourish, HEAD_FONT, Painter, type Rect, star, TEAM_PAINT, text, uvOf } from './canvas';
 
 export const PAINT_W = 2048;
@@ -45,7 +45,7 @@ export const FINISH: Record<PaintId, Finish> = {
 };
 
 const SLOGANS = ['Foi Deus que me deu', 'Devagar é pressa', 'Levo até saudade', 'Só alegria'];
-const SIDES = ['FRETE & MUDANÇA', 'CARGA PESADA', 'REI DA RAMPA', 'FESTA NO GALPÃO'];
+const SIDES = ['FRETE & MUDANÇA', 'CARGA PESADA', '{REI|RAINHA} DA RAMPA', 'FESTA NO GALPÃO'];
 
 type Region = keyof typeof REG;
 /** Pattern family of a region. */
@@ -419,6 +419,39 @@ function ouro(c: Ctx, w: number, h: number, part: Part) {
   for (const [x, y, d] of [[34, h * 0.3, 1], [34, h * 0.72, 1], [w - 34, h * 0.3, -1], [w - 34, h * 0.72, -1]] as const) flourish(c, x, y, s, d, dark, 5);
 }
 
+/**
+ * Hand-painted trim in the colours of urucum and jenipapo, the dyes of indigenous body painting. Plain triangles and diamonds:
+ * the drawings that belong to a people or a clan are theirs to use.
+ */
+function grafismo(c: Ctx, w: number, h: number, part: Part, bed: number) {
+  const cream = '#f6e6c4', red = '#c8351b', black = '#17131f';
+  const shape = (color: string, pts: readonly (readonly [number, number])[]) => {
+    c.fillStyle = color;
+    c.beginPath();
+    for (const [x, y] of pts) c.lineTo(x, y);
+    c.fill();
+  };
+  const band = (y: number, b: number) => {
+    c.fillStyle = black;
+    c.fillRect(0, y, w, b);
+    c.fillStyle = cream;
+    c.fillRect(0, y + b * 0.11, w, b * 0.78);
+    const n = Math.round(w / (b * 1.3)), s = w / n, m = y + b / 2;
+    for (let i = 0; i <= n; i++) {
+      const x = i * s, q = x + s / 2;
+      for (const d of [-1, 1]) shape(black, [[x - s * 0.24, m + d * b * 0.4], [x + s * 0.24, m + d * b * 0.4], [x, m + d * b * 0.07]]);
+      for (const [k, color] of [[1, red], [0.42, cream]] as const) shape(color, [[q - s * 0.36 * k, m], [q, m - b * 0.36 * k], [q + s * 0.36 * k, m], [q, m + b * 0.36 * k]]);
+    }
+  };
+  if (part === 'gen') return band(h * 0.5 - 33, 66);
+  if (part === 'tank') return band(h * 0.68, h * 0.15);
+  if (part === 'cover') return band(h * 0.72, h * 0.18);
+  band(h * 0.825, h * 0.175);
+  // The boards of the wooden bed end lower than the steel panels, and its sides leave no room above the lettering.
+  if (bed) band(0, h * 0.175);
+  else if (part === 'tail') band(h * 0.185, h * 0.14);
+}
+
 const PATTERN: Record<PaintId, (c: Ctx, w: number, h: number, part: Part, id: PaintId) => void> = {
   ferrugem: (c, w, h, p) => ferrugem(c, w, h, p),
   vermelho: (c, w, h, p, id) => solid(c, w, h, id, p),
@@ -428,7 +461,8 @@ const PATTERN: Record<PaintId, (c: Ctx, w: number, h: number, part: Part, id: Pa
   boto, onca, arara, festival, ouro,
 };
 
-export function drawPaint(p: Painter, id: PaintId, team: Team, bed: number) {
+export function drawPaint(p: Painter, { paint: id, team, bed, accessories }: Pick<Loadout, 'paint' | 'team' | 'bed' | 'accessories'>, sex: Sex) {
+  const trim = accessories.includes('grafismo');
   const [fill, line, shade] = FINISH[id].ink;
   const T = TEAM_PAINT[team];
   const busy = id === 'onca' || id === 'arara' || id === 'festival';
@@ -442,6 +476,7 @@ export function drawPaint(p: Painter, id: PaintId, team: Team, bed: number) {
         c.scale(-1, 1);
       }
       PATTERN[id](c, w, h, FAMILY[part], id);
+      if (trim) grafismo(c, w, h, FAMILY[part], bed);
       c.restore();
     });
   }
@@ -466,7 +501,7 @@ export function drawPaint(p: Painter, id: PaintId, team: Team, bed: number) {
       c.roundRect(w * 0.2, h * 0.24, w * 0.56, h * 0.46, h * 0.22);
       c.fill();
     }
-    text(c, SIDES[bed] ?? SIDES[0], w * 0.48, h * 0.4, h * 0.27, w * 0.5, { ...ink, font: HEAD_FONT, weight: 400, lw: 5, drop: 0.08 });
+    text(c, tr(SIDES[bed] ?? SIDES[0], undefined, sex), w * 0.48, h * 0.4, h * 0.27, w * 0.5, { ...ink, font: HEAD_FONT, weight: 400, lw: 5, drop: 0.08 });
     text(c, 'PARINTINS • AM', w * 0.48, h * 0.6, h * 0.12, w * 0.4, { ...ink, lw: 3, drop: 0.05, spacing: 3 });
   });
   for (const part of ['tankL', 'tankR'] as const) p.region(REG[part], (c, w, h) => {

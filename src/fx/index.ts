@@ -1,9 +1,9 @@
 /**
- * Visual effects: particles, tyre marks, GPS ribbon, world markers and fireworks.
+ * Visual effects: particles, tyre marks, world markers and fireworks.
  *
  *   const fx = createFx(quality); scene.add(fx.group); fx.update(ctx) once per frame, after gameplay.
  *
- * Everything lives in world space and is animated on the GPU. At most 9 draw calls, none while idle.
+ * Everything lives in world space and is animated on the GPU. At most 8 draw calls, none while idle.
  */
 import * as THREE from 'three';
 import type { FrameCtx, FxKind, FxOpts, FxSystem, MarkerSpec, Quality } from '../core/contracts';
@@ -14,7 +14,6 @@ import { Fireworks } from './fireworks';
 import { Markers } from './markers';
 import { Particles } from './particles';
 import { emitKind } from './recipes';
-import { RouteRibbon } from './route';
 import { CLOCK, createUniforms } from './shared';
 import { Skids } from './skids';
 
@@ -56,18 +55,16 @@ export function createFx(quality: Quality): FxSystem {
   const atlas = createAtlas(budget.sprite);
   const particles = new Particles(budget.particles, atlas, u);
   const skids = new Skids(budget.skids, u);
-  const route = new RouteRibbon(u);
   const markers = new Markers(u, atlas, budget.icon);
   const fireworks = new Fireworks(budget.stars, budget.starSegments, u);
   const eye = new THREE.Vector3();
   const rider = new THREE.Vector3();
   const riderVel = new THREE.Vector3();
-  const gateHint = (x: number, z: number) => route.headingAt(x, z, 9);
 
   const group = new THREE.Group();
   group.name = 'fx';
   group.matrixAutoUpdate = false;
-  group.add(skids.mesh, route.mesh, ...markers.meshes, fireworks.mesh, particles.mesh);
+  group.add(skids.mesh, ...markers.meshes, fireworks.mesh, particles.mesh);
 
   return {
     group,
@@ -80,8 +77,7 @@ export function createFx(quality: Quality): FxSystem {
       riderVel.copy(ctx.playerVel);
       particles.update(ctx.time);
       skids.update(ctx.time);
-      route.update(ctx.dt, ctx.time, ctx.player);
-      markers.update(ctx.dt, ctx.player, gateHint);
+      markers.update(ctx.dt);
       fireworks.update(ctx.dt);
     },
 
@@ -96,10 +92,6 @@ export function createFx(quality: Quality): FxSystem {
       skids.mark(slot, pos, normal, width, alpha);
     },
 
-    setRoute(points: THREE.Vector3[] | null, color?: number): void {
-      route.set(points, color);
-    },
-
     setMarker(id: string, m: MarkerSpec | null): void {
       markers.set(id, m);
     },
@@ -111,7 +103,6 @@ export function createFx(quality: Quality): FxSystem {
     clear(): void {
       particles.clear();
       skids.clear();
-      route.clear();
       markers.clear();
       fireworks.clear();
     },
