@@ -58,7 +58,7 @@
 .compact .toast span { width: 1.6rem; height: 1.6rem; font-size: 1.1rem; } .compact .toast b { font-size: .92rem; }
 
 /* balloons: under the news, over the thumbs, short of the map */
-.compact .talk { right: calc(var(--sr) + 9.6rem); top: calc(var(--st) + 8.4rem); bottom: calc(var(--sb) + 12.6rem); } .compact:has(> .result) .talk { top: calc(var(--st) + 10.4rem); } .compact:has(.toast) .talk { top: calc(var(--st) + 12.2rem); bottom: calc(var(--sb) + 12.6rem); }
+.compact .talk { right: calc(var(--sr) + 9.6rem); top: calc(var(--st) + 8.4rem); bottom: calc(var(--sb) + 12.6rem); } .compact:has(> .lvlup) .talk { top: calc(var(--st) + 9.4rem); } .compact:has(> .result) .talk { top: calc(var(--st) + 10.4rem); } .compact:has(.toast) .talk { top: calc(var(--st) + 12.2rem); bottom: calc(var(--sb) + 12.6rem); }
 .compact .say { max-width: 13.6rem; } .compact .say-b { padding: .32rem .8rem .34rem; font-size: .98rem; line-height: 1.1; border-width: .14rem; border-radius: 1.2rem; } .compact .say-b b { margin-top: -.95rem; font-size: .7rem; } .compact .say-t { width: 1.2rem; height: .95rem; }
 
 /* result: takes the place of the job it closes */
@@ -90,6 +90,6 @@
   .compact:not([data-open~='shop']) .toasts { top: calc(var(--st) + 13rem); max-width: 19rem; }
   .compact .h-tc { top: calc(var(--st) + 13rem); } .compact .combo .cl { display: none; }
   .compact .tip, .compact .lvlup { top: calc(var(--st) + 15.4rem); }
-  .compact .talk, .compact:has(> .result) .talk, .compact:has(.toast) .talk { right: var(--sr); top: calc(var(--st) + 19rem); bottom: calc(var(--sb) + 21rem); }
+  .compact .talk, .compact:has(> .result) .talk, .compact:has(.toast) .talk { right: var(--sr); top: calc(var(--st) + 19rem); bottom: calc(var(--sb) + 21rem); } .compact:has(> .lvlup) .talk { top: calc(var(--st) + 20.5rem); }
   .compact .count { top: 32%; }
 }

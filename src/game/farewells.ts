@@ -109,7 +109,7 @@ export const ENDINGS: Record<Exclude<JobKind, 'boi'>, Ending> = {
   },
   tourist: {
     bye: [
-      T('A gente pagou um passeio e ganhou um parente. Lá em casa tem rede, viu? Vai visitar!', "We paid for a tour and got a cousin. There's a hammock at our place, you know. Come and visit!"),
+      T('A gente pagou um passeio e ganhou {um|uma} parente. Lá em casa tem rede, viu? Vai visitar!', "We paid for a tour and got a cousin. There's a hammock at our place, you know. Come and visit!"),
       T('Me ensinaram “égua”, “maninho” e “tacacá”. Já posso morar aqui?', 'They taught me “égua”, “maninho” and “tacacá”. Can I move here now?'),
     ],
     sorry: [
@@ -205,7 +205,7 @@ export const REMARKS: Rule<Parting>[] = [
     T('Tu é do contrário, né? Entrega direitinho, viu? Mas eu nunca disse isso, e tu nunca passou aqui.', "You're from the other side, are you not? You deliver well. But I never said that, and you were never here."),
   ] },
   { w: 2, when: (p) => p.happy && p.famous && !p.contrary && !p.finished && home(p), say: [
-    T('Tão dizendo que quem leva o {boi} pra arena este ano é tu. Vou falar que te conheço desde pequeno.', "They say you're the one taking {boi} into the arena this year. I'll tell everybody I've known you since you were little."),
+    T('Tão dizendo que quem leva o {boi} pra arena este ano é tu. Vou falar que te conheço desde pequen{o|a}.', "They say you're the one taking {boi} into the arena this year. I'll tell everybody I've known you since you were little."),
   ] },
   { w: 3, when: (p) => p.happy && p.finished && !p.contrary && home(p), say: [
     T('Quem levou o {boi} pra arena agora tá na minha porta! Não lavo mais esse portão.', "The one who took {boi} into the arena is standing at my door! I'm never washing this gate again."),

@@ -34,6 +34,14 @@ export class Balloon {
   private stage = { x: 0, y: 0, w: 0, h: 0 };
   private pop: Animation | null = null;
 
+  constructor() {
+    // A receipt or a toast may arrive in the middle of a sentence. Room that comes back is for the next one: this one is being read.
+    new ResizeObserver(() => {
+      const s = this.measure();
+      if (s.w && (s.w < this.stage.w || s.h < this.stage.h)) this.stage = s;
+    }).observe(this.root);
+  }
+
   update(s: HudState['speech'], compact: boolean) {
     if (!s || (compact && s.minor)) {
       if (this.id) this.say.classList.add('hide');
@@ -54,6 +62,11 @@ export class Balloon {
     this.id = 0;
   }
 
+  private measure() {
+    const r = this.root.getBoundingClientRect();
+    return { x: r.left, y: r.top, w: r.width, h: r.height };
+  }
+
   private open(s: NonNullable<HudState['speech']>) {
     const n = this.say;
     this.id = s.id;
@@ -70,8 +83,7 @@ export class Balloon {
     const body = $(n, '.say-b'), css = getComputedStyle(body);
     const spare = body.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) - $(n, 'span').getBoundingClientRect().width;
     if (spare > 2) n.style.width = `${Math.ceil(n.offsetWidth - spare + 1)}px`;
-    const r = this.root.getBoundingClientRect();
-    this.stage = { x: r.left, y: r.top, w: r.width, h: r.height };
+    this.stage = this.measure();
     this.size = { w: n.offsetWidth, h: n.offsetHeight };
     this.pop = anim(body, [{ transform: 'scale(.6)', opacity: 0 }, { transform: 'none', opacity: 1 }], 240, 'cubic-bezier(.2,1.6,.4,1)');
   }

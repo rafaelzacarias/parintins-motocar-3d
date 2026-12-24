@@ -482,9 +482,24 @@ async function check(): Promise<string[]> {
     ui().setHud(w.__hud as HudState);
     const r = document.querySelector('.say')!.getBoundingClientRect(), wide = innerWidth > innerHeight;
     const hits = (sel: string) => { const q = document.querySelector(sel)!.getBoundingClientRect(); return r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top; };
-    return !r.width || (wide && r.left < innerWidth * 0.62 && r.right > innerWidth * 0.38) || ['.obj', '.mm', '.steer', '.tb.boost', '.tb.handbrake'].some(hits);
+    return !r.width || (wide && r.left < innerWidth * 0.62 && r.right > innerWidth * 0.38) || ['.obj', '.mm', '.steer', '.tb.boost', '.tb.handbrake', '.tb.horn'].some(hits);
   });
   ok(`balloons keep clear of the road and the thumbs (${covered})`, !covered.length);
+
+  // Big news is drawn over the street: whoever was talking when it came makes room for it.
+  const receipt = (good: boolean) => ui().jobResult({ ok: good, kind: 'gas', icon: 'gas', title: 'O primeiro gás', stars: good ? 5 : 1, lines: [], total: 60, fame: 4, comment: 'Chegou inteiro.' });
+  const news: [string, () => void][] = [['.result', () => receipt(true)], ['.stamp', () => receipt(true)], ['.stamp', () => receipt(false)], ['.lvlup', () => void ui().levelUp({ level: 4, title: LEVELS[3].title.pt, unlocks: ['Novo frete: Marmita quente', 'Nova missão: O gelo do recreio', 'No cardápio: Tacacá, Açaí, Pacovã'] })]];
+  const buried: string[] = [];
+  for (const [sel, arrive] of news) for (const x of [0.1, 0.6, 0.9]) {
+    scene(`screen=speech&static=1&x=${x}&y=0.3`);
+    ui().setHud(w.__hud as HudState);
+    arrive();
+    await new Promise((r) => setTimeout(r, 700));
+    ui().setHud(w.__hud as HudState);
+    const r = document.querySelector('.say')!.getBoundingClientRect(), q = document.querySelector(sel)!.getBoundingClientRect();
+    if (!r.width || (q.width && r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top)) buried.push(`${sel} ${x}`);
+  }
+  ok(`balloons make room for the receipt and the new level (${buried})`, !buried.length);
 
   scene('screen=touch&static=1');
   const touch = ui().touch;

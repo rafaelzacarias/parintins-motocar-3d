@@ -85,7 +85,7 @@ export interface PersonHandle {
 }
 
 /** What somebody in the street is up to. */
-export type Doing = 'walk' | 'cross' | 'carry' | 'stand' | 'chat' | 'sit' | 'play' | 'dance';
+export type Doing = 'walk' | 'cross' | 'carry' | 'stand' | 'chat' | 'sit' | 'play' | 'dance' | 'photo';
 
 export interface Bystander {
   who: PersonHandle;

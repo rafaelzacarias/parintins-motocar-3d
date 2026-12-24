@@ -167,6 +167,8 @@
 /* speech balloon; .talk is the part of the screen it may use, see balloon.ts */
 .talk { left: var(--sl); right: var(--sr); top: calc(var(--st) + 7.6rem); bottom: calc(var(--sb) + 14.5rem); }
 .mpui:has(.toast) .talk { bottom: calc(var(--sb) + 17.8rem); }
+.mpui:not(.compact):has(> .result) .talk { right: calc(var(--sr) + 21.8rem); } .mpui:not(.compact):has(> .result > .stamp) .talk { right: calc(var(--sr) + 30.4rem); }
+.mpui:not(.compact):has(> .lvlup) .talk { top: calc(17% + 11.2rem); }
 .say { position: absolute; left: 0; top: 0; width: max-content; max-width: 19rem; will-change: transform; }
 .say-b { padding: .5rem 1.05rem .5rem; font-size: 1.16rem; font-weight: 700; line-height: 1.14; text-align: center; text-wrap: balance; color: #1c1206; background: #fffaf0; border: .17rem solid var(--ink); border-radius: 1.5rem; box-shadow: .16rem .24rem 0 #0005; transform-origin: var(--tail) 100%; }
 .say-b b { display: block; width: max-content; margin: -1.15rem auto .1rem -.35rem; padding: .22rem .7rem .16rem; font: 400 .78rem/1 var(--disp); color: #1c1206; background: var(--sc); border: .14rem solid var(--ink); border-radius: .3rem .8rem .3rem .8rem; } .say-b b:empty { display: none; }

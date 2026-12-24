@@ -8,7 +8,7 @@ import type { Bystander, Doing, PersonHandle, PersonKind, Team, TrafficKind } fr
 import { tr, type Txt } from '../core/lang';
 import { dist2 } from '../core/math';
 import type { HudState } from '../ui/contracts';
-import type { CargoKind, PaintId } from '../vehicle/contracts';
+import type { AccessoryId, CargoKind, PaintId } from '../vehicle/contracts';
 import { BLOCKED, COLLEAGUES, DODGED, HIT, HONKED, SCRAPED, SMASHED, STREET } from './chatter';
 import type { Deck, Rule } from './deck';
 import type { Game } from './game';
@@ -28,6 +28,8 @@ export interface Moment {
   place: string;
   hour: number;
   rain: boolean;
+  /** The valetas are full. */
+  flood: boolean;
   /** m/s */
   speed: number;
   drift: boolean;
@@ -36,6 +38,7 @@ export interface Moment {
   wreck: boolean;
   dry: boolean;
   flashy: boolean;
+  wears: readonly AccessoryId[];
   loud: boolean;
   famous: boolean;
   /** Something fell off and is still lying there. */
@@ -127,10 +130,10 @@ export class Banter {
     this.once('ride', () => this.aboard(name, lines));
   }
 
-  /** Nobody talks over a cut scene. */
-  hush() {
+  /** Nobody talks over a cut scene, and small talk waits `peace` seconds after it. */
+  hush(peace = 2.5) {
     this.speech = null;
-    this.peace = 2.5;
+    this.peace = peace;
   }
 
   // ---------------------------------------------------------------- incidents
@@ -222,9 +225,9 @@ export class Banter {
     const g = this.g, s = g.progress.s, r = g.runner, kind = who.look.kind ?? 'man';
     const fan = kind === 'fan' ? team : null;
     return {
-      kind, doing, team: fan, side: fan && (fan === g.team ? 'ours' : 'theirs'), place: this.placeAt(who.pos.x, who.pos.z), hour: g.hour, rain: g.rain > 0.35,
+      kind, doing, team: fan, side: fan && (fan === g.team ? 'ours' : 'theirs'), place: this.placeAt(who.pos.x, who.pos.z), hour: g.hour, rain: g.rain > 0.35, flood: g.flood > 0.6,
       speed: Math.abs(g.sim.speed), drift: g.sim.drifting, boost: g.sim.boosting,
-      wreck: s.health < 0.35, dry: s.fuel <= 0.005, flashy: FLASHY.includes(s.loadout.paint), loud: g.radioOn && s.loadout.sound >= 2, famous: s.level >= 6 || s.finished,
+      wreck: s.health < 0.35, dry: s.fuel <= 0.005, flashy: FLASHY.includes(s.loadout.paint), wears: s.loadout.accessories, loud: g.radioOn && s.loadout.sound >= 2, famous: s.level >= 6 || s.finished,
       loose: g.bay.loose.length > 0, load: g.bay.aboard[0]?.kind ?? null, riders: g.cabin.aboard > 0, job: r && r.phase !== 'go' ? r.job.kind : null, racing: r?.phase === 'race', prop,
     };
   }

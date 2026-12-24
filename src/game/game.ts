@@ -790,6 +790,7 @@ export class Game {
     const dishes = GOODS.filter((g) => g.level === level).map((g) => tr(g.name));
     if (dishes.length) unlocks.push(tr(TX.menu, { t: dishes.join(', ') }));
     this.tutorial.hush(4.5);
+    this.banter.hush(4.5);
     ui.levelUp({ level, title: tr(this.progress.title), unlocks });
     audio.play('levelUp');
     this.w.fx.emit('stars', new THREE.Vector3(this.sim.pos.x, this.sim.pos.y + 1.6, this.sim.pos.z), { n: 40 });
