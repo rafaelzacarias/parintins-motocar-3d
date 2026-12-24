@@ -78,7 +78,7 @@ Na aba **Enfeites** da oficina dá para usar quantos quiser ao mesmo tempo; toca
 
 No celular e no tablet os botões aparecem na tela, e a interface fica enxuta para deixar a rua livre: avisos curtos no canto, um de cada vez.
 
-Arrasta o dedo na rua para olhar em volta, também no modo foto. Soltou, a câmera volta para o caminho.
+Arrasta o dedo no motocar para olhar em volta. Soltou, a câmera volta para o caminho. No resto da tela o dedo não mexe na câmera: errar o guidão não tira teu olho da rua. No modo foto e na oficina, arrasta em qualquer lugar.
 
 **De fone:** gira a câmera quando uma moto passar ou um recreio cruzar a orla. Dá pra ouvir de que lado vem. Se a chuva parar, o chiado dos pneus continua até a pista secar.
 

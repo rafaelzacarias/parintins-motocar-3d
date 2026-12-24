@@ -21,8 +21,8 @@
 .slot.shut::before { box-shadow: inset 0 0 0 .18rem var(--gold); } .slot.cruise::after { opacity: 1; }
 .slot.cruise .lk { top: auto; bottom: 1.8rem; } .slot.cruise .lk .ic + .ic { transform: rotate(90deg); }
 .tb.brake { right: calc(max(1.1rem, env(safe-area-inset-right)) + 8.3rem); bottom: max(1.1rem, env(safe-area-inset-bottom)); width: 5.6rem !important; height: 5.6rem !important; background: linear-gradient(180deg, #f03a34d9, #a30d13d9) !important; }
-.tb.handbrake { right: calc(max(1.1rem, env(safe-area-inset-right)) + 7.2rem); bottom: calc(max(1.1rem, env(safe-area-inset-bottom)) + 6.3rem); }
-.tb.boost { right: calc(max(1.1rem, env(safe-area-inset-right)) + 12.5rem); bottom: calc(max(1.1rem, env(safe-area-inset-bottom)) + 4.9rem); background: linear-gradient(180deg, #ffd34ad9, #e08a00d9) !important; --ia: #2b1600; --ib: #ffd34a; --ic: #e01f26; }
+.tb.handbrake { right: calc(max(1.1rem, env(safe-area-inset-right)) + 7.8rem); bottom: calc(max(1.1rem, env(safe-area-inset-bottom)) + 6.3rem); }
+.tb.boost { right: calc(max(1.1rem, env(safe-area-inset-right)) + 13.1rem); bottom: calc(max(1.1rem, env(safe-area-inset-bottom)) + 4.9rem); background: linear-gradient(180deg, #ffd34ad9, #e08a00d9) !important; --ia: #2b1600; --ib: #ffd34a; --ic: #e01f26; }
 .tb.horn { right: calc(max(1.1rem, env(safe-area-inset-right)) + 14.4rem); bottom: max(1.1rem, env(safe-area-inset-bottom)); width: 4.2rem !important; height: 4.2rem !important; font-size: 1.9rem !important; }
 .mpui .tb.down { transform: scale(.9); filter: brightness(1.35); }
 .minis { position: absolute; left: 50%; top: max(.6rem, env(safe-area-inset-top)); transform: translateX(-50%); display: flex; gap: .7rem; }
@@ -32,25 +32,26 @@
 
 /* HUD makes room for the thumbs */
 .touching .dlg .keycap, .touching .tt-foot, .touching .ph-bar .keycap { display: none; }
-.touching .prompt { pointer-events: auto; touch-action: none; } .mpui.touching .prompt.down { transform: scale(.95); background: var(--gold); }
+.touching .prompt, .touching .h-br { pointer-events: auto; touch-action: none; } .mpui.touching .prompt.down { transform: scale(.95); background: var(--gold); }
 .touching .h-bl { left: auto; right: var(--sr); bottom: auto; top: calc(var(--st) + 5.9rem); } .touching .mm { width: clamp(7rem, calc(100vh - 21rem), 8.6rem); height: clamp(7rem, calc(100vh - 21rem), 8.6rem); }
 .touching .h-br { right: auto; left: 50%; transform: translateX(-50%); bottom: calc(var(--sb) - .7rem); }
 .touching .dial { width: 8.6rem; height: 8.6rem; } .touching .dl { display: none; } .touching .needle { width: 3rem; height: .36rem; margin-top: -.18rem; } .touching .hub { width: 1.1rem; height: 1.1rem; margin: -.55rem; } .touching .kmh { bottom: .9rem; } .touching .kmh b { font-size: 1.7rem; } .touching .kmh small { font-size: .7rem; }
 .touching .gi { width: 1.35rem; height: 1.35rem; font-size: .9rem; } .touching .gi.f { left: 1.5rem; } .touching .gi.h { right: 1.5rem; } .touching .gi.l { top: -.3rem; margin-left: -.675rem; }
 .touching .bottle { width: 2.4rem; height: 5.8rem; margin-bottom: .8rem; }
-.touching .h-bc { bottom: calc(var(--sb) + 8.6rem); }
+/* As wide as the turbo leaves room for. */
+.touching .h-bc { bottom: calc(var(--sb) + 8.6rem); } .touching .prompt { max-width: clamp(17rem, 100vw - 2 * (max(1.1rem, env(safe-area-inset-right)) + 18.4rem), 25rem); }
 
 @media (max-aspect-ratio: 1/1) {
   .rotate { position: absolute; left: 50%; top: calc(var(--st) + 18.6rem); transform: translateX(-50%); display: flex; align-items: center; gap: .6rem; font-size: .92rem; font-weight: 700; line-height: 1.05; background: #0b1511cc; border-radius: 2rem; padding: .4rem 1rem .4rem .6rem; white-space: nowrap; animation: hint 5s forwards; } .rotate .ic { font-size: 1.7rem; }
   @keyframes hint { 0% { opacity: 0; } 6%, 88% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
   .steer { width: 13.4rem; height: 7rem; left: .6rem; } .knob { width: 5.8rem; height: 5.8rem; } .knob svg { width: 4.4rem; }
-  .pedals { width: 100%; }
+  /* A push past the padlock lands above the slot: only the horn may stand there, a sliding thumb never presses it. */
   .slot { --t: 4.4rem; right: .8rem; width: 6rem; height: calc(6rem + var(--t)); } .slot::before { inset: 0 .9rem 1rem; } .tb.brake { right: 7.4rem; width: 4.8rem !important; height: 4.8rem !important; }
-  .tb.handbrake { right: 7.2rem; bottom: 7rem; width: 4.4rem; height: 4.4rem; } .tb.boost { right: 1.5rem; bottom: calc(max(1.1rem, env(safe-area-inset-bottom)) + 10.9rem); width: 4.6rem; height: 4.6rem; }
-  .tb.horn { right: auto; left: 1rem; bottom: 8.8rem; }
+  .tb.handbrake { right: 7.2rem; bottom: calc(max(1.1rem, env(safe-area-inset-bottom)) + 5.9rem); width: 4.4rem; height: 4.4rem; } .tb.boost { right: 12.1rem; bottom: calc(max(1.1rem, env(safe-area-inset-bottom)) + 6.2rem); width: 4.6rem; height: 4.6rem; }
+  .tb.horn { right: 1.7rem; bottom: calc(max(1.1rem, env(safe-area-inset-bottom)) + 12.4rem); }
   .minis { left: auto; right: var(--sr); transform: none; top: var(--st); gap: .5rem; } .mpui .tb.mini { width: 3.2rem; height: 3.2rem; font-size: 1.5rem; }
   .touching .h-bl { top: calc(var(--st) + 3.9rem); }
   /* The dial sits on top of the handlebar instead of on the motocar. */
-  .touching .h-br { left: 5.8rem; transform: none; bottom: calc(var(--sb) + 7.2rem); }
+  .touching .h-br { left: .9rem; transform: none; bottom: calc(var(--sb) + 7.2rem); }
   .touching .h-bc { bottom: calc(var(--sb) + 17rem); } .touching .prompt { max-width: calc(100vw - 2.8rem); }
 }

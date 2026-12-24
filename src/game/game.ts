@@ -75,6 +75,8 @@ const FUEL_PRICE = 3;
 /** Seconds of holding a pedal in vain before a way out is offered, and how long the offer stands. */
 const STUCK_AFTER = 2.2;
 const STUCK_OFFER = 5;
+/** Top of the tallest canopy above the bed floor, metres. */
+const ROOF = 1.75;
 export const FEATHERS = 30;
 
 export class Game {
@@ -931,6 +933,15 @@ export class Game {
     this.paused = false;
     this.w.audio.setPaused(false);
     this.w.ui.hidePause();
+  }
+
+  /**
+   * Whether a finger can turn the camera from this point of the screen while driving: by the motocar, roof and load included,
+   * or by anything if that is out of the picture, as there would be no way to look back. Units as in `CameraRig.shows`.
+   */
+  grabs(x: number, y: number, r: number) {
+    const roof = this.progress.s.loadout.canopy > 0 && this.w.model.root.userData.canopy !== false;
+    return this.rig.away || this.rig.shows(x, y, r, Math.max(roof ? ROOF : 0, ...this.bay.aboard.map((i) => i.home.y + CARGO[i.kind].size[1])));
   }
 
   setPhoto(on: boolean) {

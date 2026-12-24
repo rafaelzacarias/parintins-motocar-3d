@@ -1,5 +1,5 @@
 /** On-screen driving controls: draws them, tells `Thumbs` where the fingers are and shows what they hold. */
-import type { TouchPad } from './contracts';
+import type { TouchPad, UiCallbacks } from './contracts';
 import { $, bindClass, bindNum, el, html } from './dom';
 import { t, type StrKey } from './i18n';
 import { icon } from './icons';
@@ -10,11 +10,15 @@ type Tap = 'phone' | 'pause' | 'camera';
 const PEDALS: Pedal[] = ['horn', 'boost', 'handbrake', 'brake', 'throttle'];
 /** Finger number of the mouse button. */
 const MOUSE = -1;
+/** A fingertip, in pixels: this close to the motocar it holds on to it, this close to a control it was meant for that. */
+const TIP = 18;
+/** The same for the handlebar, which a thumb finds again and again without looking. */
+const MISS = 44;
 
 export class Touch {
   readonly pad: TouchPad = { active: false, steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false, horn: false, cruise: false, looking: false, lookX: 0, lookY: 0, action: false, phone: false, pause: false, camera: false };
   readonly root: HTMLElement;
-  private thumbs = new Thumbs(this.pad, () => this.measure());
+  private thumbs = new Thumbs(this.pad, () => this.measure(), (x, y) => !this.missed(x, y) && this.grabs(x, y, TIP));
   private fingers: Finger[] = [];
   private mouse: Finger | null = null;
   private slot: HTMLElement;
@@ -24,7 +28,7 @@ export class Touch {
   private reach = 0;
   private shut = false;
 
-  constructor() {
+  constructor(private grabs: UiCallbacks['grabs']) {
     const hold = (k: Pedal, ic: string, s: StrKey) => html`<button type="button" class="tb ${k}" data-hold="${k}" aria-label="${t(s)}" tabindex="-1">${icon(ic)}</button>`;
     const tap = (k: Tap, ic: string, s: StrKey) => html`<button type="button" class="tb mini ${k}" data-tap="${k}" aria-label="${t(s)}" tabindex="-1">${icon(ic)}</button>`;
     this.root = el(html`<div class="touch"><div class="steer" data-hold="steer" aria-label="${t('tcSteer')}"><i class="st-l">${icon('chev')}</i><i class="st-r">${icon('chev')}</i><b class="knob">${wheelArt()}</b></div>
@@ -62,10 +66,11 @@ export class Touch {
     this.draw();
   }
 
-  /** The HUD prompt doubles as the action button. */
-  bindAction(b: HTMLElement) {
+  /** The HUD prompt doubles as the action button. The dial does nothing, but a thumb on it is not on the motocar behind it. */
+  bindHud(hud: HTMLElement) {
+    const b = $(hud, '.prompt');
     b.dataset.hold = 'action';
-    keep(b);
+    keep(hud);
     this.down.push(['action', bindClass(b, 'down')]);
   }
 
@@ -79,6 +84,14 @@ export class Touch {
     if (shut !== this.shut && pad.active) navigator.vibrate?.(12);
     show.shut((this.shut = shut));
     show.cruise(pad.cruise);
+  }
+
+  /** Right beside a control: no hold on the motocar, even where it shows there, as the handlebar does from the driver's seat. */
+  private missed(x: number, y: number) {
+    return [...this.root.querySelectorAll<HTMLElement>('[data-hold]')].some((n) => {
+      const b = n.getBoundingClientRect();
+      return Math.hypot(Math.max(b.left - x, x - b.right, 0), Math.max(b.top - y, y - b.bottom, 0)) < (n.dataset.hold === 'steer' ? MISS : TIP);
+    });
   }
 
   private measure(): Spots {

@@ -238,7 +238,9 @@ function scene(search: string) {
 
   const log: string[] = [];
   const t0 = Date.now();
-  const cb = new Proxy({}, { get: (_, k: string) => (...a: unknown[]) => void log.push(k === 'sfx' ? `sfx:${a[0] as SfxName}` : `${k}(${JSON.stringify(a)})`) });
+  // As seen from the driver's seat: the motocar fills the lower half of the view, also behind the controls.
+  const grabs = (_: number, y: number) => y > innerHeight / 2;
+  const cb = new Proxy({ grabs } as Record<string, unknown>, { get: (o, k: string) => o[k] ?? ((...a: unknown[]) => void log.push(k === 'sfx' ? `sfx:${a[0] as SfxName}` : `${k}(${JSON.stringify(a)})`)) });
   const ui: GameUi = createUi(document.body, L, cb as never, settings);
   Object.assign(w, { __ui: ui, __hud: hud, __log: log, __shop: shop, __boot: Date.now() - t0 });
 
@@ -390,8 +392,8 @@ async function check(): Promise<string[]> {
   const hand = new Map<number, Touch>();
   /** One finger comes down, moves or lifts; the event carries the whole hand, as on a phone. `dx`, `dy` in pixels from the middle of `sel`. */
   const poke = (type: 'touchstart' | 'touchmove' | 'touchend' | 'touchcancel', id: number, sel: string, dx = 0, dy = 0) => {
-    const n = document.querySelector(sel)!, r = n.getBoundingClientRect();
-    const f = new Touch({ identifier: id, target: hand.get(id)?.target ?? n, clientX: r.left + r.width / 2 + dx, clientY: r.top + r.height / 2 + dy });
+    const n = document.querySelector(sel)!, r = n.getBoundingClientRect(), x = r.left + r.width / 2 + dx, y = r.top + r.height / 2 + dy;
+    const f = new Touch({ identifier: id, target: hand.get(id)?.target ?? document.elementFromPoint(x, y) ?? n, clientX: x, clientY: y });
     if (type === 'touchstart' || type === 'touchmove') hand.set(id, f);
     else hand.delete(id);
     f.target.dispatchEvent(new TouchEvent(type, { touches: [...hand.values()], changedTouches: [f], bubbles: true, cancelable: true }));
@@ -407,16 +409,44 @@ async function check(): Promise<string[]> {
   poke('touchstart', 3, '.tb.camera');
   poke('touchend', 3, '.tb.camera');
   ok('small buttons work while a thumb is steering', touch.camera);
-  poke('touchstart', 4, '.tb.throttle');
-  poke('touchmove', 4, '.slot', 0, -40);
-  poke('touchend', 4, '.slot', 0, -40);
-  ok('the gas stays when it is pushed up to the padlock', touch.cruise && touch.throttle === 0 && document.querySelector('.slot.cruise'));
+  const slot = document.querySelector('.slot')!, travel = slot.clientHeight - slot.clientWidth;
+  /** Pushes the gas up in small steps, so many times the length of its slot, and lets go. Nothing else may be pressed on the way. */
+  const push = (times: number) => {
+    let clean = true;
+    poke('touchstart', 4, '.slot', 0, travel / 2);
+    for (let k = 0; k <= times; k += 0.1) {
+      poke('touchmove', 4, '.slot', 0, travel * (0.5 - k));
+      clean &&= !touch.boost && !touch.handbrake;
+    }
+    poke('touchend', 4, '.slot', 0, travel * (0.5 - times));
+    return clean && touch.cruise;
+  };
+  ok('the gas stays when it is pushed up to the padlock', push(1) && touch.throttle === 0 && document.querySelector('.slot.cruise'));
+  ok('also when the push goes on far past it', push(3.5));
+  const s = slot.getBoundingClientRect(), r = s.width / 2;
+  ok('the locked gas keeps clear of every other button', [...document.querySelectorAll('.pedals .tb:not(.throttle)')].every((n) => {
+    const b = n.getBoundingClientRect();
+    return Math.hypot(b.left + b.width / 2 - s.left - r, b.top + b.height / 2 - s.top - r) - b.width / 2 - r > 4;
+  }));
   poke('touchstart', 5, '.tb.boost');
   poke('touchend', 5, '.tb.boost');
   ok('turbo leaves the lock alone', touch.cruise);
   poke('touchstart', 6, '.tb.brake');
   ok('the brake frees it at once', !touch.cruise && touch.brake === 1);
   poke('touchend', 6, '.tb.brake');
+  /** Pixels the camera is dragged by a finger that comes down there and moves 60 to the right. */
+  const drag = (sel: string, dx = 0, dy = 0) => {
+    touch.lookX = 0;
+    poke('touchstart', 8, sel, dx, dy);
+    poke('touchmove', 8, sel, dx + 60, dy);
+    poke('touchend', 8, sel, dx + 60, dy);
+    return touch.lookX;
+  };
+  const above = (sel: string) => -document.querySelector(sel)!.getBoundingClientRect().height / 2 - 12;
+  ok('a finger on the motocar turns the camera', drag('body > canvas', 0, innerHeight * 0.06) === 60);
+  ok('one on the road does not', drag('body > canvas', 0, innerHeight * -0.06) === 0);
+  ok('nor does a thumb that just missed the handlebar or a button in front of the motocar', drag('.steer', 0, above('.steer')) === 0 && drag('.tb.boost', 0, above('.tb.boost')) === 0);
+  ok('nor one on the dial', drag('.hud .dial') === 0);
   touch.cruise = true;
   poke('touchstart', 7, '.tb.throttle');
   ui().showPause({ jobs: 0, perfect: 0, earned: 0, distance: 0, bestCombo: 0, bestAir: 0, topSpeed: 0, smashed: 0, gas: 0, pax: 0, playSeconds: 0 });
