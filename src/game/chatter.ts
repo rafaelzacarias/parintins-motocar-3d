@@ -412,7 +412,7 @@ export const STREET: Rule<Moment>[] = [
   on(16, (m) => m.kind === 'vendor' && at('acaiteria')(m), T('Açaí é com farinha! Granola é heresia.', 'Açaí goes with farinha! Granola is heresy.')),
   on(16, (m) => m.kind === 'vendor' && at('kikao')(m), T('Kikão completo! Com bodó ou sem?', 'Loaded hot dog! With or without bodó?')),
   on(16, at('gelo'), T('Gelo! O único frio de Parintins!', 'Ice! The only cold thing in Parintins!')),
-  on(16, (m) => local(m) && at('costura')(m), T('Tá pronta! Só falta costurar.', "It's ready! I only have to sew it.")),
+  on(16, (m) => local(m) && at('costura')(m), T('Minha fantasia sai em junho. Algum junho.', "My costume will be ready in June. Some June.")),
   on(16, (m) => local(m) && at('chiado')(m), T('Sem som? Bate do lado. É técnica.', "No sound? Hit the side. It's a technique.")),
   on(16, at('deposito_gas'), T('Botijão cheio, bolso vazio. É a vida.', "Full canisters, empty pockets. That's life.")),
   on(16, at('oficina'),
