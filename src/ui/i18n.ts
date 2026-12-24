@@ -119,6 +119,7 @@ export const STR = {
   zoomOut: T('Afastar', 'Zoom out'),
   recenter: T('Me achar', 'Find me'),
   foodSpots: T('Rango', 'Food'),
+  villages: T('Comunidades', 'Communities'),
   river: T('Rio Amazonas', 'Amazon River'),
   lagoon: T('Lagoa da Francesa', 'Francesa Lagoon'),
   lake: T('Lago Macurany', 'Lake Macurany'),

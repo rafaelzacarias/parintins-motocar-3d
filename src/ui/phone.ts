@@ -206,10 +206,11 @@ export class Phone {
     m.pins = this.s!.offers.map((o) => ({ x: o.x, z: o.z, icon: o.icon, color: hexOf(JOBS[o.kind].color), label: o.title, hot: o.id === this.hot })).sort((p, q) => Number(p.hot) - Number(q.hot));
     m.canvas.tabIndex = 0;
     m.canvas.setAttribute('aria-label', t('tabMap'));
-    const kinds = ['garage', 'fuel', 'gasDepot', 'arena', 'market', 'port', 'food', 'hospital', 'ice'];
+    const kinds = ['garage', 'fuel', 'gasDepot', 'arena', 'market', 'port', 'food', 'hospital', 'ice', 'airport', 'beach', 'village'];
+    const plural: Record<string, StrKey> = { fuel: 'fuel', food: 'foodSpots', village: 'villages' };
     const legend = el(html`<div class="legend">${kinds.map((k) => {
       const p = this.layout.places.find((x) => x.kind === k)!;
-      return html`<button data-a="lg" data-k="${k}"><i></i>${k === 'fuel' ? t('fuel') : k === 'food' ? t('foodSpots') : p.name.replace(/ (do|da|de) .*/, '')}</button>`;
+      return html`<button data-a="lg" data-k="${k}"><i></i>${plural[k] ? t(plural[k]) : p.name.replace(/ (do|da|de|Júlio) .*/, '')}</button>`;
     })}</div>`);
     legend.querySelectorAll<HTMLElement>('button').forEach((x) => {
       const k = x.dataset.k!;
@@ -231,6 +232,7 @@ export class Phone {
     box.append(m.canvas, tools);
     b.replaceChildren(box, legend);
     this.ro = new ResizeObserver(() => {
+      m.tools = { w: box.clientWidth - tools.offsetLeft, h: tools.offsetTop + tools.offsetHeight };
       m.resize(box.clientWidth, box.clientHeight);
       m.flush();
     });

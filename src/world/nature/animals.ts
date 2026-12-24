@@ -200,18 +200,22 @@ export class Animals {
       this.seats.push({ x, y: g.y, z, h: headingOf(p.dz * side, -p.dx * side) + rng.range(-0.9, 0.9), s: rng.range(0.98, 1.22), p: rng.range(0, TAU) });
     }
 
+    const brood = (hx: number, hz: number) => {
+      for (let q = 0, n = rng.int(3, 5); q < n; q++) {
+        const x = hx + rng.range(-2.4, 2.4), z = hz + rng.range(-2.4, 2.4);
+        this.flock.push({ hx, hz, x, z, y: 0, tx: x, tz: z, heading: rng.range(0, TAU), speed: 0, panic: 0, rest: rng.range(0, 4), gait: 0, scale: rng.range(1.05, 1.4) });
+      }
+    };
     const clay = layout.edges.filter((e) => e.city && e.surface === 'dirt');
     const groups = Math.round(9 * k);
     for (let i = 0; i < groups; i++) {
       const e = clay[(i * 5) % clay.length];
       const p = alongPoly(e.pts, rng.range(18, e.length - 18));
       const side = rng.sign();
-      const hx = p.x - p.dz * side * (e.width / 2 - 1.2), hz = p.z + p.dx * side * (e.width / 2 - 1.2);
-      for (let q = 0, n = rng.int(3, 5); q < n; q++) {
-        const x = hx + rng.range(-2.4, 2.4), z = hz + rng.range(-2.4, 2.4);
-        this.flock.push({ hx, hz, x, z, y: 0, tx: x, tz: z, heading: rng.range(0, TAU), speed: 0, panic: 0, rest: rng.range(0, 4), gait: 0, scale: rng.range(1.05, 1.4) });
-      }
+      brood(p.x - p.dz * side * (e.width / 2 - 1.2), p.z + p.dx * side * (e.width / 2 - 1.2));
     }
+    // Every yard out in the country keeps its own, halfway between the door and the road.
+    for (const p of layout.places) if (p.kind === 'village') brood(p.x + Math.sin(p.heading) * 5, p.z + Math.cos(p.heading) * 5);
 
     this.walkers = new Herd(walkingDog(), this.dogs.length, 'dogs walking');
     this.sitters = new Herd(sittingDog(), this.seats.length, 'dogs sitting');

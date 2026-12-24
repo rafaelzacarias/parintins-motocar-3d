@@ -86,7 +86,7 @@ export interface Lot {
 
 export type PlaceKind =
   | 'garage' | 'gasDepot' | 'fuel' | 'market' | 'port' | 'cathedral' | 'arena' | 'curral' | 'warehouse' | 'hospital'
-  | 'airport' | 'francesa' | 'park' | 'pitch' | 'food' | 'ice' | 'beach';
+  | 'airport' | 'francesa' | 'park' | 'pitch' | 'food' | 'ice' | 'beach' | 'village' | 'shop';
 
 export interface Place {
   id: string;
@@ -339,6 +339,10 @@ const PLACE_SEEDS: PlaceSeed[] = [
   { id: 'acaiteria', name: 'Açaí do Mano', kind: 'food', x: 218, z: 320, w: 14, d: 14, heading: 0 },
   { id: 'kikao', name: 'Kikão do Bodó', kind: 'food', x: -306, z: 85, w: 14, d: 14, heading: 0 },
   { id: 'gelo', name: 'Gelo Iceberg do Norte', kind: 'ice', x: -306, z: 26, w: 24, d: 18, heading: Math.PI },
+  // Farming communities on the dirt roads south of town.
+  { id: 'aninga', name: 'Comunidade do Aninga', kind: 'village', x: -524, z: 700, w: 34, d: 20, heading: Math.PI / 2 },
+  { id: 'parananema', name: 'Comunidade do Parananema', kind: 'village', x: -124, z: 799, w: 34, d: 20, heading: Math.PI },
+  { id: 'macurany', name: 'Comunidade do Macurany', kind: 'village', x: 137.5, z: 714.8, w: 34, d: 20, heading: 3.68 },
 ];
 
 /** Grid cells wholly owned by a landmark, keyed "i,j" (column, row). */
@@ -735,7 +739,7 @@ export class Layout {
 
   /** Hands the names of SHOPS to shops that already exist, so the rest of the city never notices. */
   private nameShops() {
-    for (const { id, name, x, z } of SHOPS) {
+    for (const { id, name, x, z, kind } of SHOPS) {
       let lot: Lot | null = null, best = Infinity;
       for (const l of this.lots) {
         const d = Math.hypot(l.x - x, l.z - z);
@@ -746,7 +750,7 @@ export class Layout {
       }
       if (!lot) continue;
       lot.shop = id;
-      this.shops.push({ id, name, kind: 'food', x: lot.x - Math.sin(lot.heading) * (lot.depth / 2), z: lot.z - Math.cos(lot.heading) * (lot.depth / 2), lot });
+      this.shops.push({ id, name, kind: kind ?? 'food', x: lot.x - Math.sin(lot.heading) * (lot.depth / 2), z: lot.z - Math.cos(lot.heading) * (lot.depth / 2), lot });
     }
   }
 

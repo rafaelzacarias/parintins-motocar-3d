@@ -10,7 +10,7 @@ const X0 = -690, Z0 = -175, W = 1350, H = 1070, GRID = 5;
 
 export const PLACE_COLOR: Record<string, string> = {
   garage: '#ffc21c', gasDepot: '#ff8a1f', fuel: '#3fa9f5', market: '#35c3d6', port: '#3d7fa6', cathedral: '#c98a4b', arena: '#c0229b', curral: '#e01f26', warehouse: '#e08a00', hospital: '#e2574c',
-  airport: '#5b7f95', francesa: '#1f8fa8', park: '#2f9e55', pitch: '#4d9b3a', food: '#8d3bd1', ice: '#57bfe6', beach: '#e0a13a',
+  airport: '#5b7f95', francesa: '#1f8fa8', park: '#2f9e55', pitch: '#4d9b3a', food: '#8d3bd1', ice: '#57bfe6', beach: '#e0a13a', village: '#7d8f2a', shop: '#c4662b',
 };
 
 export class CityBase {
@@ -263,7 +263,7 @@ interface MapState {
 }
 
 /** Landmarks always shown as small badges on the minimap. */
-const MINI_PLACES = new Set(['garage', 'fuel', 'arena', 'gasDepot', 'hospital', 'curral', 'port', 'market', 'cathedral']);
+const MINI_PLACES = new Set(['garage', 'fuel', 'arena', 'gasDepot', 'hospital', 'curral', 'port', 'market', 'cathedral', 'airport', 'beach', 'village']);
 
 export class MiniMap {
   readonly canvas = document.createElement('canvas');
@@ -420,6 +420,8 @@ export class BigMap {
   private touches = new Map<number, { x: number; y: number }>();
   private pinch = 0;
   pins: Pin[] = [];
+  /** Corner covered by the zoom buttons. */
+  tools = { w: 0, h: 0 };
   me: MapState | null = null;
   names: { river: string; lagoon: string; lake: string; you: string } = { river: '', lagoon: '', lake: '', you: '' };
   private streets: { name: string; x: number; z: number; a: number }[] = [];
@@ -601,6 +603,23 @@ export class BigMap {
     }
     for (const p of this.pins) {
       const x = X(p.x), y = Y(p.z), q = p.hot ? 21 : 16;
+      // Jobs beyond the frame, or so near its edge that the pin would be cut, wait at the edge and point the way.
+      const ey = y < q * 1.55 ? Math.max(20, y + 20) : Math.min(h - 20, y);
+      const ex = Math.min(w - 20 - (ey < this.tools.h + 14 ? this.tools.w : 0), Math.max(20, x));
+      if (Math.abs(ex - x) > 4 || Math.abs(ey - y) > 19) {
+        g.save();
+        g.translate(ex, ey);
+        g.rotate(Math.atan2(y - ey, x - ex));
+        g.beginPath();
+        g.moveTo(19, 0);
+        g.lineTo(9, -8);
+        g.lineTo(9, 8);
+        g.fillStyle = '#ffd23c';
+        g.fill();
+        g.restore();
+        g.drawImage(badge(p.icon, p.color), ex - 12, ey - 12, 24, 24);
+        continue;
+      }
       g.fillStyle = '#0b1511';
       g.beginPath();
       g.moveTo(x, y + 2);

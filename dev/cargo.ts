@@ -19,8 +19,8 @@ type View = (p: number[], l: number[], q: object) => unknown;
 
 const ROWS: CargoKind[][] = [
   ['botijao', 'galao', 'caixaPeixe', 'pirarucu', 'acai', 'gelo', 'caixa', 'farinha', 'frutas', 'remedio', 'mala'],
-  ['pacova', 'tacaca', 'piracui', 'bodo', 'flau', 'caboquinho'],
-  ['geladeira', 'sofa', 'tv', 'colchao', 'fogao', 'tambor', 'caixaSom'],
+  ['pacova', 'tacaca', 'piracui', 'bodo', 'flau', 'caboquinho', 'verdura', 'castanha'],
+  ['geladeira', 'sofa', 'tv', 'colchao', 'fogao', 'tamborBatucada', 'tamborMarujada', 'caixaSom'],
   ['alegoriaOnca', 'alegoriaArara', 'alegoriaCobra', 'boiGarantido', 'boiCaprichoso'],
 ];
 const SHELF = [{ y: 0.6, z: 3.2, gap: 0.24 }, { y: 0.3, z: 5.6, gap: 0.3 }, { y: 0.3, z: 0.6, gap: 0.4 }, { y: 0, z: -2.6, gap: 0.6 }];

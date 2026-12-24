@@ -30,15 +30,19 @@ Versão final: `npm run build` gera um site estático em `dist/`, que roda em qu
 | Frete | O que muda |
 | --- | --- |
 | Gás de cozinha | Várias casas, carga que rola, musiquinha do caminhão do gás |
-| Encomenda expressa | Leve e contra o relógio |
-| Feira do dia | Banana pacovã, farinha do Uarini, frutas e água, com várias casas por viagem |
+| Encomenda expressa | Contra o relógio: caixa do avião, mala esquecida, tambor da Batucada ou da Marujada, TV consertada (quase) |
+| Feira do dia | Banana pacovã, farinha do Uarini, frutas, cheiro-verde, castanha e água, com várias casas por viagem |
 | Peixe e gelo | Perdem valor a cada segundo; o bodó vai vivo e aguenta mais |
 | Quitutes | Tacacá (derrama nas curvas), bolinho de piracuí e x-caboquinho esfriam; flau (o din-din) derrete |
 | Passageiros | Pedem drift, turbo e buzina no caminho e pagam gorjeta |
 | Açaí | Derrama nas curvas |
-| Racha | Corrida contra o Tonho Trovão, do boi contrário |
+| Racha | Corrida contra o Tonho Trovão, do boi contrário, pelas ruas ou na pista do aeroporto |
 | Tour dos turistas | Paradas para foto, dirigindo macio |
 | Mudança e alegorias | Carga alta e pesada que quer tombar o motocar |
+
+**Longe do centro:** três das nove ofertas do *Zap do Frete* saem sempre de fora do miolo da cidade, em rodízio. Duas vêm do aeroporto, do Balneário Cantagalo ou das comunidades da estrada de barro (Aninga, Parananema e Macurany), e uma das pontas da cidade: os currais, o Campinho da Baixa, o Ateliê Agulha Apressada e a Eletrônica Chiado Bom. No mapa, uma seta na borda aponta o frete que ficou fora da tela.
+
+*Three of the nine offers always start away from downtown: two at the airport, the lake or the farming communities on the dirt roads, and one at the far ends of the street grid. On the map, an arrow at the edge points to jobs beyond the frame.*
 
 **Lombada e valeta:** a maioria das quadras tem lombada, e muita esquina tem valeta, que é a lombada ao contrário. Quando chove ela enche, e demora a secar. Freia antes: com corda velha, a carga pula fora. *(Most blocks have a speed bump, many corners its opposite: a gutter that fills up when it rains.)*
 
@@ -133,10 +137,11 @@ Com `npm run dev`, abra `/dev/audio.html?pages=island` e toque numa faixa para o
 
 Os saves não guardam nada sobre as entregas, então dá para criar, renomear e tirar itens sem estragar o progresso de ninguém. *(Saves never mention goods, so items can be added, renamed or removed freely.)*
 
-1. **Item**: uma entrada em `GOODS` (`src/game/goods.ts`) diz o nome, quem vende, quem compra, quantos cabem, se esfria ou derrete, quanto paga e o que o freguês fala. Se ele usa uma carga que já existe, acabou aqui.
+1. **Item**: uma entrada em `GOODS` (`src/game/goods.ts`) diz o nome, quem vende, quem compra, quantos cabem, se esfria ou derrete, quanto paga e o que o freguês fala. Com `far`, um lugar com nome pode ficar mais longe do que uma casa qualquer. Se ele usa uma carga que já existe, acabou aqui.
 2. **Modelo novo**: o nome em `CargoKind` e as medidas em `CARGO` (`src/vehicle/contracts.ts`), mais o modelo em `src/vehicle/cargo`. O `npm run typecheck` aponta o que faltar. Veja o resultado em `/dev/cargo.html`.
-3. **Loja nova**: uma entrada em `SHOPS` (`src/world/shops.ts`) com nome, lugar e placa. Ela ocupa a loja que já existe mais perto dali, sem mexer no resto da cidade.
-4. `npm test` pega cada item no fornecedor e entrega no freguês, partindo de um save antigo de verdade.
+3. **Loja nova**: uma entrada em `SHOPS` (`src/world/shops.ts`) com nome, lugar e placa. Ela ocupa a loja que já existe mais perto dali, sem mexer no resto da cidade. Se não vende comida, ponha também o `kind`.
+4. **Missão longe do centro**: ponha o `id` do lugar em um grupo de `OUTPOSTS` (`src/game/jobs.ts`) e ele entra no rodízio; `ROSTER` diz quantas ofertas saem de cada grupo e em que ordem aparecem. Lugar novo vai no fim de `PLACE_SEEDS` (`src/world/layout.ts`), na beira de uma rua que já existe. Não crie nem reordene ruas: as penas já achadas nos saves dependem delas.
+5. `npm test` pega cada item no fornecedor e entrega no freguês, partindo de um save antigo de verdade.
 
 ### Enfeite novo / Adding an accessory
 
@@ -159,7 +164,7 @@ Escreva as duas formas entre chaves, a dele e a dela: `Bora, man{o|a}!`, `{Rei|R
 
 ## Sobre a cidade / About the setting
 
-O mapa é uma Parintins estilizada, não uma reprodução fiel: ruas, distâncias e lojas foram adaptadas para o jogo, e os personagens e comércios são inventados. Os lugares de verdade levam o nome que a cidade usa: Cidade Garantido (com o Curral Lindolfo Monteverde), Curral Zeca Xibelão, Galpão Mestre Jair Mendes, Praça Cristo Redentor, Mercado Municipal Leopoldo Neves. Quem toca é a Batucada do Garantido e a Marujada de Guerra do Caprichoso. As toadas de 2026 são citadas só pelo título ou bordão: a trilha do jogo é original.
+O mapa é uma Parintins estilizada, não uma reprodução fiel: ruas, distâncias e lojas foram adaptadas para o jogo, e os personagens e comércios são inventados. Os lugares de verdade levam o nome que a cidade usa: Cidade Garantido (com o Curral Lindolfo Monteverde), Curral Zeca Xibelão, Galpão Mestre Jair Mendes, Praça Cristo Redentor, Mercado Municipal Leopoldo Neves e as comunidades do Aninga, do Parananema e do Macurany, com suas hortas e castanheiras. Quem toca é a Batucada do Garantido e a Marujada de Guerra do Caprichoso. As toadas de 2026 são citadas só pelo título ou bordão: a trilha do jogo é original.
 
 Os enfeites juntam duas coisas de verdade: os triciclos que a cidade veste para o Festival, nas cores do boi e com bichos da Amazônia, e os materiais do artesanato de Parintins e da Feira de Artesanato Indígena, que são semente, fibra, madeira e pena artificial. As penas são artificiais de propósito: vender pena de animal silvestre é crime (Lei 9.605/1998), como lembra a campanha *Turismo sem Penas*. O grafismo do jogo é uma geometria genérica, não copia o desenho de nenhum povo, e objetos sagrados, como o porantim e as luvas da tucandeira dos Sateré-Mawé, ficaram de fora.
 

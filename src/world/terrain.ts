@@ -39,6 +39,9 @@ export const FLATS: Flat[] = [
   { x: 218, z: 143, hx: 34, hz: 28, feather: 14, y: 7.4 },
   { x: -218, z: 143, hx: 34, hz: 28, feather: 14, y: 5.6 },
   { x: 132, z: 377, hx: 34, hz: 28, feather: 14, y: 7.6 },
+  { x: -521, z: 700, hx: 17, hz: 21, feather: 16, y: 7.2 },
+  { x: -124, z: 796, hx: 21, hz: 17, feather: 16, y: 7.2 },
+  { x: 137, z: 713, hx: 21, hz: 19, feather: 16, y: 7.3 },
 ];
 
 /** Lake Macurany / Balneario Cantagalo, to the south-east. */

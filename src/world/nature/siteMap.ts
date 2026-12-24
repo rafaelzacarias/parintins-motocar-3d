@@ -3,7 +3,7 @@
  * "how far is the nearest road edge": querying the road graph for each would take seconds.
  */
 import { clamp, lerp, smoothstep } from '../../core/math';
-import type { Layout, P2 } from '../layout';
+import type { Layout, P2, Place } from '../layout';
 import { LAKE, bankZ, orlaZ, terrainHeight } from '../terrain';
 
 const X0 = -768, Z0 = -80, STEP = 2;
@@ -37,8 +37,10 @@ export class SiteMap {
   private height = new Float32Array(HX * HZ);
   /** 1 where a 16 m block has any ground left for plants. */
   private wild = new Uint8Array(BX * BZ);
+  private villages: Place[];
 
   private constructor(layout: Layout) {
+    this.villages = layout.places.filter((p) => p.kind === 'village');
     for (let j = 0; j < HZ; j++) for (let i = 0; i < HX; i++) this.height[j * HX + i] = terrainHeight(X0 + i * HSTEP, Z0 + j * HSTEP);
     for (const b of layout.blocks) this.fill(b.curb);
     for (let i = 0; i < NX; i++) {
@@ -138,13 +140,18 @@ export class SiteMap {
     return Math.abs(x) < 418 && z > orlaZ(x) + 9 && z < 556;
   }
 
-  /** Mown or trodden ground kept free of trees: airfield, terminal, bathing beach. */
+  /** Mown or trodden ground kept free of trees: airfield, terminal, bathing beach, villages. */
   clearing(x: number, z: number): number {
-    if (z < 580 || x < -490 || x > 400) return 0;
+    if (z < 580 || x < -560 || x > 400) return 0;
     const strip = 1 - smoothstep(18, 36, boxDist(x, z, -446, 36, 678, 702));
     const terminal = 1 - smoothstep(4, 16, boxDist(x, z, -302, -178, 600, 680));
     const beach = 1 - smoothstep(3, 14, boxDist(x, z, 290, 375, 692, 737));
-    return Math.max(strip, terminal, beach);
+    let yard = 0;
+    for (const p of this.villages) {
+      const dx = x - p.x, dz = z - p.z, s = Math.sin(p.heading), c = Math.cos(p.heading);
+      yard = Math.max(yard, 1 - smoothstep(2, 10, boxDist(dx * c - dz * s, dx * s + dz * c, -p.w / 2, p.w / 2, -p.d / 2, p.d / 2)));
+    }
+    return Math.max(strip, terminal, beach, yard);
   }
 
   /** 0 in the open, 1 under closed forest. */

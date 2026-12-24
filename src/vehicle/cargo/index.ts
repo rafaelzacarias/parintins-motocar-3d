@@ -14,13 +14,16 @@ import { caixaSom, colchao, fogao, geladeira, sofa, tambor, tv } from './home';
 import { cargoMat, clearMat, ghostMats, gust } from './material';
 import type { Model, Rig } from './model';
 import { bodo, caboquinho, flau, pacova, piracui, tacaca } from './quitutes';
+import { castanha, verdura } from './roca';
 
 /** [number of distinct variants, builder] */
 const BUILDERS: Record<CargoKind, [number, (variant: number) => Model]> = {
   botijao: [8, botijao], galao: [1, galao], caixa: [3, caixa], farinha: [2, farinha], remedio: [1, remedio], mala: [4, mala],
   caixaPeixe: [2, caixaPeixe], pirarucu: [1, pirarucu], acai: [2, acai], gelo: [2, gelo], frutas: [2, frutas],
   pacova: [2, pacova], tacaca: [2, tacaca], piracui: [2, piracui], bodo: [2, bodo], flau: [2, flau], caboquinho: [2, caboquinho],
-  geladeira: [4, geladeira], sofa: [3, sofa], tv: [2, tv], colchao: [2, colchao], fogao: [3, fogao], tambor: [2, tambor], caixaSom: [2, caixaSom],
+  verdura: [2, verdura], castanha: [2, castanha],
+  geladeira: [4, geladeira], sofa: [3, sofa], tv: [2, tv], colchao: [2, colchao], fogao: [3, fogao],
+  tamborBatucada: [1, () => tambor('garantido')], tamborMarujada: [1, () => tambor('caprichoso')], caixaSom: [2, caixaSom],
   alegoriaOnca: [1, alegoriaOnca], alegoriaArara: [1, alegoriaArara], alegoriaCobra: [1, alegoriaCobra],
   boiGarantido: [1, boiGarantido], boiCaprichoso: [1, boiCaprichoso],
 };

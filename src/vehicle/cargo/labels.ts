@@ -340,6 +340,12 @@ const DEFS = {
     text(c, 'X-CABOQUINHO', w / 2, h * 0.42, w * 0.9, HEAD, 46, RED);
     text(c, 'tucumã, queijo, pacovã e coragem', w / 2, h * 0.78, w * 0.88, TEXT, 26, INK);
   }],
+  castanha: [288, 204, (c, w, h) => {
+    panel(c, 3, 3, w - 6, h - 6, 14, '#fff3d2', '#7a3b12', 7);
+    text(c, 'CASTANHA', w / 2, h * 0.3, w * 0.84, HEAD, 48, '#7a3b12');
+    text(c, 'do Macurany', w / 2, h * 0.56, w * 0.8, TEXT, 42, '#1f7a3a');
+    text(c, 'quebra dente, não quebra promessa', w / 2, h * 0.79, w * 0.86, TEXT, 26, '#a5371b');
+  }],
   frutas: [448, 72, (c, w, h) => text(c, 'FRUTAS DA TERRA', w / 2, h * 0.56, w * 0.96, HEAD, 56, '#43210f')],
   remedio: [352, 110, (c, w, h) => {
     text(c, 'MEDICAMENTOS', w / 2, h * 0.33, w * 0.96, HEAD, 46, '#0d7a3c');

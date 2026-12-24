@@ -15,7 +15,7 @@ import type { JobKind, Keep } from './types';
 
 const T = (pt: string, en: string): Txt => ({ pt, en });
 
-export type GoodTag = 'fragile' | 'heavy' | 'fresh' | 'hot' | 'cold' | 'level';
+export type GoodTag = 'fragile' | 'heavy' | 'fresh' | 'hot' | 'cold' | 'level' | 'urgent';
 
 export interface Good {
   id: string;
@@ -39,6 +39,8 @@ export interface Good {
   stops?: number;
   /** Metres, as the vulture flies, from one stop to the next. */
   reach: [number, number];
+  /** Furthest a named place on the list may be, when it is worth a longer trip than any old house. */
+  far?: number;
   /** What the freshness gauge measures, and the share of it lost every second. */
   keep?: Keep;
   decay?: number;
@@ -51,42 +53,140 @@ export interface Good {
   bad?: Txt[];
 }
 
+const DRUMS = {
+  good: [T('Chegou afinado! Escuta só: TUM!', 'Still in tune! Listen: BOOM!')],
+  bad: [T('Esse couro já era. Agora é mesa.', "This skin is done for. It's a table now.")],
+};
+
 export const GOODS: Good[] = [
   // ---- market run
   {
     id: 'pacova', kind: 'feira', cargo: 'pacova', icon: 'banana', name: T('Banana pacovã', 'Pacovã plantains'),
     titles: [T('Pacovã de respeito', 'Plantains of substance'), T('Cacho maior que o freguês', 'A bunch bigger than the buyer')],
-    from: ['banca', 'banca', 'mercado'], to: ['house', 'house', 'sobrado', 'cafe', 'peixaria'], n: [2, 5], stops: 3, reach: [80, 260], tags: [], pay: 1.02, fame: 1,
+    from: ['banca', 'banca', 'mercado', 'parananema'], to: ['house', 'house', 'sobrado', 'cafe', 'peixaria'], n: [2, 5], stops: 3, reach: [80, 260], far: 800, tags: [], pay: 1.02, fame: 1,
     good: [T('Isso não é banana, é um remo!', "That's not a banana, that's a paddle!"), T('Frita com canela some em cinco minutos.', 'Fried with cinnamon, gone in five minutes.')],
     bad: [T('Pedi pacovã, veio purê.', 'I ordered plantains and got purée.')],
   },
   {
     id: 'farinha', kind: 'feira', cargo: 'farinha', name: T('Farinha do Uarini', 'Uarini farinha'),
     titles: [T('Farinha pro mês (ou pra semana)', 'A month of farinha (or a week)')],
-    from: ['mercado', 'francesa', 'porto'], to: ['house', 'house', 'sobrado', 'peixaria'], n: [2, 4], stops: 2, reach: [90, 320], tags: ['heavy'], pay: 1.08, fame: 1,
+    from: ['mercado', 'francesa', 'porto', 'aninga'], to: ['house', 'house', 'sobrado', 'peixaria', 'mercado'], n: [2, 4], stops: 2, reach: [90, 320], far: 1000, tags: ['heavy'], pay: 1.08, fame: 1,
     good: [T('Da ovinha! Agora o almoço pode existir.', 'The pearly kind! Now lunch can exist.'), T('Crocante. Quase perdi um dente. Perfeita!', 'Crunchy. Nearly lost a tooth. Perfect!')],
     bad: [T('Meia saca ficou pros pombos, foi?', 'Did the pigeons get half the sack?')],
   },
   {
     id: 'frutas', kind: 'feira', cargo: 'frutas', name: T('Frutas da terra', 'Local fruit'),
     titles: [T('Tucumã, cupuaçu e companhia', 'Tucumã, cupuaçu and friends')],
-    from: ['mercado', 'francesa', 'banca'], to: ['flau', 'acaiteria', 'cafe', 'hospital', 'house', 'sobrado'], n: [2, 5], stops: 2, reach: [110, 420], tags: [], pay: 1.08, fame: 1.05,
+    from: ['mercado', 'francesa', 'banca', 'macurany', 'parananema'], to: ['flau', 'acaiteria', 'cafe', 'hospital', 'cantagalo', 'house', 'sobrado'], n: [2, 5], stops: 2, reach: [110, 420], far: 700, tags: [], pay: 1.08, fame: 1.05,
     good: [T('Cheirou a cupuaçu até na outra rua!', 'I could smell the cupuaçu from the next street!')],
     bad: [T('Virou suco antes do liquidificador.', 'It was juice before it met the blender.')],
   },
   {
     id: 'agua', kind: 'feira', cargo: 'galao', level: 3, name: T('Água mineral', 'Drinking water'),
     titles: [T('Vinte litros de paz', 'Twenty litres of peace')],
-    from: ['gelo'], to: ['house', 'house', 'sobrado', 'campinho', 'curral_garantido'], n: [2, 6], stops: 3, reach: [100, 300], tags: ['heavy'], pay: 1.08, fame: 1.05,
+    from: ['gelo'], to: ['house', 'house', 'sobrado', 'campinho', 'curral_garantido', 'aninga'], n: [2, 6], stops: 3, reach: [100, 300], far: 760, tags: ['heavy'], pay: 1.08, fame: 1.05,
     good: [T('Chegou a água! Com esse calor, já bebi metade.', 'Water! In this heat, I drank half already.')],
     bad: [T('Galão mais vazio que a minha carteira.', 'This jug is emptier than my wallet.')],
+  },
+  {
+    id: 'verdura', kind: 'feira', cargo: 'verdura', name: T('Cheiro-verde', 'Fresh herbs'),
+    titles: [T('Cheiro-verde ainda com orvalho', 'Herbs with the dew still on'), T('Cebolinha, coentro e couve', 'Chives, coriander and kale')],
+    from: ['parananema', 'parananema', 'aninga', 'macurany'], to: ['mercado', 'peixaria', 'tacaca', 'kikao', 'house', 'sobrado'], n: [2, 5], stops: 2, reach: [90, 360], far: 1000, keep: 'fresh', decay: 0.003, tags: ['fresh'], pay: 1.1, fame: 1.2, time: 1.1,
+    good: [T('Senti o cheiro quando tu virou a esquina!', 'I smelled it when you turned the corner!'), T('Agora sim o caldo tem futuro.', 'Now the broth has a future.')],
+    bad: [T('Isso era verde quando saiu de lá?', 'Was this green when it left?')],
+  },
+  {
+    id: 'castanha', kind: 'feira', cargo: 'castanha', name: T('Castanha do Macurany', 'Macurany Brazil nuts'),
+    titles: [T('Castanha na lata', 'Brazil nuts by the tin'), T('Caiu do pé, errou a cabeça', 'Fell from the tree, missed the head')],
+    from: ['macurany'], to: ['mercado', 'porto', 'aeroporto', 'cafe', 'house', 'sobrado'], n: [2, 4], stops: 2, reach: [100, 380], far: 780, tags: ['heavy'], pay: 1.1, fame: 1.2, time: 1.1,
+    good: [T('Essa é da boa! Agora só falta quem quebre.', 'The good stuff! Now I just need someone to crack them.')],
+    bad: [T('Metade ficou na estrada. As cutias agradecem.', 'Half of it stayed on the road. The agoutis say thanks.')],
+  },
+
+  // ---- gas for whoever is off the depot's rounds
+  {
+    id: 'gas_interior', kind: 'gas', cargo: 'botijao', name: T('Gás pro interior', 'Gas for the countryside'),
+    titles: [T('Acabou o gás e a lenha', 'Out of gas and firewood'), T('Gás na estrada de barro', 'Gas down the dirt road')],
+    from: ['deposito_gas'], to: ['aninga', 'parananema', 'macurany', 'cantagalo'], n: [2, 4], stops: 2, reach: [150, 760], tags: ['fragile'], pay: 1.12, fame: 1.25, time: 1.2,
+    good: [T('Já tava cozinhando na lenha! Fica pro almoço.', 'I was back to firewood! Stay for lunch.')],
+    bad: [T('Veio pulando desde a cidade, né? Deixa longe da galinha.', 'Bounced all the way from town, did it? Keep it away from the hens.')],
+  },
+
+  // ---- parcels with a story
+  {
+    id: 'aviao', kind: 'express', cargo: 'caixa', name: T('Encomenda do avião', 'Air parcel'),
+    titles: [T('Chegou no voo de Manaus', 'Fresh off the Manaus flight'), T('Veio de avião, termina de motocar', 'Came by plane, finishes by motocar')],
+    from: ['aeroporto'], to: ['shop', 'shop', 'sobrado', 'house', 'mercado', 'hospital', 'chiado'], n: [1, 2], reach: [260, 620], far: 760, tags: ['urgent'], pay: 1.12, fame: 1.15, time: 0.92,
+    good: [T('Comprei mês passado! Já tinha até esquecido o que era.', "I bought this last month! I'd forgotten what it was.")],
+    bad: [T('Cruzou o Amazonas inteirinha e amassou na minha rua?', 'It crossed the whole Amazon and got crushed on my street?')],
+  },
+  {
+    id: 'mala', kind: 'express', cargo: 'mala', name: T('Mala esquecida', 'Forgotten suitcase'),
+    titles: [T('A mala ficou, o dono não', "The suitcase stayed, its owner didn't"), T('Segura esse avião!', 'Hold that plane!')],
+    from: ['porto', 'cantagalo'], to: ['aeroporto'], n: [1, 2], reach: [260, 700], tags: ['urgent'], pay: 1.15, fame: 1.2, time: 0.85,
+    good: [T('O piloto esperou. Disse que é a última vez. É a quinta.', "The pilot waited. He says it's the last time. It's the fifth.")],
+    bad: [T('Decolou agorinha. Quer a mala de lembrança?', 'It just took off. Want the suitcase as a souvenir?')],
+  },
+  {
+    id: 'achado', kind: 'express', cargo: 'caixa', name: T('Achados e perdidos', 'Lost and found'),
+    titles: [T('Um pé de chinelo (o esquerdo)', 'One flip-flop (the left one)'), T('Dentadura esquecida na rede', 'Dentures left in the hammock')],
+    from: ['cantagalo'], to: ['house', 'sobrado', 'shop'], n: [1, 1], reach: [220, 600], tags: ['urgent'], pay: 1.12, fame: 1.15, time: 0.9,
+    good: [T('Jurei que tinha sido o boto!', 'I swore the river dolphin took it!')],
+    bad: [T('Pensando bem, joga no lago de novo.', 'On second thought, throw it back in the lake.')],
+  },
+  {
+    id: 'correio', kind: 'express', cargo: 'caixa', name: T('Encomenda pro interior', 'Parcel for the countryside'),
+    titles: [T('Endereço: depois da mangueira, pergunta', 'Address: past the mango tree, then ask'), T('Veio de recreio, vai de motocar', 'Came by riverboat, goes by motocar')],
+    from: ['porto', 'mercado'], to: ['aninga', 'parananema', 'macurany'], n: [1, 3], stops: 2, reach: [200, 840], tags: ['urgent'], pay: 1.12, fame: 1.2, time: 0.95,
+    good: [T('Tu achou! O carteiro desistiu em 2009.', 'You found us! The postman gave up in 2009.')],
+    bad: [T('Chegou mais barro que encomenda.', 'More mud than parcel arrived.')],
+  },
+  {
+    id: 'uniforme', kind: 'express', cargo: 'mala', name: T('Uniforme do time', 'Team kit'),
+    titles: [T('Onze pares de meião (cuidado)', 'Eleven pairs of football socks (careful)'), T('Roupa suja se lava longe', 'Dirty laundry gets washed far away')],
+    from: ['campinho'], to: ['house', 'house', 'sobrado'], n: [1, 2], reach: [220, 560], tags: ['urgent'], pay: 1.1, fame: 1.1, time: 0.95,
+    good: [T('Deixa aí fora. MAIS longe. Obrigada!', 'Leave it outside. FURTHER. Thank you!')],
+    bad: [T('Demorou tanto que o meião veio andando.', 'You took so long the socks walked here.')],
+  },
+  {
+    id: 'batucada', kind: 'express', cargo: 'tamborBatucada', name: T('Tambor da Batucada', 'Batucada drums'),
+    titles: [T('A Batucada vai tocar fora', 'The Batucada has a gig')],
+    from: ['curral_garantido'], to: ['galpao_garantido', 'bumbodromo', 'aeroporto', 'aeroporto', 'aninga'], n: [1, 3], reach: [180, 560], tags: ['fragile'], pay: 1.15, fame: 1.2, time: 1.05,
+    good: DRUMS.good, bad: DRUMS.bad,
+  },
+  {
+    id: 'marujada', kind: 'express', cargo: 'tamborMarujada', name: T('Tambor da Marujada', 'Marujada drums'),
+    titles: [T('A Marujada vai tocar fora', 'The Marujada has a gig')],
+    from: ['curral_caprichoso'], to: ['galpao_caprichoso', 'bumbodromo', 'cantagalo', 'cantagalo', 'macurany'], n: [1, 3], reach: [180, 560], tags: ['fragile'], pay: 1.15, fame: 1.2, time: 1.05,
+    good: DRUMS.good, bad: DRUMS.bad,
+  },
+  {
+    id: 'fantasia', kind: 'express', cargo: 'caixa', name: T('Fantasia de última hora', 'Last-minute costume'),
+    titles: [T('Falta só a pena (e a cola)', 'Just the feathers missing (and the glue)'), T('O ensaio é hoje!', 'Rehearsal is today!')],
+    from: ['costura'], to: ['curral_garantido', 'curral_caprichoso', 'galpao_garantido', 'galpao_caprichoso', 'bumbodromo'], n: [1, 3], stops: 2, reach: [140, 820], tags: ['urgent'], pay: 1.1, fame: 1.2, time: 0.9,
+    good: [T('Serviu! Nem parece que foi costurada no escuro.', "It fits! You'd never know it was sewn in the dark.")],
+    bad: [T('Era pra ser uma arara. Virou pombo.', "It was meant to be a macaw. It's a pigeon now.")],
+  },
+  {
+    id: 'tv', kind: 'express', cargo: 'tv', name: T('TV consertada', 'Mended TV'),
+    titles: [T('TV consertada (quase)', 'Mended TV (nearly)'), T('Hoje tem jogo!', 'The match is on today!')],
+    from: ['chiado'], to: ['house', 'sobrado', 'cantagalo', 'curral_caprichoso', 'praca_bois'], n: [1, 2], stops: 2, reach: [160, 480], tags: ['fragile'], pay: 1.15, fame: 1.15, time: 1.15,
+    good: [T('Pegou! Só um canal, mas é o do Festival.', 'It works! Only one channel, but it is the Festival one.')],
+    bad: [T('Agora ela chia dos dois lados.', 'Now it hisses on both sides.')],
+  },
+  {
+    id: 'som', kind: 'express', cargo: 'caixaSom', name: T('Caixa de som', 'Loudspeaker'),
+    titles: [T('Som pra festa', 'Sound for the party')],
+    from: ['chiado'], to: ['cantagalo', 'cantagalo', 'praca_bois', 'curral_caprichoso', 'macurany'], n: [1, 2], reach: [160, 480], tags: ['heavy'], pay: 1.15, fame: 1.15, time: 1.15,
+    good: [T('Testando, um, dois... o vizinho já acordou. Perfeito!', 'Testing, one, two... the neighbour is up. Perfect!')],
+    bad: [T('Só sai grave. E fumaça.', 'Only bass comes out. And smoke.')],
   },
 
   // ---- fresh fish
   {
     id: 'peixe', kind: 'fish', cargo: 'caixaPeixe', name: T('Peixe fresco', 'Fresh fish'),
     titles: [T('Tambaqui fresco', 'Fresh tambaqui'), T('Jaraqui pro almoço', 'Jaraqui for lunch')],
-    from: ['mercado', 'francesa', 'porto'], to: ['peixaria', 'shop', 'sobrado'], n: [2, 5], reach: [200, 460], keep: 'fresh', decay: 0.009, tags: ['fresh'], pay: 1.18, fame: 1.15,
+    from: ['mercado', 'francesa', 'porto', 'cantagalo'], to: ['peixaria', 'shop', 'sobrado'], n: [2, 5], reach: [200, 460], keep: 'fresh', decay: 0.009, tags: ['fresh'], pay: 1.18, fame: 1.15,
   },
   {
     id: 'bodo', kind: 'fish', cargo: 'bodo', name: T('Bodó vivo', 'Live bodó'),
@@ -101,28 +201,28 @@ export const GOODS: Good[] = [
   {
     id: 'tacaca', kind: 'lanche', cargo: 'tacaca', name: T('Tacacá', 'Tacacá'),
     titles: [T('Tacacá pelando', 'Piping hot tacacá'), T('Quatro cuias e uma oração', 'Four bowls and a prayer')],
-    from: ['tacaca'], to: ['house', 'sobrado', 'praca_bois', 'praca_cristo', 'curral_garantido', 'oficina'], n: [1, 3], reach: [120, 420], keep: 'hot', decay: 0.0065, tags: ['hot', 'level'], pay: 1.24, fame: 1.25,
+    from: ['tacaca'], to: ['house', 'sobrado', 'praca_bois', 'praca_cristo', 'curral_garantido', 'oficina', 'aeroporto'], n: [1, 3], reach: [120, 420], keep: 'hot', decay: 0.0065, tags: ['hot', 'level'], pay: 1.24, fame: 1.25,
     good: [T('Tremeu até o cotovelo! É do bom.', 'I went numb to the elbows! The good stuff.'), T('Fervendo, e 36 graus na rua. Assim que é.', 'Boiling hot, on a 36-degree day. As it should be.')],
     bad: [T('Cadê o tucupi? Tá todo no teu motocar!', "Where's the tucupi? It's all over your motocar!")],
   },
   {
     id: 'piracui', kind: 'lanche', cargo: 'piracui', icon: 'piracui', name: T('Bolinho de piracuí', 'Piracuí fritters'),
     titles: [T('Bolinho de piracuí', 'Piracuí fritters'), T('Quarenta bolinhos (contados)', 'Forty fritters (counted)')],
-    from: ['piracuizeira', 'piracuizeira', 'peixaria'], to: ['shop', 'sobrado', 'oficina', 'galpao_garantido', 'galpao_caprichoso', 'bumbodromo'], n: [1, 4], reach: [140, 440], keep: 'hot', decay: 0.0055, tags: ['hot'], pay: 1.18, fame: 1.15,
+    from: ['piracuizeira', 'piracuizeira', 'peixaria'], to: ['shop', 'sobrado', 'oficina', 'galpao_garantido', 'galpao_caprichoso', 'bumbodromo', 'aeroporto'], n: [1, 4], reach: [140, 440], keep: 'hot', decay: 0.0055, tags: ['hot'], pay: 1.18, fame: 1.15,
     good: [T('Só mais um... só mais um... acabou?!', 'Just one more... one more... they are gone?!'), T('Eram quarenta. Contei trinta e nove. Tava bom?', 'There were forty. I count thirty-nine. Tasty?')],
     bad: [T('Isso aqui já é farofa de piracuí.', 'This is piracuí crumble by now.')],
   },
   {
     id: 'flau', kind: 'lanche', cargo: 'flau', icon: 'flau', level: 3, name: T('Flau', 'Flau ice pops'),
     titles: [T('Flau antes que vire suco', 'Flau before it turns to juice'), T('Flau pra molecada', 'Ice pops for the kids')],
-    from: ['flau'], to: ['campinho', 'praca_bois', 'praca_bois', 'praca_cristo', 'curral_garantido', 'curral_caprichoso', 'house'], n: [1, 4], reach: [140, 460], keep: 'cold', decay: 0.0085, tags: ['cold'], pay: 1.24, fame: 1.25,
+    from: ['flau'], to: ['campinho', 'praca_bois', 'praca_bois', 'praca_cristo', 'curral_garantido', 'curral_caprichoso', 'cantagalo', 'house'], n: [1, 4], reach: [140, 460], far: 500, keep: 'cold', decay: 0.0085, tags: ['cold'], pay: 1.24, fame: 1.25,
     good: [T('Morde a pontinha e corre!', 'Bite the corner and run!'), T('Flau, flal, din-din... tanto faz, me dá dois.', 'Flau, flal, din-din... whatever, give me two.')],
     bad: [T('Isso é um saquinho de suco morno.', 'This is a little bag of warm juice.')],
   },
   {
     id: 'caboquinho', kind: 'lanche', cargo: 'caboquinho', icon: 'caboquinho', level: 3, name: T('X-caboquinho', 'X-caboquinho'),
     titles: [T('Café da manhã reforçado', 'A proper breakfast'), T('X-caboquinho pra equipe', 'X-caboquinho for the crew')],
-    from: ['cafe'], to: ['hospital', 'hospital', 'porto', 'oficina', 'galpao_caprichoso', 'posto_centro', 'shop'], n: [1, 4], reach: [140, 460], keep: 'hot', decay: 0.005, tags: ['hot'], pay: 1.2, fame: 1.2,
+    from: ['cafe'], to: ['hospital', 'hospital', 'porto', 'oficina', 'galpao_caprichoso', 'posto_centro', 'aeroporto', 'shop'], n: [1, 4], reach: [140, 460], far: 540, keep: 'hot', decay: 0.005, tags: ['hot'], pay: 1.2, fame: 1.2,
     good: [T('Tucumã, queijo e pacovã. Agora eu sou gente.', 'Tucumã, cheese and plantain. I am human again.')],
     bad: [T('O tucumã ficou todo no papel...', 'All the tucumã stayed on the paper...')],
   },
@@ -134,7 +234,7 @@ export const GOODS: Good[] = [
   },
   {
     id: 'acai', kind: 'acai', cargo: 'acai', name: T('Açaí', 'Açaí'), titles: [T('Açaí do bom', 'The good açaí')],
-    from: ['francesa'], to: ['acaiteria', 'shop'], n: [3, 6], reach: [220, 560], tags: ['fragile'], pay: 1.25, fame: 1.4, time: 1.05,
+    from: ['francesa', 'francesa', 'aninga', 'macurany'], to: ['acaiteria', 'shop'], n: [3, 6], reach: [220, 560], far: 800, tags: ['fragile'], pay: 1.25, fame: 1.4, time: 1.05,
   },
 ];
 

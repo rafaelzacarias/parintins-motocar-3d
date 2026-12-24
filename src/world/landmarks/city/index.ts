@@ -1,4 +1,4 @@
-/** City landmarks: garage, gas depot, fuel stations, hospital, airport, plazas, pitch, beach, food stops and ice factory. */
+/** City landmarks: garage, gas depot, fuel stations, hospital, airport, plazas, pitch, beach, food stops, ice factory and the farming communities. */
 import * as THREE from 'three';
 import type { FrameCtx, Quality, WorldModule } from '../../../core/contracts';
 import { CURB_H, type Layout } from '../../layout';
@@ -15,6 +15,7 @@ import { buildIceFactory } from './ice';
 import { buildCampinho } from './pitch';
 import { buildPracaBois, buildPracaCristo } from './plazas';
 import { Site } from './site';
+import { buildAninga, buildMacurany, buildParananema } from './villages';
 
 export type { GarageRig } from './garage';
 
@@ -45,9 +46,12 @@ export function createCityLandmarks(layout: Layout, quality: Quality, only?: str
     acaiteria: buildAcaiteria,
     kikao: buildKikao,
     gelo: buildIceFactory,
+    aninga: buildAninga,
+    parananema: buildParananema,
+    macurany: buildMacurany,
   };
-  /** These two stand on open terrain, without pavements. */
-  const wild = new Set(['aeroporto', 'cantagalo']);
+  /** These stand on open terrain, without pavements. */
+  const wild = new Set(['aeroporto', 'cantagalo', 'aninga', 'parananema', 'macurany']);
 
   let n = 0;
   for (const [id, build] of Object.entries(builders)) {

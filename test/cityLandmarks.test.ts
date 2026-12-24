@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
+import { LOCALS } from '../src/actors/pedestrians';
 import { GROUP, groups, Physics, RAPIER } from '../src/physics/physics';
 import { MOTOCAR } from '../src/vehicle/spec';
 import { createCityLandmarks } from '../src/world/landmarks/city';
@@ -28,6 +29,9 @@ const DRIVES: [string, [number, number][]][] = [
   ['praca_cristo', [[0, 33], [1, 9]]],
   ['praca_bois', [[0, 33], [-2, 20], [-2, -12]]],
   ['campinho', [[0, 36], [-4, 12], [-26, 0], [18, -10], [18, 12], [-4, 2]]],
+  ['aninga', [[0, 17], [0, 7], [12, 7]]],
+  ['parananema', [[2, 17], [2, 6], [-8, 9]]],
+  ['macurany', [[-2, 17], [-2, 6], [-11, 8]]],
 ];
 
 beforeAll(async () => {
@@ -53,6 +57,24 @@ describe('city landmarks', () => {
         const block = physics.world.intersectionWithShape({ x, y: hit.y + 1, z }, { x: 0, y: Math.sin(heading / 2), z: 0, w: Math.cos(heading / 2) }, body, undefined, groups(0xffff, GROUP.STATIC));
         expect(block && block.translation(), `obstacle on ${where}`).toBeNull();
       }
+    }
+  });
+
+  it('keeps the roads out of town clear from edge to edge', () => {
+    const ball = new RAPIER.Ball(0.3), upright = { x: 0, y: 0, z: 0, w: 1 };
+    for (const id of Object.keys(LOCALS)) for (let a = -26; a <= 26; a += 0.5) for (let d = 6; d <= 24; d += 0.5) {
+      const [x, z] = at(id, a, d), { edge, d: off } = layout.nearestEdge(x, z);
+      if (off > layout.edges[edge].width / 2 + 0.5) continue;
+      const block = physics.world.intersectionWithShape({ x, y: layout.groundAt(x, z).y + 1, z }, upright, ball, undefined, groups(0xffff, GROUP.STATIC));
+      expect(block && block.translation(), `on the road by ${id}, ${a} along and ${d} out`).toBeNull();
+    }
+  });
+
+  it('lets the people out of town stand where nothing else does', () => {
+    for (const [id, crew] of Object.entries(LOCALS)) for (const [kind, x, z] of crew) {
+      const [wx, wz] = at(id, x, z), chest = layout.groundAt(wx, wz).y + 1.1;
+      const wall = physics.world.intersectionWithShape({ x: wx, y: chest, z: wz }, { x: 0, y: 0, z: 0, w: 1 }, new RAPIER.Cylinder(0.3, 0.2), undefined, groups(0xffff, GROUP.STATIC));
+      expect(wall && wall.translation(), `${kind} at ${id} ${x},${z}`).toBeNull();
     }
   });
 
@@ -87,6 +109,6 @@ describe('city landmarks', () => {
       expect(calls(400), `${site.name} far`).toBeLessThan(5);
       site.traverse((o) => { if ((o as THREE.Mesh).isMesh) total += (o as THREE.Mesh).geometry.index!.count / 3; });
     }
-    expect(total).toBeLessThan(500_000);
+    expect(total).toBeLessThan(545_000);
   });
 });

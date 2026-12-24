@@ -93,8 +93,8 @@ export interface MotocarModel {
 
 export type CargoKind =
   | 'botijao' | 'galao' | 'caixaPeixe' | 'pirarucu' | 'acai' | 'gelo' | 'caixa' | 'farinha' | 'frutas' | 'remedio' | 'mala'
-  | 'pacova' | 'tacaca' | 'piracui' | 'bodo' | 'flau' | 'caboquinho'
-  | 'geladeira' | 'sofa' | 'tv' | 'colchao' | 'fogao' | 'tambor' | 'caixaSom'
+  | 'pacova' | 'tacaca' | 'piracui' | 'bodo' | 'flau' | 'caboquinho' | 'verdura' | 'castanha'
+  | 'geladeira' | 'sofa' | 'tv' | 'colchao' | 'fogao' | 'tamborBatucada' | 'tamborMarujada' | 'caixaSom'
   | 'alegoriaOnca' | 'alegoriaArara' | 'alegoriaCobra' | 'boiGarantido' | 'boiCaprichoso';
 
 export interface CargoSpec {
@@ -133,12 +133,15 @@ export const CARGO: Record<CargoKind, CargoSpec> = {
   bodo: { size: [0.6, 0.32, 0.6], mass: 20, shape: 'cyl', slots: 1, fragile: 0.3, burst: { fx: 'splash' } },
   flau: { size: [0.52, 0.42, 0.42], mass: 14, shape: 'box', slots: 1, fragile: 0.5, burst: CHIPS },
   caboquinho: { size: [0.52, 0.3, 0.4], mass: 6, shape: 'box', slots: 1, fragile: 0.6 },
+  verdura: { size: [0.58, 0.42, 0.42], mass: 8, shape: 'box', slots: 1, fragile: 0.5, burst: { fx: 'leaves' } },
+  castanha: { size: [0.54, 0.4, 0.3], mass: 24, shape: 'box', slots: 1, fragile: 0.35, burst: { fx: 'debris', color: 0x6b3f1f } },
   geladeira: { size: [0.62, 1.6, 0.62], mass: 55, shape: 'box', slots: 3, fragile: 0.9 },
   sofa: { size: [1.3, 0.8, 0.72], mass: 40, shape: 'box', slots: 4, fragile: 0.4 },
   tv: { size: [0.9, 0.6, 0.18], mass: 12, shape: 'box', slots: 1, fragile: 1.5 },
   colchao: { size: [1.2, 0.2, 1.7], mass: 15, shape: 'box', slots: 2, fragile: 0.15 },
   fogao: { size: [0.52, 0.88, 0.56], mass: 35, shape: 'box', slots: 2 },
-  tambor: { size: [0.56, 0.52, 0.56], mass: 9, shape: 'cyl', slots: 1 },
+  tamborBatucada: { size: [0.56, 0.52, 0.56], mass: 9, shape: 'cyl', slots: 1 },
+  tamborMarujada: { size: [0.56, 0.52, 0.56], mass: 9, shape: 'cyl', slots: 1 },
   caixaSom: { size: [0.6, 1.05, 0.55], mass: 38, shape: 'box', slots: 2 },
   alegoriaOnca: { size: [1.7, 1.75, 2.0], mass: 70, shape: 'box', slots: 6, fragile: 1.1, burst: PLUMES },
   alegoriaArara: { size: [2.2, 2.0, 1.7], mass: 60, shape: 'box', slots: 6, fragile: 1.1, burst: PLUMES },
