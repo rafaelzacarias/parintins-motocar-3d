@@ -5,16 +5,20 @@ import type { Rng } from '../core/rng';
 import type { CargoKind } from '../vehicle/contracts';
 import type { Tune } from '../vehicle/tune';
 import type { Layout, Lot, Stop } from '../world/layout';
-import { CLIENTS, TOURISTS } from './chatter';
+import { CLIENTS, STARS, TOURISTS, type Local } from './cast';
 import { JOBS, UPGRADES, type StoryMission } from './data';
 import { GOODS, isBuilding, type Good } from './goods';
 import type { JobKind, JobOffer, Keep, UpgradeId } from './types';
 
 export interface StopPlan extends Stop {
   label: string;
+  /** Id of the landmark or shop, for anything but an ordinary address. */
+  place?: string;
   /** Where the client stands and where cargo is handed over. */
   px: number;
   pz: number;
+  /** The regular who ordered this part of the load, unless the client is here in person. */
+  who?: Local;
   /** Items dropped here. */
   items: number;
   /** Sightseeing stop: everyone gets off for a photo. */
@@ -35,6 +39,10 @@ export interface Job extends JobOffer {
   gates: Gate[];
   /** What is on the menu, when the job comes from it. */
   good: Good | null;
+  /** The client, when it is one of the regulars. */
+  local: Local | null;
+  /** What the client looks like: at the last door, or among the passengers. */
+  face: PersonLook | null;
   storyId: string | null;
   fame: number;
   /** Seconds left on the board. */
@@ -73,11 +81,11 @@ const lotStop = (L: Layout, l: Lot, items = 0): StopPlan => ({
 /** Stop in front of a landmark or of a named shop. */
 function placeStop(L: Layout, id: string, items = 0): StopPlan {
   const shop = L.shops.find((q) => q.id === id);
-  if (shop) return lotStop(L, shop.lot, items);
+  if (shop) return { ...lotStop(L, shop.lot, items), place: id };
   const p = L.place(id);
   const dx = p.x - p.stop.x, dz = p.z - p.stop.z;
   const d = Math.hypot(dx, dz) || 1;
-  return { ...p.stop, label: p.name, px: p.stop.x + (dx / d) * 3.6, pz: p.stop.z + (dz / d) * 3.6, items };
+  return { ...p.stop, label: p.name, place: id, px: p.stop.x + (dx / d) * 3.6, pz: p.stop.z + (dz / d) * 3.6, items };
 }
 
 /** A random building whose stop lies between min and max metres (straight line) from a point. */
@@ -113,7 +121,7 @@ export function lockReason(kind: JobKind, tiers: (id: UpgradeId) => number): str
 
 interface Draft {
   title: string;
-  client: string;
+  client: Pick<Local, 'name'> & Partial<Local>;
   pickup: StopPlan;
   plan: StopPlan[];
   load?: CargoKind[];
@@ -140,13 +148,16 @@ function finish(c: JobContext, kind: JobKind, d: Draft, story: StoryMission | nu
   const time = (dist / pace(c.level) + 9 + d.plan.length * 5 + items * 0.6) * (d.timeMul ?? 1) * (story ? 1.12 : 1);
   const counts = new Map<CargoKind, number>();
   for (const k of d.load ?? []) counts.set(k, (counts.get(k) ?? 0) + 1);
+  const ttl = 150 + c.rng.next() * 90, seed = c.rng.int(1, 1e6);
+  const others = CLIENTS.filter((l) => l.name !== d.client.name);
+  if (!d.riders) d.plan.slice(0, d.client.look ? -1 : undefined).forEach((p, i) => (p.who = others[(seed + i) % others.length]));
   return {
-    id: `j${serial++}`, kind, icon: d.icon ?? JOBS[kind].icon, title: story ? tr(story.title) : d.title, client: d.client, from: d.pickup.label,
+    id: `j${serial++}`, kind, icon: d.icon ?? JOBS[kind].icon, title: story ? tr(story.title) : d.title, client: d.client.name, from: d.pickup.label,
     to: d.plan.length ? d.plan[d.plan.length - 1].label : d.pickup.label, stops: d.plan.length, distance: dist,
     pay: story ? story.pay : Math.round(pay), time: Math.round(time), cargo: [...counts].map(([k, n]) => ({ kind: k, n })), passengers: d.riders?.length ?? 0,
     tags: d.tags.map((t) => tr(t)), story: !!story, locked: lockReason(kind, c.tiers), x: d.pickup.x, z: d.pickup.z,
-    pickup: d.pickup, plan: d.plan, load: d.load ?? [], riders: d.riders ?? [], gates: d.gates ?? [], good: d.good ?? null, storyId: story?.id ?? null,
-    fame: story ? story.fame : Math.round(17 * d.fameMul), ttl: 150 + c.rng.next() * 90, keep: d.keep ?? 'fresh', decay: d.decay ?? 0, seed: c.rng.int(1, 1e6),
+    pickup: d.pickup, plan: d.plan, load: d.load ?? [], riders: d.riders ?? [], gates: d.gates ?? [], good: d.good ?? null, local: d.client.bye ? (d.client as Local) : null, face: d.riders?.[0] ?? d.client.look ?? null, storyId: story?.id ?? null,
+    fame: story ? story.fame : Math.round(17 * d.fameMul), ttl, keep: d.keep ?? 'fresh', decay: d.decay ?? 0, seed,
   };
 }
 
@@ -233,7 +244,7 @@ function rollJob(c: JobContext, kind: JobKind, story: StoryMission | null): Job 
       }
       const total = plan.reduce((s, p) => s + p.items, 0);
       return finish(c, kind, {
-        title: tr(n > 1 ? T('Gás pra {n} casas', 'Gas for {n} homes') : T('Gás na porta', 'Gas to the door'), { n }), client: story ? 'Seu Zeca' : client, pickup: from, plan,
+        title: tr(n > 1 ? T('Gás pra {n} casas', 'Gas for {n} homes') : T('Gás na porta', 'Gas to the door'), { n }), client: story ? { name: 'Seu Zeca' } : client, pickup: from, plan,
         load: Array<CargoKind>(total).fill('botijao'), tags: [TAG.fragile, ...(n > 1 ? [TAG.multi] : [])], payMul: 1, fameMul: 1, timeMul: 1.1,
       }, story);
     }
@@ -248,7 +259,7 @@ function rollJob(c: JobContext, kind: JobKind, story: StoryMission | null): Job 
     }
     case 'fish':
       return finish(c, kind, {
-        title: '', client: 'Dona Socorro', pickup: placeStop(L, 'porto'), plan: [placeStop(L, 'peixaria', 1)], load: ['pirarucu'], tags: [TAG.fresh, TAG.heavy],
+        title: '', client: { name: 'Dona Socorro', look: STARS.socorro }, pickup: placeStop(L, 'porto'), plan: [placeStop(L, 'peixaria', 1)], load: ['pirarucu'], tags: [TAG.fresh, TAG.heavy],
         payMul: 1, fameMul: 2, decay: 0.006, timeMul: 1.25,
       }, story);
     case 'pax': {
@@ -256,8 +267,8 @@ function rollJob(c: JobContext, kind: JobKind, story: StoryMission | null): Job 
         const lot = lotNear(c, -132, 399, 0, 90);
         const n = Math.max(2, c.tune.passengers);
         return finish(c, kind, {
-          title: '', client: 'Tia Nazaré', pickup: { ...placeStop(L, 'tacaca'), label: L.place('tacaca').name || L.lotAddress(lot) }, plan: [placeStop(L, `curral_${own}`)],
-          riders: Array.from({ length: n }, () => fan(c.team)), tags: [TAG.thrill], payMul: 1, fameMul: 2,
+          title: '', client: { name: 'Tia Nazaré' }, pickup: { ...placeStop(L, 'tacaca'), label: L.place('tacaca').name || L.lotAddress(lot) }, plan: [placeStop(L, `curral_${own}`)],
+          riders: [{ ...STARS.nazare, team: c.team }, ...Array.from({ length: n - 1 }, () => fan(c.team))], tags: [TAG.thrill], payMul: 1, fameMul: 2,
         }, story);
       }
       const near = L.hails.filter((h) => { const d = Math.hypot(h.x - c.x, h.z - c.z); return d > 50 && d < 320; });
@@ -270,7 +281,8 @@ function rollJob(c: JobContext, kind: JobKind, story: StoryMission | null): Job 
       return finish(c, kind, {
         title: tr(dest === 'bumbodromo' ? T('Rumo ao Bumbódromo', 'To the Bumbódromo') : T('Corrida: {p}', 'Ride: {p}'), { p: L.place(dest).name }), client,
         pickup: { x: h.x, z: h.z, heading: h.heading, px: h.px, pz: h.pz, label: L.streetName(h.x, h.z), items: 0 }, plan: [placeStop(L, dest)],
-        riders: Array.from({ length: n }, () => fan(team)), tags: [TAG.thrill], payMul: 1.28, fameMul: 1.25, timeMul: 0.95,
+        // Dressed for the occasion, but it is still the client who hails.
+        riders: [team ? { ...client.look, kind: 'fan', team } : client.look, ...Array.from({ length: n - 1 }, () => fan(team))], tags: [TAG.thrill], payMul: 1.28, fameMul: 1.25, timeMul: 0.95,
       }, story);
     }
     case 'tourist': {
@@ -285,9 +297,10 @@ function rollJob(c: JobContext, kind: JobKind, story: StoryMission | null): Job 
         x = plan[i].x;
         z = plan[i].z;
       }
+      const visitor = rng.pick(TOURISTS);
       return finish(c, kind, {
-        title: tr(T('Tour completo', 'Full tour')), client: story ? 'Capitão Jaraqui' : rng.pick(TOURISTS), pickup: from, plan,
-        riders: Array.from({ length: Math.max(2, c.tune.passengers) }, () => ({ seed: rng.int(1, 1e9), kind: 'tourist' as const })),
+        title: tr(T('Tour completo', 'Full tour')), client: story ? { name: 'Capitão Jaraqui' } : visitor, pickup: from, plan,
+        riders: [visitor.look, ...Array.from({ length: Math.max(1, c.tune.passengers - 1) }, () => ({ seed: rng.int(1, 1e9), kind: 'tourist' as const }))],
         tags: [TAG.calm, TAG.multi], payMul: 1.3, fameMul: 1.7, timeMul: 1.2,
       }, story);
     }
@@ -296,7 +309,7 @@ function rollJob(c: JobContext, kind: JobKind, story: StoryMission | null): Job 
       const b = lotNear(c, a.x, a.z, 240, 480, (l) => l.kind !== 'shop');
       const load = fit(story ? ['geladeira', 'fogao', 'tv', 'mala'] : rng.pick(MOVE_SETS), c.tune.slots);
       return finish(c, kind, {
-        title: tr(T('Mudança de casa', 'House move')), client: story ? 'Tia Nazaré' : client, pickup: a, plan: [lotStop(L, b, load.length)], load,
+        title: tr(T('Mudança de casa', 'House move')), client: story ? { name: 'Tia Nazaré', look: STARS.nazare } : client, pickup: a, plan: [lotStop(L, b, load.length)], load,
         tags: [TAG.heavy, TAG.fragile], payMul: 1.55, fameMul: 1.8, timeMul: 1.3,
       }, story);
     }
@@ -305,7 +318,7 @@ function rollJob(c: JobContext, kind: JobKind, story: StoryMission | null): Job 
       const piece: CargoKind = story ? 'alegoriaOnca' : rng.pick(['alegoriaOnca', 'alegoriaArara', 'alegoriaCobra'] as const);
       return finish(c, kind, {
         title: tr(piece === 'alegoriaOnca' ? T('A onça', 'The jaguar') : piece === 'alegoriaArara' ? T('A arara', 'The macaw') : T('A cobra grande', 'The great snake')),
-        client: story ? 'Pajé Uirá' : 'Mestre Jair', pickup: from, plan: detour(c, from, placeStop(L, 'bumbodromo', 1)), load: [piece], extra: 70,
+        client: story ? { name: 'Pajé Uirá', look: { ...STARS.uira, team: c.team } } : CLIENTS.find((l) => l.name === 'Mestre Jair')!, pickup: from, plan: detour(c, from, placeStop(L, 'bumbodromo', 1)), load: [piece], extra: 70,
         tags: [TAG.wide, TAG.heavy, TAG.fragile], payMul: 1.6, fameMul: 2.3, timeMul: 1.45,
       }, story);
     }
@@ -315,7 +328,7 @@ function rollJob(c: JobContext, kind: JobKind, story: StoryMission | null): Job 
       const f = L.place('bumbodromo');
       const arena: StopPlan = { x: 0, z: f.z - 6, heading: 0, label: f.name, px: 0, pz: f.z + 2, items: 1 };
       return finish(c, kind, {
-        title: '', client: 'Parintins', pickup: from, plan: [{ ...mid, photo: true }, arena], load: [own === 'garantido' ? 'boiGarantido' : 'boiCaprichoso'],
+        title: '', client: { name: 'Parintins' }, pickup: from, plan: [{ ...mid, photo: true }, arena], load: [own === 'garantido' ? 'boiGarantido' : 'boiCaprichoso'],
         tags: [TAG.night, TAG.fragile], payMul: 1, fameMul: 5, timeMul: 1.7,
       }, story);
     }
@@ -323,7 +336,7 @@ function rollJob(c: JobContext, kind: JobKind, story: StoryMission | null): Job 
       const gates = raceCourse(c);
       const s = gates[0];
       return finish(c, kind, {
-        title: tr(T('Racha da rua', 'Street race')), client: 'Tonho Trovão', pickup: { x: s.x, z: s.z, heading: s.heading, px: s.x, pz: s.z, label: L.streetName(s.x, s.z), items: 0 }, plan: [], gates,
+        title: tr(T('Racha da rua', 'Street race')), client: { name: 'Tonho Trovão' }, pickup: { x: s.x, z: s.z, heading: s.heading, px: s.x, pz: s.z, label: L.streetName(s.x, s.z), items: 0 }, plan: [], gates,
         tags: [TAG.rival, TAG.urgent], extra: 45, payMul: 1.25, fameMul: 1.9,
       }, story);
     }

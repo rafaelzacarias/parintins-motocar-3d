@@ -88,6 +88,43 @@ describe('pedestrians', () => {
     expect([...alive].filter((h) => Math.hypot(h.pos.x - pos.x, h.pos.z - pos.z) < 120).length).toBeGreaterThan(45);
   });
 
+  it('each person in view has one thing to say to a driver who gets close, and turns to say it', () => {
+    const { people } = fakePeople();
+    const peds = new Pedestrians(layout, people, 'high', 5);
+    const ring = layout.blocks.find((b) => b.kind === 'commerce')!.inner;
+    const pos = new THREE.Vector3(ring[0][0], 0, ring[0][1]), vel = new THREE.Vector3(), heading = Math.atan2(ring[1][0] - pos.x, ring[1][1] - pos.z);
+    const met = new Set<PersonHandle>();
+    for (let i = 0; i < 40 / DT; i++) {
+      peds.step(DT, { pos, vel, honking: false });
+      const b = peds.engage(pos, heading, 0, 1);
+      if (!b) continue;
+      const dx = b.who.pos.x - pos.x, dz = b.who.pos.z - pos.z;
+      expect(Math.hypot(dx, dz)).toBeLessThan(9);
+      expect(dx * Math.sin(heading) + dz * Math.cos(heading), 'not behind the back').toBeGreaterThan(-1.5);
+      expect(met.has(b.who), 'again already?').toBe(false);
+      met.add(b.who);
+      if (b.doing !== 'walk') continue;
+      for (let k = 0; k < 40; k++) peds.step(DT, { pos, vel, honking: false });
+      expect(Math.cos(b.who.heading - Math.atan2(pos.x - b.who.pos.x, pos.z - b.who.pos.z))).toBeGreaterThan(0.9);
+    }
+    expect(met.size).toBeGreaterThan(1);
+    expect(peds.engage(new THREE.Vector3(0, 0, -200), 0, 0, 1), 'out on the river').toBeNull();
+  });
+
+  it('a crowd speaks too, one shout at a time and only once everybody has turned up', () => {
+    const { people } = fakePeople();
+    const peds = new Pedestrians(layout, people, 'high', 5);
+    const pos = new THREE.Vector3(0, 0, -200), vel = new THREE.Vector3();
+    let there = false;
+    peds.useCrowd([{ x: 4, y: 1, z: -194, heading: 0, team: 'garantido' }, { x: 0, y: 1, z: -205, heading: 0, team: 'garantido' }], () => there);
+    expect(peds.engage(pos, 0, 0, 1)).toBeNull();
+    there = true;
+    expect(peds.engage(pos, 0, 0, 1)).toMatchObject({ team: 'garantido', who: { look: { kind: 'fan' }, pos: { x: 4, z: -194 } } });
+    expect(peds.engage(pos, 0, 0, 1)).toBeNull();
+    for (let i = 0; i < 7 / DT; i++) peds.step(DT, { pos, vel, honking: false });
+    expect(peds.engage(pos, 0, 0, 1)).not.toBeNull();
+  });
+
   it.each([['at noon', 0], ['after dark', 1]])('greets a honking driver and has dancers outside the currais %s', (_, night) => {
     const { people, alive } = fakePeople();
     G.uNight.value = night;

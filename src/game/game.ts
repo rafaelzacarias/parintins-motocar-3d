@@ -1,11 +1,11 @@
 /** The game: modes, day cycle, open-world zones, story and the glue between simulation, UI, audio and effects. */
 import * as THREE from 'three';
-import type { MarkerSpec, Team } from '../core/contracts';
+import type { MarkerSpec, PersonHandle, Team } from '../core/contracts';
 import { tr, type Txt } from '../core/lang';
 import { clamp, damp, dist2, headingOf, smoothstep } from '../core/math';
 import { Rng } from '../core/rng';
 import type { Action } from '../core/input';
-import { STEP } from '../physics/physics';
+import { GROUP, STEP } from '../physics/physics';
 import type { DaySummary, HudState, JobResult, ShopState } from '../ui/contracts';
 import { CargoBay } from '../vehicle/cargobay';
 import { CARGO } from '../vehicle/contracts';
@@ -13,10 +13,15 @@ import { MotocarSim } from '../vehicle/sim';
 import type { Place } from '../world/layout';
 import { BOUNDS } from '../world/layout';
 import { WATER_Y } from '../world/terrain';
+import { Banter } from './banter';
 import { Cabin } from './cabin';
 import { CameraRig } from './camera';
-import { CHANTS, CLIENTS, CROWD_HONK, NEWS, PAX, RADIO } from './chatter';
+import { tint } from './cast';
+import { NEWS, PAX, RADIO } from './chatter';
 import { JOBS, RESCUE, SPEAKERS, STORY, TEAM_INFO, type Line, type StoryMission } from './data';
+import { Deck } from './deck';
+import { Doorsteps } from './doorsteps';
+import { lastWords } from './farewells';
 import { DayGoals } from './goals';
 import { GOODS } from './goods';
 import { JobBoard, makeJob, type Job, type JobContext } from './jobs';
@@ -75,6 +80,8 @@ const FUEL_PRICE = 3;
 /** Seconds of holding a pedal in vain before a way out is offered, and how long the offer stands. */
 const STUCK_AFTER = 2.2;
 const STUCK_OFFER = 5;
+/** Seconds between the end of a job and the last word on it: time for the goods to land and the passengers to get off. */
+const BREATH = 0.9;
 export const FEATHERS = 30;
 
 export class Game {
@@ -85,6 +92,10 @@ export class Game {
   readonly rig: CameraRig;
   readonly board = new JobBoard();
   readonly rng = new Rng((Date.now() & 0xffffff) | 1);
+  /** The street talks a lot more than people say goodbye: each remembers its own lines. */
+  readonly goodbyes = new Deck(this.rng);
+  readonly banter: Banter;
+  readonly doorsteps: Doorsteps;
   progress: Progress;
   mode: Mode = 'title';
   runner: Runner | null = null;
@@ -110,7 +121,6 @@ export class Game {
 
   private storm = { at: 99, len: 0 };
   private wetness = 0;
-  private honkCd = 0;
   private markers = new Set<string>();
   private route: { x: number; z: number }[] | null = null;
   private routeLen = 0;
@@ -139,12 +149,14 @@ export class Game {
     this.bay = new CargoBay(w.physics, w.model.bed, w.dynamic, w.makeCargo);
     this.cabin = new Cabin(w.people, w.model, (x, z) => this.groundY(x, z));
     this.rig = new CameraRig(w.camera, w.physics);
+    this.banter = new Banter(this, new Deck(this.rng));
+    this.doorsteps = new Doorsteps(w.people, w.dynamic);
     this.fuelStops = w.layout.places.filter((p) => p.kind === 'fuel');
     this.placeFeathers();
     this.wire();
     this.hud = {
       visible: false, money: 0, level: 1, title: '', fame: 0, fameFrom: 0, fameTo: 1, day: 1, clock: '', dayProgress: 0, speed: 0, rpm: 0, fuel: 1, health: 1, boost: 0,
-      boosting: false, cruise: false, street: '', objective: null, job: null, prompt: null, combo: null, goals: [], map: { x: 0, z: 0, heading: 0, blips: [], route: null }, warning: null,
+      boosting: false, cruise: false, street: '', objective: null, job: null, prompt: null, combo: null, goals: [], map: { x: 0, z: 0, heading: 0, blips: [], route: null }, warning: null, speech: null,
     };
     const s = w.layout.place('oficina').stop;
     this.sim.teleport(s.x, this.groundY(s.x, s.z), s.z, s.heading);
@@ -187,17 +199,14 @@ export class Game {
     });
   }
 
-  private vars() {
-    const { home, band } = TEAM_INFO[this.team];
-    return { boi: tr(this.boiName), cor: this.team === 'garantido' ? tr(T('vermelho', 'red')) : tr(T('azul', 'blue')), casa: tr(home), banda: tr(band) };
+  /** Placeholders of everything that is said. */
+  vars() {
+    const { home, band, movers } = TEAM_INFO[this.team];
+    return { boi: tr(this.boiName), cor: this.team === 'garantido' ? tr(T('vermelho', 'red')) : tr(T('azul', 'blue')), casa: tr(home), banda: tr(band), turma: tr(movers) };
   }
 
   private after(seconds: number, fn: () => void) {
     this.timers.push({ t: seconds, fn });
-  }
-
-  say(name: string, lines: readonly Txt[], color?: string) {
-    this.w.ui.say(name, tr(this.rng.pick(lines)), color);
   }
 
   // ------------------------------------------------------------ events
@@ -228,7 +237,7 @@ export class Game {
       if (s > 2.6) {
         this.stats.crashes++;
         this.progress.s.health = clamp(this.progress.s.health - (s - 2.6) * 0.0105);
-        if (e.tag === 'rival') this.runner?.rival?.bump(s);
+        if (e.tag === 'rival') this.runner?.bump(s);
       }
     });
     this.sim.events.on('land', (e) => {
@@ -311,7 +320,7 @@ export class Game {
     this.cabin.onReact = (r) => {
       const job = this.runner?.job;
       if (!job) return;
-      this.say(job.client, r === 'thrill' ? PAX.thrill : r === 'slow' ? PAX.slow : PAX.crash);
+      this.banter.ride(job.client, r === 'thrill' ? PAX.thrill : r === 'slow' ? PAX.slow : PAX.crash);
       if (r === 'thrill') audio.play('shout', { gain: 0.6, rate: 1.1 });
     };
 
@@ -321,36 +330,38 @@ export class Game {
       const pedal = kind === 'bicycle' || kind === 'tricycle';
       const rate = kind === 'minibus' ? 0.61 : kind === 'pickup' ? 0.75 : kind === 'motorbike' ? 1.16 : 1;
       audio.play(pedal ? 'cycleBell' : 'trafficHorn', { pos, rate });
+      this.banter.blocked(pos);
     });
+    t?.events.on('hit', ({ kind, pos }) => this.banter.hit(kind, pos));
     t?.events.on('nearMiss', (e) => {
       if (this.mode !== 'drive') return;
       this.stunts.nearMiss(e.dist);
       this.nearMisses++;
       this.goals.add('near', 1);
       audio.play('nearMiss', { pos: e.pos, rate: 0.82 + 0.36 * clamp(e.speed / 25), gain: 1 - 0.4 * clamp(e.dist) });
+      this.banter.scraped(e.kind, e.pos);
       this.cabin.thrill(0.025);
     });
     this.w.peds?.events.on('dodge', (e) => {
       audio.play('shout', { pos: e.pos });
       this.stunts.crash(4);
+      this.banter.dodged(e.who, e.team);
     });
     this.w.peds?.events.on('cheer', (e) => {
       audio.play('whistle', { pos: e.pos, gain: 0.4 });
       this.stunts.boost = clamp(this.stunts.boost + 0.02);
-      if (this.honkCd <= 0 && e.team === this.team) {
-        this.honkCd = 9;
-        this.say(this.rng.pick(CLIENTS), [...CROWD_HONK, ...CHANTS[this.team]], TEAM_INFO[this.team].color);
-      }
+      this.banter.honked(e.who, e.team);
     });
     if (this.w.props) {
       const impact = { wood: 'smash', metal: 'clang', plastic: 'plastic', light: 'bump' } as const;
-      this.w.props.onSmash = (_k, pos, force, byPlayer, sound) => {
+      this.w.props.onSmash = (kind, pos, force, byPlayer, sound) => {
         audio.play(impact[sound], { pos, gain: clamp(force / 9000, 0.3, 0.9) });
         fx.emit('debris', pos, { n: 8 });
         if (!byPlayer || this.mode !== 'drive' || Math.abs(this.sim.speed) < 2) return;
         this.progress.s.stats.smashed++;
         this.goals.add('smash', 1);
         this.stunts.smash();
+        this.banter.smashed(kind, pos.x, pos.z);
       };
     }
   }
@@ -389,6 +400,9 @@ export class Game {
     this.paused = false;
     this.photo = false;
     this.dropJob();
+    // Whatever was about to happen belongs to the session just left: nobody says goodbye at the start of the next one.
+    this.timers.length = 0;
+    this.busy = false;
     this.hour = 16.75;
     this.rain = 0;
     this.festivalNight = false;
@@ -514,14 +528,26 @@ export class Game {
     this.tuneRadio(0.5);
   }
 
-  /** Dialogue over a slow orbit of the motocar. */
-  async talk(lines: Line[]) {
-    const back = this.mode;
+  /** Dialogue over a slow orbit of the motocar, or of the motocar and whoever stands at `beside`. */
+  async talk(lines: Line[], beside?: THREE.Vector3) {
+    const back = this.mode, p = this.sim.pos;
     this.mode = 'cut';
     this.sim.locked = true;
+    this.banter.hush();
     this.w.ui.cinema(true);
     this.rig.ease(0.8);
-    this.rig.orbitAround(this.sim.pos, 5.6, 1.7, 0.09, this.sim.heading + 0.7, 0.9);
+    if (beside) {
+      // From across the road, off to the side the motocar faces. An upright phone only has room for the one who talks.
+      const across = headingOf(p.x - beside.x, p.z - beside.z), side = Math.sign(Math.sin(this.sim.heading - across)) || 1;
+      const c = new THREE.Vector3().lerpVectors(p, beside, this.w.camera.aspect < 1 ? 0.9 : 0.45), radius = 4.6 + p.distanceTo(beside) * 0.4, eye = 1.6;
+      // Where no pole or tree stands between the lens and the face, if there is such a place.
+      const clear = (a: number) => {
+        const dx = c.x + Math.sin(a) * radius - beside.x, dy = c.y + 1.7 - beside.y - eye, dz = c.z + Math.cos(a) * radius - beside.z, d = Math.hypot(dx, dy, dz);
+        return this.w.physics.sweep(beside.x, beside.y + eye, beside.z, dx / d, dy / d, dz / d, d, 0.3, GROUP.STATIC) >= d;
+      };
+      const views = [0.5, 0.2, 0.8, -0.2, -0.5, 1.1, -0.8].map((k) => across + k * side);
+      this.rig.orbitAround(c, radius, 1.7, 0.09 * side, views.find(clear) ?? views[0], 0.9);
+    } else this.rig.orbitAround(p, 5.6, 1.7, 0.09, this.sim.heading + 0.7, 0.9);
     await this.w.ui.dialogue(lines, this.vars());
     this.w.ui.cinema(false);
     this.sim.locked = false;
@@ -572,16 +598,46 @@ export class Game {
   private dropJob() {
     this.runner?.dispose();
     this.runner = null;
+    this.doorsteps.clear();
+    this.banter.hush();
     this.cabin.clear();
     this.bay.clear();
     this.sim.setCargo(0, 0.9);
     this.w.audio.gasJingle(false);
   }
 
+  /** The customer gets the last word, like the people of the story: same panel, same slow turn, with both of them in the picture. */
+  private farewell(r: Runner, res: JobResult, host: PersonHandle | null, then: () => void) {
+    const { job } = r, s = this.progress.s, p = job.plan[r.idx - 1];
+    // With nothing left to deliver it ends at a neighbour's door.
+    const local = p?.who ?? job.local, look = p?.who?.look ?? job.face;
+    const happy = job.kind === 'race' ? r.place === 1 : res.stars >= 4;
+    const text = lastWords(this.goodbyes, {
+      kind: job.kind, good: job.good, client: local, medicine: job.load[0] === 'remedio', place: p?.place ?? '', happy, perfect: res.stars === 5,
+      lost: r.delivered < job.load.length, late: r.late > 0, early: r.timeLeft > job.time * 0.5, rain: this.rain > 0.35, night: this.night > 0.5,
+      contrary: !!p && Math.abs(p.x) > 60 && p.x < 0 !== (this.team === 'garantido'), famous: s.level >= 5, finished: s.finished,
+    });
+    const who = look ? { name: local?.name ?? job.client, look, color: tint(look), cross: !happy } : 'rival';
+    const beside = p && new THREE.Vector3(p.px, this.groundY(p.px, p.pz), p.pz);
+    this.busy = this.sim.locked = this.cabin.linger = true;
+    this.banter.hush();
+    let patience = 3;
+    const speak = () => {
+      // A race ends flat out: the motocar has to come to rest first.
+      if (Math.abs(this.sim.speed) > 1 && (patience -= 0.25) > 0) return this.after(0.25, speak);
+      if (host) host.anim = 'talk';
+      void this.talk([{ who, text }], beside).then(() => {
+        this.busy = this.cabin.linger = false;
+        then();
+      });
+    };
+    this.after(BREATH, speak);
+  }
+
   finishJob(r: Runner, res: JobResult) {
     const { ui, audio, fx } = this.w;
     const s = this.progress.s;
-    const job = r.job;
+    const { job, host } = r;
     r.dispose();
     this.runner = null;
     audio.gasJingle(false);
@@ -608,12 +664,13 @@ export class Game {
       if (job.story) s.storyDone++;
       if (job.kind === 'boi') return void this.finale(res);
       const ups = this.progress.addFame(res.fame);
-      for (const level of ups) this.after(2.6, () => this.announceLevel(level));
+      const announce = (wait: number) => ups.forEach((level) => this.after(wait, () => this.announceLevel(level)));
       if (ups.length) this.tutorial.hush(3);
       if (job.story) {
+        announce(2.6);
         const m = STORY[s.storyDone - 1];
         this.after(ups.length ? 6.4 : 3.2, () => void this.talk(m.outro).then(() => this.afterStory()));
-      }
+      } else this.farewell(r, res, host, () => announce(0.5));
     } else {
       audio.play('jobFail');
       if (job.story) this.refreshStory();
@@ -656,6 +713,9 @@ export class Game {
     this.busy = true;
     this.mode = 'cut';
     this.sim.locked = true;
+    this.banter.hush();
+    // The ox that was just unloaded gives way to the one that dances.
+    this.doorsteps.clear();
     this.clearMarkers();
     fx.setRoute(null);
     ui.cinema(true);
@@ -812,6 +872,7 @@ export class Game {
   respawn(x = this.sim.pos.x, z = this.sim.pos.z, water = false) {
     if (this.busy) return;
     this.busy = true;
+    this.banter.hush();
     const s = this.progress.s;
     // Back on the road it waits for the driver.
     this.w.input.cruise = false;
@@ -1054,6 +1115,7 @@ export class Game {
     this.sim.after();
     this.bay.step(dt, this.sim, this.cabin.mass);
     this.cabin.step(dt, this.sim);
+    this.doorsteps.step(dt, this.sim.pos);
     if (!live) return;
 
     for (let i = this.timers.length - 1; i >= 0; i--) {
@@ -1064,10 +1126,10 @@ export class Game {
 
     this.stunts.step(dt, this.sim);
     this.runner?.step(dt);
+    this.banter.step(dt);
     this.tutorial.step(dt);
     // The offer outlives the held pedal: the thumb has to leave it to accept.
     this.stuckT = this.sim.jam > STUCK_AFTER ? STUCK_OFFER : this.sim.locked || Math.abs(this.sim.speed) > 1.5 ? 0 : this.stuckT - dt;
-    this.honkCd -= dt;
 
     // Clock and weather.
     this.hour += dt / HOUR_S;
@@ -1337,6 +1399,7 @@ export class Game {
     m.heading = this.sim.heading;
     m.route = this.route;
     this.fillBlips(m.blips);
+    h.speech = this.banter.hud(this.w.camera);
   }
 
   private fillBlips(out: HudState['map']['blips']) {

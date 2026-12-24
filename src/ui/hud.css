@@ -164,6 +164,14 @@
 .boosting .bottle svg { animation: wob .18s infinite; transform-origin: 50% 90%; }
 @keyframes wob { 0%, 100% { transform: rotate(-2.500deg); } 50% { transform: rotate(2.500deg); } }
 
+/* speech balloon; .talk is the part of the screen it may use, see balloon.ts */
+.talk { left: var(--sl); right: var(--sr); top: calc(var(--st) + 7.6rem); bottom: calc(var(--sb) + 14.5rem); }
+.mpui:has(.toast) .talk { bottom: calc(var(--sb) + 17.8rem); }
+.say { position: absolute; left: 0; top: 0; width: max-content; max-width: 19rem; will-change: transform; }
+.say-b { padding: .5rem 1.05rem .5rem; font-size: 1.16rem; font-weight: 700; line-height: 1.14; text-align: center; text-wrap: balance; color: #1c1206; background: #fffaf0; border: .17rem solid var(--ink); border-radius: 1.5rem; box-shadow: .16rem .24rem 0 #0005; transform-origin: var(--tail) 100%; }
+.say-b b { display: block; width: max-content; margin: -1.15rem auto .1rem -.35rem; padding: .22rem .7rem .16rem; font: 400 .78rem/1 var(--disp); color: #1c1206; background: var(--sc); border: .14rem solid var(--ink); border-radius: .3rem .8rem .3rem .8rem; } .say-b b:empty { display: none; }
+.say-t { position: absolute; left: var(--tail); top: calc(100% - .2rem); width: 1.5rem; height: 1.15rem; margin-left: -.2rem; transform: scaleX(-1); transform-origin: .2rem 0; overflow: visible; fill: #fffaf0; stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; } .say.lean .say-t { transform: none; }
+
 /* prompt */
 .mpui .prompt { display: flex; align-items: center; gap: .7rem; padding: .45rem 1.25rem .45rem .5rem; font-size: 1.18rem; font-weight: 700; line-height: 1.05; background: var(--paper); color: #17251d; border-radius: 3rem; border: .16rem solid var(--ink); box-shadow: 0 .26rem 0 var(--ink); width: max-content; max-width: 25rem; text-wrap: balance; }
 .key { position: relative; width: 2.9rem; height: 2.9rem; display: grid; place-items: center; flex: none; }

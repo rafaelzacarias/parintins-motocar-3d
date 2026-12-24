@@ -4,7 +4,7 @@
  * they are moved out of the vehicle's path.
  */
 import * as THREE from 'three';
-import type { ColliderSpec, PeopleSystem, PersonAnim, PersonHandle, PersonKind, Quality, Team } from '../../core/contracts';
+import type { Bystander, ColliderSpec, CrowdPoint, Doing, PeopleSystem, PersonAnim, PersonHandle, PersonKind, Quality, Team } from '../../core/contracts';
 import { Emitter } from '../../core/events';
 import { angleDiff, clamp, damp, dampAngle, headingOf } from '../../core/math';
 import { Rng } from '../../core/rng';
@@ -37,6 +37,8 @@ interface Ped {
   t: number;
   /** Seconds left of a wave or cheer. */
   greet: number;
+  /** Seconds before they have something new to say to the driver. */
+  quiet: number;
   crossed: number;
 }
 
@@ -58,6 +60,10 @@ const FORGET = 135;
 const HALF_W = 1.2;
 const HALF_L = 2.15;
 
+/** Seconds somebody keeps quiet after speaking to the driver, and seconds between two shouts from a crowd. */
+const SPOKEN = 45, CROWD_SPOKEN = 6;
+const DOING: Partial<Record<PersonAnim, Doing>> = { walk: 'walk', carry: 'carry', talk: 'chat', sit: 'sit', dance: 'dance', cheer: 'dance' };
+
 /** From this much festival on, the sidewalks of the avenue are packed with the parade crowd. */
 const PARADE = 0.3;
 
@@ -66,10 +72,13 @@ const evening = () => G.uNight.value > 0.35 || G.uFestival.value > 0.3;
 
 export class Pedestrians {
   density = 1;
-  readonly events = new Emitter<{ dodge: { pos: THREE.Vector3; team: Team | null }; cheer: { pos: THREE.Vector3; team: Team | null } }>();
+  readonly events = new Emitter<{ dodge: { who: PersonHandle; pos: THREE.Vector3; team: Team | null }; cheer: { who: PersonHandle; pos: THREE.Vector3; team: Team | null } }>();
   private readonly list: Ped[] = [];
   private readonly rings: Ring[];
   private readonly scenes: Scene[] = [];
+  /** Crowds drawn by the graphics card: they cannot turn or wave at anybody, but they can shout. */
+  private readonly crowds: { points: CrowdPoint[]; there: () => boolean }[] = [];
+  private crowdQuiet = 0;
   private readonly rng: Rng;
   private readonly max: number;
   /** Where the player was last step; a jump means a teleport and a fresh cast. */
@@ -127,7 +136,7 @@ export class Pedestrians {
     const p: Ped = {
       h, mode: o.mode ?? 'stay', duty: o.duty ?? 'stay', team, ring: o.ring ?? null, s: o.s ?? 0, dir: o.dir ?? 1, off: o.off ?? 0,
       pace: (kind === 'elder' ? 0.72 : kind === 'kid' ? 1.05 : 1.28) * r.range(0.88, 1.14), hx: x, hz: z, hh: heading, anim: h.anim,
-      tx: x, tz: z, to: null, t: r.range(0, 4), greet: 0, crossed: 0,
+      tx: x, tz: z, to: null, t: r.range(0, 4), greet: 0, quiet: 0, crossed: 0,
     };
     this.list.push(p);
     return p;
@@ -219,6 +228,11 @@ export class Pedestrians {
     }
   }
 
+  /** People drawn as a crowd who speak up like anybody else. `there`: they have all turned up. */
+  useCrowd(points: CrowdPoint[], there: () => boolean) {
+    this.crowds.push({ points, there });
+  }
+
   // ---------------------------------------------------------------- population
 
   /** True where the parade crowd stands: nobody strolls through it. */
@@ -283,6 +297,64 @@ export class Pedestrians {
     }
   }
 
+  // ---------------------------------------------------------------- small talk
+
+  private bystander(p: Ped): Bystander {
+    return { who: p.h, team: p.team, doing: p.mode === 'play' || p.mode === 'cross' ? p.mode : (DOING[p.anim] ?? 'stand') };
+  }
+
+  /**
+   * Whoever the driver is closing in on and has not spoken lately. They turn towards the motocar and then have nothing to
+   * add for a while. The faster it goes the further ahead, or it would be gone before anybody opens their mouth. `wide` is
+   * how many metres the picture shows to either side for each metre ahead.
+   */
+  engage(pos: THREE.Vector3, heading: number, speed: number, wide: number): Bystander | null {
+    const fx = Math.sin(heading), fz = Math.cos(heading), v = Math.abs(speed);
+    let near = 8.5 + v * 0.8;
+    const closer = (x: number, z: number) => {
+      const rx = x - pos.x, rz = z - pos.z, d = Math.hypot(rx, rz);
+      if (d >= near) return false;
+      // In front of the lens, which hangs a few metres behind the motocar.
+      const ahead = rx * fx + rz * fz, side = Math.abs(rx * fz - rz * fx);
+      if (ahead < v * 0.45 - 1 || side > (ahead + 5) * Math.min(wide, 0.9) || side > 10) return false;
+      near = d;
+      return true;
+    };
+    let best: Ped | null = null;
+    for (const p of this.list) if (p.quiet <= 0 && p.mode !== 'dodge' && p.mode !== 'recover' && p.mode !== 'return' && closer(p.h.pos.x, p.h.pos.z)) best = p;
+    if (!best) {
+      if (this.crowdQuiet > 0) return null;
+      let c: CrowdPoint | null = null;
+      for (const k of this.crowds) if (k.there()) for (const q of k.points) if (closer(q.x, q.z)) c = q;
+      if (!c) return null;
+      this.crowdQuiet = CROWD_SPOKEN;
+      const team = c.team ?? null;
+      return { team, doing: 'dance', who: { id: -1, look: { seed: 0, kind: 'fan', team }, pos: new THREE.Vector3(c.x, c.y, c.z), heading: c.heading, anim: 'cheer', speed: 0, visible: true, matrix: null } };
+    }
+    best.quiet = SPOKEN;
+    const said = this.bystander(best);
+    if (best.mode === 'walk' || (best.mode === 'stay' && best.anim !== 'sit' && best.anim !== 'dance')) {
+      best.greet = 2.2;
+      best.h.anim = this.rng.chance(0.5) ? 'wave' : 'talk';
+      best.tx = pos.x;
+      best.tz = pos.z;
+    }
+    return said;
+  }
+
+  /** Whoever stands closest to where something just happened. */
+  witness(x: number, z: number, r: number): Bystander | null {
+    let best: Ped | null = null;
+    for (const p of this.list) {
+      const d = Math.hypot(p.h.pos.x - x, p.h.pos.z - z);
+      if (d < r) {
+        best = p;
+        r = d;
+      }
+    }
+    return best && this.bystander(best);
+  }
+
   // ---------------------------------------------------------------- behaviour
 
   step(dt: number, player: { pos: THREE.Vector3; vel: THREE.Vector3; honking: boolean }) {
@@ -295,6 +367,7 @@ export class Pedestrians {
       this.populate(pos.x, pos.z, vel.x, vel.z, true);
     }
     this.last.copy(pos);
+    this.crowdQuiet -= dt;
     this.spawnT -= dt;
     if (this.spawnT <= 0) {
       this.spawnT = 0.25;
@@ -342,7 +415,7 @@ export class Pedestrians {
     p.h.anim = 'panic';
     p.h.speed = clamp(reach / Math.max(0.18, time * 0.75), 4.6, 9.5);
     p.h.heading = headingOf(p.tx - p.h.pos.x, p.tz - p.h.pos.z);
-    this.events.emit('dodge', { pos: p.h.pos, team: p.team });
+    this.events.emit('dodge', { who: p.h, pos: p.h.pos, team: p.team });
   }
 
   /** Hard guarantee: a body never overlaps the vehicle's box. */
@@ -374,7 +447,7 @@ export class Pedestrians {
       p.greet = this.rng.range(1.5, 2.8);
       p.hh = p.duty === 'stay' ? p.hh : p.h.heading;
       p.h.anim = fan || this.rng.chance(0.25) ? 'cheer' : 'wave';
-      if (shouts++ < 3) this.events.emit('cheer', { pos: p.h.pos, team: p.team });
+      if (shouts++ < 3) this.events.emit('cheer', { who: p.h, pos: p.h.pos, team: p.team });
       p.tx = pos.x;
       p.tz = pos.z;
     }
@@ -400,6 +473,7 @@ export class Pedestrians {
     const h = p.h, r = this.rng;
     p.t += dt;
     p.crossed -= dt;
+    p.quiet -= dt;
     if (p.greet > 0) {
       p.greet -= dt;
       h.speed = 0;
