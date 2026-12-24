@@ -8,9 +8,9 @@ import { createMotocar } from '../src/vehicle/model';
 import type { Loadout, MotocarModel, MotocarPose } from '../src/vehicle/contracts';
 import { harness } from './harness';
 
-const STOCK: Loadout = { engine: 0, tires: 0, brakes: 0, suspension: 0, tank: 0, bed: 0, straps: 0, canopy: 0, guarana: 0, sound: 0, lights: 0, horn: 'bibi', paint: 'ferrugem', team: 'garantido' };
-const MAX: Loadout = { engine: 4, tires: 3, brakes: 3, suspension: 3, tank: 3, bed: 3, straps: 3, canopy: 3, guarana: 3, sound: 3, lights: 2, horn: 'toada', paint: 'festival', team: 'caprichoso' };
-const MID: Loadout = { engine: 2, tires: 1, brakes: 2, suspension: 1, tank: 1, bed: 1, straps: 1, canopy: 0, guarana: 1, sound: 1, lights: 1, horn: 'boi', paint: 'vermelho', team: 'garantido' };
+const STOCK: Loadout = { engine: 0, tires: 0, brakes: 0, suspension: 0, tank: 0, bed: 0, straps: 0, canopy: 0, guarana: 0, sound: 0, lights: 0, horn: 'bibi', paint: 'ferrugem', accessories: [], team: 'garantido' };
+const MAX: Loadout = { engine: 4, tires: 3, brakes: 3, suspension: 3, tank: 3, bed: 3, straps: 3, canopy: 3, guarana: 3, sound: 3, lights: 2, horn: 'toada', paint: 'festival', accessories: [], team: 'caprichoso' };
+const MID: Loadout = { engine: 2, tires: 1, brakes: 2, suspension: 1, tank: 1, bed: 1, straps: 1, canopy: 0, guarana: 1, sound: 1, lights: 1, horn: 'boi', paint: 'vermelho', accessories: [], team: 'garantido' };
 const REST: MotocarPose = {
   steer: 0, wheels: [{ spin: 0.3, travel: 0, contact: true }, { spin: 0.5, travel: 0, contact: true }, { spin: 1.1, travel: 0, contact: true }],
   speed: 0, throttle: 0, brake: 0, reverse: false, boost: false, headlight: false, lean: 0, airborne: false, damage: 0, dirt: 0, horn: false, rpm: 0.15,

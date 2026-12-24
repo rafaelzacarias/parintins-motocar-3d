@@ -24,7 +24,7 @@ Versão final: `npm run build` gera um site estático em `dist/`, que roda em qu
 1. **Pega um frete**: siga a linha amarela do mapa até um marcador, ou abra o *Zap do Frete* no celular.
 2. **Carrega e dirige**: a carga é física. Corda velha + curva forte = botijão rolando na rua (dá pra voltar e pegar).
 3. **Entrega e recebe**: rapidez, carga inteira, passageiro feliz e manobras aumentam o pagamento e as estrelas.
-4. **Melhora o motocar** na Oficina do Seu Zeca: 11 peças, pinturas e buzinas. Cada uma muda a direção e o visual.
+4. **Melhora o motocar** na Oficina do Seu Zeca: 11 peças que mudam a direção e o visual, mais pinturas, buzinas e enfeites.
 5. **Ganha fama**: cada nível libera um tipo de frete e uma missão da história, até a grande noite no Bumbódromo.
 
 | Frete | O que muda |
@@ -39,6 +39,22 @@ Versão final: `npm run build` gera um site estático em `dist/`, que roda em qu
 | Racha | Corrida contra o Tonho Trovão, do boi contrário |
 | Tour dos turistas | Paradas para foto, dirigindo macio |
 | Mudança e alegorias | Carga alta e pesada que quer tombar o motocar |
+
+### Enfeites / Extras
+
+Na aba **Enfeites** da oficina dá para usar quantos quiser ao mesmo tempo; tocar de novo num que está em uso tira. Não mudam a direção, só o respeito. *(Wear as many as you like; press one again to take it off. Looks only.)*
+
+![Os nove enfeites juntos, no motocar do Garantido e no do Caprichoso](docs/enfeites.jpg)
+
+| Enfeite | O que é |
+| --- | --- |
+| Penas no guidão, testeira e leque de penas | Pena artificial nas cores do teu boi: no guidão, em volta do farol e nos cantos da carroceria |
+| Colar de sementes | Açaí, tento e jarina no farol e na tampa traseira, com anel de tucumã |
+| Franja de palha | Palha de caranã balançando debaixo da carroceria |
+| Paneiro de arumã | Cesto trançado na lateral, com pacovã dentro |
+| Faixa de grafismo | Losangos cor de urucum e jenipapo por cima de qualquer pintura |
+| Par de remos | Pintados à mão, em pé ao lado da carroceria |
+| Arara de madeira | Vermelha no Garantido, azul e amarela no Caprichoso, de olho na carga |
 
 ## Controles / Controls
 
@@ -108,10 +124,18 @@ Os saves não guardam nada sobre as entregas, então dá para criar, renomear e 
 3. **Loja nova**: uma entrada em `SHOPS` (`src/world/shops.ts`) com nome, lugar e placa. Ela ocupa a loja que já existe mais perto dali, sem mexer no resto da cidade.
 4. `npm test` pega cada item no fornecedor e entrega no freguês, partindo de um save antigo de verdade.
 
-Só mexa em `KEY` ou no `v` do save (`src/game/progress.ts`) com uma migração: `ownedPaints`, `ownedHorns` e `storyDone` ficam gravados, então pinturas e buzinas não podem mudar de `id`, e missões novas entram no fim de `STORY`.
+### Enfeite novo / Adding an accessory
+
+1. O `id` em `AccessoryId` (`src/vehicle/contracts.ts`), mais nome, preço e frase em `ACCESSORIES` (`src/game/data.ts`) e um ícone com o mesmo `id` em `src/ui/icons.ts`.
+2. O modelo em `src/vehicle/model/accessories.ts`. Veja em `/dev/motocar.html`, por exemplo com `__car(0, 'MID', { accessories: ['arara'] }); __shot('rear')` no console.
+3. `npm test` confere se ele aparece, se sai e se não invade o espaço da carga com nenhuma carroceria, cobertura ou caixa de som.
+
+Só mexa em `KEY` ou no `v` do save (`src/game/progress.ts`) com uma migração: `ownedPaints`, `ownedHorns`, `ownedAccessories` e `storyDone` ficam gravados, então pinturas, buzinas e enfeites não podem mudar de `id`, e missões novas entram no fim de `STORY`.
 
 ## Sobre a cidade / About the setting
 
 O mapa é uma Parintins estilizada, não uma reprodução fiel: ruas, distâncias e lojas foram adaptadas para o jogo, e os personagens e comércios são inventados. Os lugares de verdade levam o nome que a cidade usa: Cidade Garantido (com o Curral Lindolfo Monteverde), Curral Zeca Xibelão, Galpão Mestre Jair Mendes, Praça Cristo Redentor, Mercado Municipal Leopoldo Neves. Quem toca é a Batucada do Garantido e a Marujada de Guerra do Caprichoso. As toadas de 2026 são citadas só pelo título ou bordão: a trilha do jogo é original.
+
+Os enfeites juntam duas coisas de verdade: os triciclos que a cidade veste para o Festival, nas cores do boi e com bichos da Amazônia, e os materiais do artesanato de Parintins e da Feira de Artesanato Indígena, que são semente, fibra, madeira e pena artificial. As penas são artificiais de propósito: vender pena de animal silvestre é crime (Lei 9.605/1998), como lembra a campanha *Turismo sem Penas*. O grafismo do jogo é uma geometria genérica, não copia o desenho de nenhum povo, e objetos sagrados, como o porantim e as luvas da tucandeira dos Sateré-Mawé, ficaram de fora.
 
 Garantido e Caprichoso aparecem como homenagem ao Festival Folclórico de Parintins; este projeto não tem vínculo com as associações dos bois.

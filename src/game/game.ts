@@ -8,7 +8,7 @@ import type { Action } from '../core/input';
 import { STEP } from '../physics/physics';
 import type { DaySummary, HudState, JobResult, ShopState } from '../ui/contracts';
 import { CargoBay } from '../vehicle/cargobay';
-import { CARGO } from '../vehicle/contracts';
+import { CARGO, type AccessoryId } from '../vehicle/contracts';
 import { MotocarSim } from '../vehicle/sim';
 import type { Place } from '../world/layout';
 import { BOUNDS } from '../world/layout';
@@ -715,17 +715,18 @@ export class Game {
   shopState(): ShopState {
     const s = this.progress.s;
     return {
-      money: s.money, level: s.level, loadout: s.loadout, ownedPaints: s.ownedPaints, ownedHorns: s.ownedHorns, health: s.health, repairCost: this.progress.repairCost,
+      money: s.money, level: s.level, loadout: s.loadout, ownedPaints: s.ownedPaints, ownedHorns: s.ownedHorns, ownedAccessories: s.ownedAccessories, health: s.health, repairCost: this.progress.repairCost,
       stats: this.progress.stats, preview: (id) => this.progress.preview(id), canEndDay: true,
     };
   }
 
-  private shopChanged(ok: boolean) {
-    this.w.audio.play(ok ? 'buy' : 'uiDeny');
+  /** `off`: something came off, which is no reason to celebrate. */
+  private shopChanged(ok: boolean, off = false) {
+    this.w.audio.play(!ok ? 'uiDeny' : off ? 'uiBack' : 'buy');
     if (ok) {
       this.applyLoadout();
       const p = this.sim.pos;
-      this.w.fx.emit('stars', new THREE.Vector3(p.x, p.y + 1.2, p.z), { n: 18 });
+      if (!off) this.w.fx.emit('stars', new THREE.Vector3(p.x, p.y + 1.2, p.z), { n: 18 });
       this.progress.save();
     } else this.w.ui.toast(tr(TX.noMoney), 'coin');
     if (this.mode === 'shop') this.w.ui.showShop(this.shopState());
@@ -739,6 +740,10 @@ export class Game {
       this.w.audio.horn(true, id);
       this.after(0.7, () => this.w.audio.horn(false, id));
     }
+  }
+  accessory(id: AccessoryId) {
+    const off = this.progress.s.loadout.accessories.includes(id);
+    this.shopChanged(this.progress.accessory(id), off);
   }
   repair() {
     const s = this.progress.s;
