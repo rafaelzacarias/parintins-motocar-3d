@@ -148,6 +148,8 @@ export interface UiCallbacks {
   onEndDay(): void;
   onPhotoMode(on: boolean): void;
   sfx(name: SfxName): void;
+  /** Whether a finger at this point of the window, give or take `r` pixels, has hold of the motocar and may turn the camera. */
+  grabs(x: number, y: number, r: number): boolean;
 }
 
 /** Virtual pad written by the on-screen controls; merged with keyboard and gamepad by src/core/input.ts */
@@ -162,7 +164,10 @@ export interface TouchPad {
   horn: boolean;
   /** The gas is locked: full throttle until somebody touches gas or brake. Shared by every device. */
   cruise: boolean;
-  /** A finger rests on the view, and how many pixels it dragged it since the reader last cleared them. Works without `active`. */
+  /**
+   * A finger holds the view, and how many pixels it dragged it since the reader last cleared them. While `active` it has to
+   * come down on the motocar for that; otherwise there is nothing to drive and anywhere will do.
+   */
   looking: boolean;
   lookX: number;
   lookY: number;

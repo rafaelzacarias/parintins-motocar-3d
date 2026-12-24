@@ -121,6 +121,7 @@ async function main() {
     onEndDay: () => void game?.endDay(),
     onPhotoMode: (on) => game?.setPhoto(on),
     sfx: (n) => audio.play(n),
+    grabs: (x, y, r) => !!game?.grabs((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2, (r / innerHeight) * 2),
   };
   const ui = createUi($('ui'), layout, cb, settings);
   ui.loading(0, '');

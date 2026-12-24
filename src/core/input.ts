@@ -21,7 +21,7 @@ export class Input {
   lookBack = false;
   /** Held interact button (refuelling). */
   interactHeld = false;
-  /** Camera orbit from mouse drag, a finger on the view or right stick, radians per second-ish units. */
+  /** Camera orbit from mouse drag, a finger on the motocar or right stick, radians per second-ish units. */
   lookX = 0;
   lookY = 0;
   /** The view is being held, even if it is not moving: it must not swing back yet. */

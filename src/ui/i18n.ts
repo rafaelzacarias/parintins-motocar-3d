@@ -210,7 +210,7 @@ export const STR = {
   keyboard: T('Teclado', 'Keyboard'),
   gamepad: T('Controle', 'Gamepad'),
   lockTip: T('Na tela: empurra o acelerador até o cadeado e solta, ele fica. Toca nele ou no freio pra destravar.', 'On screen: push the gas up to the padlock and let go, it stays. Touch it or the brake to unlock.'),
-  lookTip: T('Arrasta o dedo na rua pra girar a câmera. Solta e ela volta pro caminho.', 'Drag a finger over the road to turn the camera. Let go and it swings back.'),
+  lookTip: T('Arrasta o dedo no motocar pra girar a câmera. Solta e ela volta pro caminho.', 'Drag a finger on the motocar to turn the camera. Let go and it swings back.'),
   // dialogue
   skip: T('Pular', 'Skip'),
   nextLine: T('Continuar', 'Next'),
@@ -318,7 +318,7 @@ export const TIPS: { kind: 0 | 1; text: Txt }[] = [
   { kind: 0, text: T('Peixe e gelo perdem valor a cada segundo. Escolhe a rota antes de carregar.', 'Fish and ice lose value every second. Plan the route before you load.') },
   { kind: 1, text: T('Enquanto um boi se apresenta, a torcida do outro fica em silêncio. Vaiar tira ponto.', 'While one ox performs, the other side stays silent. Booing costs points.') },
   { kind: 1, text: T('Quem toca pro Garantido é a Batucada. Pro Caprichoso, a Marujada de Guerra. Não troca os nomes perto deles.', 'The Batucada drums for Garantido, the Marujada de Guerra for Caprichoso. Do not mix them up within earshot.') },
-  { kind: 0, text: T('Arrasta a rua, com o dedo ou com o mouse, pra olhar em volta sem parar.', 'Drag the view, with a finger or the mouse, to look around while you drive.') },
+  { kind: 0, text: T('Arrasta o dedo no motocar, ou o mouse na rua, pra olhar em volta sem parar.', 'Drag a finger on the motocar, or the mouse anywhere, to look around while you drive.') },
   { kind: 1, text: T('Toadas de 2026: o Garantido cantou “Parintins: Portal do Encantamento” e o Caprichoso, “Brinquedo Que Canta Seu Chão”.', 'Toadas of 2026: Garantido sang “Parintins: Portal do Encantamento”, Caprichoso sang “Brinquedo Que Canta Seu Chão”.') },
   { kind: 0, text: T('Passageiro gosta de emoção, mas não de parede.', 'Passengers love a thrill. They do not love walls.') },
   { kind: 1, text: T('O Bumbódromo é meio vermelho, meio azul, até na arquibancada.', 'The Bumbódromo is half red, half blue, right down to the stands.') },

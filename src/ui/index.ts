@@ -42,9 +42,9 @@ export function createUi(root: HTMLElement, layout: Layout, cb: UiCallbacks, set
 
   const base = new CityBase(layout, coarse.matches ? 1.3 : 1.7);
   const hud = new Hud(base, layout, (text, ic) => overlays.toast(text, ic));
-  const touch = new Touch();
+  const touch = new Touch(cb.grabs);
   host.append(hud.root, touch.root);
-  touch.bindAction($(hud.root, '.prompt'));
+  touch.bindHud(hud.root);
 
   const applySettings = (s: Settings, fromUser: boolean) => {
     stage.settings = s;
