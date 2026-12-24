@@ -52,6 +52,10 @@ describe('an old save meets the new menu', () => {
     }
     await flush();
     expect(g.runner).toBeNull();
+    // The customer still has to say goodbye.
+    for (let s = 0; s < 1.5; s += STEP) g.fixed(idle);
+    await flush();
+    expect(log.pop()).toMatch(new RegExp(`^SAYS ${job.client}: .{30}`));
     const line = log.filter((l) => /^(OK|FAIL)/.test(l)).pop()!;
     expect(line).toMatch(new RegExp(`^OK ${good.kind} [45]\\*`));
     if (good.good) expect(good.good.some((t) => line.endsWith(tr(t))), line).toBe(true);

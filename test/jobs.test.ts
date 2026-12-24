@@ -110,6 +110,21 @@ describe('missions beyond the busy streets', () => {
     }
   });
 
+  it('keeps the passenger client and outpost pickup together', () => {
+    let rides = 0;
+    for (const id of country) for (let seed = 0; seed < 40; seed++) {
+      const j = jobFrom(ctx(3, seed), id);
+      if (!j || j.kind !== 'pax') continue;
+      rides++;
+      expect(j.outpost).toBe(id);
+      expect(j.pickup.place).toBe(id);
+      expect(j.local?.name).toBe(j.client);
+      expect(j.face).toBe(j.riders[0]);
+      expect(j.face?.seed).toBe(j.local?.look.seed);
+    }
+    expect(rides).toBeGreaterThan(0);
+  });
+
   it('takes the outposts in turns, so none is forgotten', () => {
     for (let seed = 0; seed < 40; seed++) {
       const b = new JobBoard(), c = ctx(1, seed), seen = new Set<string>();

@@ -115,13 +115,17 @@ export async function buildWorld(engine: Engine, layout: Layout, ui: GameUi, inp
   const people = createPeople(quality);
   people.group.name = 'people';
   scene.add(people.group);
-  const crowds: { h: CrowdHandle; at: (c: FrameCtx) => number; mood?: (c: FrameCtx) => number; x: number; z: number; r: number }[] = [
+  const parade = avenueCrowd(layout);
+  /** `talk`: the motocar can get close to them, so they have something to say. */
+  const crowds: { h: CrowdHandle; talk?: CrowdPoint[]; at: (c: FrameCtx) => number; mood?: (c: FrameCtx) => number; x: number; z: number; r: number }[] = [
     { h: people.addCrowd(arena.crowd, { seated: true }), at: (c) => clamp(c.festival * 1.5 - 0.35 + c.festival * 0.2), x: 0, z: 495, r: 330 },
-    ...currais.gatherings.map((g) => ({ h: people.addCrowd(g.points, { near: true }), at: g.density, mood: g.mood, x: 0, z: 300, r: 9999 })),
-    { h: people.addCrowd(avenueCrowd(layout), { near: true }), at: (c) => clamp(c.festival * 1.7 - 0.5), x: 0, z: 300, r: 330 },
+    ...currais.gatherings.map((g) => ({ h: people.addCrowd(g.points, { near: true }), talk: g.points, at: g.density, mood: g.mood, x: 0, z: 300, r: 9999 })),
+    { h: people.addCrowd(parade, { near: true }), talk: parade, at: (c) => clamp(c.festival * 1.7 - 0.5), x: 0, z: 300, r: 330 },
   ];
   const peds = new Pedestrians(layout, people, quality);
   peds.useBenches(streets.colliders);
+  // With part of a crowd still missing, the voice could come from an empty spot.
+  for (const { h, talk } of crowds) if (talk) peds.useCrowd(talk, () => h.visible && h.density > 0.98);
   peds.useStatues(currais.colliders);
   atmosphere.onLightning = (delay) => void setTimeout(() => audio.play('thunder', { gain: 0.9 - Math.min(0.5, delay * 0.12) }), delay * 1000);
   await mark('traffic');

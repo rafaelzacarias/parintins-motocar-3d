@@ -1,14 +1,16 @@
-/** Dialogue portraits: flat poster faces built from one skeleton plus per-character layers. */
+/** Dialogue portraits: flat poster faces built from one skeleton plus per-character layers. Ordinary people: faces.ts. */
 import { SPEAKERS, type Speaker } from '../game/data';
 import { boiFaceSvg } from '../gfx/boiface';
 import { raw, type Raw } from './dom';
 
-const K = '#1d130e';
+export const K = '#1d130e';
 
-interface Face {
+export interface Face {
   skin: string;
   dark: string;
   shirt: string;
+  /** Print, straps and whatever else is worn below the neck. */
+  cloth?: string;
   brow: string;
   behind?: string;
   over: string;
@@ -16,13 +18,16 @@ interface Face {
   mouth?: string;
 }
 
-const eyes = (l = '') => `<ellipse cx="79" cy="95" rx="6" ry="7.500" fill="${K}"/><ellipse cx="121" cy="95" rx="6" ry="7.500" fill="${K}"/><circle cx="81.500" cy="92" r="2.200" fill="#fff"/><circle cx="123.500" cy="92" r="2.200" fill="#fff"/>${l}`;
-const closed = `<path d="M70 96c5-7 14-7 19 0M111 96c5-7 14-7 19 0" fill="none" stroke="${K}" stroke-width="5"/>`;
-const smile = `<path d="M80 121c12 13 28 13 40 0-3 17-11 21-20 21s-17-4-20-21z" fill="#7c1f1c" stroke="${K}" stroke-width="4"/><path d="M84 123.500c10 7 22 7 32 0l-1.500 5c-9 4-20 4-29 0z" fill="#fff"/>`;
+/** Shoulders and chest: clothes are cut to it. */
+export const BUST = 'M22 204c2-38 34-50 78-50s76 12 78 50z';
 
-function face(f: Face): string {
+export const eyes = (l = '') => `<ellipse cx="79" cy="95" rx="6" ry="7.500" fill="${K}"/><ellipse cx="121" cy="95" rx="6" ry="7.500" fill="${K}"/><circle cx="81.500" cy="92" r="2.200" fill="#fff"/><circle cx="123.500" cy="92" r="2.200" fill="#fff"/>${l}`;
+const closed = `<path d="M70 96c5-7 14-7 19 0M111 96c5-7 14-7 19 0" fill="none" stroke="${K}" stroke-width="5"/>`;
+export const smile = `<path d="M80 121c12 13 28 13 40 0-3 17-11 21-20 21s-17-4-20-21z" fill="#7c1f1c" stroke="${K}" stroke-width="4"/><path d="M84 123.500c10 7 22 7 32 0l-1.500 5c-9 4-20 4-29 0z" fill="#fff"/>`;
+
+export function face(f: Face): string {
   return `${f.behind ?? ''}
-  <path d="M22 204c2-38 34-50 78-50s76 12 78 50z" fill="${f.shirt}" stroke="${K}" stroke-width="5"/>
+  <path d="${BUST}" fill="${f.shirt}" stroke="${K}" stroke-width="5"/>${f.cloth ?? ''}
   <path d="M80 132h40v24c-4 11-12 16-20 16s-16-5-20-16z" fill="${f.dark}" stroke="${K}" stroke-width="4"/>
   <ellipse cx="50" cy="100" rx="10" ry="14" fill="${f.dark}" stroke="${K}" stroke-width="4"/><ellipse cx="150" cy="100" rx="10" ry="14" fill="${f.dark}" stroke="${K}" stroke-width="4"/>
   <path d="M51 84c0-34 21-50 49-50s49 16 49 50c0 38-18 66-49 66S51 122 51 84z" fill="${f.skin}" stroke="${K}" stroke-width="5"/>
@@ -32,7 +37,7 @@ function face(f: Face): string {
   ${f.brow}${f.mouth ?? smile}${f.over}`;
 }
 
-const brows = (c: string, w = 6, dy = 0) => `<path d="M67 ${81 + dy}c6-6 15-7 22-3M133 ${81 + dy}c-6-6-15-7-22-3" fill="none" stroke="${c}" stroke-width="${w}"/>`;
+export const brows = (c: string, w = 6, dy = 0) => `<path d="M67 ${81 + dy}c6-6 15-7 22-3M133 ${81 + dy}c-6-6-15-7-22-3" fill="none" stroke="${c}" stroke-width="${w}"/>`;
 
 const FACES: Record<Exclude<Speaker, 'radio' | 'boi'>, Face> = {
   zeca: {
@@ -84,13 +89,16 @@ const radio = `<path d="M128 62 164 8" stroke="${K}" stroke-width="9"/><path d="
   <rect x="116" y="76" width="50" height="26" rx="5" fill="#d6f2e0" stroke="${K}" stroke-width="5"/><path d="M122 92h38M130 84v8M138 86v6M146 84v8M154 86v6" stroke="${K}" stroke-width="3"/><path d="M150 80v18" stroke="#e01f26" stroke-width="4"/>
   <circle cx="126" cy="122" r="9" fill="#fff3dc" stroke="${K}" stroke-width="5"/><circle cx="156" cy="122" r="9" fill="#e01f26" stroke="${K}" stroke-width="5"/><path d="M118 148h46" stroke="${K}" stroke-width="5" stroke-dasharray="1 9"/><path d="M50 166v14M150 166v14" stroke="${K}" stroke-width="10"/>`;
 
-/** `ox` tells which bull speaks when `who` is 'boi'. */
-export function portrait(who: Speaker, ox = ''): Raw {
-  const c = SPEAKERS[who].color;
+/** Frames a face like a festival poster: rays over a flat colour. */
+export function poster(bg: string, art: string): Raw {
   let burst = '';
   for (let i = 0; i < 12; i++) burst += `<path d="M100 100 ${(100 + 150 * Math.cos((i * Math.PI) / 6)).toFixed(1)} ${(100 + 150 * Math.sin((i * Math.PI) / 6)).toFixed(1)} ${(100 + 150 * Math.cos(((i + 0.5) * Math.PI) / 6)).toFixed(1)} ${(100 + 150 * Math.sin(((i + 0.5) * Math.PI) / 6)).toFixed(1)}z"/>`;
+  return raw(`<svg class="face" viewBox="0 0 200 200" aria-hidden="true"><rect width="200" height="200" fill="${bg}"/><g fill="#fff" opacity=".2">${burst}</g><g stroke-linecap="round" stroke-linejoin="round">${art}</g></svg>`);
+}
+
+/** `ox` tells which bull speaks when `who` is 'boi'. */
+export function portrait(who: Speaker, ox = ''): Raw {
   const blue = /capri/i.test(ox);
   const art = who === 'radio' ? radio : who === 'boi' ? `<g transform="translate(10 4) scale(.45)">${boiFaceSvg(blue ? 'caprichoso' : 'garantido')}</g>` : face(FACES[who]);
-  const bg = who === 'boi' ? (blue ? '#1463d8' : '#e01f26') : c;
-  return raw(`<svg class="face" viewBox="0 0 200 200" aria-hidden="true"><rect width="200" height="200" fill="${bg}"/><g fill="#fff" opacity=".2">${burst}</g><g stroke-linecap="round" stroke-linejoin="round">${art}</g></svg>`);
+  return poster(who === 'boi' ? (blue ? '#1463d8' : '#e01f26') : SPEAKERS[who].color, art);
 }

@@ -1,12 +1,13 @@
 /** Static game design data: jobs, upgrades, levels, story. Balance lives here. */
+import type { PersonLook } from '../core/contracts';
 import type { Txt } from '../core/lang';
 import type { AccessoryDef, HornDef, JobKind, JobKindDef, PaintDef, UpgradeDef } from './types';
 
 const T = (pt: string, en: string): Txt => ({ pt, en });
 
 export const TEAM_INFO = {
-  garantido: { name: T('Garantido', 'Garantido'), color: '#e01f26', dark: '#8f0d14', side: T('o lado vermelho', 'the red side'), motto: T('Boi do povão, coração na testa', "The people's ox, heart on its brow"), home: T('na Cidade Garantido', 'at Cidade Garantido'), band: T('a Batucada', 'the Batucada') },
-  caprichoso: { name: T('Caprichoso', 'Caprichoso'), color: '#1463d8', dark: '#0a2f78', side: T('o lado azul', 'the blue side'), motto: T('Touro negro, estrela na testa', 'The black bull, star on its brow'), home: T('no Curral Zeca Xibelão', 'at Curral Zeca Xibelão'), band: T('a Marujada de Guerra', 'the Marujada de Guerra') },
+  garantido: { name: T('Garantido', 'Garantido'), color: '#e01f26', dark: '#8f0d14', side: T('o lado vermelho', 'the red side'), motto: T('Boi do povão, coração na testa', "The people's ox, heart on its brow"), home: T('na Cidade Garantido', 'at Cidade Garantido'), band: T('a Batucada', 'the Batucada'), movers: T('os Kaçauerés', 'the Kaçauerés') },
+  caprichoso: { name: T('Caprichoso', 'Caprichoso'), color: '#1463d8', dark: '#0a2f78', side: T('o lado azul', 'the blue side'), motto: T('Touro negro, estrela na testa', 'The black bull, star on its brow'), home: T('no Curral Zeca Xibelão', 'at Curral Zeca Xibelão'), band: T('a Marujada de Guerra', 'the Marujada de Guerra'), movers: T('os Paikicés', 'the Paikicés') },
 } as const;
 
 export const JOBS: Record<JobKind, JobKindDef> = {
@@ -160,8 +161,17 @@ export const SPEAKERS: Record<Speaker, { name: Txt; color: string; face: string 
   boi: { name: T('O Boi', 'The Ox'), color: '#ffffff', face: '🐂' },
 };
 
+/** Anybody who is not part of the story, with a face to match the person in the street. */
+export interface Guest {
+  name: string;
+  look: PersonLook;
+  color: string;
+  /** Not amused. */
+  cross?: boolean;
+}
+
 export interface Line {
-  who: Speaker;
+  who: Speaker | Guest;
   text: Txt;
 }
 
@@ -178,8 +188,9 @@ export interface StoryMission {
 }
 
 /**
- * One mission per level; `{boi}` is the player's ox, `{cor}` its colour, `{casa}` where it rehearses and `{banda}` who drums for it.
- * Whoever speaks to the driver, or about the driver, needs both forms: "{meu filho|minha filha}" (see core/lang.ts).
+ * One mission per level; `{boi}` is the player's ox, `{cor}` its colour, `{casa}` where it rehearses, `{banda}` who drums
+ * for it and `{turma}` who pushes its floats. Whoever speaks to the driver, or about the driver, needs both forms,
+ * such as "{meu filho|minha filha}" (see core/lang.ts).
  */
 export const STORY: StoryMission[] = [
   { id: 's1', kind: 'gas', level: 1, title: T('O primeiro gás', 'First gas run'), pay: 60, fame: 46,

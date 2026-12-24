@@ -67,6 +67,11 @@ export interface HudState {
   goals: DayGoal[];
   map: { x: number; z: number; heading: number; blips: Blip[]; route: { x: number; z: number }[] | null };
   warning: 'fuel' | 'damage' | 'time' | 'wrongWay' | 'cargo' | null;
+  /**
+   * Somebody in the street, or in the bed (`aboard`), is talking. `x`, `y`: where their head is, as a share of the screen;
+   * outside 0..1 once they are out of the picture. `name` is empty for strangers. `minor` as in toast().
+   */
+  speech: { id: number; name: string; text: string; color: string; x: number; y: number; aboard: boolean; minor: boolean } | null;
 }
 
 export interface JobResult {
@@ -207,7 +212,7 @@ export interface GameUi {
   pop(text: string, tone?: 'good' | 'great' | 'bad' | 'money' | 'info'): void;
   /** `minor`: the screen already tells it some other way, so the compact layout skips it. */
   toast(text: string, icon?: string, minor?: boolean): void;
-  /** Passenger / NPC chatter, bottom centre with speaker name. Pure flavour: the compact layout has no room for it. */
+  /** A voice without a body (the radio), bottom centre. Pure flavour: the compact layout has no room for it. People use `HudState.speech`. */
   say(name: string, text: string, color?: string): void;
   countdown(n: number | 'go'): void;
   /** Full-screen fade to black (1) or back (0). */

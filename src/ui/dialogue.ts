@@ -3,6 +3,7 @@ import { tr } from '../core/lang';
 import { SPEAKERS, type Line } from '../game/data';
 import { $, anim, el, html, reducedMotion, wait } from './dom';
 import { t } from './i18n';
+import { localPortrait } from './faces';
 import { icon } from './icons';
 import { portrait } from './portraits';
 import { actions, type Stage } from './stage';
@@ -17,7 +18,7 @@ export class Dialogue {
   private typed = 0;
   private full = '';
   private raf = 0;
-  private who = '';
+  private who: Line['who'] | null = null;
   private done: (() => void) | null = null;
 
   constructor(private stage: Stage) {}
@@ -28,7 +29,7 @@ export class Dialogue {
     this.lines = lines;
     this.vars = vars;
     this.i = 0;
-    this.who = '';
+    this.who = null;
     return new Promise((r) => {
       this.done = r;
       this.render();
@@ -37,7 +38,7 @@ export class Dialogue {
 
   relang() {
     if (!this.done) return;
-    this.who = '';
+    this.who = null;
     this.render();
   }
 
@@ -59,14 +60,14 @@ export class Dialogue {
   }
 
   private line() {
-    const n = this.node!, l = this.lines[this.i], sp = SPEAKERS[l.who];
+    const n = this.node!, l = this.lines[this.i], sp = typeof l.who === 'string' ? SPEAKERS[l.who] : l.who;
     this.full = tr(l.text, this.vars);
     this.typed = 0;
     n.style.setProperty('--sc', sp.color);
     if (l.who !== this.who) {
       this.who = l.who;
       const f = $(n, '.dlg-face');
-      f.replaceChildren(el<SVGElement>(portrait(l.who, this.vars.boi ?? '')));
+      f.replaceChildren(el<SVGElement>(typeof l.who === 'string' ? portrait(l.who, this.vars.boi ?? '') : localPortrait(l.who.look, l.who.color, l.who.cross)));
       anim(f, [{ transform: 'translateY(2rem) rotate(-14deg) scale(.7)', opacity: 0 }, { transform: 'none', opacity: 1 }], 420, 'cubic-bezier(.2,1.5,.4,1)');
       const name = $(n, '.dlg-name');
       name.textContent = tr(sp.name);

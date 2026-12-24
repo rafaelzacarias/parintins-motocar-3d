@@ -1,6 +1,7 @@
 /** Driving HUD. `update` runs every frame: it compares values and touches the DOM only when they change. */
 import { getLang } from '../core/lang';
 import type { Layout } from '../world/layout';
+import { Balloon } from './balloon';
 import { CityBase, hexOf, lum, MiniMap } from './citymap';
 import type { HudState, JobHud } from './contracts';
 import { $, anim, bindClass, bindNum, bindText, clock, dec, el, html, money, num, raw, reducedMotion, signed } from './dom';
@@ -19,6 +20,7 @@ const MAX_STOPS = 4;
 export class Hud {
   readonly root: HTMLElement;
   readonly gauges = new Gauges();
+  readonly balloon = new Balloon();
   readonly map: MiniMap;
   last: HudState | null = null;
   /** See `Stage.compact`. */
@@ -82,7 +84,7 @@ export class Hud {
       <div class="h-bl"><div class="mm"></div><div class="sign hide"><b></b><small></small></div></div>
       <div class="h-bc"><button class="prompt hide" tabindex="-1" type="button"><span class="key"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="45"/></svg><b></b><span class="ki"></span></span><span class="pt"></span></button></div>
     </div>`));
-    r.append(this.gauges.root);
+    r.append(this.gauges.root, this.balloon.root);
     $(r, '.mm').append(this.map.canvas, el<SVGElement>(html`<svg class="rim" viewBox="0 0 200 200" aria-hidden="true">${rim()}</svg>`));
 
     const q = (s: string) => $(r, s);
@@ -139,6 +141,7 @@ export class Hud {
   measure() {
     this.mapSize = $(this.root, '.mm').clientWidth;
     this.map.resize(this.mapSize);
+    this.balloon.reset();
   }
 
   update(h: HudState) {
@@ -174,6 +177,7 @@ export class Hud {
     this.combo(h.combo);
     this.prompt(h.prompt);
     this.goals(h.goals);
+    this.balloon.update(h.speech, this.compact);
     this.map.rest = this.compact ? 30 : 0;
     this.map.draw(h.map, h.speed, now, dt);
   }
