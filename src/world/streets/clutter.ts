@@ -131,7 +131,10 @@ export function buildClutter(k: Kit) {
     const hit = k.layout.nearestEdge(x0, z0, (e) => e.name === name);
     const e = k.layout.edges[hit.edge];
     const o = e.width / 2;
-    const at = (ds: number, d: number) => side({ s: 0, ...alongPoly(e.pts, hit.s + ds) }, d);
+    // Not on top of a lombada.
+    const s0 = [0, 9, -9].map((d) => hit.s + d).find((s) => { const q = alongPoly(e.pts, s); return k.layout.bumps.every((b) => Math.hypot(b.x - q.x, b.z - q.z) > 6); });
+    if (s0 === undefined) continue;
+    const at = (ds: number, d: number) => side({ s: 0, ...alongPoly(e.pts, s0 + ds) }, d);
     if (!clearOfStops(k.layout, hit.x, hit.z, 14)) continue;
     for (const [s, d] of [[-3.4, o - 0.5], [-2.6, o - 1.5], [-1, o - 2.1], [0.9, o - 2.1], [2.5, o - 1.5], [3.3, o - 0.5]]) put('cone', ...at(s, d), rng.next() * 6);
     put('barrel', ...at(-0.4, o - 0.8), 0, 0xf27a1a);

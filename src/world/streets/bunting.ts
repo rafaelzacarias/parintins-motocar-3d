@@ -86,7 +86,8 @@ function festoon(k: Kit, e: RoadEdge, f: Festoon, rng: Rng) {
           out.push({ s: q.s, x: pole.x, z: pole.z, y: standY(k.layout, pole.x, pole.z) + TOP });
           break;
         }
-        if (frontage(k.layout, x, z) || roadUnder(k.layout, [x, z], e.id, 0.4) || !k.occ.free(x, z, 0.35)) continue;
+        // Neither on a street that crosses nor in the valeta at its mouth.
+        if (frontage(k.layout, x, z) || roadUnder(k.layout, [x, z], e.id, 0.4) || k.layout.bumpAt(x, z) || !k.occ.free(x, z, 0.35)) continue;
         k.occ.add(x, z, 0.3);
         post(k, x, z, sd < 0 ? 0 : 1);
         out.push({ s: q.s, x, z, y: standY(k.layout, x, z) + TOP });

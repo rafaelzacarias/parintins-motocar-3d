@@ -274,7 +274,7 @@ export class PropSystem {
     const t = p.body.translation(), r = p.body.rotation();
     this.q.set(r.x, r.y, r.z, r.w);
     this.p.set(0, -p.h / 2, 0).applyQuaternion(this.q);
-    p.m.compose(this.p.set(this.p.x + t.x, this.p.y + t.y, this.p.z + t.z), this.q, ONE);
+    p.m.compose(this.p.set(this.p.x + t.x, this.p.y + t.y + this.physics.dip(t.x, t.z), this.p.z + t.z), this.q, ONE);
   }
 
   /** Neither the prop (unless it sank) nor its empty place is on screen. */

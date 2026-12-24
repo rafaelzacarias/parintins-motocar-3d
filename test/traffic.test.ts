@@ -6,6 +6,7 @@ import { KINDS, POPULATION } from '../src/actors/traffic/kinds';
 import { GROUP, groups, Physics, RAPIER } from '../src/physics/physics';
 import { MOTOCAR } from '../src/vehicle/spec';
 import { Layout } from '../src/world/layout';
+import { terrainHeight } from '../src/world/terrain';
 
 const layout = new Layout();
 const kind = (name: string) => KINDS.find((k) => k.name === name)!;
@@ -132,19 +133,21 @@ describe('traffic', () => {
     const body = playerBody(physics, v.x - fx * 8, v.z - fz * 8, v.heading, 17);
     const hits: { kind: string; force: number }[] = [];
     traffic.events.on('hit', (h) => hits.push(h));
-    let toppled = false;
+    let toppled = false, rides = false;
     run(16 * 60, () => {
       follow(probe, body);
       const l = body.linvel();
       if (hits.length) body.setLinvel({ x: l.x * 0.96, y: 0, z: l.z * 0.96 }, true);
       if (hits.length && v.speed < 0.2) toppled = true;
+      // By the end it may be waiting its turn at the next corner.
+      if (toppled && v.speed > 1) rides = true;
     });
     expect(hits).toHaveLength(1);
     expect(hits[0].kind).toBe('motorbike');
     expect(hits[0].force).toBeGreaterThan(5000);
     expect(toppled).toBe(true);
     expect(traffic.list().includes(v)).toBe(true);
-    expect(v.speed).toBeGreaterThan(1);
+    expect(rides).toBe(true);
     expect(Math.abs(offLane(v) ?? 0)).toBeLessThan(1.6);
   }, 60_000);
 
@@ -187,6 +190,21 @@ describe('traffic', () => {
     });
     expect(lane()).toBeGreaterThan(Math.max(before, 0.6));
     expect(v.speed).toBeLessThan(speed);
+  }, 60_000);
+
+  it('brakes for lombadas and climbs over them instead of driving through', async () => {
+    const { traffic, run } = await scene(6, probeAt(-88, 200));
+    const on: number[] = [], off: number[] = [], mean = (l: number[]) => l.reduce((p, q) => p + q, 0) / l.length;
+    run(60 * 60, () => {
+      for (const v of traffic.list()) {
+        const rise = layout.bumpAt(v.x, v.z)?.rise ?? 0;
+        (rise > 0 ? on : off).push(v.speed);
+        // Even with the crown between its axles, a short vehicle rides well above the street.
+        if (rise > 0.08 && kind(v.kind).wheelbase < 1.6) expect(v.y - terrainHeight(v.x, v.z)).toBeGreaterThan(0.03);
+      }
+    });
+    expect(on.length).toBeGreaterThan(200);
+    expect(mean(on)).toBeLessThan(mean(off));
   }, 60_000);
 
   it('parks away from job and delivery stops', () => {

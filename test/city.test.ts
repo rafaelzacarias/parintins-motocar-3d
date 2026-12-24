@@ -17,7 +17,11 @@ import { Layout, alongPoly, pointInPoly } from '../src/world/layout';
 import { SHOPS } from '../src/world/shops';
 import { createStreets } from '../src/world/streets';
 import { buildStreetArt } from '../src/world/streets/art';
-import { Ground } from '../src/world/streets/ground';
+import { Ground, groundY } from '../src/world/streets/ground';
+import { ChunkSet } from '../src/world/streets/meshbuf';
+import { buildRoads } from '../src/world/streets/roads';
+import { buildValetas } from '../src/world/streets/valetas';
+import { terrainHeight } from '../src/world/terrain';
 import { installFakeDom } from './fakeDom';
 import { makeWorld } from './stubs';
 
@@ -101,6 +105,46 @@ describe('the assembled city', () => {
         expect(painted(side * (e.width / 2 - 1))).toBe(true);
         const lane = side * layout.laneOffset(e);
         for (const dx of [-MOTOCAR.halfW, 0, MOTOCAR.halfW]) expect(painted(lane + dx)).toBe(false);
+      }
+    }
+  });
+
+  it('has a lombada on most blocks and a valeta at many corners, clear of every landmark', () => {
+    const L = new Layout(), street = (b: { x: number; z: number }) => L.edges[L.nearestEdge(b.x, b.z).edge];
+    const lombadas = L.bumps.filter((b) => b.rise > 0), valetas = L.bumps.filter((b) => b.rise < 0);
+    expect(lombadas.length).toBeGreaterThan(80);
+    expect(valetas.length).toBeGreaterThan(40);
+    expect(new Set(lombadas.map(street)).size).toBe(lombadas.length);
+    expect(lombadas.filter((b) => street(b).median || street(b).surface !== 'asphalt')).toEqual([]);
+    for (const b of valetas) {
+      const [corner] = [...L.nodes].sort((p, q) => Math.hypot(p.x - b.x, p.z - b.z) - Math.hypot(q.x - b.x, q.z - b.z));
+      // Nobody who stays on the street it runs along ever touches it.
+      const along = corner.edges.map((id) => ({ e: L.edges[id], q: L.nearestEdge(b.x, b.z, (o) => o.id === id) })).filter(({ q }) => Math.abs(q.dx * Math.sin(b.heading) + q.dz * Math.cos(b.heading)) < 0.5);
+      expect(along.length).toBeGreaterThan(0);
+      for (const { e, q } of along) expect(q.d).toBeGreaterThan(e.width / 2 + b.length / 2);
+      expect(L.blockAt(b.x, b.z)).toBeNull();
+    }
+    const stops = L.places.map((p) => p.stop);
+    expect(L.bumps.filter((b) => stops.some((s) => Math.hypot(s.x - b.x, s.z - b.z) < (b.rise > 0 ? 14 : 8)))).toEqual([]);
+  });
+
+  it('draws a valeta exactly where wheels and feet sink into it', async () => {
+    const { layout, physics } = await makeWorld();
+    const valetas = layout.bumps.filter((b) => b.rise < 0), ground = new Ground(valetas);
+    buildRoads(layout, ground, new ChunkSet(120), false);
+    buildValetas(layout, ground);
+    const sheets = ground.build(), probe = new Raycaster(new Vector3(), new Vector3(0, -1, 0));
+    physics.step();
+    for (const b of valetas.filter((_, i) => i % 6 === 0)) {
+      const fx = Math.sin(b.heading), fz = Math.cos(b.heading);
+      for (const u of [-3, 0.7, 3]) for (const v of [-1.5, -0.8, 0, 0.5, 1.5]) {
+        const x = b.x - fz * u + fx * v, z = b.z + fx * u + fz * v, depth = Math.abs(v) < 1.2 ? 0.11 * (1 - (v / 1.2) ** 2) : 0;
+        expect(terrainHeight(x, z) - layout.groundAt(x, z).y).toBeCloseTo(depth, 6);
+        // Slabs and asphalt are a few millimetres apart, and the round section is drawn in flat facets.
+        probe.ray.origin.set(x, 30, z);
+        const drawn = probe.intersectObjects(sheets)[0].point.y;
+        expect(Math.abs(groundY(x, z) - depth - drawn)).toBeLessThan(0.01);
+        expect(Math.abs(physics.raycast(x, 30, z, 0, -1, 0, 60)!.y - drawn)).toBeLessThan(0.03);
       }
     }
   });

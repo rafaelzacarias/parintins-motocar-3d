@@ -34,6 +34,7 @@ const CAMS: Record<string, [V, V, number?]> = {
   curralBlue: [[318, 3.2, 338], [360, 1.2, 339], 62],
   rural: [[-300, 3.4, 764], [-340, 0.8, 768], 62],
   bump: [[0, 0, 0], [0, 0, 0], 60],
+  valeta: [[0, 0, 0], [0, 0, 0], 60],
 };
 
 harness(async (h) => {
@@ -109,6 +110,11 @@ harness(async (h) => {
     if (name === 'bump') {
       const m = s.colliders.find((c) => c.tag === 'lombada')!;
       if (m.kind === 'mesh') { e = [m.verts[0], 0, m.verts[2]]; const hit = L.nearestEdge(e[0], e[2]); l = [hit.x, 0.2, hit.z]; e = [hit.x - hit.dx * 7 + hit.dz, 2.4, hit.z - hit.dz * 7 - hit.dx]; }
+    }
+    if (name === 'valeta') {
+      // From inside the side street, a few metres back.
+      const b = L.bumps.filter((q) => q.rise < 0)[o.i ?? 0], [fx, fz] = [Math.sin(b.heading), Math.cos(b.heading)];
+      [e, l] = [[b.x + fx * 7 + fz * 1.5, 2.4, b.z + fz * 7 - fx * 1.5], [b.x - fx, 0, b.z - fz]];
     }
     return w.__view([e[0], ground0(e[0], e[2]) + e[1], e[2]], [l[0], ground0(l[0], l[2]) + l[1], l[2]], { fov, ...o });
   };

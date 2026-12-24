@@ -20,6 +20,7 @@ import { buildRoads } from './roads';
 import { buildMedian, buildSidewalks } from './sidewalks';
 import { Signs } from './signs';
 import { Occupancy } from './util';
+import { buildValetas } from './valetas';
 
 export type { Ramp } from './ramps';
 
@@ -39,7 +40,7 @@ export function createStreets(layout: Layout, quality: Quality): WorldModule & {
   group.name = 'streets';
   const dense = quality !== 'low';
   const colliders: ColliderSpec[] = [];
-  const ground = new Ground();
+  const ground = new Ground(layout.bumps.filter((b) => b.rise < 0));
   const k: Kit = {
     layout, colliders, dense,
     tall: new Batcher(144),
@@ -55,7 +56,8 @@ export function createStreets(layout: Layout, quality: Quality): WorldModule & {
   buildRoads(layout, ground, k.fine, dense);
   buildSidewalks(layout, ground, k.fine);
   buildMedian(layout, ground, k.fine, colliders, dense);
-  const bumps = buildMarkings(layout, ground, colliders);
+  const valetas = buildValetas(layout, ground);
+  buildMarkings(layout, ground, colliders);
   buildStreetArt(layout, ground);
   reserveSpots(k);
   buildPoles(k);
@@ -64,7 +66,7 @@ export function createStreets(layout: Layout, quality: Quality): WorldModule & {
   reserveStacks(k);
   buildOrla(k, ground);
   buildBunting(k);
-  buildFurniture(k, bumps);
+  buildFurniture(k);
   buildClutter(k);
 
   const lods: Lod[] = [];
@@ -86,13 +88,14 @@ export function createStreets(layout: Layout, quality: Quality): WorldModule & {
   layer(fine.filter((m) => m.name === 'flag'), 190);
   layer(fine.filter((m) => m.name !== 'flag'), 110);
   const lights = k.lights.build(quality);
-  group.add(lights);
+  group.add(lights, valetas.mesh);
 
   let ex = Infinity, ez = Infinity;
   return {
     group, colliders, props: k.props, lamps: k.lamps, ramps,
     update(ctx: FrameCtx) {
       lights.visible = ctx.night > 0.1;
+      valetas.update(ctx);
       const { x, z } = ctx.camera.position;
       if (Math.abs(x - ex) + Math.abs(z - ez) < 3) return;
       ex = x;

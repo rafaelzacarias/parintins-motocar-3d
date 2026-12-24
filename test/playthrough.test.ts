@@ -1,4 +1,6 @@
+import { PerspectiveCamera } from 'three';
 import { describe, expect, it } from 'vitest';
+import { RideFeedback } from '../src/app/ride';
 import { RouteBot } from '../src/game/bot';
 import { STORY } from '../src/game/data';
 import { Game } from '../src/game/game';
@@ -121,6 +123,44 @@ describe('never trapped', () => {
     // It must not drive off again by itself.
     expect(w.input.cruise).toBe(false);
     expect(prompt()?.act).toBeFalsy();
+  });
+});
+
+describe('rain', () => {
+  it('fills the valetas, which splash whoever drives through and take their time to drain', async () => {
+    const w = await makeWorld();
+    let splashes = 0;
+    w.fx.emit = (kind) => { if (kind === 'splash') splashes++; };
+    const g = new Game(w), ride = new RideFeedback(g, w.fx, w.audio), camera = new PerspectiveCamera();
+    g.toTitle();
+    g.newGame('garantido');
+    await flush();
+    const cross = () => {
+      const b = w.layout.bumps.find((q) => q.rise < 0)!, h = b.heading + Math.PI, fx = Math.sin(h), fz = Math.cos(h);
+      g.sim.teleport(b.x - fx * 5, g.groundY(b.x - fx * 5, b.z - fz * 5), b.z - fz * 5, h);
+      g.sim.body.setLinvel({ x: fx * 8, y: 0, z: fz * 8 }, true);
+      camera.position.copy(g.sim.pos);
+      splashes = 0;
+      for (let t = 0; t < 1.2; t += STEP) {
+        g.fixed({ steer: 0, throttle: 0.5, brake: 0, handbrake: false, boost: false });
+        ride.update(STEP, camera, true);
+      }
+      return splashes;
+    };
+    const wait = (seconds: number) => { for (let t = 0; t < seconds; t += 1 / 30) g.frame(1 / 30, 1); };
+    expect(cross()).toBe(0);
+    g['storm'] = { at: 0, len: 24 };
+    wait(30);
+    expect(g.flood).toBeGreaterThan(0.9);
+    // Once for each wheel.
+    expect(cross()).toBe(3);
+    g['storm'] = { at: 99, len: 0 };
+    wait(30);
+    expect(g.rain).toBeLessThan(0.05);
+    expect(g.flood).toBeGreaterThan(0.5);
+    wait(240);
+    expect(g.flood).toBeLessThan(0.05);
+    expect(cross()).toBe(0);
   });
 });
 

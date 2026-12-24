@@ -1,7 +1,7 @@
 /**
- * Street life around the player: walkers on the sidewalks, chatting groups, vendors, a kick-about at the campinho and
- * fans dancing outside the currais. Runs without a renderer. Nobody is ever run over: people leap aside, and as a last resort
- * they are moved out of the vehicle's path.
+ * Street life around the player: walkers on the sidewalks, chatting groups, vendors, a kick-about at the campinho, fans
+ * dancing outside the currais and visitors taking pictures inside. Runs without a renderer. Nobody is ever run over: people
+ * leap aside, and as a last resort they are moved out of the vehicle's path.
  */
 import * as THREE from 'three';
 import type { ColliderSpec, PeopleSystem, PersonAnim, PersonHandle, PersonKind, Quality, Team } from '../../core/contracts';
@@ -13,20 +13,20 @@ import { CURB_H, type Layout, SIDEWALK_W } from '../../world/layout';
 import { teamBias, terrainHeight } from '../../world/terrain';
 import { buildRings, type Corner, type Ring, type RingPoint } from './paths';
 
-type Mode = 'walk' | 'cross' | 'stay' | 'play' | 'dodge' | 'recover' | 'return';
+type Mode = 'walk' | 'cross' | 'stay' | 'play' | 'visit' | 'dodge' | 'recover' | 'return';
 
 interface Ped {
   h: PersonHandle;
   mode: Mode;
   /** What to go back to after an interruption. */
-  duty: 'walk' | 'stay' | 'play';
+  duty: 'walk' | 'stay' | 'play' | 'visit';
   team: Team | null;
   ring: Ring | null;
   s: number;
   dir: number;
   off: number;
   pace: number;
-  /** Post of people who stay put. */
+  /** Post of people who stay put; where a visitor is heading and will turn to. */
   hx: number;
   hz: number;
   hh: number;
@@ -38,6 +38,10 @@ interface Ped {
   /** Seconds left of a wave or cheer. */
   greet: number;
   crossed: number;
+  /** The statue a visitor came to see, who came along, and the seconds left at this spot. */
+  statue: { x: number; z: number; r: number } | null;
+  mate: Ped | null;
+  stay: number;
 }
 
 /** A spot that comes alive while the player is around. */
@@ -127,7 +131,7 @@ export class Pedestrians {
     const p: Ped = {
       h, mode: o.mode ?? 'stay', duty: o.duty ?? 'stay', team, ring: o.ring ?? null, s: o.s ?? 0, dir: o.dir ?? 1, off: o.off ?? 0,
       pace: (kind === 'elder' ? 0.72 : kind === 'kid' ? 1.05 : 1.28) * r.range(0.88, 1.14), hx: x, hz: z, hh: heading, anim: h.anim,
-      tx: x, tz: z, to: null, t: r.range(0, 4), greet: 0, crossed: 0,
+      tx: x, tz: z, to: null, t: r.range(0, 4), greet: 0, crossed: 0, statue: o.statue ?? null, mate: null, stay: 0,
     };
     this.list.push(p);
     return p;
@@ -136,6 +140,8 @@ export class Pedestrians {
   private drop(i: number) {
     const p = this.list[i];
     this.people.remove(p.h);
+    // Whoever is left behind goes on alone.
+    if (p.mate) Object.assign(p.mate, { mate: null, stay: 0 });
     for (const s of this.scenes) {
       const k = s.peds.indexOf(p);
       if (k >= 0) s.peds.splice(k, 1);
@@ -196,6 +202,86 @@ export class Pedestrians {
       const near = this.rings.map((q) => ({ q, n: q.nearest(m[0], m[1]) })).filter((v) => v.n.d < 14);
       for (const { q, n } of near) troupe(q, n.s, 8, q.block.cx < 0 ? 'garantido' : 'caprichoso', () => evening() && G.uFestival.value <= PARADE);
     }
+  }
+
+  /**
+   * Visitors of the boi in the forecourt of each curral: pass the colliders tagged 'statue'. Nobody lines up around it. They
+   * drift about, chat, and take pictures of each other with the boi in the background.
+   */
+  useStatues(colliders: readonly ColliderSpec[]) {
+    const r = this.rng;
+    for (const c of colliders) {
+      if (c.kind !== 'cyl' || c.tag !== 'statue') continue;
+      const [x, , z] = c.pos, statue = { x, z, r: c.r + 0.5 }, team: Team = x < 0 ? 'garantido' : 'caprichoso';
+      const s: Scene = {
+        x, z, r: 12, peds: [], when: () => true,
+        fill: () => {
+          const come = (kind: PersonKind) => {
+            const p = this.add(x, z, r.range(-3, 3), { kind, team, mode: 'visit', duty: 'visit', statue });
+            s.peds.push(p);
+            return p;
+          };
+          const arrive = (p: Ped) => {
+            this.roam(p);
+            for (const q of [p, p.mate]) q?.h.pos.set(q.hx, this.layout.groundAt(q.hx, q.hz).y, q.hz);
+          };
+          const couples = this.max < 60 ? 2 : 3;
+          for (let i = 0; i < couples; i++) {
+            const model = come(r.pick(['fan', 'woman', 'tourist'])), friend = come(r.pick(['tourist', 'man', 'fan']));
+            model.mate = friend;
+            friend.mate = model;
+            arrive(model);
+          }
+          for (const kind of (['kid', 'fan', 'tourist', 'kid', 'woman', 'fan', 'man', 'elder'] as const).slice(0, clamp(this.max / 8, 4, 8))) arrive(come(kind));
+        },
+      };
+      // First in line: a curral is never empty, however crowded the street.
+      this.scenes.unshift(s);
+    }
+  }
+
+  /** Sends a visitor, and whoever came along, to another spot of the forecourt. */
+  private roam(p: Ped) {
+    const taken = this.list.filter((q) => q.statue === p.statue && q !== p && q !== p.mate);
+    for (let tries = 0; tries < 6; tries++) {
+      this.choose(p);
+      if (taken.every((q) => [p, p.mate].every((o) => !o || Math.hypot(o.hx - q.hx, o.hz - q.hz) > 1))) break;
+    }
+  }
+
+  private choose(p: Ped) {
+    const r = this.rng, { x, z, r: edge } = p.statue!, { mate } = p;
+    /** Open ground at an angle and a distance: the hall begins behind the boi, the gate is in front of it. */
+    const at = (a: number, d: number): [number, number] => [x + Math.sin(a) * d, z + clamp(Math.cos(a) * d, -11.5, 9.5)];
+    const send = (q: Ped, [sx, sz]: [number, number], heading: number, anim: PersonAnim, stay: number) => {
+      q.hx = sx;
+      q.hz = sz;
+      q.hh = heading;
+      q.anim = anim;
+      q.stay = stay;
+      q.t = 0;
+    };
+    const here = Math.atan2(p.h.pos.x - x, p.h.pos.z - z), linger = r.range(6, 13), u = r.next();
+    if (mate) {
+      // One of the two decides when to move on.
+      const a = here + r.range(-1, 1);
+      if (u < 0.3) {
+        const [sx, sz] = at(a, r.range(7, 11)), b = r.range(-3, 3);
+        send(p, [sx, sz], b, 'talk', linger);
+        send(mate, [sx + Math.sin(b) * 0.9, sz + Math.cos(b) * 0.9], b + Math.PI, 'talk', Infinity);
+        return;
+      }
+      // Back to the boi, face to the camera.
+      const d = edge + r.range(0.7, 1.4), me = at(a, d), lens = at(a + r.range(-0.12, 0.12), d + r.range(3, 4)), h = headingOf(lens[0] - me[0], lens[1] - me[1]);
+      send(p, me, h, 'pose', linger);
+      send(mate, lens, h + Math.PI, 'photo', Infinity);
+      return;
+    }
+    const a = here + r.range(-1.9, 1.9);
+    if (p.h.look.kind === 'kid') send(p, at(a, r.range(6.5, 12)), r.range(-3, 3), 'idle', r.range(0.2, 2.5));
+    else if (u < 0.2) send(p, at(a, r.range(6.2, 8)), a + r.range(-0.4, 0.4), 'selfie', linger);
+    else if (u < 0.36) send(p, at(a, r.range(9.5, 12)), a + Math.PI, 'photo', linger);
+    else send(p, at(a, r.range(6.5, 12.5)), a + r.range(-1.7, 1.7), 'idle', r.range(1, 6));
   }
 
   /** Seats people on street benches: pass the colliders tagged 'bench'. Without a rotation they face the river. */
@@ -372,7 +458,7 @@ export class Pedestrians {
       const fan = p.h.look.kind === 'fan';
       if (!fan && this.rng.chance(0.3)) continue;
       p.greet = this.rng.range(1.5, 2.8);
-      p.hh = p.duty === 'stay' ? p.hh : p.h.heading;
+      if (p.duty !== 'stay' && p.duty !== 'visit') p.hh = p.h.heading;
       p.h.anim = fan || this.rng.chance(0.25) ? 'cheer' : 'wave';
       if (shouts++ < 3) this.events.emit('cheer', { pos: p.h.pos, team: p.team });
       p.tx = pos.x;
@@ -458,6 +544,9 @@ export class Pedestrians {
       case 'play':
         this.play(p, dt);
         break;
+      case 'visit':
+        this.visit(p, dt);
+        break;
       case 'dodge':
         this.settle(p, dt, 18);
         if (this.go(p, p.tx, p.tz, h.speed, dt, 'panic') || p.t > 1.1) {
@@ -484,11 +573,34 @@ export class Pedestrians {
             p.s = n.s;
             p.mode = 'walk';
           }
-        } else if (p.duty === 'play') p.mode = 'play';
+        } else if (p.duty === 'play' || p.duty === 'visit') p.mode = p.duty;
         else if (this.go(p, p.hx, p.hz, p.pace, dt, 'walk') || p.t > 20) p.mode = 'stay';
         break;
       }
     }
+  }
+
+  private visit(p: Ped, dt: number) {
+    const h = p.h, { x, z, r } = p.statue!;
+    this.settle(p, dt);
+    // Walk round the pedestal when it is in the way.
+    const ax = h.pos.x - x, az = h.pos.z - z, dx = p.hx - h.pos.x, dz = p.hz - h.pos.z;
+    const k = clamp(-(ax * dx + az * dz) / (dx * dx + dz * dz || 1));
+    let tx = p.hx, tz = p.hz;
+    if (Math.hypot(ax + dx * k, az + dz * k) < r) {
+      const a = Math.atan2(ax, az), b = a + Math.sign(angleDiff(a, Math.atan2(p.hx - x, p.hz - z))) * 0.5;
+      tx = x + Math.sin(b) * (r + 0.6);
+      tz = z + Math.cos(b) * (r + 0.6);
+    }
+    const kid = h.look.kind === 'kid';
+    if (this.go(p, tx, tz, kid ? 2.7 : p.pace, dt, kid ? 'run' : 'walk')) {
+      h.speed = 0;
+      h.anim = p.anim;
+      h.heading = dampAngle(h.heading, p.hh, 5, dt);
+      p.stay -= dt;
+    }
+    // Moves on when done, or when something keeps the way blocked.
+    if (p.stay <= 0 || (p.t > 30 && p.stay < Infinity)) this.roam(p);
   }
 
   // ---------------------------------------------------------------- football

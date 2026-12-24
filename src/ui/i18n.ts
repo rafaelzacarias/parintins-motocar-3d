@@ -276,6 +276,7 @@ export const TIPS: { kind: 0 | 1; text: Txt }[] = [
   { kind: 0, text: T('Lombada e botijão não combinam. Freia antes, acelera depois.', 'Speed bumps and gas canisters do not mix. Brake first, floor it later.') },
   { kind: 1, text: T('O Festival acontece no fim de junho: três noites, dois bois e uma cidade dividida ao meio.', 'The Festival happens in late June: three nights, two oxen and one town split down the middle.') },
   { kind: 1, text: T('A casa do Garantido é a Cidade Garantido, na Baixa do São José. O curral lá dentro leva o nome do fundador: Lindolfo Monteverde.', 'Garantido’s home is Cidade Garantido, in Baixa do São José. The curral inside is named after its founder, Lindolfo Monteverde.') },
+  { kind: 0, text: T('Valeta é lombada ao contrário: fica na esquina e, quando chove, vira piscina. Freia do mesmo jeito.', 'A valeta is a speed bump in reverse: it waits at the corner and turns into a pool when it rains. Brake for it all the same.') },
   { kind: 0, text: T('Derrapada, pulo e fina no trânsito enchem o Turbo Guaraná.', 'Drifts, jumps and near misses fill your Guaraná Turbo.') },
   { kind: 1, text: T('Torcedor de verdade não fala o nome do rival. Diz só “o contrário”.', 'True fans never say the rival’s name. They just call it “the other side”.') },
   { kind: 1, text: T('A casa do Caprichoso é o Curral Zeca Xibelão, na Rua Gomes de Castro. Zeca Xibelão foi o primeiro tuxaua do boi.', 'Caprichoso’s home is Curral Zeca Xibelão, on Rua Gomes de Castro. Zeca Xibelão was the ox’s first tuxaua, its chieftain.') },

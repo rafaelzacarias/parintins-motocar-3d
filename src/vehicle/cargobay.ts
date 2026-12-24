@@ -284,7 +284,7 @@ export class CargoBay {
         // Bodies are centred, models stand on their base.
         i.obj.position.set(0, -CARGO[i.kind].size[1] / 2, 0).applyQuaternion(i.obj.quaternion);
         i.obj.position.x += p.x;
-        i.obj.position.y += p.y;
+        i.obj.position.y += p.y + this.physics.dip(p.x, p.z);
         i.obj.position.z += p.z;
       }
     }

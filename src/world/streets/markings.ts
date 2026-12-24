@@ -1,33 +1,26 @@
-/** Traffic paint: centre lines, crosswalks, stop lines, PARE, speed bumps and the airstrip. */
+/** Traffic paint: centre lines, crosswalks, stop lines, PARE, lombadas and the airstrip. */
 import type { ColliderSpec } from '../../core/contracts';
-import { hash, Rng } from '../../core/rng';
-import { type Layout, type P2, type RoadEdge, type RoadNode, alongPoly } from '../layout';
+import { hash } from '../../core/rng';
+import { type Bump, bumpRise, type Layout, type P2, type RoadEdge, type RoadNode, alongPoly } from '../layout';
 import { teamBias } from '../terrain';
 import type { Ground } from './ground';
 import { groundY } from './ground';
 import { rgb } from './meshbuf';
 import { Painter } from './painter';
-import { clearOfStops, frontage, junctionInset, side } from './util';
+import { junctionInset, side } from './util';
 
 const YELLOW = 0xf0b429;
 const WHITE = 0xf3efe2;
 /** Curb corner radius: straight curb begins this far beyond the crossing street. */
 const CORNER = 5;
 
-export interface Bump {
-  x: number;
-  z: number;
-  heading: number;
-  width: number;
-}
-
 const painted = (e: RoadEdge) => e.surface === 'asphalt' && e.city && e.length > 30;
 
-export function buildMarkings(layout: Layout, g: Ground, colliders: ColliderSpec[]): Bump[] {
+export function buildMarkings(layout: Layout, g: Ground, colliders: ColliderSpec[]) {
   for (const e of layout.edges) if (painted(e)) laneLines(layout, g, e);
   for (const n of layout.nodes) for (const id of n.edges) if (painted(layout.edges[id])) approach(layout, g, layout.edges[id], n);
   airstrip(layout, g);
-  return speedBumps(layout, g, colliders);
+  for (const b of layout.bumps) if (b.rise > 0) lombada(g, colliders, b);
 }
 
 function laneLines(layout: Layout, g: Ground, e: RoadEdge) {
@@ -73,52 +66,27 @@ function approach(layout: Layout, g: Ground, e: RoadEdge, n: RoadNode) {
     for (let i = -k; i <= k; i++) if (hash(n.id, e.id, i) > 0.03) p.rect(i * pitch - 0.24, -3, i * pitch + 0.24, 0, WHITE);
   }
   const line = zebra ? -4.3 : -1.2;
-  const yields = big > e.width || (big === e.width && hash(n.id, 7) < 0.6 === Math.abs(Math.cos(toNode)) > 0.7);
+  const yields = layout.yields(e, n);
   if (!zebra && !yields) return;
   const u0 = e.median ? 1.4 : 0.15;
   p.rect(u0, line, h - 0.3, line + 0.38, WHITE);
   if (yields && !e.median) p.text('PARE', (u0 + h) / 2, line - 2.6, 1.9, 0.5, 0.15, WHITE);
 }
 
-// ------------------------------------------------------------ speed bumps
+// ------------------------------------------------------------ lombadas
 
-const BUMP_H = 0.09;
-const BUMP_L = 2.4;
-
-function speedBumps(layout: Layout, g: Ground, colliders: ColliderSpec[]): Bump[] {
-  const rng = new Rng(layout.seed + 61);
-  const near = (e: RoadEdge) => {
-    const m = alongPoly(e.pts, e.length / 2);
-    return Math.min(...layout.places.filter((p) => ['hospital', 'park', 'curral', 'warehouse', 'market', 'pitch', 'arena'].includes(p.kind)).map((p) => Math.hypot(p.x - m.x, p.z - m.z) - Math.max(p.w, p.d) / 2));
-  };
-  const cand = rng.shuffle(layout.edges.filter((e) => painted(e) && !e.median && e.length > 60)).sort((a, b) => near(a) - near(b));
-  const out: Bump[] = [];
-  for (const e of cand) {
-    if (out.length >= 16) break;
-    const s = e.length * rng.range(0.42, 0.58);
-    const q = { s, ...alongPoly(e.pts, s) };
-    if (out.some((o) => Math.hypot(o.x - q.x, o.z - q.z) < 105) || !clearOfStops(layout, q.x, q.z, 14)) continue;
-    if (frontage(layout, ...side(q, e.width / 2 + 1), 3) || frontage(layout, ...side(q, -e.width / 2 - 1), 3)) continue;
-    const b = { x: q.x, z: q.z, heading: Math.atan2(q.dx, q.dz), width: e.width };
-    out.push(b);
-    bump(g, colliders, b);
-  }
-  return out;
-}
-
-const profile = (t: number) => BUMP_H * (1 - t * t);
-
-function bump(g: Ground, colliders: ColliderSpec[], b: Bump) {
+function lombada(g: Ground, colliders: ColliderSpec[], b: Bump) {
   const buf = g.chunks.at('roadPaint', b.x, b.z);
   const base = g.chunks.at('asphalt', b.x, b.z);
   const fx = Math.sin(b.heading), fz = Math.cos(b.heading);
-  const w = b.width / 2 - 0.3;
+  const w = b.width / 2;
   const N = 6;
+  // One in three has not seen a brush since last festival.
+  const paint = rgb(hash(b.x, b.z) < 0.35 ? 0xd6b871 : YELLOW), bare = rgb(0xb8b8bc);
   const at = (u: number, t: number): [number, number, number] => {
-    const v = (t * BUMP_L) / 2;
+    const v = (t * b.length) / 2;
     const x = b.x - fz * u + fx * v, z = b.z + fx * u + fz * v;
-    const end = Math.min(1, (w - Math.abs(u)) / 0.35 + 0.02);
-    return [x, groundY(x, z) + profile(t) * end + 0.013, z];
+    return [x, groundY(x, z) + bumpRise(b, u, v) + 0.013, z];
   };
   // Diagonal stripes: the strips are sheared, not stacked, so nothing overlaps.
   const pitch = 0.55, shear = 0.42;
@@ -126,7 +94,7 @@ function bump(g: Ground, colliders: ColliderSpec[], b: Bump) {
   for (let c = 0; c < cols; c++) {
     const yellow = c % 2 === 0;
     const m = yellow ? buf : base;
-    const tint = rgb(yellow ? YELLOW : 0xb8b8bc);
+    const tint = yellow ? paint : bare;
     const edge = (u: number, t: number) => Math.max(-w, Math.min(w, u + t * shear));
     const u0 = -w - shear + c * pitch, u1 = u0 + pitch;
     for (let k = 0; k < N; k++) {
@@ -135,7 +103,7 @@ function bump(g: Ground, colliders: ColliderSpec[], b: Bump) {
       if (Math.abs(quad[1][0] - quad[0][0]) + Math.abs(quad[2][0] - quad[3][0]) < 0.01) continue;
       const ids = quad.map(([u, t]) => {
         const [x, y, z] = at(u, t);
-        const sl = (BUMP_H * 2 * t) / (BUMP_L / 2);
+        const sl = (4 * b.rise * t) / b.length;
         const l = 1 / Math.hypot(sl, 1);
         return m.v(x, y, z, fx * sl * l, l, fz * sl * l, x, z, tint);
       });
