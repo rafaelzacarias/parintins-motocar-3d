@@ -21,7 +21,7 @@ Versão final: `npm run build` gera um site estático em `dist/`, que roda em qu
 
 ## Como funciona / The loop
 
-1. **Pega um frete**: siga a linha no chão até um marcador, ou abra o *Zap do Frete* no celular.
+1. **Pega um frete**: siga a linha amarela do mapa até um marcador, ou abra o *Zap do Frete* no celular.
 2. **Carrega e dirige**: a carga é física. Corda velha + curva forte = botijão rolando na rua (dá pra voltar e pegar).
 3. **Entrega e recebe**: rapidez, carga inteira, passageiro feliz e manobras aumentam o pagamento e as estrelas.
 4. **Melhora o motocar** na Oficina do Seu Zeca: 11 peças, pinturas e buzinas. Cada uma muda a direção e o visual.

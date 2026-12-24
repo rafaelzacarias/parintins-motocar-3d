@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { RouteBot } from '../src/game/bot';
 import { STORY } from '../src/game/data';
 import { Game } from '../src/game/game';
+import { makeJob } from '../src/game/jobs';
 import type { UpgradeId } from '../src/game/types';
+import type { MarkerSpec } from '../src/core/contracts';
 import { STEP } from '../src/physics/physics';
 import type { HudState } from '../src/ui/contracts';
 import { makeWorld } from './stubs';
@@ -71,8 +73,9 @@ class Player {
 
 const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
 
+const idle = { steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false };
+
 describe('never trapped', () => {
-  const idle = { steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false };
   /** First minute of a new game on a phone, with the first job under way. */
   async function phone() {
     const w = await makeWorld();
@@ -121,6 +124,37 @@ describe('never trapped', () => {
     // It must not drive off again by itself.
     expect(w.input.cruise).toBe(false);
     expect(prompt()?.act).toBeFalsy();
+  });
+});
+
+describe('guidance', () => {
+  it('leads the way on the map, and through arches that face the race', async () => {
+    const w = await makeWorld();
+    const signs = new Map<string, MarkerSpec>();
+    let hud: HudState | null = null;
+    w.ui.setHud = (h) => { hud = h; };
+    w.fx.setMarker = (id, m) => { if (m) signs.set(id, m); };
+    const g = new Game(w);
+    g.toTitle();
+    g.newGame('garantido');
+    await flush();
+    const leads = (to: { x: number; z: number }) => {
+      g.frame(1 / 60, 1);
+      const line = hud!.map.route!, end = line[line.length - 1];
+      expect(line.length).toBeGreaterThan(1);
+      expect(Math.hypot(line[0].x - g.sim.pos.x, line[0].z - g.sim.pos.z)).toBeLessThan(8);
+      expect(Math.hypot(end.x - to.x, end.z - to.z)).toBeLessThan(8);
+    };
+    leads(g.runner!.job.pickup);
+
+    g.abandonJob();
+    const race = makeJob(g['jobContext'](), 'race'), start = race.gates[0];
+    void g.accept(race);
+    g.sim.teleport(start.x, g.groundY(start.x, start.z), start.z, start.heading);
+    for (let t = 0; t < 6 && g.runner?.phase !== 'race'; t += STEP) g.fixed(idle);
+    expect(g.runner!.phase).toBe('race');
+    leads(race.gates[1]);
+    for (const i of [1, 2]) expect(signs.get(`gate${i}`)).toMatchObject({ icon: 'flag', heading: race.gates[i].heading });
   });
 });
 

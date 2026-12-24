@@ -14,8 +14,6 @@ import { type FxUniforms, fxMaterial, fxMesh } from './shared';
 const CAPACITY = 128;
 const STRIDE = 16;
 const BADGE = 0, GATE = 1, FEATHER = 2;
-/** Finds which way a gate at (x, z) should face, or null when nothing tells. */
-export type HeadingHint = (x: number, z: number) => number | null;
 
 class Marker {
   readonly color = new THREE.Color();
@@ -32,7 +30,6 @@ class Marker {
   slopeX = 0;
   slopeZ = 0;
   heading = 0;
-  headingFixed = false;
   phase = Math.random() * 6.28;
   /** Seconds since it popped in, and since it was told to go (-1 = staying). */
   age = 0;
@@ -117,13 +114,13 @@ export class Markers {
       m.age = 0;
       m.progress = 0;
       m.beam = 0;
-      m.headingFixed = false;
     } else if (icon !== m.icon) {
       m.age = 0.16;
     }
     m.icon = icon;
     m.kind = spec.icon === 'flag' ? GATE : spec.icon === 'feather' ? FEATHER : BADGE;
     m.color.setHex(spec.color);
+    m.heading = spec.heading ?? 0;
     m.beamTarget = spec.beam ? 1 : 0;
     m.progressTarget = clamp(spec.progress ?? 0);
   }
@@ -149,7 +146,7 @@ export class Markers {
     m.y += Math.max(0, (e + w + n + t) / 4 - h);
   }
 
-  update(dt: number, player: THREE.Vector3, hint: HeadingHint): void {
+  update(dt: number): void {
     const { list, data } = this;
     let kept = 0, badges = 0, feathers = 0;
     this.gates.begin();
@@ -178,10 +175,8 @@ export class Markers {
       data[o + 12] = m.slopeX;
       data[o + 13] = m.slopeZ;
       data[o + 14] = m.kind;
-      if (m.kind === GATE) {
-        this.aim(m, player, hint);
-        this.gates.add(m.x, m.y, m.z, m.heading, scale, m.radius, m.color);
-      } else if (m.kind === BADGE) badges++;
+      if (m.kind === GATE) this.gates.add(m.x, m.y, m.z, m.heading, scale, m.radius, m.color);
+      else if (m.kind === BADGE) badges++;
       else feathers++;
     }
     list.length = kept;
@@ -193,20 +188,6 @@ export class Markers {
     this.badge.visible = badges > 0;
     this.plume.visible = feathers > 0;
     this.gates.end();
-  }
-
-  /** A gate straddles the route; without one it squares up to the approaching player and then holds still. */
-  private aim(m: Marker, player: THREE.Vector3, hint: HeadingHint): void {
-    if (m.headingFixed) return;
-    const along = hint(m.x, m.z);
-    if (along !== null) {
-      m.heading = along;
-      m.headingFixed = true;
-      return;
-    }
-    const dx = m.x - player.x, dz = m.z - player.z;
-    if (Math.hypot(dx, dz) > 25 || m.age < 0.1) m.heading = Math.atan2(dx, dz);
-    else m.headingFixed = true;
   }
 
   clear(): void {

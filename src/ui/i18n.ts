@@ -79,7 +79,7 @@ export const STR = {
   timeLeft: T('Tempo', 'Time'),
   stops: T('Paradas', 'Stops'),
   help1: T('Pega um frete aqui no Zap. Os dourados contam a tua história.', 'Pick a job right here. The golden ones tell your story.'),
-  help2: T('Segue a linha amarela e para dentro do círculo pra carregar.', 'Follow the yellow line and stop inside the ring to load up.'),
+  help2: T('Segue a linha amarela do mapa e para dentro do círculo pra carregar.', 'Follow the yellow line on the map and stop inside the ring to load up.'),
   help3: T('Entrega inteiro e no prazo. Lombada e botijão não combinam!', 'Deliver on time and in one piece. Speed bumps and gas canisters do not mix!'),
   help4: T('Derrapada, pulo e fina enchem o Turbo Guaraná. Solta com Shift.', 'Drifts, jumps and near misses fill the Guaraná Turbo. Fire it with Shift.'),
   help5: T('Junta grana, melhora o motocar no Seu Zeca e leva teu boi pra arena.', 'Save up, upgrade at Seu Zeca’s and carry your ox into the arena.'),
