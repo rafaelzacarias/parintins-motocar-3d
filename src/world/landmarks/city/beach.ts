@@ -20,14 +20,14 @@ export function buildCantagalo(s: Site) {
   hammocks(s);
   volley(s);
   shore(s);
-  for (const [x, z, h] of [[24, 13, 7.5], [30, 9, 6.6], [-20, 14.4, 7.2], [-31, 4, 6.8], [8.6, 11.6, 7.6], [33, 1, 6.2], [-34, 13, 7.8]] as const) palm(s, x, z, h, { lean: s.rng.range(-1.4, 1.4) });
-  acaiClump(s, -23.4, 17, 8);
-  acaiClump(s, 21, 16.4, 7.4);
-  for (const [x, z, r] of [[12, 13.6, 0.9], [27, 14.6, 1], [-17, 16.6, 0.9], [-28, 15.6, 1.1]] as const) bush(s, x, z, r, { flowers: [PAL.pink, PAL.gold] });
+  for (const [x, z, h] of [[24, 13, 7.5], [30, 9, 6.6], [-20, 11.2, 7.2], [-31, 4, 6.8], [8.6, 11.6, 7.6], [33, 1, 6.2], [-34, 13, 7.8]] as const) palm(s, x, z, h, { lean: s.rng.range(-1.4, 1.4) });
+  acaiClump(s, -23.4, 22.8, 8);
+  acaiClump(s, 21, 14.2, 7.4);
+  for (const [x, z, r] of [[12, 13.6, 0.9], [27, 14.6, 1], [-17, 11.8, 0.9], [-28, 12, 1.1]] as const) bush(s, x, z, r, { flowers: [PAL.pink, PAL.gold] });
 }
 
 /** Ragged palm-straw roof: overlapping skirts with frayed hems. */
-function straw(s: Site, x: number, y: number, z: number, w: number, h: number, dd: number, over = 0.7) {
+export function straw(s: Site, x: number, y: number, z: number, w: number, h: number, dd: number, over = 0.7) {
   const b = s.a, layers = 4;
   for (let i = 0; i < layers; i++) {
     const t0 = i / layers, t1 = (i + 1) / layers + 0.05;

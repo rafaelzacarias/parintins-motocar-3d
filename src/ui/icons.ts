@@ -464,5 +464,5 @@ export const UPGRADE_ICON: Record<string, string> = {
 
 export const PLACE_ICON: Record<string, string> = {
   garage: 'garage', gasDepot: 'gas', fuel: 'fuel', market: 'fish', port: 'anchor', cathedral: 'church', arena: 'boi', curral: 'boi', warehouse: 'float', hospital: 'cross', airport: 'plane',
-  francesa: 'boat', park: 'tree', pitch: 'ball', food: 'food', ice: 'ice', beach: 'beach',
+  francesa: 'boat', park: 'tree', pitch: 'ball', food: 'food', ice: 'ice', beach: 'beach', village: 'home', shop: 'box',
 };

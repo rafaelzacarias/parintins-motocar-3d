@@ -78,7 +78,7 @@ harness(async (h) => {
     b.gable('roofTile', 0, hh, -l.depth / 2, l.width - 0.2, 1.4, l.depth, { end: 'plaster', endColor: 0xf0e2c4 });
     b.box('woodPainted', r(2) * 2 - 1, 0, 0.02, 1.0, 2.1, 0.08, { color: 0x5a3a24 }).box('windowDark', 2.2, 1, 0.02, 1.2, 1.1, 0.06, { color: Math.floor(r(3) * 0xffffff) });
   }
-  for (const q of L.places) if (!['pitch', 'park', 'beach', 'francesa', 'airport'].includes(q.kind)) {
+  for (const q of L.places) if (!['pitch', 'park', 'beach', 'francesa', 'airport', 'village'].includes(q.kind)) {
     const c = lotCorners({ x: q.x + (Math.sin(q.heading) * q.d) / 2, z: q.z + (Math.cos(q.heading) * q.d) / 2, heading: q.heading, width: q.w, depth: q.d });
     b.at(q.x, q.y, q.z).walls('plaster', c.map(([x, z]) => [x - q.x, z - q.z]), 0, q.kind === 'cathedral' ? 16 : q.kind === 'arena' ? 13 : 4.5, { color: 0xeadfc8 });
   }

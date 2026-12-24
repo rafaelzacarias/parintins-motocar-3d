@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Rng } from '../src/core/rng';
 import { JOBS, STORY } from '../src/game/data';
 import { GOODS } from '../src/game/goods';
-import { JobBoard, makeJob, rollGood, type JobContext } from '../src/game/jobs';
+import { JobBoard, jobFrom, makeJob, OUTPOSTS, rollGood, ROSTER, type JobContext } from '../src/game/jobs';
 import type { JobKind } from '../src/game/types';
 import { STOCK, tuneFor } from '../src/vehicle/tune';
 import { Layout } from '../src/world/layout';
@@ -34,7 +34,7 @@ describe('job generation', () => {
       let at = j.pickup;
       for (const p of j.plan) {
         const d = Math.hypot(p.x - at.x, p.z - at.z);
-        expect(d >= good.reach[0] && d <= good.reach[1], `${at.label} -> ${p.label}: ${d.toFixed(0)} m`).toBe(true);
+        expect(d >= good.reach[0] && d <= ((p.place && good.far) || good.reach[1]), `${at.label} -> ${p.label}: ${d.toFixed(0)} m`).toBe(true);
         at = p;
       }
     }
@@ -66,6 +66,92 @@ describe('job generation', () => {
       b.refill(ctx(level));
       expect(b.offers.length).toBeGreaterThanOrEqual(4);
       expect(new Set(b.offers.map((o) => o.kind)).size).toBeGreaterThan(1);
+    }
+  });
+});
+
+describe('missions beyond the busy streets', () => {
+  const [country] = OUTPOSTS;
+
+  const groupOf = (o: { outpost: string | null }) => OUTPOSTS.findIndex((ids) => ids.includes(o.outpost!));
+
+  it('always has some out of town and at its edges, on top of the ones in town', () => {
+    const town = ROSTER.filter((g) => g < 0).length;
+    // With every part fitted and with none: a job nobody can take is no reason to drive out there.
+    for (const tier of [0, 2]) for (let level = 1; level <= 8; level++) for (let seed = 0; seed < 25; seed++) {
+      const b = new JobBoard();
+      b.refill({ ...ctx(level, seed), tiers: () => tier });
+      const far = b.offers.filter((o) => o.outpost);
+      OUTPOSTS.forEach((ids, i) => expect(far.filter((o) => groupOf(o) === i), `${ids} at level ${level}`).toHaveLength(ROSTER.filter((g) => g === i).length));
+      expect(far.map((o) => o.locked)).toEqual(far.map(() => null));
+      expect(b.offers.length - far.length).toBeGreaterThanOrEqual(town - 1);
+    }
+  });
+
+  it('keeps mixing near and far on the phone as offers come and go', () => {
+    const b = new JobBoard(), c = ctx(4, 3);
+    for (let i = 0; i < 40; i++) {
+      b.refill(c);
+      if (b.offers.length === ROSTER.length) expect(b.offers.map(groupOf)).toEqual(ROSTER);
+      b.offers.splice(c.rng.int(0, b.offers.length - 1), 1);
+      b.offers.shift();
+    }
+  });
+
+  it('every outpost has work from the first day on, with the motocar as grandpa left it', () => {
+    const stock = { ...ctx(1), tune: tuneFor({ ...STOCK, team: 'caprichoso' }), tiers: () => 0 };
+    for (const id of OUTPOSTS.flat()) {
+      const at = layout.shops.find((s) => s.id === id)?.lot.stop ?? layout.place(id).stop;
+      for (let i = 0; i < 10; i++) {
+        const j = jobFrom(stock, id);
+        expect(j, id).toMatchObject({ outpost: id, locked: null, x: at.x, z: at.z });
+        expect(j!.distance, `${id}: ${j!.title}`).toBeGreaterThan(150);
+      }
+    }
+  });
+
+  it('keeps the passenger client and outpost pickup together', () => {
+    let rides = 0;
+    for (const id of country) for (let seed = 0; seed < 40; seed++) {
+      const j = jobFrom(ctx(3, seed), id);
+      if (!j || j.kind !== 'pax') continue;
+      rides++;
+      expect(j.outpost).toBe(id);
+      expect(j.pickup.place).toBe(id);
+      expect(j.local?.name).toBe(j.client);
+      expect(j.face).toBe(j.riders[0]);
+      expect(j.face?.seed).toBe(j.local?.look.seed);
+    }
+    expect(rides).toBeGreaterThan(0);
+  });
+
+  it('takes the outposts in turns, so none is forgotten', () => {
+    for (let seed = 0; seed < 40; seed++) {
+      const b = new JobBoard(), c = ctx(1, seed), seen = new Set<string>();
+      for (let round = 0; round < 6; round++) {
+        b.offers = b.offers.filter((o) => !o.outpost);
+        b.refill(c);
+        for (const o of b.offers) if (o.outpost) seen.add(o.outpost);
+      }
+      expect([...seen].sort(), `seed ${seed}`).toEqual(OUTPOSTS.flat().sort());
+    }
+  });
+
+  it('jobs that start in town lead out there too', () => {
+    const reached = new Set<string>();
+    for (let seed = 0; seed < 60; seed++) {
+      const b = new JobBoard();
+      b.refill(ctx(1, seed));
+      for (const o of b.offers) if (!o.outpost) for (const p of o.plan) if (p.place) reached.add(p.place);
+    }
+    expect(country.filter((id) => !reached.has(id))).toEqual([]);
+  });
+
+  it('leaves the story in town', () => {
+    for (const s of STORY) for (let seed = 0; seed < 20; seed++) {
+      const j = makeJob(ctx(s.level, seed), s.kind, s);
+      expect([j.pickup, ...j.plan].filter((p) => country.includes(p.place!))).toEqual([]);
+      expect(j.gates.every((g) => g.z < 600)).toBe(true);
     }
   });
 });

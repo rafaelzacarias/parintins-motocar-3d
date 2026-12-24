@@ -1,5 +1,6 @@
 /** House-move furniture and party gear: fridge, sofa, TV, mattress, stove, drum, speaker. */
 import * as THREE from 'three';
+import type { Team } from '../../core/contracts';
 import { lerp, smoothstep, TAU } from '../../core/math';
 import { BRASS, CHROME, cloth, GOLD, IRON, plastic, rope, RUBBER, solidOnly, STEEL, wood, type Model } from './model';
 import { D, heart, noise, scaled, Sculpt, star, steps, type Skin, type V3 } from './sculpt';
@@ -348,9 +349,9 @@ export function fogao(v: number): Model {
 
 // ---------------------------------------------------------------- tambor
 
-export function tambor(v: number): Model {
+export function tambor(team: Team): Model {
   const s = new Sculpt();
-  const red = v % 2 === 0;
+  const red = team === 'garantido';
   const R = 0.252, main = red ? 0xd0101a : 0x0f4fc4, deep = red ? 0x6f0710 : 0x08246b, pale = red ? 0xfff2e2 : 0xe8f2ff;
   const lacquer: Skin = { color: main, tint: 0xe8d9c4, rough: 0.14, det: D.scuff, amt: 0.1, paint: (p) => p.mix(deep, 0.75 * (1 - smoothstep(0.02, 0.13, Math.min(p.y - 0.05, 0.45 - p.y)))) };
   s.lathe([[R, 0.05], [R + 0.004, 0.12], [R + 0.006, 0.25], [R + 0.004, 0.38], [R, 0.45]], 56, lacquer);

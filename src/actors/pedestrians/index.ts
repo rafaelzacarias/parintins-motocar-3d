@@ -64,6 +64,15 @@ const FORGET = 135;
 const HALF_W = 1.2;
 const HALF_L = 2.15;
 
+/** Who hangs around the places out of town, in each one's own frame: metres along its front and towards the road, and where they face. */
+export const LOCALS: Record<string, [kind: PersonKind, x: number, z: number, face: number, anim: PersonAnim][]> = {
+  aeroporto: [['worker', -14.6, 10.2, -0.3, 'idle'], ['tourist', -5.4, 11, 0.9, 'talk'], ['tourist', -4.5, 11.6, -2.2, 'wave'], ['elder', 6.2, 8.53, 0, 'sit']],
+  cantagalo: [['vendor', -9.2, 13.6, 0.2, 'wave'], ['tourist', 8.6, 13.8, 0.4, 'idle'], ['kid', 16.6, 11.6, -0.5, 'cheer'], ['woman', 17.6, 12.2, -1.6, 'talk']],
+  aninga: [['vendor', 8.9, -1.6, -2.03, 'idle'], ['man', 5.45, -2.1, 1.7, 'talk'], ['elder', -4.6, 4.6, 0.7, 'talk'], ['woman', -3.8, 5.3, -2.4, 'talk'], ['kid', 3, 5.6, 0.4, 'cheer']],
+  parananema: [['vendor', 8.4, 4.95, 0, 'wave'], ['worker', 6.9, -3.75, 1.5, 'talk'], ['woman', 0.2, 0.2, 2.6, 'idle'], ['kid', -2.6, 5.2, 0.3, 'cheer']],
+  macurany: [['vendor', 8.6, 1.9, 0, 'wave'], ['man', 4.2, 4.8, 3, 'idle'], ['elder', 0.4, 3.4, 0.9, 'talk'], ['woman', 1.3, 4, -2.2, 'talk'], ['kid', -9.6, 4.6, 0.5, 'cheer']],
+};
+
 /** Seconds somebody keeps quiet after speaking to the driver, and seconds between two shouts from a crowd. */
 const SPOKEN = 45, CROWD_SPOKEN = 6;
 const DOING: Partial<Record<PersonAnim, Doing>> = { walk: 'walk', carry: 'carry', talk: 'chat', sit: 'sit', dance: 'dance', cheer: 'dance' };
@@ -176,6 +185,13 @@ export class Pedestrians {
         const a = (i ? 1 : -1) * p.w * 0.27, d = p.d / 2 + 1.1;
         s.peds.push(this.add(p.x + fx * d + fz * a, p.z + fz * d - fx * a, p.heading + r.range(-0.3, 0.3), { kind, anim: i ? 'talk' : 'idle' }));
       }));
+    }
+
+    for (const [id, crew] of Object.entries(LOCALS)) {
+      const p = this.layout.place(id), fx = Math.sin(p.heading), fz = Math.cos(p.heading);
+      scene(p.x, p.z, 0, always, (s) => {
+        for (const [kind, a, d, face, anim] of crew) s.peds.push(this.add(p.x + fz * a + fx * d, p.z - fx * a + fz * d, p.heading + face, { kind, anim }));
+      });
     }
 
     // Kick-about.

@@ -4,7 +4,7 @@ import { tr, type Txt } from '../core/lang';
 import type { Rng } from '../core/rng';
 import type { CargoKind } from '../vehicle/contracts';
 import type { Tune } from '../vehicle/tune';
-import type { Layout, Lot, Stop } from '../world/layout';
+import type { Layout, Lot, P2, Stop } from '../world/layout';
 import { CLIENTS, STARS, TOURISTS, type Local } from './cast';
 import { JOBS, UPGRADES, type StoryMission } from './data';
 import { GOODS, isBuilding, type Good } from './goods';
@@ -44,6 +44,8 @@ export interface Job extends JobOffer {
   /** What the client looks like: at the last door, or among the passengers. */
   face: PersonLook | null;
   storyId: string | null;
+  /** The outpost it starts from, if any. */
+  outpost: string | null;
   fame: number;
   /** Seconds left on the board. */
   ttl: number;
@@ -68,7 +70,21 @@ const T = (pt: string, en: string): Txt => ({ pt, en });
 const TAG = {
   fragile: T('frágil', 'fragile'), heavy: T('pesado', 'heavy'), wide: T('largo', 'wide'), urgent: T('urgente', 'urgent'), fresh: T('fresco', 'perishable'),
   hot: T('quente', 'hot'), cold: T('gelado', 'frozen'), level: T('segura reto', 'keep it level'), multi: T('várias paradas', 'multi-stop'), thrill: T('com emoção', 'thrill seekers'), calm: T('dirige macio', 'drive smooth'), night: T('à noite', 'at night'), rival: T('rival', 'rival'),
+  dirt: T('estrada de barro', 'dirt road'),
 };
+
+/** Places away from the busy streets. Each group takes turns on the board, so there is always a reason to see the rest of the island. */
+export const OUTPOSTS: string[][] = [
+  // Out of town: the airport, the lake and the communities on the dirt roads.
+  ['aeroporto', 'aninga', 'parananema', 'macurany', 'cantagalo'],
+  // The far ends of the street grid.
+  ['curral_garantido', 'curral_caprichoso', 'campinho', 'costura', 'chiado'],
+];
+/** Where the offers on the board start, in the order the phone lists them: in town (-1) or at an outpost of that group. */
+export const ROSTER = [-1, -1, 0, -1, -1, 1, -1, -1, 0];
+const groupOf = (id: string | null) => OUTPOSTS.findIndex((g) => id !== null && g.includes(id));
+/** Suppliers of a good that are not outposts. */
+const inTown = (g: Good) => g.from.filter((id) => groupOf(id) < 0);
 
 /** Reference pace in m/s used for time limits; grows slowly with fame, not with your upgrades. */
 const pace = (level: number) => 7.6 + level * 0.28;
@@ -148,6 +164,11 @@ function finish(c: JobContext, kind: JobKind, d: Draft, story: StoryMission | nu
   const time = (dist / pace(c.level) + 9 + d.plan.length * 5 + items * 0.6) * (d.timeMul ?? 1) * (story ? 1.12 : 1);
   const counts = new Map<CargoKind, number>();
   for (const k of d.load ?? []) counts.set(k, (counts.get(k) ?? 0) + 1);
+  const outpost = groupOf(d.pickup.place ?? null) < 0 ? null : d.pickup.place!;
+  const dirt = [d.pickup, ...d.plan, ...(d.gates ?? [])].some((p) => {
+    const e = L.edges[L.nearestEdge(p.x, p.z).edge];
+    return !e.city && e.surface === 'dirt';
+  });
   const ttl = 150 + c.rng.next() * 90, seed = c.rng.int(1, 1e6);
   const others = CLIENTS.filter((l) => l.name !== d.client.name);
   if (!d.riders) d.plan.slice(0, d.client.look ? -1 : undefined).forEach((p, i) => (p.who = others[(seed + i) % others.length]));
@@ -155,9 +176,10 @@ function finish(c: JobContext, kind: JobKind, d: Draft, story: StoryMission | nu
     id: `j${serial++}`, kind, icon: d.icon ?? JOBS[kind].icon, title: story ? tr(story.title) : d.title, client: d.client.name, from: d.pickup.label,
     to: d.plan.length ? d.plan[d.plan.length - 1].label : d.pickup.label, stops: d.plan.length, distance: dist,
     pay: story ? story.pay : Math.round(pay), time: Math.round(time), cargo: [...counts].map(([k, n]) => ({ kind: k, n })), passengers: d.riders?.length ?? 0,
-    tags: d.tags.map((t) => tr(t)), story: !!story, locked: lockReason(kind, c.tiers), x: d.pickup.x, z: d.pickup.z,
-    pickup: d.pickup, plan: d.plan, load: d.load ?? [], riders: d.riders ?? [], gates: d.gates ?? [], good: d.good ?? null, local: d.client.bye ? (d.client as Local) : null, face: d.riders?.[0] ?? d.client.look ?? null, storyId: story?.id ?? null,
-    fame: story ? story.fame : Math.round(17 * d.fameMul), ttl, keep: d.keep ?? 'fresh', decay: d.decay ?? 0, seed,
+    tags: [...d.tags, ...(dirt ? [TAG.dirt] : [])].map((t) => tr(t)), story: !!story, locked: lockReason(kind, c.tiers), x: d.pickup.x, z: d.pickup.z,
+    pickup: d.pickup, plan: d.plan, load: d.load ?? [], riders: d.riders ?? [], gates: d.gates ?? [], good: d.good ?? null, local: d.client.bye ? (d.client as Local) : null, face: d.riders?.[0] ?? d.client.look ?? null, storyId: story?.id ?? null, outpost,
+    // Nobody should drive all the way out there to find the job gone.
+    fame: story ? story.fame : Math.round(17 * d.fameMul), ttl: ttl * (outpost ? 2 : 1), keep: d.keep ?? 'fresh', decay: d.decay ?? 0, seed,
   };
 }
 
@@ -192,16 +214,16 @@ function customer(c: JobContext, g: Good, x: number, z: number, plan: StopPlan[]
     const p = stops[i];
     if (!p) return true;
     const d = Math.hypot(p.x - x, p.z - z);
-    return d >= min && d <= max && apart(p);
+    return d >= min && d <= (g.far ?? max) && apart(p);
   });
   const to = open.length ? c.rng.pick(open) : null;
   return (to && stops[g.to.indexOf(to)]) || lotStop(L, lotNear(c, x, z, min, max, (l) => (!to || l.kind === to) && apart(l.stop)));
 }
 
-/** A trip for something on the menu. */
-export function rollGood(c: JobContext, g: Good): Job {
+/** A trip for something on the menu, from any of its suppliers or from a given one. */
+export function rollGood(c: JobContext, g: Good, source?: string): Job {
   const { layout: L, rng } = c;
-  const from = placeStop(L, rng.pick(g.from));
+  const from = placeStop(L, source ?? rng.pick(g.from));
   const [min, max] = g.n;
   const n = Math.min(c.tune.slots, rng.int(min, Math.min(max, min + 1 + Math.floor(c.level / 3))));
   const plan: StopPlan[] = [];
@@ -218,10 +240,16 @@ export function rollGood(c: JobContext, g: Good): Job {
   }, null);
 }
 
-function rollJob(c: JobContext, kind: JobKind, story: StoryMission | null): Job {
-  if (!story) {
-    const goods = menu(kind, c.level);
-    if (goods.length) return rollGood(c, c.rng.pick(goods));
+/** Share of these jobs that go from door to door in town, whatever the menu says. */
+const ROUNDS: Partial<Record<JobKind, number>> = { gas: 0.65, express: 0.6 };
+
+function rollJob(c: JobContext, kind: JobKind, story: StoryMission | null, source?: string): Job {
+  if (!story && !c.rng.chance(ROUNDS[kind] ?? 0)) {
+    const goods = menu(kind, c.level).filter((g) => inTown(g).length);
+    if (goods.length) {
+      const g = c.rng.pick(goods);
+      return rollGood(c, g, c.rng.pick(inTown(g)));
+    }
   }
   const { layout: L, rng } = c;
   const client = rng.pick(CLIENTS);
@@ -272,22 +300,23 @@ function rollJob(c: JobContext, kind: JobKind, story: StoryMission | null): Job 
         }, story);
       }
       const near = L.hails.filter((h) => { const d = Math.hypot(h.x - c.x, h.z - c.z); return d > 50 && d < 320; });
-      const h = near.length ? rng.pick(near) : rng.pick(L.hails);
-      const dests = ['porto', 'catedral', 'mercado', 'hospital', 'praca_cristo', 'praca_bois', 'curral_garantido', 'curral_caprichoso', 'bumbodromo', 'bumbodromo', 'aeroporto', 'francesa']
+      const hail = near.length ? rng.pick(near) : rng.pick(L.hails);
+      const h: StopPlan = source ? placeStop(L, source) : { ...hail, label: L.streetName(hail.x, hail.z), items: 0 };
+      const dests = ['porto', 'catedral', 'mercado', 'hospital', 'praca_cristo', 'praca_bois', 'curral_garantido', 'curral_caprichoso', 'bumbodromo', 'bumbodromo', 'francesa', 'campinho', ...OUTPOSTS[0]]
         .filter((id) => { const p = L.place(id).stop; const d = Math.hypot(p.x - h.x, p.z - h.z); return d > 190 && d < 620; });
       const dest = dests.length ? rng.pick(dests) : 'bumbodromo';
       const n = rng.int(1, Math.max(1, c.tune.passengers));
       const team: Team | null = dest.endsWith('garantido') ? 'garantido' : dest.endsWith('caprichoso') ? 'caprichoso' : dest === 'bumbodromo' ? (rng.chance(0.7) ? c.team : rng.pick(['garantido', 'caprichoso'] as const)) : null;
       return finish(c, kind, {
         title: tr(dest === 'bumbodromo' ? T('Rumo ao Bumbódromo', 'To the Bumbódromo') : T('Corrida: {p}', 'Ride: {p}'), { p: L.place(dest).name }), client,
-        pickup: { x: h.x, z: h.z, heading: h.heading, px: h.px, pz: h.pz, label: L.streetName(h.x, h.z), items: 0 }, plan: [placeStop(L, dest)],
+        pickup: h, plan: [placeStop(L, dest)],
         // Dressed for the occasion, but it is still the client who hails.
         riders: [team ? { ...client.look, kind: 'fan', team } : client.look, ...Array.from({ length: n - 1 }, () => fan(team))], tags: [TAG.thrill], payMul: 1.28, fameMul: 1.25, timeMul: 0.95,
       }, story);
     }
     case 'tourist': {
-      const from = story || rng.chance(0.6) ? placeStop(L, 'porto') : placeStop(L, 'aeroporto');
-      const spots = rng.shuffle(['catedral', 'bumbodromo', 'praca_cristo', 'praca_bois', 'mercado', 'francesa', 'curral_garantido', 'curral_caprichoso', 'cantagalo'].filter((id) => c.level > 5 || id !== 'cantagalo'));
+      const from = placeStop(L, source ?? 'porto');
+      const spots = rng.shuffle(['catedral', 'bumbodromo', 'praca_cristo', 'praca_bois', 'mercado', 'francesa', 'curral_garantido', 'curral_caprichoso', ...(story ? [] : ['aninga', 'parananema', 'macurany', 'cantagalo'])]);
       const plan: StopPlan[] = [];
       let x = from.x, z = from.z;
       for (let i = 0; i < 3; i++) {
@@ -306,10 +335,11 @@ function rollJob(c: JobContext, kind: JobKind, story: StoryMission | null): Job 
     }
     case 'move': {
       const a = story ? placeStop(L, 'tacaca') : lotStop(L, lotNear(c, c.x, c.z, 60, 300, (l) => l.kind !== 'shop'));
-      const b = lotNear(c, a.x, a.z, 240, 480, (l) => l.kind !== 'shop');
+      const farms = ['aninga', 'parananema', 'macurany'].map((id) => placeStop(L, id)).filter((p) => { const d = Math.hypot(p.x - a.x, p.z - a.z); return d > 240 && d < 760; });
+      const b = !story && farms.length && rng.chance(0.3) ? rng.pick(farms) : lotStop(L, lotNear(c, a.x, a.z, 240, 480, (l) => l.kind !== 'shop'));
       const load = fit(story ? ['geladeira', 'fogao', 'tv', 'mala'] : rng.pick(MOVE_SETS), c.tune.slots);
       return finish(c, kind, {
-        title: tr(T('Mudança de casa', 'House move')), client: story ? { name: 'Tia Nazaré', look: STARS.nazare } : client, pickup: a, plan: [lotStop(L, b, load.length)], load,
+        title: tr(T('Mudança de casa', 'House move')), client: story ? { name: 'Tia Nazaré', look: STARS.nazare } : client, pickup: a, plan: [{ ...b, items: load.length }], load,
         tags: [TAG.heavy, TAG.fragile], payMul: 1.55, fameMul: 1.8, timeMul: 1.3,
       }, story);
     }
@@ -333,10 +363,11 @@ function rollJob(c: JobContext, kind: JobKind, story: StoryMission | null): Job 
       }, story);
     }
     case 'race': {
-      const gates = raceCourse(c);
+      const gates = raceCourse(c, source ? RUNWAY : rng.pick(COURSES));
       const s = gates[0];
       return finish(c, kind, {
-        title: tr(T('Racha da rua', 'Street race')), client: { name: 'Tonho Trovão' }, pickup: { x: s.x, z: s.z, heading: s.heading, px: s.x, pz: s.z, label: L.streetName(s.x, s.z), items: 0 }, plan: [], gates,
+        title: tr(source ? T('Racha na pista do aeroporto', 'Runway race') : T('Racha da rua', 'Street race')), client: { name: 'Tonho Trovão' },
+        pickup: { x: s.x, z: s.z, heading: s.heading, px: s.x, pz: s.z, label: L.streetName(s.x, s.z), place: source, items: 0 }, plan: [], gates,
         tags: [TAG.rival, TAG.urgent], extra: 45, payMul: 1.25, fameMul: 1.9,
       }, story);
     }
@@ -353,18 +384,23 @@ function detour(c: JobContext, from: Stop, to: StopPlan): StopPlan[] {
   return [{ ...mid, photo: true }, to];
 }
 
-/** Loop through town with a gate roughly every 110 m. */
-function raceCourse(c: JobContext): Gate[] {
+type Course = (string | P2)[];
+/** Loops through town. */
+const COURSES: Course[] = [
+  ['oficina', 'praca_cristo', 'gelo', 'mercado', 'hospital', 'praca_bois', 'oficina'],
+  ['curral_garantido', 'tacaca', 'bumbodromo', 'galpao_caprichoso', 'curral_caprichoso', 'acaiteria', 'catedral'],
+  ['porto', 'peixaria', 'hospital', 'acaiteria', 'praca_bois', 'tacaca', 'praca_cristo', 'porto'],
+];
+/** Down the runway, back along the dirt road behind it. */
+const RUNWAY: Course = [[-420, 690], [20, 690], 'parananema', 'aninga', [-420, 690]];
+
+/** Turns a course into gates, one every 110 m or so. */
+function raceCourse(c: JobContext, course: Course): Gate[] {
   const L = c.layout;
-  const courses: string[][] = [
-    ['oficina', 'praca_cristo', 'gelo', 'mercado', 'hospital', 'praca_bois', 'oficina'],
-    ['curral_garantido', 'tacaca', 'bumbodromo', 'galpao_caprichoso', 'curral_caprichoso', 'acaiteria', 'catedral'],
-    ['porto', 'peixaria', 'hospital', 'acaiteria', 'praca_bois', 'tacaca', 'praca_cristo', 'porto'],
-  ];
-  const ids = c.rng.pick(courses);
+  const stops = course.map((s) => (typeof s === 'string' ? L.place(s).stop : { x: s[0], z: s[1] }));
   const pts: { x: number; z: number }[] = [];
-  for (let i = 0; i < ids.length - 1; i++) {
-    const a = L.place(ids[i]).stop, b = L.place(ids[i + 1]).stop;
+  for (let i = 0; i < stops.length - 1; i++) {
+    const a = stops[i], b = stops[i + 1];
     pts.push(...L.route(a.x, a.z, b.x, b.z).points.slice(i ? 1 : 0));
   }
   const gates: Gate[] = [];
@@ -387,10 +423,24 @@ function raceCourse(c: JobContext): Gate[] {
   return gates;
 }
 
+/** Work that starts at one particular place; null when it has none for this level and this motocar. */
+export function jobFrom(c: JobContext, id: string): Job | null {
+  const open = (k: JobKind) => c.level >= JOBS[k].level && !lockReason(k, c.tiers);
+  const work: (Good | JobKind)[] = GOODS.filter((g) => g.from.includes(id) && open(g.kind) && c.level >= (g.level ?? 0));
+  // Somebody always needs a lift, except from a shop. Sightseers and Tonho hang around the airport.
+  if (open('pax') && !c.layout.shops.some((s) => s.id === id)) work.push('pax');
+  if (id === 'aeroporto') work.push(...(['tourist', 'race'] as const).filter(open));
+  if (!work.length) return null;
+  const w = c.rng.pick(work);
+  return typeof w === 'string' ? rollJob(c, w, null, id) : rollGood(c, w, id);
+}
+
 /** Keeps a varied board: every unlocked kind shows up, near and far. */
 export class JobBoard {
   offers: Job[] = [];
   private bag: JobKind[] = [];
+  /** Outposts of each group in line for a place on the board. Whoever gets one goes to the back. */
+  private lines: string[][] = OUTPOSTS.map(() => []);
   private timer = 0;
 
   clear() {
@@ -400,7 +450,7 @@ export class JobBoard {
   }
 
   get size() {
-    return 6;
+    return ROSTER.length;
   }
 
   private draw(c: JobContext): JobKind {
@@ -411,20 +461,41 @@ export class JobBoard {
     return this.bag.pop()!;
   }
 
+  private count(group: number) {
+    return this.offers.filter((o) => groupOf(o.outpost) === group).length;
+  }
+
+  private fits(c: JobContext, j: Job): boolean {
+    if (!j.outpost && this.offers.filter((o) => o.kind === j.kind && !o.outpost).length >= (c.level < 3 ? 3 : 2)) return false;
+    // Two of the same dish only when there is no other to offer.
+    if (j.good && menu(j.kind, c.level).length > 1 && this.offers.some((o) => o.good === j.good)) return false;
+    // Gas and ice have a single supplier, so they put up with neighbours, but nobody shares a parking spot.
+    const room = j.kind === 'gas' || j.kind === 'ice' ? 6 : 14;
+    return this.offers.every((o) => Math.hypot(o.x - j.x, o.z - j.z) >= room);
+  }
+
   refill(c: JobContext) {
-    let guard = 0;
-    while (this.offers.length < this.size && guard++ < 24) {
-      const kind = this.draw(c);
-      const same = this.offers.filter((o) => o.kind === kind).length;
-      if (same >= (c.level < 3 ? 3 : 2)) continue;
-      const j = makeJob(c, kind);
-      // Two of the same dish only when there is no other to offer.
-      if (j.good && menu(kind, c.level).length > 1 && this.offers.some((o) => o.good === j.good)) continue;
-      // Gas and ice have a single supplier, so they put up with neighbours, but nobody shares a parking spot.
-      const room = kind === 'gas' || kind === 'ice' ? 6 : 14;
-      if (this.offers.some((o) => Math.hypot(o.x - j.x, o.z - j.z) < room)) continue;
-      this.offers.push(j);
+    ROSTER.forEach((group, i) => {
+      const want = ROSTER.slice(0, i + 1).filter((g) => g === group).length;
+      const line = this.lines[group];
+      if (line && !line.length) line.push(...c.rng.shuffle([...OUTPOSTS[group]]));
+      for (let guard = 0; guard < 40 && this.count(group) < want; guard++) {
+        // The first in line gets a few tries at an offer that fits, then the next one does. Nobody loses their place over it.
+        const at = line ? Math.floor(guard / 5) % line.length : 0;
+        const j = line ? jobFrom(c, line[at]) : makeJob(c, this.draw(c));
+        if (!j || !this.fits(c, j)) continue;
+        this.offers.push(j);
+        if (line) line.push(...line.splice(at, 1));
+      }
+    });
+    // Newcomers take the places of the ones that left, so the phone keeps mixing near and far.
+    const rest = this.offers;
+    this.offers = [];
+    for (const group of ROSTER) {
+      const k = rest.findIndex((o) => groupOf(o.outpost) === group);
+      if (k >= 0) this.offers.push(...rest.splice(k, 1));
     }
+    this.offers.push(...rest);
   }
 
   /** Expires stale offers and replaces them. Returns true when the board changed. */

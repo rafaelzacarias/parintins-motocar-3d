@@ -42,6 +42,18 @@ const totem = (name: string, tag: string, a: string, b: string, seed: number, pr
   },
 });
 
+const village = (name: string, tag: string, bg: string, seed: number): SignDef => ({
+  w: 448, h: 128,
+  draw(c, w, h) {
+    planks(c, w, h, bg, 4, seed);
+    border(c, w, h, '#fff1c4', 5, 5, 5);
+    txt(c, 'COMUNIDADE', w / 2, 27, 22, { color: '#ffe39a', max: w * 0.7 });
+    txt(c, name, w / 2, 61, 44, { color: '#fff', max: w * 0.88, shadow: 'rgba(0,0,0,.45)', depth: 4 });
+    txt(c, tag, w / 2, 101, 25, { font: TEXT, color: '#fff6d8', max: w * 0.88 });
+    wear(c, w, h, seed, 0.9);
+  },
+});
+
 const dolphin = (c: C, x: number, y: number, s: number) => {
   c.save();
   c.translate(x, y);
@@ -706,6 +718,35 @@ const defs = {
       txt(c, 'água gostosa: risco', w / 2, 68, 24, { font: TEXT, color: INK, max: w * 0.86 });
       txt(c, 'de não voltar pra casa', w / 2, 96, 22, { font: TEXT, color: INK, max: w * 0.86 });
       wear(c, w, h, 125, 0.7);
+    },
+  },
+
+  // ---------------------------------------------------------------- farming communities
+  'vila.aninga': village('DO ANINGA', 'aqui o sinal cai e a conversa levanta', '#1f7a4a', 181),
+  'vila.parananema': village('DO PARANANEMA', 'cheiro-verde: é só seguir o nariz', '#2f8f7a', 183),
+  'vila.macurany': village('DO MACURANY', 'castanha boa, queda livre', '#a34a1c', 185),
+  'vila.capela': {
+    w: 288, h: 44,
+    draw(c, w, h) {
+      txt(c, 'SANTA TEREZINHA', w / 2, h * 0.54, 30, { color: '#b0234f', max: w * 0.96 });
+    },
+  },
+  'vila.castanha': {
+    w: 192, h: 108,
+    draw(c, w, h) {
+      planks(c, w, h, '#ffd23c', 3, 94);
+      border(c, w, h, INK, 6, 0, 4);
+      txt(c, 'CAI CASTANHA', w / 2, 32, 25, { color: RED, max: w * 0.84 });
+      txt(c, 'capacete, até parado', w / 2, 62, 21, { font: TEXT, color: INK, max: w * 0.86 });
+      txt(c, '(alugamos)', w / 2, 86, 19, { font: TEXT, color: INK, max: w * 0.8 });
+    },
+  },
+  'vila.preco': {
+    w: 192, h: 82,
+    draw(c, w, h) {
+      planks(c, w, h, '#f7efdc', 3, 96);
+      txt(c, '1 MAÇO: R$ 2', w / 2, 26, 26, { color: FOREST, max: w * 0.9 });
+      txt(c, '2 maços: R$ 4, sem truque', w / 2, 58, 19, { font: TEXT, color: INK, max: w * 0.9 });
     },
   },
 
