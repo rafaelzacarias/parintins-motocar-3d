@@ -86,6 +86,8 @@
   /* First row money and buttons, then objective and map side by side: the view starts right under them. */
   .compact .sky { display: none; }
   .compact .h-tl { top: calc(var(--st) + 3.9rem); width: min(20rem, calc(100vw - var(--sl) - var(--sr) - 9.2rem)); }
+  /* A whole house on board, and still short of the map. */
+  .compact .pips:has(> :nth-child(6)) { gap: .08rem; } .compact .pips:has(> :nth-child(6)) span { width: .8rem; height: 1.1rem; font-size: .64rem; border-radius: .2rem; }
   .compact .result { top: calc(var(--st) + 8.2rem); }
   .compact:not([data-open~='shop']) .toasts { top: calc(var(--st) + 13rem); max-width: 19rem; }
   .compact .h-tc { top: calc(var(--st) + 13rem); } .compact .combo .cl { display: none; }

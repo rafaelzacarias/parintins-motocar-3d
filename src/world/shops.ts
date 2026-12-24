@@ -27,4 +27,5 @@ export const SHOPS: ShopSeed[] = [
   { id: 'cafe', name: 'Café Tucumã Acordado', x: 114, z: 270, sign: ['CAFÉ REGIONAL', 'TUCUMÃ ACORDADO', 'x-caboquinho a partir das 5 h', 'cup', 'bar', 0, '#ff9a1c', '#4a1f0a', '#ffd896', '#4a1f0a', 2] },
   { id: 'costura', name: 'Ateliê Agulha Apressada', kind: 'shop', x: -436, z: 464, sign: ['ATELIÊ', 'AGULHA APRESSADA', 'pronto pra ontem, só falta o zíper', 'scissors', 'clothes', 2, '#6d1f8f', '#ffe14a', '#2f0a42', '#28c4c0', 2] },
   { id: 'chiado', name: 'Eletrônica Chiado Bom', kind: 'shop', x: 388, z: 501, sign: ['ELETRÔNICA', 'CHIADO BOM', 'se tá chiando, tá funcionando', 'bolt', 'appliance', 3, '#0f8f94', '#ffffff', '#064f55', '#ffd23c', 3] },
+  { id: 'goela', name: 'Distribuidora Goela Seca', kind: 'shop', x: 159, z: 257, sign: ['DISTRIBUIDORA', 'GOELA SECA', 'água, cerveja e conselho de graça', 'bottle', 'drinks', 0, '#ffd21c', '#0b4f9c', '#fff3c4', '#d7241a', 1] },
 ];

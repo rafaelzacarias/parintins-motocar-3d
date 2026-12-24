@@ -4,7 +4,7 @@ import type { Saver } from '../core/pace';
 import type { AccessoryId, CargoKind, Loadout, PaintId } from '../vehicle/contracts';
 import type { DriverLook } from '../vehicle/look';
 
-export type JobKind = 'gas' | 'express' | 'feira' | 'fish' | 'ice' | 'lanche' | 'pax' | 'acai' | 'race' | 'tourist' | 'move' | 'float' | 'boi';
+export type JobKind = 'gas' | 'express' | 'feira' | 'bebida' | 'fish' | 'ice' | 'lanche' | 'pax' | 'acai' | 'race' | 'tourist' | 'move' | 'float' | 'boi';
 
 /** What time takes away from the cargo: freshness, frost or heat. */
 export type Keep = 'fresh' | 'cold' | 'hot';

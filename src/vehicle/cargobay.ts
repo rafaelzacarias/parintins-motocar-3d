@@ -3,19 +3,22 @@
  * motocar feels; when the straps cannot hold them they become real rigid bodies on the road until someone picks them up.
  */
 import * as THREE from 'three';
+import type { Surface } from '../core/contracts';
 import { Emitter } from '../core/events';
 import { clamp } from '../core/math';
 import { GROUP, type Physics, RAPIER, groups } from '../physics/physics';
-import { CARGO, type CargoKind } from './contracts';
+import { CARGO, type CargoKind, type CargoSpec } from './contracts';
 import type { MotocarSim } from './sim';
 import { MOTOCAR } from './spec';
 
 export interface BayItem {
   id: number;
   kind: CargoKind;
+  seed: number;
   obj: THREE.Object3D;
-  /** Rest position in bed space. */
+  /** Rest position in bed space, and the height it is on its way down to when what it stood on has gone. */
   home: THREE.Vector3;
+  rest: number;
   off: THREE.Vector3;
   vel: THREE.Vector3;
   /** 0 destroyed .. 1 perfect */
@@ -29,6 +32,8 @@ export interface BayItem {
   /** Per-item luck, so the same corner does not drop everything at once. */
   luck: number;
   from: THREE.Vector3;
+  /** Radians rolled since the road last heard of it. */
+  turned: number;
 }
 
 export interface BayEvents {
@@ -37,16 +42,37 @@ export interface BayEvents {
   lost: { item: BayItem; pos: THREE.Vector3 };
   hurt: { item: BayItem; amount: number };
   broken: { item: BayItem; pos: THREE.Vector3 };
+  /** Came back down in the bed after a hop, at this many m/s. */
+  knock: { item: BayItem; speed: number };
+  /** Half a turn along the road; `pos` is where it touches the ground. */
+  roll: { item: BayItem; pos: THREE.Vector3; speed: number; surface: Surface };
 }
 
 const fragility = (k: CargoKind) => CARGO[k].fragile ?? 0.6;
+const partsOf = (k: CargoKind): NonNullable<CargoSpec['parts']> => {
+  const { size: [w, h, d], parts } = CARGO[k];
+  return parts ?? [[-w / 2, w / 2, -d / 2, d / 2, h]];
+};
 
 const tmp = new THREE.Vector3();
+const axis = new THREE.Vector3();
+const spin = new THREE.Vector3();
 const tmpQ = new THREE.Quaternion();
+const UP = new THREE.Vector3(0, 1, 0);
 const RECOVER_R = 3.7;
+/** Seconds on the road before something can be picked up. What rolls gets a head start, or slamming on the brakes would be enough to catch it. */
+const GRAB_AFTER = 0.9, HEAD_START = 2.2;
 /** Sideways acceleration (m/s^2) an old rope can hold indefinitely. */
 const HOLD_G = 8.6;
 export const LOOSE_SECONDS = 32;
+/** What the road takes from something that rolls: m/s^2 at any speed. Its damping sees to the rest. */
+const ROLL_DRAG = 0.2;
+
+/** The level axis that something rolling towards (x, z) turns about; of its two ends, the one closer to `like`. */
+function across(x: number, z: number, like: THREE.Vector3, to: THREE.Vector3): THREE.Vector3 {
+  to.set(z, 0, -x).normalize();
+  return to.dot(like) < 0 ? to.negate() : to;
+}
 
 export class CargoBay {
   items: BayItem[] = [];
@@ -61,28 +87,52 @@ export class CargoBay {
   get loose() {
     return this.items.filter((i) => i.state === 'loose');
   }
+  /** Something round that got away and has not stopped yet. */
+  get runaway(): BayItem | undefined {
+    return this.items.find((i) => i.state === 'loose' && CARGO[i.kind].rolls && Math.hypot(i.body!.linvel().x, i.body!.linvel().z) > 0.8);
+  }
   /** Mean condition of everything that has not been delivered; lost items count as zero. */
   get integrity() {
     return this.items.length ? this.items.reduce((s, i) => s + (i.state === 'gone' ? 0 : i.integrity), 0) / this.items.length : 1;
   }
 
-  /** Adds an item flying in from a world position. */
+  /** Adds an item flying in from a world position, `delay` seconds from now. */
   load(kind: CargoKind, from: THREE.Vector3, seed: number, fixed = false, delay = 0): BayItem {
-    const obj = this.make(kind, seed);
+    const home = this.findSpot(kind);
     const item: BayItem = {
-      id: this.nextId++, kind, obj, home: this.findSpot(kind), off: new THREE.Vector3(), vel: new THREE.Vector3(), integrity: 1, state: 'transit',
-      fixed, body: null, age: -delay, strain: 0, luck: 0.8 + ((seed * 0.6180339) % 1) * 0.45, from: from.clone(),
+      id: this.nextId++, kind, seed, obj: new THREE.Object3D(), home, rest: home.y, off: new THREE.Vector3(), vel: new THREE.Vector3(), integrity: 1, state: 'transit',
+      fixed, body: null, age: -delay, strain: 0, luck: 0.8 + ((seed * 0.6180339) % 1) * 0.45, from: from.clone(), turned: 0,
     };
-    this.world.add(obj);
-    obj.position.copy(from);
     this.items.push(item);
+    if (!delay) this.unveil(item);
     return item;
   }
 
-  /** Lowest free spot in the bed, front to back. */
-  private findSpot(kind: CargoKind): THREE.Vector3 {
+  /** Models are built one by one, as each takes off: a whole house at once would freeze a phone. */
+  private unveil(i: BayItem) {
+    i.obj = this.make(i.kind, i.seed);
+    i.obj.position.copy(i.from);
+    this.world.add(i.obj);
+  }
+
+  /** Height of whatever `kind` would stand on at (x, z), and how much of it, 0..1, would really be standing on that. */
+  private support(kind: CargoKind, x: number, z: number, under: readonly BayItem[]): { y: number; firm: number } {
     const [w, , d] = CARGO[kind].size;
-    const W = MOTOCAR.bed.w, L = MOTOCAR.bed.l;
+    let y = 0, area = w * d;
+    for (const o of under) for (const [x0, x1, z0, z1, h] of partsOf(o.kind)) {
+      const lx = Math.min(x + w / 2, o.home.x + x1) - Math.max(x - w / 2, o.home.x + x0), lz = Math.min(z + d / 2, o.home.z + z1) - Math.max(z - d / 2, o.home.z + z0), top = o.rest + h;
+      if (lx < 0.015 || lz < 0.015 || top < y - 0.03) continue;
+      if (top > y + 0.03) area = 0;
+      y = Math.max(y, top);
+      area += lx * lz;
+    }
+    return { y, firm: Math.min(1, area / (w * d)) };
+  }
+
+  /** Lowest free spot in the bed, front to back, where it does not hang over the edge of what it stands on. */
+  private findSpot(kind: CargoKind): THREE.Vector3 {
+    const { size: [w, , d], aside } = CARGO[kind];
+    const W = MOTOCAR.bed.w, L = MOTOCAR.bed.l, under = this.aboard;
     const best = new THREE.Vector3(0, 0, 0);
     let cost = Infinity;
     const xr = Math.max(0, (W - w) / 2), zr = Math.max(0, (L - d) / 2);
@@ -90,19 +140,20 @@ export class CargoBay {
     for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
       const x = nx ? -xr + (2 * xr * i) / nx : 0;
       const z = nz ? zr - (2 * zr * j) / nz : 0;
-      let y = 0;
-      for (const o of this.items) {
-        if (o.state === 'gone' || o.state === 'loose') continue;
-        const [ow, oh, od] = CARGO[o.kind].size;
-        if (Math.abs(o.home.x - x) < (ow + w) / 2 - 0.015 && Math.abs(o.home.z - z) < (od + d) / 2 - 0.015) y = Math.max(y, o.home.y + oh);
-      }
-      const c = y * 10 + (zr - z) * 0.5 + Math.abs(x) * 0.06;
+      const { y, firm } = this.support(kind, x, z, under);
+      const c = y * 10 + (1 - firm) ** 2 * 12 + (zr - z) * 0.5 + Math.abs(x) * (aside ? -0.06 : 0.06);
       if (c < cost - 1e-4) {
         cost = c;
         best.set(x, y, z);
       }
     }
     return best;
+  }
+
+  /** Whatever stood on something that is no longer there comes down. */
+  private settle(pile: readonly BayItem[]) {
+    const up = [...pile].sort((a, b) => a.rest - b.rest);
+    up.forEach((i, n) => (i.rest = Math.min(i.rest, this.support(i.kind, i.home.x, i.home.z, up.slice(0, n)).y)));
   }
 
   /** Updates the vehicle's payload after any change. */
@@ -112,19 +163,21 @@ export class CargoBay {
       if (i.state !== 'aboard') continue;
       const c = CARGO[i.kind];
       m += c.mass;
-      my += c.mass * (MOTOCAR.bed.floorY + i.home.y + c.size[1] / 2);
+      my += c.mass * (MOTOCAR.bed.floorY + i.rest + c.size[1] / 2);
     }
     sim.setCargo(m, m > 0 ? my / m : 0.9);
   }
   private weightKey = '';
 
-  /** Removes up to n items (top first) for delivery; they fly to a world position. */
+  /** Removes up to n items (top first) for delivery; they fly to a world position. `home` and `rest` still say how to stack them, now without the others. */
   take(n: number, kind?: CargoKind): BayItem[] {
     const list = this.items.filter((i) => i.state === 'aboard' && (!kind || i.kind === kind)).sort((a, b) => b.home.y - a.home.y || a.home.z - b.home.z).slice(0, n);
     for (const i of list) {
       this.items.splice(this.items.indexOf(i), 1);
       i.obj.getWorldPosition(i.from);
     }
+    this.settle(this.aboard);
+    this.settle(list);
     return list;
   }
 
@@ -167,8 +220,11 @@ export class CargoBay {
     const k = 95 * hold;
     const lat = Math.hypot(g.x, g.z);
     for (const i of this.items) {
+      const waiting = i.age < 0;
       i.age += dt;
+      i.home.y = Math.max(i.rest, i.home.y - 3 * dt);
       if (i.state === 'transit') {
+        if (waiting && i.age >= 0) this.unveil(i);
         if (i.age > 0.42) {
           i.state = 'aboard';
           i.age = 0;
@@ -189,6 +245,7 @@ export class CargoBay {
         i.off.addScaledVector(i.vel, dt);
         if (i.off.y < 0) {
           i.off.y = 0;
+          if (i.vel.y < -0.35) this.events.emit('knock', { item: i, speed: -i.vel.y });
           if (i.vel.y < -0.8) this.hurt(i, (-i.vel.y - 0.8) * 0.045 * sim.tune.shock * fragility(i.kind));
           i.vel.y *= -0.22;
         }
@@ -207,12 +264,12 @@ export class CargoBay {
       } else if (i.state === 'loose' && i.body) {
         const t = i.body.translation();
         const d = Math.hypot(t.x - sim.pos.x, t.z - sim.pos.z);
-        if (i.age > 0.9 && d < RECOVER_R && Math.abs(t.y - sim.pos.y) < 2.5) {
+        if (i.age > (CARGO[i.kind].rolls ? HEAD_START : GRAB_AFTER) && d < RECOVER_R && Math.abs(t.y - sim.pos.y) < 2.5) {
           this.recover(i);
         } else if (i.age > LOOSE_SECONDS || t.y < -0.5) {
           this.events.emit('lost', { item: i, pos: new THREE.Vector3(t.x, t.y, t.z) });
           this.discard(i);
-        }
+        } else if (CARGO[i.kind].rolls && !i.body.isSleeping()) this.roll(i, i.body, dt);
       }
     }
   }
@@ -230,10 +287,35 @@ export class CargoBay {
     if (i.body) this.physics.removeBody(i.body);
     i.body = null;
     i.home = this.findSpot(i.kind);
+    i.rest = i.home.y;
     i.state = 'transit';
     i.age = 0;
     i.strain = 0;
     this.events.emit('catch', { item: i });
+  }
+
+  /**
+   * Keeps something round on its belly and across its path, whatever it bounced off, so that the road turns it instead of
+   * scraping it to a halt. It dies down on the flat and keeps going where the street slopes.
+   */
+  private roll(i: BayItem, b: RAPIER.RigidBody, dt: number) {
+    const v = b.linvel(), p = b.translation(), speed = Math.hypot(v.x, v.z);
+    const road = speed > 0.001 && this.physics.raycast(p.x, p.y, p.z, 0, -1, 0, CARGO[i.kind].size[1] / 2 + 0.05, b, GROUP.TERRAIN | GROUP.STATIC);
+    if (!road) return;
+    const w = b.angvel(), r = b.rotation(), k = Math.max(0, 1 - (ROLL_DRAG * dt) / speed);
+    axis.copy(UP).applyQuaternion(tmpQ.set(r.x, r.y, r.z, r.w));
+    spin.set(w.x, w.y, w.z);
+    const turn = spin.dot(axis);
+    if (speed > 0.3) {
+      // Whatever does not turn it about its own axis tips it over: only as much of that as brings it back across.
+      spin.addScaledVector(axis, -turn).lerp(tmp.crossVectors(axis, across(v.x, v.z, axis, tmp)).multiplyScalar(6), 1 - Math.exp(-9 * dt)).addScaledVector(axis, turn);
+    }
+    b.setLinvel({ x: v.x * k, y: v.y, z: v.z * k }, false);
+    b.setAngvel(spin.addScaledVector(axis, turn * (k - 1)), false);
+    i.turned += Math.abs(turn) * dt;
+    if (i.turned < Math.PI) return;
+    i.turned = 0;
+    this.events.emit('roll', { item: i, pos: new THREE.Vector3(p.x, p.y - CARGO[i.kind].size[0] / 2, p.z), speed, surface: road.info.surface });
   }
 
   private eject(i: BayItem, sim: MotocarSim) {
@@ -244,22 +326,31 @@ export class CargoBay {
     i.obj.quaternion.copy(tmpQ);
     const c = CARGO[i.kind];
     const out = tmp.clone().set(i.off.x || 0.1, 0, i.off.z * 0.6).normalize().applyQuaternion(sim.quat);
-    const p = i.obj.position;
+    const p = i.obj.position, vx = sim.vel.x * 0.82 + out.x * 2.4, vz = sim.vel.z * 0.82 + out.z * 2.4;
+    spin.set(out.z * 5, 1.5 * Math.sign(out.x || 1), -out.x * 5);
+    if (c.rolls) {
+      // Over the rail sideways, already leaning the way it will lie.
+      spin.crossVectors(UP, across(vx, vz, out, axis));
+      tmpQ.premultiply(new THREE.Quaternion().setFromAxisAngle(spin, 0.35));
+      spin.multiplyScalar(2.2);
+    }
     const body = this.physics.world.createRigidBody(
       RAPIER.RigidBodyDesc.dynamic()
         .setTranslation(p.x + out.x * 0.45, p.y + c.size[1] / 2 + 0.25, p.z + out.z * 0.45)
         .setRotation({ x: tmpQ.x, y: tmpQ.y, z: tmpQ.z, w: tmpQ.w })
-        .setLinvel(sim.vel.x * 0.82 + out.x * 2.4, sim.vel.y * 0.4 + 2.6, sim.vel.z * 0.82 + out.z * 2.4)
-        .setAngvel({ x: out.z * 5, y: 1.5 * Math.sign(out.x || 1), z: -out.x * 5 })
-        .setAngularDamping(0.9).setLinearDamping(0.25).setCcdEnabled(true),
+        .setLinvel(vx, sim.vel.y * 0.4 + 2.6, vz)
+        .setAngvel(spin)
+        .setAngularDamping(c.rolls ? 0.3 : 0.9).setLinearDamping(c.rolls ? 0.2 : 0.25).setCcdEnabled(true),
     );
-    const d = (c.shape === 'cyl' ? RAPIER.ColliderDesc.cylinder(c.size[1] / 2, c.size[0] / 2) : RAPIER.ColliderDesc.cuboid(c.size[0] / 2, c.size[1] / 2, c.size[2] / 2))
+    const [w, h, l] = c.size;
+    const d = (c.shape === 'cyl' ? RAPIER.ColliderDesc.cylinder(h / 2, w / 2) : RAPIER.ColliderDesc.cuboid(w / 2, h / 2, l / 2))
       .setMass(c.mass).setFriction(0.55).setRestitution(0.28).setCollisionGroups(groups(GROUP.CARGO, 0xffff ^ GROUP.PLAYER));
     this.physics.register(this.physics.world.createCollider(d, body), { surface: 'metal', tag: 'cargo', owner: i });
     i.body = body;
     i.state = 'loose';
-    i.age = 0;
-    this.hurt(i, 0.12 * fragility(i.kind));
+    i.age = i.turned = 0;
+    this.settle(this.aboard);
+    this.hurt(i, c.smash ?? 0.12 * fragility(i.kind));
     this.events.emit('drop', { item: i, pos: p.clone() });
   }
 

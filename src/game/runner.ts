@@ -30,6 +30,7 @@ const TX = {
   parade: T('Desfile até {p}', 'Parade to {p}'),
   gate: T('Passe pelos arcos', 'Clear the gates'),
   recover: T('Carga na pista! Volta e pega', 'Cargo on the road! Go back for it'),
+  chase: T('Tá rolando! Corre atrás!', "It's rolling away! Chase it!"),
   base: T('Frete', 'Fare'),
   speed: T('Rapidez', 'Speed bonus'),
   care: T('Carga perfeita', 'Perfect cargo'),
@@ -213,8 +214,8 @@ export class Runner {
         else {
           const from = new THREE.Vector3(j.pickup.px, g.groundY(j.pickup.px, j.pickup.pz) + 0.7, j.pickup.pz);
           const fixed = j.kind === 'float' || j.kind === 'boi';
-          j.load.forEach((k, i) => g.bay.load(k, from, this.seed++ * 7 + j.seed, fixed, i * 0.24));
-          const big = Math.max(...j.load.map((k) => Math.max(CARGO[k].size[1] * 0.55, CARGO[k].size[0] * 0.5)));
+          const load = j.load.map((k, i) => g.bay.load(k, from, this.seed++ * 7 + j.seed, fixed, i * 0.24));
+          const big = Math.max(...load.map(({ kind, rest }) => Math.max((rest + CARGO[kind].size[1]) * 0.55, CARGO[kind].size[0] * 0.5)));
           g.rig.loadSize = clamp((big - 0.45) * 1.1);
           // Fridges, floats and oxen need the roof and benches out of the way.
           g.w.model.root.userData.canopy = !(j.kind === 'move' || j.kind === 'float' || j.kind === 'boi');
@@ -244,7 +245,8 @@ export class Runner {
         if (!p) return this.complete();
         if (this.client && dist2(g.sim.pos.x, g.sim.pos.z, p.px, p.pz) < 45) this.client.anim = 'wave';
         const r = j.kind === 'boi' && this.idx === j.plan.length - 1 ? 9 : ZONE_R;
-        if (this.inZone(p, r) && Math.abs(g.sim.speed) < ZONE_SPEED && !g.bay.loose.length) {
+        // Whatever was just picked up is still in the air, and counts as delivered too.
+        if (this.inZone(p, r) && Math.abs(g.sim.speed) < ZONE_SPEED && !g.bay.items.some((i) => i.state === 'loose' || i.state === 'transit')) {
           this.phase = p.photo ? 'photo' : 'drop';
           this.t = 0;
           if (p.photo) {
@@ -360,14 +362,28 @@ export class Runner {
     const items = g.bay.take(p.items);
     // Whatever fell off for good is missing here.
     this.delivered += items.length;
-    items.forEach((it, i) => {
-      const a = (i - (items.length - 1) / 2) * 0.5;
-      const h = headingOf(p.x - p.px, p.z - p.pz);
-      const tx = p.px + Math.cos(h) * (a + 0.8), tz = p.pz - Math.sin(h) * (a + 0.8);
+    // Beside the customer, on the side that Game.talk looks at them from.
+    const h = headingOf(p.x - p.px, p.z - p.pz), way = Math.sin(g.sim.heading - h) < 0 ? -1 : 1;
+    const spot = (side: number, ahead: number) => {
+      const x = p.px + way * side * Math.cos(h) + ahead * Math.sin(h), z = p.pz - way * side * Math.sin(h) + ahead * Math.cos(h);
+      return new THREE.Vector3(x, g.groundY(x, z), z);
+    };
+    let edge = 0.5;
+    if (this.job.kind === 'move') {
+      // A house comes down as it was stacked, from the bottom up.
+      items.sort((a, b) => a.rest - b.rest);
+      const near = Math.min(...items.map((it) => it.home.z - CARGO[it.kind].size[2] / 2)), y = spot(edge + 0.8, 0).y;
+      items.forEach((it, i) => {
+        it.obj.rotation.set(0, h + (way * Math.PI) / 2, 0);
+        g.doorsteps.drop(it.obj, it.from.clone(), spot(edge + it.home.z - near, -way * it.home.x).setY(y + it.rest), i * 0.2);
+      });
+    } else items.forEach((it, i) => {
+      const w = CARGO[it.kind].size[0];
       it.obj.rotation.set(0, h, 0);
-      g.doorsteps.drop(it.obj, it.from.clone(), new THREE.Vector3(tx, g.groundY(tx, tz), tz), i * 0.3);
-      this.handed.push(it.integrity);
+      g.doorsteps.drop(it.obj, it.from.clone(), spot(edge + w / 2, 0), i * 0.3);
+      edge += w + 0.08;
     });
+    for (const it of items) this.handed.push(it.integrity);
     g.w.audio.play('unload', { pos: g.sim.pos });
     if (this.client) this.client.anim = this.job.load.length && !items.length ? 'panic' : 'cheer';
     // At the last door it comes once the job is closed, see Game.farewell.
@@ -525,7 +541,7 @@ export class Runner {
           if (f < 0.35) stars--;
         }
         const bank = DELIVERY[j.kind as keyof typeof DELIVERY];
-        const said = stars >= 4 ? (j.good?.good ?? bank?.good) : (j.good?.bad ?? bank?.bad);
+        const talk = j.good ?? j.move, said = stars >= 4 ? (talk?.good ?? bank?.good) : (talk?.bad ?? bank?.bad);
         if (said) comment = tr(g.rng.pick(said));
       } else {
         const m = g.cabin.mood;
@@ -566,7 +582,7 @@ export class Runner {
   objective(): { title: string; detail: string; drop: boolean; dare?: boolean } {
     const j = this.job;
     const p = this.job.plan[this.idx];
-    if (this.g.bay.loose.length) return { title: tr(TX.recover), detail: j.title, drop: false };
+    if (this.g.bay.loose.length) return { title: tr(this.g.bay.runaway ? TX.chase : TX.recover), detail: j.title, drop: false };
     switch (this.phase) {
       case 'go': return { title: j.kind === 'race' ? tr(TX.goRace) : tr(TX.goPick, { p: j.pickup.label }), detail: `${j.title} · ${j.client}`, drop: false };
       case 'load': return { title: tr(j.riders.length ? TX.boarding : TX.loading), detail: j.title, drop: false };

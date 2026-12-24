@@ -20,6 +20,9 @@ export interface Rig {
   phase: number;
   last: THREE.Vector3;
   moved: boolean;
+  /** Air that blows in through the front, m/s and with some inertia, and how many metres of it have gone by. */
+  draught: number;
+  blown: number;
 }
 
 export interface Model {

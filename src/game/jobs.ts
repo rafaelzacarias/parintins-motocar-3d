@@ -2,13 +2,14 @@
 import type { MarkerSpec, PersonLook, Team } from '../core/contracts';
 import { tr, type Txt } from '../core/lang';
 import type { Rng } from '../core/rng';
-import type { CargoKind } from '../vehicle/contracts';
+import { CARGO, type CargoKind } from '../vehicle/contracts';
 import type { Tune } from '../vehicle/tune';
 import type { Layout, Lot, P2, Stop } from '../world/layout';
 import { CLIENTS, STARS, TOURISTS, type Local } from './cast';
 import { JOBS, UPGRADES, type StoryMission } from './data';
 import { GOODS, isBuilding, type Good } from './goods';
-import type { JobKind, JobOffer, Keep, UpgradeId } from './types';
+import { MOVES, slotsOf, type Move } from './moves';
+import type { JobKind, JobKindDef, JobOffer, Keep, UpgradeId } from './types';
 
 export interface StopPlan extends Stop {
   label: string;
@@ -39,6 +40,8 @@ export interface Job extends JobOffer {
   gates: Gate[];
   /** What is on the menu, when the job comes from it. */
   good: Good | null;
+  /** How big a move it is, when it is one. */
+  move: Move | null;
   /** The client, when it is one of the regulars. */
   local: Local | null;
   /** What the client looks like: at the last door, or among the passengers. */
@@ -68,7 +71,7 @@ export interface JobContext {
 
 const T = (pt: string, en: string): Txt => ({ pt, en });
 const TAG = {
-  fragile: T('frágil', 'fragile'), heavy: T('pesado', 'heavy'), wide: T('largo', 'wide'), urgent: T('urgente', 'urgent'), fresh: T('fresco', 'perishable'),
+  fragile: T('frágil', 'fragile'), heavy: T('pesado', 'heavy'), rolls: T('rola se cair', 'rolls if dropped'), wide: T('largo', 'wide'), urgent: T('urgente', 'urgent'), fresh: T('fresco', 'perishable'),
   hot: T('quente', 'hot'), cold: T('gelado', 'frozen'), level: T('segura reto', 'keep it level'), multi: T('várias paradas', 'multi-stop'), thrill: T('com emoção', 'thrill seekers'), calm: T('dirige macio', 'drive smooth'), night: T('à noite', 'at night'), rival: T('rival', 'rival'),
   dirt: T('estrada de barro', 'dirt road'),
 };
@@ -123,8 +126,7 @@ function measure(L: Layout, from: Stop, plan: Stop[]): number {
 }
 
 /** Names the missing part, or null when the motocar is ready for this kind of work. */
-export function lockReason(kind: JobKind, tiers: (id: UpgradeId) => number): string | null {
-  const needs = JOBS[kind].needs;
+export function lockReason(kind: JobKind, tiers: (id: UpgradeId) => number, needs = JOBS[kind].needs): string | null {
   for (const id in needs) {
     const want = needs[id as UpgradeId]!;
     if (tiers(id as UpgradeId) < want) {
@@ -153,6 +155,9 @@ interface Draft {
   keep?: Keep;
   decay?: number;
   good?: Good;
+  move?: Move;
+  /** Parts it takes, when that depends on more than the kind of job. */
+  needs?: JobKindDef['needs'];
   icon?: MarkerSpec['icon'];
 }
 
@@ -176,23 +181,11 @@ function finish(c: JobContext, kind: JobKind, d: Draft, story: StoryMission | nu
     id: `j${serial++}`, kind, icon: d.icon ?? JOBS[kind].icon, title: story ? tr(story.title) : d.title, client: d.client.name, from: d.pickup.label,
     to: d.plan.length ? d.plan[d.plan.length - 1].label : d.pickup.label, stops: d.plan.length, distance: dist,
     pay: story ? story.pay : Math.round(pay), time: Math.round(time), cargo: [...counts].map(([k, n]) => ({ kind: k, n })), passengers: d.riders?.length ?? 0,
-    tags: [...d.tags, ...(dirt ? [TAG.dirt] : [])].map((t) => tr(t)), story: !!story, locked: lockReason(kind, c.tiers), x: d.pickup.x, z: d.pickup.z,
-    pickup: d.pickup, plan: d.plan, load: d.load ?? [], riders: d.riders ?? [], gates: d.gates ?? [], good: d.good ?? null, local: d.client.bye ? (d.client as Local) : null, face: d.riders?.[0] ?? d.client.look ?? null, storyId: story?.id ?? null, outpost,
+    tags: [...d.tags, ...(dirt ? [TAG.dirt] : [])].map((t) => tr(t)), story: !!story, locked: lockReason(kind, c.tiers, d.needs), x: d.pickup.x, z: d.pickup.z,
+    pickup: d.pickup, plan: d.plan, load: d.load ?? [], riders: d.riders ?? [], gates: d.gates ?? [], good: d.good ?? null, move: d.move ?? null, local: d.client.bye ? (d.client as Local) : null, face: d.riders?.[0] ?? d.client.look ?? null, storyId: story?.id ?? null, outpost,
     // Nobody should drive all the way out there to find the job gone.
     fame: story ? story.fame : Math.round(17 * d.fameMul), ttl: ttl * (outpost ? 2 : 1), keep: d.keep ?? 'fresh', decay: d.decay ?? 0, seed,
   };
-}
-
-const MOVE_SETS: CargoKind[][] = [
-  ['geladeira', 'caixa', 'caixa', 'mala'],
-  ['sofa', 'tv', 'caixa'],
-  ['colchao', 'fogao', 'caixa', 'caixa'],
-  ['geladeira', 'fogao', 'tv', 'caixa', 'mala'],
-  ['sofa', 'colchao', 'tv', 'caixa', 'caixa', 'mala'],
-];
-
-function fit(load: CargoKind[], slots: number): CargoKind[] {
-  return load.slice(0, Math.max(2, slots));
 }
 
 /** Rolls a job, retrying the odd one whose stops ended up next door to each other. */
@@ -273,7 +266,7 @@ function rollJob(c: JobContext, kind: JobKind, story: StoryMission | null, sourc
       const total = plan.reduce((s, p) => s + p.items, 0);
       return finish(c, kind, {
         title: tr(n > 1 ? T('Gás pra {n} casas', 'Gas for {n} homes') : T('Gás na porta', 'Gas to the door'), { n }), client: story ? { name: 'Seu Zeca' } : client, pickup: from, plan,
-        load: Array<CargoKind>(total).fill('botijao'), tags: [TAG.fragile, ...(n > 1 ? [TAG.multi] : [])], payMul: 1, fameMul: 1, timeMul: 1.1,
+        load: Array<CargoKind>(total).fill('botijao'), tags: [TAG.fragile, TAG.rolls, ...(n > 1 ? [TAG.multi] : [])], payMul: 1, fameMul: 1, timeMul: 1.1,
       }, story);
     }
     case 'express': {
@@ -337,11 +330,21 @@ function rollJob(c: JobContext, kind: JobKind, story: StoryMission | null, sourc
       const a = story ? placeStop(L, 'tacaca') : lotStop(L, lotNear(c, c.x, c.z, 60, 300, (l) => l.kind !== 'shop'));
       const farms = ['aninga', 'parananema', 'macurany'].map((id) => placeStop(L, id)).filter((p) => { const d = Math.hypot(p.x - a.x, p.z - a.z); return d > 240 && d < 760; });
       const b = !story && farms.length && rng.chance(0.3) ? rng.pick(farms) : lotStop(L, lotNear(c, a.x, a.z, 240, 480, (l) => l.kind !== 'shop'));
-      const load = fit(story ? ['geladeira', 'fogao', 'tv', 'mala'] : rng.pick(MOVE_SETS), c.tune.slots);
+      if (story) {
+        const load: CargoKind[] = ['geladeira', 'fogao', 'tv', 'mala'];
+        return finish(c, kind, {
+          title: '', client: { name: 'Tia Nazaré', look: STARS.nazare }, pickup: a, plan: [{ ...b, items: load.length }], load, needs: { bed: 1 },
+          tags: [TAG.heavy, TAG.fragile], payMul: 1, fameMul: 1.8, timeMul: 1.3,
+        }, story);
+      }
+      // Now and then one that is too big for this bed, to show what the next one is for.
+      const bed = c.tiers('bed'), next = MOVES.find((m) => m.bed === bed + 1);
+      const move = next && rng.chance(0.2) ? next : rng.pick(MOVES.filter((m) => m.bed <= bed)), load = rng.pick(move.loads);
       return finish(c, kind, {
-        title: tr(T('Mudança de casa', 'House move')), client: story ? { name: 'Tia Nazaré', look: STARS.nazare } : client, pickup: a, plan: [{ ...b, items: load.length }], load,
-        tags: [TAG.heavy, TAG.fragile], payMul: 1.55, fameMul: 1.8, timeMul: 1.3,
-      }, story);
+        title: tr(rng.pick(move.titles)), client, pickup: a, plan: [{ ...b, items: load.length }], load: [...load], move, needs: { bed: move.bed }, extra: slotsOf(load) * 3,
+        tags: [move.tag, ...(load.reduce((m, k) => m + CARGO[k].mass, 0) > 60 ? [TAG.heavy] : []), TAG.fragile, ...(load.some((k) => CARGO[k].rolls) ? [TAG.rolls] : [])],
+        payMul: move.pay, fameMul: move.fame, timeMul: move.time,
+      }, null);
     }
     case 'float': {
       const from = placeStop(L, `galpao_${own}`);
@@ -469,6 +472,7 @@ export class JobBoard {
     if (!j.outpost && this.offers.filter((o) => o.kind === j.kind && !o.outpost).length >= (c.level < 3 ? 3 : 2)) return false;
     // Two of the same dish only when there is no other to offer.
     if (j.good && menu(j.kind, c.level).length > 1 && this.offers.some((o) => o.good === j.good)) return false;
+    if (j.move && this.offers.some((o) => o.move === j.move)) return false;
     // Gas and ice have a single supplier, so they put up with neighbours, but nobody shares a parking spot.
     const room = j.kind === 'gas' || j.kind === 'ice' ? 6 : 14;
     return this.offers.every((o) => Math.hypot(o.x - j.x, o.z - j.z) >= room);

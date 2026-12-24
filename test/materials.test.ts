@@ -56,6 +56,20 @@ describe('materials', () => {
   }, 60_000);
 });
 
+describe('markers', () => {
+  it('the sign over something that rolls keeps up with it instead of popping in again, on level ground too', () => {
+    const fx = createFx('low'), still = new THREE.Vector3(), camera = new THREE.PerspectiveCamera();
+    let x = 0;
+    for (let i = 0; i < 90; i++) {
+      fx.setMarker('loose', { x: (x += 0.12), y: 5, z: 690, radius: 2.4, color: 0xff5a3c, icon: 'drop' });
+      fx.update({ time: i / 60, dt: 1 / 60, camera, player: still, playerVel: still, hour: 12, night: 0, rain: 0, wind: 0, festival: 0, quality: 'low' });
+    }
+    const { i0: place, i2: size } = (fx.group.getObjectByName('fx-zones') as THREE.Mesh).geometry.attributes;
+    expect(place.getX(0)).toBeCloseTo(x);
+    expect(size.getX(0)).toBeCloseTo(1);
+  });
+});
+
 describe('Batcher', () => {
   const at = (m: THREE.Object3D, name: string) => m.children.filter((c) => c.name.endsWith(`|${name}`)) as THREE.Mesh[];
 

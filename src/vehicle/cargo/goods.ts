@@ -1,4 +1,4 @@
-/** Everyday deliveries: propane, water, parcels, flour, medicine, luggage. */
+/** Everyday deliveries: propane, water, beer, parcels, flour, medicine, luggage. */
 import * as THREE from 'three';
 import { clamp, lerp, smoothstep, TAU } from '../../core/math';
 import { BRASS, CHROME, cloth, IRON, plastic, rope, RUBBER, solidOnly, STEEL, type Model } from './model';
@@ -113,6 +113,46 @@ export function galao(): Model {
     }, { color: 0xdfeefa, rough: 0.6 }, 'in');
   }
   return { parts: [{ geo: s.build({ reach: 0.02 }) }, { geo: c.build({ ao: 0 }), clear: true }] };
+}
+
+// ---------------------------------------------------------------- engradado
+
+/** Two dozen in a plastic crate. Their necks stand clear of the walls: from the saddle to the pavement, everybody counts them. */
+export function engradado(v: number): Model {
+  const s = new Sculpt();
+  const W = 0.49, Z = 0.35, H = 0.225;
+  const color = [0xffb81c, 0xd7241a][v % 2];
+  const shell: Skin = { ...plastic(color, 0.36), tint: 0xfff3dc, det: D.scuff, amt: 0.1, paint: (p) => p.mul(0.82 + 0.18 * smoothstep(0, 0.06, p.y)) };
+  s.rbox(0, 0, 0, W - 0.02, 0.014, Z - 0.02, 0.004, shell);
+  for (const x of [1, -1]) for (const z of [1, -1]) s.rbox(x * (W / 2 - 0.019), 0, z * (Z / 2 - 0.019), 0.038, H + 0.01, 0.038, 0.011, shell);
+  for (const k of [1, -1]) {
+    // Long walls: a solid panel for the label, barred windows either side of it.
+    const z = k * (Z / 2 - 0.007);
+    s.rbox(0, 0.002, z, W - 0.05, 0.036, 0.013, 0.004, shell);
+    s.rbox(0, H - 0.034, z, W - 0.03, 0.036, 0.018, 0.007, shell);
+    s.rbox(0, 0.03, z, 0.36, H - 0.05, 0.01, 0.003, shell);
+    for (const x of [0.2, -0.2]) s.rbox(x, 0.03, z, 0.012, H - 0.05, 0.01, 0.003, shell, { round: 1 });
+    s.push(0, 0.112, k * (Z / 2 - 0.0008), 0, k > 0 ? 0 : Math.PI).decal('penultima', 0.342, 0.134, { color: 0xffffff, alpha: 0, rough: 0.4 }).pop();
+    // Short walls: the bar everybody lifts it by.
+    const x = k * (W / 2 - 0.007);
+    s.rbox(x, 0.002, 0, 0.013, 0.14, Z - 0.05, 0.004, shell);
+    for (const q of [1, -1]) s.rbox(x, 0.13, q * (Z / 2 - 0.066), 0.013, H - 0.15, 0.062, 0.004, shell, { round: 1 });
+    s.rbox(k * (W / 2 - 0.008), H - 0.032, 0, 0.021, 0.034, Z - 0.03, 0.01, shell);
+  }
+  const wall: Skin = { ...plastic(color, 0.5), paint: (p) => p.mul(0.55) };
+  for (let i = 1; i < 6; i++) s.rbox((i - 3) * 0.0755, 0.014, 0, 0.004, 0.12, Z - 0.03, 0.001, wall, { round: 1 });
+  for (let j = 1; j < 4; j++) s.rbox(0, 0.014, (j - 2) * 0.08, W - 0.03, 0.12, 0.004, 0.001, wall, { round: 1 });
+
+  const amber: Skin = { color: 0x7a3a0c, tint: 0xffc06a, rough: 0.08, sheen: 0.55, paint: (p) => p.mix(0xc8701a, 0.55 * smoothstep(0.17, 0.25, p.y)) };
+  const foil: Skin = { color: v % 2 ? 0xffd23c : 0xe8e2d2, rough: 0.25, metal: 0.5 };
+  for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) {
+    s.push((i - 2.5) * 0.0755, 0, (j - 1.5) * 0.08);
+    s.lathe([[0.0335, 0.1], [0.0335, 0.158], [0.0305, 0.183], [0.0195, 0.212], [0.0145, 0.236], [0.0135, 0.272]], 10, amber);
+    s.lathe([[0.0212, 0.2095], [0.0156, 0.234], [0.0145, 0.246]], 10, foil);
+    s.lathe([[0.0162, 0.27], [0.0172, 0.273], [0.016, 0.284], [0.0118, 0.288], [0, 0.2885]], 12, { color: (i + j) % 7 === 3 ? 0x1f63c9 : v % 2 ? 0xffc21c : 0xd7241a, rough: 0.25, metal: 0.35, flat: true });
+    s.pop();
+  }
+  return solidOnly(s, { reach: 0.03 });
 }
 
 // ---------------------------------------------------------------- caixa

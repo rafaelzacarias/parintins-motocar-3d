@@ -210,7 +210,7 @@ harness((h) => {
     },
     markers: () => {
       reset('pad');
-      const colors = [0xff7a1c, 0x2bb3e0, 0xffc21c, 0x8a3fb0, 0x35b56a, 0xe0523a, 0xf0a020, 0xc98a4a, 0xff3b3b, 0x3f7cff, 0x7a8794, 0x2fae4e, 0x19c3a6, 0xd7141a, 0xffc21c, 0x4fb8f0, 0xe0181c];
+      const colors = [0xff7a1c, 0x2bb3e0, 0xffc21c, 0x8a3fb0, 0x35b56a, 0xe0523a, 0xf0a020, 0xc98a4a, 0xff3b3b, 0x3f7cff, 0x7a8794, 0x2fae4e, 0x19c3a6, 0xd7141a, 0xffc21c, 0x4fb8f0, 0xe0181c, 0xa6d13a, 0xffb02e, 0xff9e6b, 0xff9e6b, 0xff9e6b, 0xff9e6b, 0x4f9dff, 0x4f9dff];
       ICONS.forEach((icon, i) => {
         const x = PAD.x + ((i % 6) - 2.5) * 8.4, z = PAD.z - 10 + Math.floor(i / 6) * 11;
         const m: MarkerSpec = { x, y: PAD.y, z, radius: icon === 'flag' ? 4 : 2.8, color: colors[i], icon, beam: icon === 'gas' || icon === 'star', progress: icon === 'gas' ? 0.65 : icon === 'move' ? 0.3 : 0 };

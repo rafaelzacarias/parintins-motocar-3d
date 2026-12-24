@@ -99,6 +99,30 @@ function appliance(k: Kit, rng: Rng, x: number, y: number, z: number, kind: numb
   }
 }
 
+/** Twenty litres, with the light coming through. */
+function jug(k: Kit, x: number, y: number, z: number) {
+  const b = k.det;
+  b.cyl('metalPaint', x, y, z, 0.14, 0.14, 0.33, 9, { color: 0x5fb4ea, caps: false });
+  for (const h of [0.1, 0.22]) b.cyl('metalPaint', x, y + h, z, 0.147, 0.147, 0.025, 9, { color: 0x3b93d6, caps: false });
+  b.cyl('metalPaint', x, y + 0.33, z, 0.14, 0.045, 0.1, 9, { color: 0x9ad6f7, caps: false });
+  b.cyl('metalPaint', x, y + 0.43, z, 0.05, 0.045, 0.06, 7, { color: 0x1f6be0 });
+}
+
+/** A crate of two dozen, necks up. */
+function beer(k: Kit, x: number, y: number, z: number, color: number, open: boolean) {
+  const b = k.det;
+  bx(b, 'metalPaint', x - 0.25, x + 0.25, y, y + 0.23, z - 0.18, z + 0.18, color, 'flr');
+  face(b, 'metalPaint', x - 0.17, x + 0.17, y + 0.05, y + 0.18, z + 0.184, 0xfff3dc);
+  face(b, 'metalPaint', x - 0.17, x + 0.17, y + 0.09, y + 0.14, z + 0.187, color === 0xd7241a ? 0xffc21c : 0xd7241a);
+  if (!open) return;
+  bx(b, 'metalPaint', x - 0.24, x + 0.24, y + 0.14, y + 0.15, z - 0.17, z + 0.17, 0x3a1c08, 't');
+  for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) {
+    const px = x + (i - 2.5) * 0.077, pz = z + (j - 1.5) * 0.08;
+    b.cyl('metalPaint', px, y + 0.15, pz, 0.028, 0.012, 0.12, 5, { color: 0x8a4513, caps: false });
+    b.cyl('metalPaint', px, y + 0.27, pz, 0.016, 0.016, 0.02, 5, { color: 0xd7241a });
+  }
+}
+
 /** Fills roughly `w` metres of pavement starting at the facade plane z = 0. Returns the height of the pile. */
 export function goods(k: Kit, rng: Rng, kind: Goods, x: number, y: number, w: number): number {
   const b = k.det, z = 0.42;
@@ -224,6 +248,16 @@ export function goods(k: Kit, rng: Rng, kind: Goods, x: number, y: number, w: nu
       const n = Math.floor((h * 2 - 0.2) / 0.12);
       for (let r = 0; r < 3; r++) for (let j = 0; j < 3 - r; j++) for (let i = 0; i < n - r; i++) b.sphere('metalPaint', x + (i - (n - r - 1) / 2) * 0.12, y + 0.88 + r * 0.09, 0.32 + r * 0.06 + j * 0.12, 0.062, 0.058, 0.062, 5, { color: (i + j + r) % 3 ? 0xd9922e : 0xe8ae4a });
       return 1.35;
+    }
+    case 'drinks': {
+      // Beer by the crate at one end, water by the jug at the other, and room to argue in between.
+      const e = Math.max(0.65, w / 2);
+      const pile = (px: number, n: number) => { for (let i = 0; i < n; i++) beer(k, px + (i % 2 ? 0.02 : -0.01), y + i * 0.235, z - 0.1, i % 2 ? 0xd7241a : 0xffb81c, i === n - 1); };
+      pile(x - e + 0.25, 4);
+      if (w > 1.6) pile(x - e + 0.8, 2);
+      const n = w > 1.6 ? 3 : 2;
+      for (let r = 0; r < 2; r++) for (let i = 0; i < n - r; i++) jug(k, x + e - 0.14 - (i + r / 2) * 0.31, y + r * 0.49, z);
+      return 1.15;
     }
     case 'bike':
       bike(k, x, y, 0.35, rng.pick(PLASTIC));

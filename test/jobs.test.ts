@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { tr } from '../src/core/lang';
 import { Rng } from '../src/core/rng';
 import { JOBS, STORY } from '../src/game/data';
 import { GOODS } from '../src/game/goods';
-import { JobBoard, jobFrom, makeJob, OUTPOSTS, rollGood, ROSTER, type JobContext } from '../src/game/jobs';
+import { JobBoard, jobFrom, makeJob, menu, OUTPOSTS, rollGood, ROSTER, type JobContext } from '../src/game/jobs';
+import { MOVES, slotsOf } from '../src/game/moves';
 import type { JobKind } from '../src/game/types';
 import { STOCK, tuneFor } from '../src/vehicle/tune';
 import { Layout } from '../src/world/layout';
@@ -45,10 +47,30 @@ describe('job generation', () => {
     for (const level of [1, 3, 5, 8]) for (let seed = 0; seed < 60; seed++) {
       b.clear();
       b.refill(ctx(level, seed));
-      const food = b.offers.filter((o) => o.kind === 'lanche' || o.kind === 'feira').map((o) => o.good!.id);
+      const food = b.offers.filter((o) => ['lanche', 'feira', 'bebida'].includes(o.kind) && menu(o.kind, level).length > 1).map((o) => o.good!.id);
       expect(new Set(food).size).toBe(food.length);
+      const sizes = b.offers.flatMap((o) => o.move ?? []);
+      expect(new Set(sizes).size).toBe(sizes.length);
       b.offers.forEach((o, i) => b.offers.slice(i + 1).forEach((q) => expect(Math.hypot(o.x - q.x, o.z - q.z), `${o.from} / ${q.from}`).toBeGreaterThan(5.4)));
     }
+  });
+
+  it('house moves come in every size the bed can take, plus a locked glimpse of the next', () => {
+    const pay: number[] = [];
+    for (let bed = 0; bed < 4; bed++) {
+      const slots = tuneFor({ ...STOCK, team: 'caprichoso', bed }).slots, seen = new Set<string>(), paid: number[] = [];
+      for (let seed = 0; seed < 300; seed++) {
+        const j = makeJob({ ...ctx(6, seed, bed), tiers: () => bed }, 'move'), m = j.move!;
+        seen.add(`${m.id}${j.locked ? ' locked' : ''}`);
+        expect(slotsOf(j.load) <= slots, `${j.load} on ${slots} slots`).toBe(!j.locked);
+        expect(j.tags[0]).toBe(tr(m.tag));
+        expect(j.tags.some((t) => /^rol/.test(t)), j.load.join()).toBe(j.load.some((k) => k === 'botijao' || k === 'galao'));
+        if (m.bed === bed) paid.push(j.pay / (12 + j.distance * 0.055));
+      }
+      expect([...seen].sort()).toEqual(MOVES.filter((m) => m.bed <= bed + 1).map((m) => `${m.id}${m.bed > bed ? ' locked' : ''}`).sort());
+      pay.push(paid.reduce((a, b) => a + b, 0) / paid.length);
+    }
+    pay.reduce((a, b) => (expect(b, `${pay}`).toBeGreaterThan(a * 1.15), b));
   });
 
   it('every story mission can be generated', () => {

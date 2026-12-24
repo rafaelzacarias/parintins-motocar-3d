@@ -92,9 +92,9 @@ export interface MotocarModel {
 // ---------------------------------------------------------------- cargo
 
 export type CargoKind =
-  | 'botijao' | 'galao' | 'caixaPeixe' | 'pirarucu' | 'acai' | 'gelo' | 'caixa' | 'farinha' | 'frutas' | 'remedio' | 'mala'
+  | 'botijao' | 'galao' | 'engradado' | 'caixaPeixe' | 'pirarucu' | 'acai' | 'gelo' | 'caixa' | 'farinha' | 'frutas' | 'remedio' | 'mala'
   | 'pacova' | 'tacaca' | 'piracui' | 'bodo' | 'flau' | 'caboquinho' | 'verdura' | 'castanha'
-  | 'geladeira' | 'sofa' | 'tv' | 'colchao' | 'fogao' | 'tamborBatucada' | 'tamborMarujada' | 'caixaSom'
+  | 'geladeira' | 'sofa' | 'tv' | 'colchao' | 'fogao' | 'cama' | 'arCondicionado' | 'ventilador' | 'rede' | 'tamborBatucada' | 'tamborMarujada' | 'caixaSom'
   | 'alegoriaOnca' | 'alegoriaArara' | 'alegoriaCobra' | 'boiGarantido' | 'boiCaprichoso';
 
 export interface CargoSpec {
@@ -103,10 +103,18 @@ export interface CargoSpec {
   mass: number;
   /** Shape used once it falls off the motocar. */
   shape: 'box' | 'cyl';
+  /** A round one ('cyl') that lands on its side and rolls away down the road. */
+  rolls?: boolean;
   /** Bed slots it occupies. */
   slots: number;
+  /** What it is made of when it is not flat on top, so that things can stand on a mattress or a seat: [x0, x1, z0, z1, height] of each part. */
+  parts?: readonly (readonly [number, number, number, number, number])[];
+  /** Goes against the rail instead of in the middle, to leave room beside it. */
+  aside?: boolean;
   /** Damage taken per knock, relative to the others (default 0.6). */
   fragile?: number;
+  /** Share of it lost in a fall, when that is worse than any knock in the bed: glass. */
+  smash?: number;
   /** Open to the sky: hard corners slosh some of it out long before it falls. */
   spills?: boolean;
   /** What flies out when it hits the road or breaks; splinters by default. */
@@ -116,8 +124,9 @@ export interface CargoSpec {
 const JUICE = { fx: 'acai' } as const, CHIPS = { fx: 'ice' } as const, PLUMES = { fx: 'feathers' } as const;
 
 export const CARGO: Record<CargoKind, CargoSpec> = {
-  botijao: { size: [0.36, 0.5, 0.36], mass: 26, shape: 'cyl', slots: 1, fragile: 0.55 },
-  galao: { size: [0.28, 0.5, 0.28], mass: 20, shape: 'cyl', slots: 1 },
+  botijao: { size: [0.36, 0.5, 0.36], mass: 26, shape: 'cyl', rolls: true, slots: 1, fragile: 0.55 },
+  galao: { size: [0.28, 0.5, 0.28], mass: 20, shape: 'cyl', rolls: true, slots: 1, burst: { fx: 'splash' } },
+  engradado: { size: [0.5, 0.29, 0.36], mass: 25, shape: 'box', slots: 1, fragile: 1.1, smash: 0.4, burst: { fx: 'acai', color: 0xf2b43c } },
   caixaPeixe: { size: [0.6, 0.36, 0.42], mass: 22, shape: 'box', slots: 1, fragile: 0.7 },
   pirarucu: { size: [0.42, 0.34, 2.1], mass: 60, shape: 'box', slots: 3, fragile: 0.35 },
   acai: { size: [0.44, 0.44, 0.44], mass: 18, shape: 'cyl', slots: 1, fragile: 1, spills: true, burst: JUICE },
@@ -135,11 +144,21 @@ export const CARGO: Record<CargoKind, CargoSpec> = {
   caboquinho: { size: [0.52, 0.3, 0.4], mass: 6, shape: 'box', slots: 1, fragile: 0.6 },
   verdura: { size: [0.58, 0.42, 0.42], mass: 8, shape: 'box', slots: 1, fragile: 0.5, burst: { fx: 'leaves' } },
   castanha: { size: [0.54, 0.4, 0.3], mass: 24, shape: 'box', slots: 1, fragile: 0.35, burst: { fx: 'debris', color: 0x6b3f1f } },
-  geladeira: { size: [0.62, 1.6, 0.62], mass: 55, shape: 'box', slots: 3, fragile: 0.9 },
-  sofa: { size: [1.3, 0.8, 0.72], mass: 40, shape: 'box', slots: 4, fragile: 0.4 },
+  geladeira: { size: [0.62, 1.6, 0.62], mass: 55, shape: 'box', slots: 3, fragile: 0.9, aside: true },
+  sofa: {
+    size: [1.3, 0.8, 0.72], mass: 40, shape: 'box', slots: 4, fragile: 0.4,
+    parts: [[-0.65, 0.65, -0.36, -0.13, 0.8], [-0.47, 0.47, -0.13, 0.36, 0.44], [-0.65, -0.47, -0.13, 0.36, 0.55], [0.47, 0.65, -0.13, 0.36, 0.55]],
+  },
   tv: { size: [0.9, 0.6, 0.18], mass: 12, shape: 'box', slots: 1, fragile: 1.5 },
-  colchao: { size: [1.2, 0.2, 1.7], mass: 15, shape: 'box', slots: 2, fragile: 0.15 },
-  fogao: { size: [0.52, 0.88, 0.56], mass: 35, shape: 'box', slots: 2 },
+  colchao: { size: [1.2, 0.2, 1.58], mass: 15, shape: 'box', slots: 2, fragile: 0.15 },
+  fogao: { size: [0.52, 0.88, 0.56], mass: 35, shape: 'box', slots: 2, aside: true },
+  cama: {
+    size: [0.78, 0.92, 1.6], mass: 34, shape: 'box', slots: 3, fragile: 0.35, aside: true,
+    parts: [[-0.39, 0.39, 0.74, 0.8, 0.92], [-0.39, 0.39, 0.5, 0.74, 0.6], [-0.39, 0.39, -0.74, 0.5, 0.46], [-0.39, 0.39, -0.8, -0.74, 0.56]],
+  },
+  arCondicionado: { size: [0.82, 0.8, 0.36], mass: 38, shape: 'box', slots: 2, fragile: 0.8 },
+  ventilador: { size: [0.44, 1.19, 0.34], mass: 5, shape: 'box', slots: 1, fragile: 0.9 },
+  rede: { size: [0.5, 0.22, 0.26], mass: 3, shape: 'box', slots: 1, fragile: 0.1 },
   tamborBatucada: { size: [0.56, 0.52, 0.56], mass: 9, shape: 'cyl', slots: 1 },
   tamborMarujada: { size: [0.56, 0.52, 0.56], mass: 9, shape: 'cyl', slots: 1 },
   caixaSom: { size: [0.6, 1.05, 0.55], mass: 38, shape: 'box', slots: 2 },

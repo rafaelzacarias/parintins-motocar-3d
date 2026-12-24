@@ -6,7 +6,7 @@
 import type { Txt } from '../core/lang';
 import type { Local } from './cast';
 import type { Deck, Rule } from './deck';
-import type { Good } from './goods';
+import type { Talk } from './goods';
 import type { JobKind } from './types';
 
 const T = (pt: string, en: string): Txt => ({ pt, en });
@@ -14,7 +14,8 @@ const T = (pt: string, en: string): Txt => ({ pt, en });
 /** How a job ended, seen from the doorstep. */
 export interface Parting {
   kind: JobKind;
-  good: Good | null;
+  /** What they got, when there is something to say about that in particular. */
+  good: Talk | null;
   client: Local | null;
   /** A parcel for the hospital. */
   medicine: boolean;
@@ -68,6 +69,13 @@ export const ENDINGS: Record<Exclude<JobKind, 'boi'>, Ending> = {
   feira: {
     bye: [T('Panela no fogo, mesa posta e tu na porta. Hoje até quem brigou vai almoçar junto.', "Pot on the stove, table laid and you at the door. Today even those who aren't speaking will share lunch.")],
     sorry: [T('Da próxima eu vou junto, na carroceria, segurando tudo no colo.', "Next time I'm coming along, in the back, with everything on my lap.")],
+  },
+  bebida: {
+    bye: [
+      T('Trinta e seis graus e tu chega com o que beber! Se tu fosse candidat{o|a}, já tava eleit{o|a}.', "Thirty-six degrees and you turn up with drinks! If you were running for mayor, you'd have won by now."),
+      T('Deixa na sombra. ...Qual sombra? Aquela ali, do poste. É fina, mas é a que tem.', 'Leave it in the shade. ...What shade? The one from that pole. It is a thin one, but it is all we have.'),
+    ],
+    sorry: [T('A rua tava com mais sede que eu, né? Bebeu bem, a danada.', 'The road was thirstier than I was, eh? It had a good long drink.')],
   },
   fish: {
     bye: [T('Saiu do rio, subiu no motocar e já vai pra panela. Esse conheceu a cidade toda!', 'Out of the river, onto a motocar and into the pot. This one got to see the whole town!')],
