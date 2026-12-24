@@ -141,7 +141,7 @@ export interface MarkerSpec {
   color: number;
   /** Icon glyph drawn on the floating sign. */
   icon: 'gas' | 'fish' | 'pax' | 'acai' | 'tourist' | 'move' | 'float' | 'express' | 'race' | 'star' | 'garage' | 'fuel' | 'drop' | 'boi' | 'flag' | 'ice' | 'feather'
-    | 'feira' | 'banana' | 'tacaca' | 'piracui' | 'flau' | 'caboquinho';
+    | 'feira' | 'banana' | 'tacaca' | 'piracui' | 'flau' | 'caboquinho' | 'agua' | 'cerveja';
   /** Tall light pillar visible from afar (current objective). */
   beam?: boolean;
   /** 0..1 fill of the ground ring while loading / unloading. */
@@ -170,7 +170,7 @@ export type SfxName =
   | 'load' | 'unload' | 'cargoDrop' | 'cargoCatch' | 'shift' | 'crash' | 'bump' | 'scrape' | 'smash' | 'land' | 'splash' | 'nearMiss'
   | 'combo' | 'boost' | 'refuel' | 'repair' | 'buy' | 'checkpoint' | 'countdown' | 'go' | 'feather' | 'gasleak' | 'explosion'
   | 'firework' | 'crowdCheer' | 'crowdAww' | 'moo' | 'dog' | 'thunder' | 'phone' | 'whistle' | 'shout' | 'boatHorn' | 'bell'
-  | 'trafficHorn' | 'cycleBell' | 'clang' | 'plastic' | 'parcelDrop' | 'slosh';
+  | 'trafficHorn' | 'cycleBell' | 'clang' | 'plastic' | 'parcelDrop' | 'slosh' | 'tankRoll' | 'jugRoll' | 'bottles' | 'glass';
 
 export type TrafficKind = 'motorbike' | 'motocar' | 'tricycle' | 'bicycle' | 'hatchback' | 'pickup' | 'minibus';
 

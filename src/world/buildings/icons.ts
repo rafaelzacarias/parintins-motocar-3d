@@ -6,7 +6,7 @@ export type G2 = CanvasRenderingContext2D;
 export type IconName =
   | 'cross' | 'basket' | 'bowl' | 'bread' | 'pc' | 'scissors' | 'fish' | 'hook' | 'wrench' | 'hotdog' | 'sack' | 'pencil' | 'steak'
   | 'glasses' | 'tyre' | 'icecream' | 'fan' | 'fruit' | 'pot' | 'bricks' | 'bolt' | 'nut' | 'dumbbell' | 'paw' | 'wheel' | 'feather'
-  | 'chair' | 'shirt' | 'hammock' | 'comb' | 'drop' | 'shoe' | 'tooth' | 'moon' | 'camera' | 'heart' | 'star' | 'pastel' | 'cup' | 'banana' | 'icepop' | 'fritters';
+  | 'chair' | 'shirt' | 'hammock' | 'comb' | 'drop' | 'shoe' | 'tooth' | 'moon' | 'camera' | 'heart' | 'star' | 'pastel' | 'cup' | 'banana' | 'icepop' | 'fritters' | 'bottle';
 
 export function path(g: G2, pts: number[], close = true) {
   g.beginPath();
@@ -106,6 +106,14 @@ const ICONS: Record<IconName, (g: G2, c: string, d: string) => void> = {
   fritters: (g, c, d) => {
     for (const [x, y] of [[-0.24, 0.02], [0.24, 0.02], [0, 0.04], [-0.12, -0.18], [0.12, -0.18], [0, -0.36]]) { disc(g, x, y, 0.145, d); disc(g, x, y, 0.12, '#e09a34'); disc(g, x - 0.035, y - 0.04, 0.04, '#ffd98a'); }
     poly(g, c, -0.46, 0.12, 0.46, 0.12, 0.34, 0.42, -0.34, 0.42); line(g, 0.04, d, -0.34, 0.24, 0.34, 0.24);
+  },
+  // One bottle on its way to the mouth, and what is left of it.
+  bottle: (g, c, d) => {
+    g.save(); g.rotate(0.5); g.fillStyle = '#8a4513'; g.strokeStyle = d; g.lineWidth = 0.035; g.beginPath(); g.moveTo(-0.055, -0.42); g.lineTo(0.055, -0.42);
+    g.bezierCurveTo(0.055, -0.2, 0.17, -0.18, 0.17, 0); g.lineTo(0.17, 0.4); g.quadraticCurveTo(0.17, 0.46, 0.11, 0.46); g.lineTo(-0.11, 0.46); g.quadraticCurveTo(-0.17, 0.46, -0.17, 0.4); g.lineTo(-0.17, 0);
+    g.bezierCurveTo(-0.17, -0.18, -0.055, -0.2, -0.055, -0.42); g.closePath(); g.fill(); g.stroke();
+    rect(g, -0.17, 0.06, 0.34, 0.24, '#fff6e6'); rect(g, -0.17, 0.13, 0.34, 0.1, '#d7241a'); rect(g, -0.08, -0.5, 0.16, 0.09, c); line(g, 0.04, 'rgba(255,255,255,.7)', -0.09, -0.02, -0.09, -0.06); g.restore();
+    for (const [x, y, r] of [[-0.3, -0.26, 0.075], [-0.36, -0.02, 0.05], [0.36, 0.26, 0.06]] as const) ring(g, x, y, r, 0.04, c);
   },
 };
 

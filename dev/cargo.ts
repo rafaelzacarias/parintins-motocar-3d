@@ -4,6 +4,7 @@
  *   ?only=botijao,mala     build just those kinds       ?seed=1   variant       ?bed=0   skip the tray and ghosts
  *   __item(kind, azimuth, height, distance, view)       isolated close-up; azimuth 0 = front, 180 = the driver's view
  *   __bed(azimuth, height, distance, view)              the loaded tray
+ *   __load(kinds, azimuth, height, distance, view)      the tray with these, stacked the way the motocar would
  *   __shelf(row, view)                                  one shelf, or all of them for row -1
  *   __stats                                             size / triangles / build time per kind
  */
@@ -11,6 +12,7 @@ import '@fontsource/bungee';
 import '@fontsource-variable/baloo-2';
 import * as THREE from 'three';
 import { createCargo, createGhost, updateCargo } from '../src/vehicle/cargo';
+import { CargoBay } from '../src/vehicle/cargobay';
 import { CARGO, type CargoKind } from '../src/vehicle/contracts';
 import { MOTOCAR } from '../src/vehicle/spec';
 import { harness } from './harness';
@@ -18,9 +20,9 @@ import { harness } from './harness';
 type View = (p: number[], l: number[], q: object) => unknown;
 
 const ROWS: CargoKind[][] = [
-  ['botijao', 'galao', 'caixaPeixe', 'pirarucu', 'acai', 'gelo', 'caixa', 'farinha', 'frutas', 'remedio', 'mala'],
+  ['botijao', 'galao', 'engradado', 'caixaPeixe', 'pirarucu', 'acai', 'gelo', 'caixa', 'farinha', 'frutas', 'remedio', 'mala'],
   ['pacova', 'tacaca', 'piracui', 'bodo', 'flau', 'caboquinho', 'verdura', 'castanha'],
-  ['geladeira', 'sofa', 'tv', 'colchao', 'fogao', 'tamborBatucada', 'tamborMarujada', 'caixaSom'],
+  ['geladeira', 'sofa', 'tv', 'colchao', 'fogao', 'cama', 'arCondicionado', 'ventilador', 'rede', 'tamborBatucada', 'tamborMarujada', 'caixaSom'],
   ['alegoriaOnca', 'alegoriaArara', 'alegoriaCobra', 'boiGarantido', 'boiCaprichoso'],
 ];
 const SHELF = [{ y: 0.6, z: 3.2, gap: 0.24 }, { y: 0.3, z: 5.6, gap: 0.3 }, { y: 0.3, z: 0.6, gap: 0.4 }, { y: 0, z: -2.6, gap: 0.6 }];
@@ -31,7 +33,8 @@ harness(async (h) => {
   const only = h.params.get('only')?.split(',');
   const seed = Number(h.params.get('seed') ?? 0);
   const items = new Map<string, THREE.Object3D>();
-  const extras = new THREE.Group();
+  const extras = new THREE.Group(), canisters = new THREE.Group(), load = new THREE.Group();
+  extras.add(canisters, load);
   const stats: Record<string, string> = {};
   const box = new THREE.Box3(), size = new THREE.Vector3();
   const board = new THREE.MeshStandardMaterial({ color: 0x9a7650 });
@@ -81,13 +84,13 @@ harness(async (h) => {
       const o = createCargo('botijao', i);
       o.position.set(((i % 3) - 1) * 0.41, 0, (Math.floor(i / 3) - 1) * 0.46);
       o.rotation.y = i * 0.7;
-      extras.add(o);
+      canisters.add(o);
     }
     (['botijao', 'caixaPeixe', 'mala'] as const).forEach((k, i) => {
       const o = createGhost(k);
       o.position.set(1.15 + i * 0.12, -TRAY.y, 0.75 - i * 0.75);
       o.rotation.y = 0.4 * i;
-      extras.add(o);
+      canisters.add(o);
     });
     extras.position.copy(TRAY);
     h.scene.add(extras);
@@ -110,8 +113,23 @@ harness(async (h) => {
     const o = items.get(k)!, s = CARGO[k].size;
     return orbit([o.position.x, o.position.y + s[1] * 0.5, o.position.z], az, up, Math.max(...s) * dist, q);
   };
+  w.__load = (kinds: CargoKind[], az = 150, up = 0.45, dist = 4, q: object = {}) => {
+    show(() => false, true);
+    canisters.visible = false;
+    load.clear();
+    // Packing is plain arithmetic: nothing here ever steps the physics.
+    const bay = new CargoBay(null as never, load, load, createCargo);
+    kinds.forEach((k, i) => {
+      const it = bay.load(k, TRAY, seed + i);
+      it.obj.position.copy(it.home);
+    });
+    orbit([TRAY.x, TRAY.y + 0.6, TRAY.z], az, up, dist, q);
+    return bay.items.map((i) => `${i.kind} ${i.home.toArray().map((n) => n.toFixed(2)).join(' ')}`);
+  };
   w.__bed = (az = 150, up = 0.7, dist = 2.6, q: object = {}) => {
     show(() => false, true);
+    canisters.visible = true;
+    load.clear();
     return orbit([TRAY.x + 0.25, TRAY.y + 0.1, TRAY.z], az, up, dist, q);
   };
   w.__shelf = (r = -1, q: object = {}) => {

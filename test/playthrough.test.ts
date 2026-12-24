@@ -106,6 +106,20 @@ describe('never trapped', () => {
     expect([g.runner!.phase, g.sim.locked]).toEqual(['run', false]);
   });
 
+  it('what was picked up at the very last moment is handed over too', async () => {
+    const { g, run } = await phone();
+    const r = g.runner!, stop = () => g.sim.teleport(r.target!.x, g.groundY(r.target!.x, r.target!.z), r.target!.z, r.target!.heading);
+    stop();
+    for (let i = 0; i < 600 && r.phase !== 'run'; i++) run(STEP);
+    for (const i of g.bay.items) {
+      g.bay['eject'](i, g.sim);
+      g.bay['recover'](i);
+    }
+    stop();
+    run(1.5);
+    expect(r.delivered).toBe(r.job.plan[0].items);
+  });
+
   it('offers a way out when no pedal helps, and one tap takes it', async () => {
     const { g, w, run, prompt } = await phone();
     // Boxed in, well away from the road.

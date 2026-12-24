@@ -15,9 +15,19 @@ import type { JobKind, Keep } from './types';
 
 const T = (pt: string, en: string): Txt => ({ pt, en });
 
-export type GoodTag = 'fragile' | 'heavy' | 'fresh' | 'hot' | 'cold' | 'level' | 'urgent';
+export type GoodTag = 'fragile' | 'heavy' | 'rolls' | 'fresh' | 'hot' | 'cold' | 'level' | 'urgent';
 
-export interface Good {
+/** What the customer has to say about this in particular; the lines of its kind otherwise. */
+export interface Talk {
+  /** On the receipt, in place of those in DELIVERY (chatter.ts). */
+  good?: Txt[];
+  bad?: Txt[];
+  /** Their last words before the motocar leaves, with a portrait and room for a story, on top of those of its kind (farewells.ts). */
+  bye?: Txt[];
+  sorry?: Txt[];
+}
+
+export interface Good extends Talk {
   id: string;
   /** Kind of job it shows up as on the board. */
   kind: JobKind;
@@ -48,12 +58,6 @@ export interface Good {
   pay: number;
   fame: number;
   time?: number;
-  /** What the customer says; the lines of its kind (DELIVERY) by default. */
-  good?: Txt[];
-  bad?: Txt[];
-  /** Their last words before the motocar leaves, with a portrait and room for a story, on top of those of its kind (farewells.ts). */
-  bye?: Txt[];
-  sorry?: Txt[];
 }
 
 const DRUMS = {
@@ -105,18 +109,6 @@ export const GOODS: Good[] = [
     sorry: [T('O cupuaçu abraçou o tucumã com força demais. Vou servir de salada e dizer que era a ideia.', "The cupuaçu hugged the tucumã a bit too hard. I'll serve it as fruit salad and say it was the plan.")],
   },
   {
-    id: 'agua', kind: 'feira', cargo: 'galao', level: 3, name: T('Água mineral', 'Drinking water'),
-    titles: [T('Vinte litros de paz', 'Twenty litres of peace')],
-    from: ['gelo'], to: ['house', 'house', 'sobrado', 'campinho', 'curral_garantido', 'aninga'], n: [2, 6], stops: 3, reach: [100, 300], far: 760, tags: ['heavy'], pay: 1.08, fame: 1.05,
-    good: [T('Chegou a água! Com esse calor, já bebi metade.', 'Water! In this heat, I drank half already.')],
-    bad: [T('Galão mais vazio que a minha carteira.', 'This jug is emptier than my wallet.')],
-    bye: [
-      T('Moro na beira do maior rio do mundo e tava com sede. Valeu por resolver essa vergonha.', 'I live by the biggest river in the world and I was thirsty. Thanks for ending the embarrassment.'),
-      T('Vinte litros! O primeiro copo é teu, o segundo é da planta e o resto a gente negocia.', 'Twenty litres! The first glass is yours, the second is for the plant, and the rest is negotiable.'),
-    ],
-    sorry: [T('Vinte litros? Aqui tem uns doze, mais oito de emoção.', 'Twenty litres? I count twelve, plus eight of excitement.')],
-  },
-  {
     id: 'verdura', kind: 'feira', cargo: 'verdura', name: T('Cheiro-verde', 'Fresh herbs'),
     titles: [T('Cheiro-verde ainda com orvalho', 'Herbs with the dew still on'), T('Cebolinha, coentro e couve', 'Chives, coriander and kale')],
     from: ['parananema', 'parananema', 'aninga', 'macurany'], to: ['mercado', 'peixaria', 'tacaca', 'kikao', 'house', 'sobrado'], n: [2, 5], stops: 2, reach: [90, 360], far: 1000, keep: 'fresh', decay: 0.003, tags: ['fresh'], pay: 1.1, fame: 1.2, time: 1.1,
@@ -141,11 +133,42 @@ export const GOODS: Good[] = [
     sorry: [T('O ouriço cai lá do alto e não racha. Contigo rachou tudo. Quer trabalhar no castanhal?', 'The pods fall from way up there and never crack. With you, they all did. Want a job at the grove?')],
   },
 
+  // ---- something to drink
+  {
+    id: 'agua', kind: 'bebida', cargo: 'galao', name: T('Garrafão de água', 'Drinking water'),
+    titles: [T('Garrafão cheio na porta', 'Full water jugs to the door'), T('Vinte litros de paz', 'Twenty litres of peace'), T('O bebedouro secou', 'The water cooler ran dry')],
+    from: ['goela', 'goela', 'gelo'], to: ['house', 'house', 'sobrado', 'campinho', 'curral_garantido', 'curral_caprichoso', 'aninga'], n: [2, 6], stops: 3, reach: [100, 300], far: 760, tags: ['heavy', 'rolls'], pay: 1.1, fame: 1.05, time: 1.05,
+    good: [T('Chegou a água! Com esse calor, já bebi metade.', 'Water! In this heat, I drank half already.')],
+    bad: [T('Garrafão mais vazio que a minha carteira.', 'This jug is emptier than my wallet.')],
+    bye: [
+      T('Moro na beira do maior rio do mundo e tava com sede. Valeu por resolver essa vergonha.', 'I live by the biggest river in the world and I was thirsty. Thanks for ending the embarrassment.'),
+      T('Vinte litros! O primeiro copo é teu, o segundo é da planta e o resto a gente negocia.', 'Twenty litres! The first glass is yours, the second is for the plant, and the rest is negotiable.'),
+      T('Agora me ajuda a virar no bebedouro? Da última vez eu errei a boca e tomei banho de roupa e tudo.', 'Help me tip it onto the cooler? Last time I missed the hole and had a shower with my clothes on.'),
+    ],
+    sorry: [
+      T('Vinte litros? Aqui tem uns doze, mais oito de emoção.', 'Twenty litres? I count twelve, plus eight of excitement.'),
+      T('Vi um garrafão rolando sozinho ali na esquina. Diz que não era o meu. ...Era o meu, né?', "I saw a jug rolling around the corner all by itself. Tell me it wasn't mine. ...It was mine, wasn't it?"),
+    ],
+  },
+  {
+    id: 'cerveja', kind: 'bebida', cargo: 'engradado', icon: 'cerveja', level: 2, name: T('Engradado de cerveja', 'Crate of beer'),
+    titles: [T('Engradado pro churrasco', 'A crate for the barbecue'), T('Vinte e quatro, contadas', 'Twenty-four, counted'), T('A Penúltima da festa', 'The last but one of the party')],
+    from: ['goela', 'goela', 'gelo', 'mercado', 'porto'], to: ['cantagalo', 'cantagalo', 'peixaria', 'kikao', 'praca_bois', 'curral_garantido', 'curral_caprichoso', 'bumbodromo', 'house', 'sobrado'], n: [1, 5], stops: 2, reach: [120, 420], far: 760, tags: ['fragile', 'heavy'], pay: 1.2, fame: 1.15, time: 1.12,
+    good: [T('Vinte e quatro! ...Ou vinte e três. Tá ótimo!', 'Twenty-four! ...Or twenty-three. Close enough!'), T('Ouvi o tlim-tlim da esquina. Que música bonita!', 'I heard the clinking from the corner. What a lovely tune!')],
+    bad: [T('Eu pedi uma grade, veio um mosaico.', 'I ordered a crate and got a mosaic.')],
+    // The driver is a kid: the beer belongs to the grown-ups, and everybody says so.
+    bye: [
+      T('Chama Penúltima porque a última ninguém nunca viu. Pra ti tem guaraná, viu? Quem dirige só bebe guaraná!', "It's called Penúltima, “last but one”: nobody has ever seen the last. There's guaraná for you! Drivers only drink guaraná."),
+      T('Contei as tampinhas duas vezes e deu número diferente. Agora vai, {curumim|cunhantã}, que essa festa é de gente velha!', 'I counted the caps twice and got two different numbers. Now off you go, kid, this is a party for old people!'),
+    ],
+    sorry: [T('A rua tá cheirando a Festival e esta grade tá leve demais. Nem precisa explicar: eu ouvi daqui.', 'The road smells like the Festival and this crate is far too light. No need to explain: I heard it from here.')],
+  },
+
   // ---- gas for whoever is off the depot's rounds
   {
     id: 'gas_interior', kind: 'gas', cargo: 'botijao', name: T('Gás pro interior', 'Gas for the countryside'),
     titles: [T('Acabou o gás e a lenha', 'Out of gas and firewood'), T('Gás na estrada de barro', 'Gas down the dirt road')],
-    from: ['deposito_gas'], to: ['aninga', 'parananema', 'macurany', 'cantagalo'], n: [2, 4], stops: 2, reach: [150, 760], tags: ['fragile'], pay: 1.12, fame: 1.25, time: 1.2,
+    from: ['deposito_gas'], to: ['aninga', 'parananema', 'macurany', 'cantagalo'], n: [2, 4], stops: 2, reach: [150, 760], tags: ['fragile', 'rolls'], pay: 1.12, fame: 1.25, time: 1.2,
     good: [T('Já tava cozinhando na lenha! Fica pro almoço.', 'I was back to firewood! Stay for lunch.')],
     bad: [T('Veio pulando desde a cidade, né? Deixa longe da galinha.', 'Bounced all the way from town, did it? Keep it away from the hens.')],
     bye: [

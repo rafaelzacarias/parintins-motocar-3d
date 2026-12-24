@@ -2,8 +2,10 @@ import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Physics, STEP } from '../src/physics/physics';
 import { CargoBay } from '../src/vehicle/cargobay';
-import type { CargoKind } from '../src/vehicle/contracts';
+import { MOVES } from '../src/game/moves';
+import { CARGO, type CargoKind } from '../src/vehicle/contracts';
 import { MotocarSim, type DriveInput } from '../src/vehicle/sim';
+import { MOTOCAR } from '../src/vehicle/spec';
 import { STOCK, tuneFor } from '../src/vehicle/tune';
 import { Layout } from '../src/world/layout';
 import { terrainHeight } from '../src/world/terrain';
@@ -23,7 +25,9 @@ beforeAll(async () => {
 function setup(tier: number, load: CargoKind[], speed: number) {
   const sim = new MotocarSim(phys, tuneFor({ ...STOCK, team: 'garantido', engine: 2, straps: tier, suspension: tier, tires: tier }));
   sim.teleport(-320, terrainHeight(-320, 690), 690, Math.PI / 2);
-  const bed = new THREE.Group();
+  const root = new THREE.Group(), bed = new THREE.Group();
+  bed.position.set(0, MOTOCAR.bed.floorY, MOTOCAR.bed.z);
+  root.add(bed);
   const bay = new CargoBay(phys, bed, new THREE.Group(), () => new THREE.Object3D());
   load.forEach((k, i) => bay.load(k, sim.pos.clone(), i * 37 + 5));
   let drops = 0;
@@ -35,7 +39,11 @@ function setup(tier: number, load: CargoKind[], speed: number) {
       sim.step({ ...idle, ...input });
       phys.step();
       sim.after();
+      root.position.copy(sim.pos);
+      root.quaternion.copy(sim.quat);
+      root.updateMatrixWorld(true);
       bay.step(STEP, sim);
+      bay.render();
       for (const i of bay.items) peak.off = Math.max(peak.off, i.off.y);
     }
   };
@@ -88,5 +96,77 @@ describe('cargo in the bed', () => {
     });
     expect(hop[0]).toBeGreaterThan(0.05);
     expect(hop[1]).toBeLessThan(hop[0] * 0.5);
+  });
+});
+
+describe('cargo on the road', () => {
+  /** Loses one item over the side at speed, then brakes. */
+  const fall = (kind: CargoKind) => {
+    const s = setup(1, [kind, kind], 13), [i] = s.bay.aboard, turns: THREE.Vector3[] = [];
+    let from = new THREE.Vector3(), drops = 0;
+    s.bay.events.on('roll', (e) => turns.push(e.pos));
+    s.bay.events.on('drop', (e) => { drops++; from = e.pos; });
+    i.off.set(0.1, 0, 0);
+    i.strain = 5;
+    s.run(STEP * 2, {});
+    s.run(12, { brake: 1 }, () => !i.body || i.body.isSleeping());
+    const way = Math.hypot(i.obj.position.x - from.x, i.obj.position.z - from.z), up = Math.abs(new THREE.Vector3(0, 1, 0).applyQuaternion(i.obj.quaternion).y);
+    return { s, i, way, up, turns, drops };
+  };
+
+  it.each(['galao', 'botijao'] as const)('a %s rolls away on its side, turning as fast as it goes, and waits where it stops', (kind) => {
+    const { s, i, way, up, turns, drops } = fall(kind);
+    expect(drops).toBe(1);
+    // Braking next to it is not enough to catch it.
+    expect(i.state).toBe('loose');
+    expect(i.body!.isSleeping()).toBe(true);
+    expect(way).toBeGreaterThan(15);
+    expect(way).toBeLessThan(45);
+    expect(up).toBeLessThan(0.25);
+    // Half its girth for every half turn, less a hop or two: it does not skid.
+    const rolled = ((turns.length - 1) * Math.PI * CARGO[kind].size[0]) / 2 / turns[0].distanceTo(turns.at(-1)!);
+    expect(rolled).toBeGreaterThan(0.75);
+    expect(rolled).toBeLessThan(1.1);
+    const p = i.body!.translation();
+    s.sim.teleport(p.x - 2, terrainHeight(p.x - 2, p.z), p.z, Math.PI / 2);
+    s.run(1.2, {});
+    expect(i.state).toBe('aboard');
+    s.end();
+  });
+
+  it('anything else slides to a stop close by', () => {
+    const { s, way, turns } = fall('engradado');
+    expect(turns).toEqual([]);
+    expect(way).toBeLessThan(15);
+    s.end();
+  });
+});
+
+describe('a house in the bed', () => {
+  it.each(MOVES.flatMap((m) => m.loads).map((l) => [l.join(', '), l] as const))('%s: inside the rails, each thing square on top of another and never through it', (_, load) => {
+    const bay = new CargoBay(phys, new THREE.Group(), new THREE.Group(), () => new THREE.Object3D());
+    const boxes = load.map((kind, n) => {
+      const { x, y, z } = bay.load(kind, new THREE.Vector3(), n).home, { size: [w, h, d], parts } = CARGO[kind];
+      return { kind, x, y, z, w, h, d, tops: (parts?.map((p) => p[4]) ?? [h]).map((t) => y + t) };
+    });
+    boxes.forEach((b, n) => {
+      expect(Math.abs(b.x) + b.w / 2, b.kind).toBeLessThan(MOTOCAR.bed.w / 2 + 0.01);
+      expect(b.y + b.h, b.kind).toBeLessThan(2.3);
+      const under = boxes.slice(0, n).filter((o) => Math.abs(b.x - o.x) < (b.w + o.w) / 2 - 0.02 && Math.abs(b.z - o.z) < (b.d + o.d) / 2 - 0.02);
+      for (const o of under) expect(b.y, `${b.kind} on ${o.kind}`).toBeGreaterThan(Math.min(...o.tops) - 0.001);
+      if (b.y) expect(under.some((o) => Math.abs(b.x - o.x) < o.w / 2 && Math.abs(b.z - o.z) < o.d / 2 && o.tops.some((t) => Math.abs(t - b.y) < 0.001)), `${b.kind} hangs in the air`).toBe(true);
+    });
+  });
+
+  it('comes down a step when what it stood on is gone, all the way up', () => {
+    const s = setup(3, ['colchao', 'colchao', 'colchao', 'geladeira'], 0), { bay } = s, [low, , , top] = bay.items, h = CARGO.colchao.size[1];
+    expect(top.home.y).toBeCloseTo(3 * h);
+    low.strain = 5;
+    s.run(0.5, {});
+    expect(low.state).toBe('loose');
+    expect(top.home.y).toBeCloseTo(2 * h);
+    // Handed over, the rest of the pile stands on its own.
+    expect(bay.take(3).map((i) => i.rest).sort()).toEqual([0, h, 2 * h].map((y) => expect.closeTo(y)));
+    s.end();
   });
 });

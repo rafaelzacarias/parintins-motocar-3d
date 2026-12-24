@@ -43,6 +43,8 @@ export interface Moment {
   famous: boolean;
   /** Something fell off and is still lying there. */
   loose: boolean;
+  /** ...or, being round, is still on its way somewhere. */
+  runaway: CargoKind | null;
   /** What is in the bed right now. */
   load: CargoKind | null;
   riders: boolean;
@@ -228,7 +230,7 @@ export class Banter {
       kind, doing, team: fan, side: fan && (fan === g.team ? 'ours' : 'theirs'), place: this.placeAt(who.pos.x, who.pos.z), hour: g.hour, rain: g.rain > 0.35, flood: g.flood > 0.6,
       speed: Math.abs(g.sim.speed), drift: g.sim.drifting, boost: g.sim.boosting,
       wreck: s.health < 0.35, dry: s.fuel <= 0.005, flashy: FLASHY.includes(s.loadout.paint), wears: s.loadout.accessories, loud: g.radioOn && s.loadout.sound >= 2, famous: s.level >= 6 || s.finished,
-      loose: g.bay.loose.length > 0, load: g.bay.aboard[0]?.kind ?? null, riders: g.cabin.aboard > 0, job: r && r.phase !== 'go' ? r.job.kind : null, racing: r?.phase === 'race', prop,
+      loose: g.bay.loose.length > 0, runaway: g.bay.runaway?.kind ?? null, load: g.rng.pick(g.bay.aboard)?.kind ?? null, riders: g.cabin.aboard > 0, job: r && r.phase !== 'go' ? r.job.kind : null, racing: r?.phase === 'race', prop,
     };
   }
 

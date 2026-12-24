@@ -21,7 +21,7 @@ export interface Cell {
 }
 
 export type Goods =
-  | 'none' | 'grocery' | 'fruit' | 'bar' | 'hammock' | 'fishing' | 'clothes' | 'tyre' | 'hardware' | 'appliance' | 'sacks' | 'water' | 'furniture' | 'plants' | 'bike' | 'banana' | 'basin' | 'cooler' | 'fryer';
+  | 'none' | 'grocery' | 'fruit' | 'bar' | 'hammock' | 'fishing' | 'clothes' | 'tyre' | 'hardware' | 'appliance' | 'sacks' | 'water' | 'furniture' | 'plants' | 'bike' | 'banana' | 'basin' | 'cooler' | 'fryer' | 'drinks';
 
 export interface Sign {
   cell: Cell;

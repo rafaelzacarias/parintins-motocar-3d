@@ -307,6 +307,48 @@ export const SFX: Record<SfxName, SfxDef> = {
     for (let i = 0; i < 22; i++) bubble(t, 0.1 + r.next() ** 2 * 0.49, r.range(400, 1420), r.range(0.023, 0.075), r.range(0.14, 0.44));
     return t.finish({ hp: 120 });
   } },
+  // Half a turn along the road each. One on top of the other they make the rumble everybody runs after.
+  tankRoll: { n: 4, gain: 0.5, vary: 0.035, near: 8, max: 6, gap: 0.085, verb: 0.07, make: (v) => {
+    const t = new Tape(0.62, { seed: 240 + v });
+    t.noise({ dur: 0.4, a: 0.03, d: 0.085, f: 260, f1: 180, q: 0.9, gain: 1 });
+    t.noise({ dur: 0.3, a: 0.02, d: 0.06, f: 1700, q: 0.7, dense: 0.1, gain: 0.5 });
+    t.ring(368 + v * 9, TANK.map(([k, g, d]) => [k, g * (k > 3 ? 0.4 : 0.8), d * 0.45] as const), { at: 0.012, gain: 0.5 });
+    // Now the foot ring meets the tarmac, now the collar.
+    t.ring(v % 2 ? 860 : 710, [[1, 1, 0.045], [1.53, 0.5, 0.026]], { at: 0.03 + 0.01 * v, gain: 0.34 });
+    return t.finish({ out: 0.12 });
+  } },
+  jugRoll: { n: 4, gain: 0.62, vary: 0.05, near: 8, max: 5, gap: 0.1, verb: 0.04, make: (v) => {
+    // Hollow plastic outside, twenty litres changing their mind inside.
+    const t = new Tape(0.55, { seed: 246 + v }), r = t.rng;
+    thud(t, 96 + v * 6, { gain: 0.7, tau: 0.045 });
+    t.ring(252 + v * 13, [[1, 0.9, 0.05], [1.66, 0.45, 0.03], [2.6, 0.2, 0.014]], { gain: 0.7 });
+    t.noise({ at: 0.03, dur: 0.34, a: 0.07, d: 0.06, f: 480, f1: 1250, q: 0.9, gain: 0.55 });
+    for (let i = 0; i < 5; i++) bubble(t, 0.05 + r.next() * 0.24, r.range(300, 820), r.range(0.045, 0.1), r.range(0.22, 0.5));
+    return t.finish({ out: 0.1 });
+  } },
+  bottles: { n: 4, gain: 0.34, vary: 0.05, near: 8, max: 3, gap: 0.12, verb: 0.05, make: (v) => {
+    const t = new Tape(0.5, { seed: 252 + v }), r = t.rng;
+    for (let i = 0; i < 10; i++) {
+      const at = r.next() ** 1.7 * 0.24, f = r.range(1900, 3700);
+      t.ring(f, [[1, 1, 0.05], [2.32, 0.5, 0.022], [4.1, 0.2, 0.009]], { at, gain: r.range(0.3, 1) * (1 - 2.6 * at) });
+      t.noise({ at, dur: 0.02, d: 0.002, f: 6000, gain: 0.25 });
+    }
+    // The crate they all live in.
+    t.ring(310 + v * 20, [[1, 1, 0.03], [2.4, 0.5, 0.014]], { gain: 0.4 });
+    return t.finish({ out: 0.1 });
+  } },
+  glass: { n: 2, gain: 0.62, vary: 0.04, near: 10, max: 2, gap: 0.2, verb: 0.12, duck: [0.55, 0.9], make: (v) => {
+    // The crate lands, two dozen let go, and what was in them says goodbye.
+    const t = new Tape(1.7, { stereo: true, seed: 258 + v }), r = t.rng;
+    thud(t, 84, { gain: 0.8, tau: 0.05 });
+    for (const pan of [-0.4, 0.4]) t.noise({ dur: 0.5, d: 0.07, kind: 'hp', f: 2800, gain: 0.75, pan });
+    for (let i = 0; i < 64; i++) {
+      const at = r.next() ** 2.2 * 0.95;
+      t.ring(r.range(2100, 7600), [[1, 1, r.range(0.014, 0.1)], [1.73, 0.5, 0.02], [2.9, 0.25, 0.01]], { at, gain: r.range(0.12, 0.5) * (1.05 - at), pan: r.range(-0.7, 0.7) });
+    }
+    for (const pan of [-0.6, 0.6]) t.noise({ at: 0.12, dur: 1.55, a: 0.2, d: 0.42, kind: 'hp', f: 5200, dense: 0.35, gain: 0.3, pan });
+    return t.finish({ drive: 1.2, out: 0.3 });
+  } },
   cargoCatch: { n: 2, gain: 0.63, make: (v) => {
     const t = new Tape(0.6, { seed: 50 + v });
     t.noise({ dur: 0.12, env: holdEnv(0.05, 0.12, 0.04), f: 700, f1: 2700, q: 1.1, gain: 0.55 });

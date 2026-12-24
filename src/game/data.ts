@@ -14,6 +14,7 @@ export const JOBS: Record<JobKind, JobKindDef> = {
   gas: { kind: 'gas', icon: 'gas', color: 0xff8a1f, level: 1, name: T('Gás de cozinha', 'Propane run'), blurb: T('Botijão cheio não gosta de pancada. Várias casas, uma viagem.', 'Full canisters hate bumps. Several homes, one trip.') },
   express: { kind: 'express', icon: 'express', color: 0xffd23c, level: 1, name: T('Encomenda expressa', 'Express parcel'), blurb: T('Carga leve, relógio apertado. Pisa fundo.', 'Light load, tight clock. Floor it.') },
   feira: { kind: 'feira', icon: 'feira', color: 0xa6d13a, level: 1, name: T('Feira do dia', 'Market run'), blurb: T('Pacovã, farinha, fruta. Várias casas esperando o almoço.', 'Plantains, farinha, fruit. Several homes waiting for lunch.') },
+  bebida: { kind: 'bebida', icon: 'agua', color: 0x4f9dff, level: 1, name: T('Água e cerveja', 'Water and beer'), blurb: T('Garrafão rola, engradado quebra. Os dois pesam.', 'Water jugs roll, beer crates shatter. Both weigh a ton.') },
   fish: { kind: 'fish', icon: 'fish', color: 0x35c3d6, level: 2, name: T('Peixe fresco', 'Fresh fish'), blurb: T('Perde o frescor a cada segundo. Chegou rápido, pagou mais.', 'Loses freshness every second. Faster means richer.') },
   ice: { kind: 'ice', icon: 'ice', color: 0x9fe4ff, level: 2, name: T('Gelo', 'Ice'), blurb: T('Derrete no sol do Amazonas. Corre ou entrega água.', 'It melts in the Amazon sun. Hurry or deliver water.') },
   lanche: { kind: 'lanche', icon: 'tacaca', color: 0xff9e6b, level: 2, name: T('Quitutes', 'Street food'), blurb: T('Tacacá quente, flau gelado. Os dois odeiam esperar.', 'Hot tacacá, frozen flau. Both hate waiting.') },
@@ -21,7 +22,7 @@ export const JOBS: Record<JobKind, JobKindDef> = {
   acai: { kind: 'acai', icon: 'acai', color: 0x8d3bd1, level: 4, name: T('Açaí da Francesa', 'Açaí haul'), blurb: T('Paneiro cheio até a boca. Curva brusca, asfalto roxo.', 'Baskets full to the brim. Turn hard and the road goes purple.') },
   race: { kind: 'race', icon: 'race', color: 0xff3b3b, level: 4, name: T('Racha com o contrário', 'Race the other side'), blurb: T('Passa por todos os arcos antes do rival.', 'Clear every gate before your rival does.') },
   tourist: { kind: 'tourist', icon: 'tourist', color: 0x4be08a, level: 5, needs: { canopy: 1 }, name: T('Tour dos turistas', 'Sightseeing tour'), blurb: T('Três paradas, muitas fotos. Dirige macio.', 'Three stops, many photos. Drive smooth.') },
-  move: { kind: 'move', icon: 'move', color: 0xc98a4b, level: 6, needs: { bed: 1 }, name: T('Mudança', 'House move'), blurb: T('Geladeira, sofá, TV. Pesado, alto e tudo solto.', 'Fridge, sofa, TV. Heavy, tall and all of it loose.') },
+  move: { kind: 'move', icon: 'move', color: 0xc98a4b, level: 6, name: T('Mudança', 'House move'), blurb: T('De uma rede e um ventilador até a casa inteira. Quanto maior a carroceria, maior a mudança.', 'From a hammock and a fan to the whole house. The bigger your bed, the bigger the move.') },
   float: { kind: 'float', icon: 'float', color: 0xffb800, level: 7, needs: { bed: 2 }, name: T('Alegoria', 'Festival float'), blurb: T('Peça gigante e frágil. A cidade inteira olhando.', 'Giant and fragile. The whole town is watching.') },
   boi: { kind: 'boi', icon: 'boi', color: 0xffe36b, level: 8, needs: { bed: 2 }, name: T('O Boi na arena', 'The Ox enters the arena'), blurb: T('É hoje. Leva o teu boi até o Bumbódromo.', 'Tonight. Take your ox to the Bumbódromo.') },
 };
@@ -60,9 +61,9 @@ export const UPGRADES: UpgradeDef[] = [
   ] },
   { id: 'bed', icon: '📦', name: T('Carroceria', 'Cargo bed'), desc: T('Cabe mais carga, libera frete grande.', 'Carry more, unlock big jobs.'), tiers: [
     { name: T('Madeira curta', 'Short wooden'), effect: T('4 volumes', '4 slots'), cost: 0 },
-    { name: T('Chapa de aço', 'Steel plate'), effect: T('6 volumes, libera mudança', '6 slots, unlocks moves'), cost: 220 },
-    { name: T('Gaiola larga', 'Wide rack'), effect: T('9 volumes, libera alegoria', '9 slots, unlocks floats'), cost: 640 },
-    { name: T('Cromada de festa', 'Festival chrome'), effect: T('12 volumes, +10% no frete', '12 slots, +10% pay'), cost: 1500 },
+    { name: T('Chapa de aço', 'Steel plate'), effect: T('6 volumes, libera mudança média', '6 slots, unlocks medium moves'), cost: 220 },
+    { name: T('Gaiola larga', 'Wide rack'), effect: T('9 volumes, libera alegoria e mudança grande', '9 slots, unlocks floats and big moves'), cost: 640 },
+    { name: T('Cromada de festa', 'Festival chrome'), effect: T('12 volumes, leva a casa inteira, +10% no frete', '12 slots, moves whole houses, +10% pay'), cost: 1500 },
   ] },
   { id: 'straps', icon: '🪢', name: T('Amarração', 'Straps'), desc: T('Segura a carga nas curvas e nos pulos.', 'Holds the load through corners and jumps.'), tiers: [
     { name: T('Corda velha', 'Old rope'), effect: T('Fé e nó cego', 'Faith and a bad knot'), cost: 0 },

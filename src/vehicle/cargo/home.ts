@@ -107,7 +107,7 @@ export function geladeira(v: number): Model {
 // ---------------------------------------------------------------- sofa
 
 /** Upholstered cushion centred on the origin, thick along z, with piping. */
-function cushion(s: Sculpt, w: number, h: number, d: number, skin: Skin, pipe: Skin, pinch = 0.55) {
+export function cushion(s: Sculpt, w: number, h: number, d: number, skin: Skin, pipe: Skin, pinch = 0.55) {
   const flat = (x: number, y: number) => (1 - Math.abs(x / (w / 2)) ** 5) * (1 - Math.abs(y / (h / 2)) ** 5);
   s.rbox(0, -h / 2, 0, w, h, d, Math.min(0.03, d * 0.4), skin, {
     round: 2, div: [10, 8, 1],
@@ -235,7 +235,7 @@ export function tv(v: number): Model {
 
 export function colchao(v: number): Model {
   const s = new Sculpt();
-  const W = 1.19, H = 0.185, L = 1.69;
+  const W = 1.19, H = 0.185, L = 1.56;
   const ink = [0x2a62b8, 0xc23a4a][v % 2];
   const ticking: Skin = { color: 0xfdf6e8, tint: ink, rough: 0.86, sheen: 0.12, det: D.stripe, amt: 0.92, rep: [11.76, 1] };
   const nx = 6, nz = 8;

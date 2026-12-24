@@ -7,7 +7,7 @@ import { Rng } from '../core/rng';
 import type { Action } from '../core/input';
 import { GROUP, STEP } from '../physics/physics';
 import type { DaySummary, HudState, JobResult, ShopState } from '../ui/contracts';
-import { CargoBay } from '../vehicle/cargobay';
+import { CargoBay, type BayItem } from '../vehicle/cargobay';
 import { CARGO, type AccessoryId } from '../vehicle/contracts';
 import { defaultLook, type DriverLook } from '../vehicle/look';
 import { MotocarSim } from '../vehicle/sim';
@@ -38,6 +38,7 @@ import type { UpgradeId } from './types';
 export type Mode = 'title' | 'drive' | 'shop' | 'cut' | 'summary';
 
 const T = (pt: string, en: string): Txt => ({ pt, en });
+const looseId = (i: BayItem) => `loose${i.id}`;
 const TX = {
   day: T('Dia {n}', 'Day {n}'),
   pick: T('Escolhe um frete', 'Pick a job'),
@@ -272,9 +273,13 @@ export class Game {
       if (CARGO[item.kind].spills) audio.play('slosh', { pos: this.sim.pos, gain: clamp(amount * 500, 0.28, 0.75) });
       else if (item.kind === 'botijao' && amount > 0.01) audio.play('clang', { pos: this.sim.pos, rate: 1.3, gain: clamp(amount * 7, 0.2, 0.55) });
     });
+    this.bay.events.on('knock', ({ item, speed }) => {
+      if (item.kind === 'engradado') audio.play('bottles', { pos: this.sim.pos, gain: clamp(speed * 0.6, 0.25, 1) });
+    });
     this.bay.events.on('drop', (e) => {
       const { burst, mass, spills } = CARGO[e.item.kind];
       if (e.item.kind === 'botijao') audio.play('cargoDrop', { pos: e.pos });
+      else if (e.item.kind === 'engradado') audio.play('glass', { pos: e.pos, gain: 0.7 });
       else audio.play('parcelDrop', { pos: e.pos, rate: clamp(1.25 - mass * 0.01, 0.75, 1.2) });
       if (spills || burst?.fx === 'splash') audio.play('slosh', { pos: e.pos });
       ui.pop(tr(TX.dropped), 'bad');
@@ -284,6 +289,10 @@ export class Game {
         audio.play('gasleak', { pos: e.pos, gain: 0.68 });
       }
       this.refreshRoute(true);
+    });
+    this.bay.events.on('roll', ({ item, pos, speed, surface }) => {
+      audio.play(item.kind === 'botijao' ? 'tankRoll' : 'jugRoll', { pos, gain: clamp(0.2 + speed / 10), rate: 0.86 + speed * 0.025 });
+      if ((surface === 'dirt' || surface === 'sand') && speed > 2) fx.emit('dust', pos, { n: 2, color: 0xb5764a });
     });
     this.bay.events.on('catch', () => {
       audio.play('cargoCatch');
@@ -300,6 +309,7 @@ export class Game {
       if (e.item.kind === 'botijao') this.boom(e.pos);
       else {
         const burst = CARGO[e.item.kind].burst;
+        if (e.item.kind === 'engradado') audio.play('glass', { pos: e.pos });
         fx.emit(burst?.fx ?? 'debris', e.pos, { n: 26, color: burst?.color, team: this.team });
       }
     });
@@ -706,7 +716,7 @@ export class Game {
     const local = p?.who ?? job.local, look = p?.who?.look ?? job.face;
     const happy = job.kind === 'race' ? r.place === 1 : res.stars >= 4;
     const text = lastWords(this.goodbyes, {
-      kind: job.kind, good: job.good, client: local, medicine: job.load[0] === 'remedio', place: p?.place ?? '', happy, perfect: res.stars === 5,
+      kind: job.kind, good: job.good ?? job.move, client: local, medicine: job.load[0] === 'remedio', place: p?.place ?? '', happy, perfect: res.stars === 5,
       lost: r.delivered < job.load.length, late: r.late > 0, early: r.timeLeft > job.time * 0.5, rain: this.rain > 0.35, night: this.night > 0.5,
       contrary: !!p && Math.abs(p.x) > 60 && p.x < 0 !== (this.team === 'garantido'), famous: s.level >= 5, finished: s.finished,
     });
@@ -1144,6 +1154,10 @@ export class Game {
     this.markers.clear();
   }
 
+  private looseSign({ obj: { position: p } }: BayItem): MarkerSpec {
+    return { x: p.x, y: this.groundY(p.x, p.z), z: p.z, radius: 2.4, icon: 'drop', color: 0xff5a3c, beam: true };
+  }
+
   private syncMarkers() {
     const want = new Map<string, MarkerSpec>();
     const put = (id: string, x: number, z: number, icon: MarkerSpec['icon'], color: number, o: Partial<MarkerSpec> = {}) => want.set(id, { x, y: this.groundY(x, z), z, radius: 4.6, icon, color, ...o });
@@ -1162,7 +1176,7 @@ export class Game {
         const t = r.target;
         if (t) put('target', t.x, t.z, r.phase === 'go' || r.phase === 'load' ? r.icon : r.job.kind === 'boi' ? 'boi' : 'drop', r.color, { beam: true, radius: 5, progress: r.progress });
       }
-      this.bay.loose.forEach((i) => put(`loose${i.id}`, i.obj.position.x, i.obj.position.z, 'drop', 0xff5a3c, { radius: 2.4, beam: true }));
+      for (const i of this.bay.loose) want.set(looseId(i), this.looseSign(i));
       for (const f of this.feathers) if (f.shown && !f.taken) put(`f${f.id}`, f.x, f.z, 'feather', f.id % 2 ? 0xff3b30 : 0x2f7bff, { radius: 1.2 });
     }
     for (const id of this.markers) if (!want.has(id)) this.w.fx.setMarker(id, null);
@@ -1373,6 +1387,8 @@ export class Game {
     pose.dirt = clamp(pose.dirt + dirt * dt * (dirt > 0 ? 0.02 : 0.004) - this.rain * dt * 0.03);
     w.model.update(pose, dt, this.night);
     this.bay.render();
+    // What rolls away takes its sign along.
+    for (const i of this.bay.loose) if (this.markers.has(looseId(i))) w.fx.setMarker(looseId(i), this.looseSign(i));
     this.cabin.render();
     this.runner?.rival?.render(dt, this.night);
 

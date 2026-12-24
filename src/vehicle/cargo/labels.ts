@@ -199,6 +199,13 @@ const DEFS = {
     text(c, 'ÁGUA MINERAL', w * 0.4, h * 0.19, w * 0.56, TEXT, 30, GREEN);
     text(c, '20 LITROS', w / 2, h * 0.87, w * 0.8, TEXT, 40, '#ffffff');
   }],
+  penultima: [440, 172, (c, w, h) => {
+    panel(c, 3, 3, w - 6, h - 6, 20, '#fff3d2', RED, 7);
+    panel(c, 14, h * 0.29, w - 28, h * 0.4, 8, RED);
+    text(c, 'CERVEJA', w / 2, h * 0.175, w * 0.6, HEAD, 27, '#8a5a10');
+    text(c, 'PENÚLTIMA', w / 2, h * 0.51, w * 0.88, HEAD, 66, GOLD, '#5c0a0c', 9);
+    text(c, 'a última ninguém nunca viu', w / 2, h * 0.83, w * 0.86, TEXT, 30, '#8a2a12');
+  }],
   fragil: [320, 200, (c, w, h) => {
     panel(c, 2, 2, w - 4, h - 4, 10, '#e2231a');
     panel(c, 12, 12, w - 24, h - 24, 6, '#e2231a', '#ffffff', 5);
@@ -522,6 +529,54 @@ const DEFS = {
     panel(c, 2, 2, w - 4, h - 4, 12, BLUE, '#ffffff', 5);
     text(c, 'SONECA', w / 2, h * 0.42, w * 0.84, HEAD, 48, '#ffffff');
     text(c, 'densidade D33', w / 2, h * 0.77, w * 0.8, TEXT, 26, GOLD);
+  }],
+  friagem: [400, 100, (c, w, h) => {
+    c.strokeStyle = '#1f8fe0';
+    c.lineWidth = 6;
+    c.lineCap = 'round';
+    for (let i = 0; i < 6; i++) {
+      c.save();
+      c.translate(46, h * 0.45);
+      c.rotate((i * Math.PI) / 3);
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.lineTo(0, -34);
+      c.moveTo(-10, -30);
+      c.lineTo(0, -20);
+      c.lineTo(10, -30);
+      c.stroke();
+      c.restore();
+    }
+    text(c, 'FRIAGEM', w * 0.61, h * 0.38, w * 0.72, HEAD, 60, BLUE);
+    text(c, 'casaco não incluso', w * 0.61, h * 0.82, w * 0.72, TEXT, 34, '#35424a');
+  }],
+  lcd16: [96, 56, (c, w, h) => text(c, '16°', w * 0.52, h * 0.55, w * 0.9, HEAD, 46, '#1f9fe0')],
+  bafo: [150, 150, (c, w, h) => {
+    c.beginPath();
+    c.arc(w / 2, h / 2, w / 2 - 4, 0, 7);
+    c.fillStyle = '#ffffff';
+    c.fill();
+    c.beginPath();
+    c.arc(w / 2, h / 2, w / 2 - 12, 0, 7);
+    c.fillStyle = RED;
+    c.fill();
+    text(c, 'BAFO', w / 2, h * 0.46, w * 0.74, HEAD, 44, '#ffffff');
+    text(c, 'QUENTE', w / 2, h * 0.7, w * 0.56, HEAD, 22, GOLD);
+  }],
+  bafoVel: [260, 64, (c, w, h) => {
+    panel(c, 2, 2, w - 4, h - 4, 8, '#fffdf6');
+    text(c, 'pouco · quase · só isso?', w / 2, h * 0.55, w * 0.92, TEXT, 27, INK);
+  }],
+  carapana: [380, 150, (c, w, h) => {
+    text(c, 'AQUI NÃO,', w / 2, h * 0.27, w * 0.7, HEAD, 44, BLUE);
+    text(c, 'CARAPANÃ!', w / 2, h * 0.66, w * 0.96, HEAD, 60, RED);
+    c.setLineDash([9, 7]);
+    c.strokeStyle = GREEN;
+    c.lineWidth = 4;
+    c.beginPath();
+    c.moveTo(24, h * 0.93);
+    c.lineTo(w - 24, h * 0.93);
+    c.stroke();
   }],
   treme: [320, 72, (c, w, h) => {
     panel(c, 2, 2, w - 4, h - 4, 12, '#15151a', GOLD, 5);

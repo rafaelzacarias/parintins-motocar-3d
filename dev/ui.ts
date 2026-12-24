@@ -259,7 +259,7 @@ function scene(search: string) {
   };
 
   const offer = (o: Partial<JobOffer> & Pick<JobOffer, 'id' | 'kind' | 'title'>): JobOffer => ({ client: 'Seu Zeca', from: 'Depósito Boto Gás', to: 'Rua Cordovil, 88', stops: 1, distance: 640, pay: 60, time: 120, cargo: [], passengers: 0, tags: [], story: false, locked: null, x: -134, z: 185, icon: JOBS[o.kind].icon, ...o });
-  const menu = GOODS.filter((g) => g.kind === 'feira' || g.kind === 'lanche').map((g, i) => offer({ id: g.id, kind: g.kind, icon: g.icon ?? JOBS[g.kind].icon, title: (g.titles ?? [g.name])[0][lang], client: 'Dona Neuza', from: 'Tacacá da Tia Nazaré', to: 'Praça dos Bois', cargo: [{ kind: g.cargo, n: g.n[1] }], x: -240 + i * 60, z: 120 + (i % 3) * 90 }));
+  const menu = GOODS.filter((g) => g.kind === 'feira' || g.kind === 'bebida' || g.kind === 'lanche').map((g, i) => offer({ id: g.id, kind: g.kind, icon: g.icon ?? JOBS[g.kind].icon, title: (g.titles ?? [g.name])[0][lang], client: 'Dona Neuza', from: 'Tacacá da Tia Nazaré', to: 'Praça dos Bois', cargo: [{ kind: g.cargo, n: g.n[1] }], x: -240 + i * 60, z: 120 + (i % 3) * 90 }));
   const offers: JobOffer[] = q.get('menu') ? menu : [
     offer({ id: 'g', kind: 'gas', title: pt ? 'Gás pra vizinhança' : 'Gas for the block', client: 'Depósito Boto Gás', stops: 3, distance: 980, pay: 72, time: 165, cargo: [{ kind: 'botijao', n: 3 }], tags: [pt ? 'frágil' : 'fragile'] }),
     offer({ id: 's', kind: 'fish', title: STORY[1].title[lang], client: 'Dona Socorro', from: 'Mercado Municipal', to: 'Peixaria da Dona Socorro', distance: 420, pay: 110, time: 75, cargo: [{ kind: 'pirarucu', n: 1 }], tags: [pt ? 'pesado' : 'heavy', pt ? 'fresco' : 'fresh'], story: true, x: 84, z: 24 }),

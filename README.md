@@ -22,7 +22,7 @@ Versão final: `npm run build` gera um site estático em `dist/`, que roda em qu
 ## Como funciona / The loop
 
 1. **Pega um frete**: siga a linha amarela do mapa até um marcador, ou abra o *Zap do Frete* no celular.
-2. **Carrega e dirige**: a carga é física. Corda velha + curva forte = botijão rolando na rua (dá pra voltar e pegar).
+2. **Carrega e dirige**: a carga é física. Corda velha + curva forte = botijão rolando rua abaixo. Garrafão também. Corre atrás: ele só para quando cansa.
 3. **Entrega e recebe**: rapidez, carga inteira, passageiro feliz e manobras aumentam o pagamento e as estrelas. O freguês sempre tem uma última palavra, boa ou não.
 4. **Melhora o motocar** na Oficina do Seu Zeca: 11 peças que mudam a direção e o visual, mais pinturas, buzinas e enfeites. Cada peça, pintura, buzina e enfeite fica refletido no visual da máquina.
 5. **Ganha fama**: cada nível libera um tipo de frete e uma missão da história, até a grande noite no Bumbódromo.
@@ -31,20 +31,26 @@ Versão final: `npm run build` gera um site estático em `dist/`, que roda em qu
 | --- | --- |
 | Gás de cozinha | Várias casas, carga que rola, musiquinha do caminhão do gás |
 | Encomenda expressa | Contra o relógio: caixa do avião, mala esquecida, tambor da Batucada ou da Marujada, TV consertada (quase) |
-| Feira do dia | Banana pacovã, farinha do Uarini, frutas, cheiro-verde, castanha e água, com várias casas por viagem |
+| Feira do dia | Banana pacovã, farinha do Uarini, frutas, cheiro-verde e castanha, com várias casas por viagem |
+| Água e cerveja | Garrafão de vinte litros, que rola se cair, e engradado da *Penúltima*, que faz tlim-tlim na lombada e vira mosaico no asfalto. Saem da Distribuidora Goela Seca e de quem mais tiver gelo |
 | Peixe e gelo | Perdem valor a cada segundo; o bodó vai vivo e aguenta mais |
 | Quitutes | Tacacá (derrama nas curvas), bolinho de piracuí e x-caboquinho esfriam; flau (o din-din) derrete |
 | Passageiros | Pedem drift, turbo e buzina no caminho e pagam gorjeta |
 | Açaí | Derrama nas curvas |
 | Racha | Corrida contra o Tonho Trovão, do boi contrário, pelas ruas ou na pista do aeroporto |
 | Tour dos turistas | Paradas para foto, dirigindo macio |
-| Mudança e alegorias | Carga alta e pesada que quer tombar o motocar |
+| Mudança | Quatro tamanhos, um por carroceria: da rede com ventilador até a casa inteira, com cama arrumada, geladeira, fogão, central de ar e TV. Quanto maior, mais paga e mais balança |
+| Alegorias | Peça gigante e frágil, com a cidade inteira olhando |
 
 **Longe do centro:** três das nove ofertas do *Zap do Frete* saem sempre de fora do miolo da cidade, em rodízio. Duas vêm do aeroporto, do Balneário Cantagalo ou das comunidades da estrada de barro (Aninga, Parananema e Macurany), e uma das pontas da cidade: os currais, o Campinho da Baixa, o Ateliê Agulha Apressada e a Eletrônica Chiado Bom. No mapa, uma seta na borda aponta o frete que ficou fora da tela.
 
 *Three of the nine offers always start away from downtown: two at the airport, the lake or the farming communities on the dirt roads, and one at the far ends of the street grid. On the map, an arrow at the edge points to jobs beyond the frame.*
 
 **A rua fala:** quem tu passa perto, assusta, raspa ou atende responde num balão, conforme a hora, a chuva, a carga, a velocidade e o lado do boi. *(Everybody you get close to has something to say, depending on the hour, the rain, your load, your speed and your ox.)*
+
+**Mudança por tamanho:** pequena (4 volumes), média (6), grande (9) e casa inteira (12), conforme a **Carroceria** da oficina. De vez em quando aparece uma maior do que cabe na tua, com cadeado, para dar vontade. Tudo fica empilhado de verdade: colchão embaixo, geladeira em cima da cama, ventilador girando no vento, e se cair o de baixo, o de cima desce. *(House moves come in four sizes, one per cargo bed tier. Everything is really stacked, and jugs and gas canisters roll away when they fall: chase them.)*
+
+![Quatro mudanças no mesmo motocar: colchão, mala e ventilador; cama feita e central de ar; geladeira em cima da cama, com fogão e ventilador; e a casa inteira, com sofá, geladeira, fogão e o ventilador no topo](docs/mudancas.jpg)
 
 **Lombada e valeta:** a maioria das quadras tem lombada, e muita esquina tem valeta, que é a lombada ao contrário. Quando chove ela enche, e demora a secar. Freia antes: com corda velha, a carga pula fora. *(Most blocks have a speed bump, many corners its opposite: a gutter that fills up when it rains.)*
 
@@ -118,7 +124,7 @@ TypeScript, [three.js](https://threejs.org), [Rapier](https://rapier.rs) e Vite.
 | `src/gfx` | O visual de gibi: luz chapada (`toon.ts`), contorno a nanquim (`ink.ts`), paleta (`materials.ts`), o construtor de malhas e os dois bois (`boi.ts` em 3D, `boiface.ts` em desenho). O que poupa a placa de vídeo: malhas que só desenham o trecho visível (`slices.ts`) e a sombra da cidade guardada entre um quadro e outro (`shadows.ts`) |
 | `src/vehicle` | Física do motocar (`sim.ts`), ajuste das peças (`tune.ts`), carga solta (`cargobay.ts`), as opções do motorista (`look.ts`) e modelos |
 | `src/actors` | Trânsito, pedestres e torcida |
-| `src/game` | Fretes, cardápio (`goods.ts`), economia, história, ciclo do dia. Balanceamento em `data.ts` e `tune.ts`. As falas: fregueses (`cast.ts`), despedidas (`farewells.ts`) e rua (`chatter.ts`) |
+| `src/game` | Fretes, cardápio (`goods.ts`), mudanças (`moves.ts`), economia, história, ciclo do dia. Balanceamento em `data.ts` e `tune.ts`. As falas: fregueses (`cast.ts`), despedidas (`farewells.ts`) e rua (`chatter.ts`) |
 | `src/core` | O que todo o resto usa: renderização (`engine.ts`), ritmo dos quadros (`pace.ts`), controles, idioma e matemática |
 | `src/ui`, `src/audio`, `src/fx` | Interface, som sintetizado e efeitos |
 | `dev/` | Bancadas para ver cada módulo isolado, por exemplo `/dev/motocar.html` |
@@ -140,10 +146,11 @@ Com `npm run dev`, abra `/dev/audio.html?pages=island` e toque numa faixa para o
 Os saves não guardam nada sobre as entregas, então dá para criar, renomear e tirar itens sem estragar o progresso de ninguém. *(Saves never mention goods, so items can be added, renamed or removed freely.)*
 
 1. **Item**: uma entrada em `GOODS` (`src/game/goods.ts`) diz o nome, quem vende, quem compra, quantos cabem, se esfria ou derrete, quanto paga, o que o freguês fala e como ele se despede (`bye` e `sorry`). Com `far`, um lugar com nome pode ficar mais longe do que uma casa qualquer. Se ele usa uma carga que já existe, acabou aqui.
-2. **Modelo novo**: o nome em `CargoKind` e as medidas em `CARGO` (`src/vehicle/contracts.ts`), mais o modelo em `src/vehicle/cargo`. O `npm run typecheck` aponta o que faltar. Veja o resultado em `/dev/cargo.html`.
+2. **Modelo novo**: o nome em `CargoKind` e as medidas em `CARGO` (`src/vehicle/contracts.ts`), mais o modelo em `src/vehicle/cargo`. Em `CARGO`, `rolls` faz o que é redondo deitar e sair rolando quando cai, `parts` descreve o que não tem o topo reto (dá para pôr coisa em cima da cama, não da cabeceira) e `aside` encosta na grade. O `npm run typecheck` aponta o que faltar. Veja o resultado em `/dev/cargo.html`, ou uma carga empilhada com `__load(['cama', 'geladeira', 'ventilador'])` no console.
 3. **Loja nova**: uma entrada em `SHOPS` (`src/world/shops.ts`) com nome, lugar e placa. Ela ocupa a loja que já existe mais perto dali, sem mexer no resto da cidade. Se não vende comida, ponha também o `kind`.
 4. **Missão longe do centro**: ponha o `id` do lugar em um grupo de `OUTPOSTS` (`src/game/jobs.ts`) e ele entra no rodízio; `ROSTER` diz quantas ofertas saem de cada grupo e em que ordem aparecem. Lugar novo vai no fim de `PLACE_SEEDS` (`src/world/layout.ts`), na beira de uma rua que já existe. Não crie nem reordene ruas: as penas já achadas nos saves dependem delas.
-5. `npm test` pega cada item no fornecedor e entrega no freguês, partindo de um save antigo de verdade.
+5. **Mudança**: uma linha em `loads`, no tamanho certo de `MOVES` (`src/game/moves.ts`), com o que ocupa mais chão primeiro. Os `slots` somados precisam caber naquela carroceria.
+6. `npm test` pega cada item no fornecedor e entrega no freguês, partindo de um save antigo de verdade.
 
 ### Fala nova / Adding lines
 

@@ -109,7 +109,7 @@ export class Markers {
     }
     const icon = Math.max(0, ICONS.indexOf(spec.icon));
     const moved = fresh || Math.abs(spec.x - m.x) + Math.abs(spec.z - m.z) > 1.5;
-    if (moved || spec.radius !== m.radius || spec.y !== m.y) this.settle(m, spec);
+    if (moved || spec.x !== m.x || spec.z !== m.z || spec.radius !== m.radius || spec.y !== m.y) this.settle(m, spec);
     if (moved) {
       m.age = 0;
       m.progress = 0;

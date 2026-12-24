@@ -9,6 +9,7 @@ import { lastWords } from '../src/game/farewells';
 import { Game } from '../src/game/game';
 import { GOODS } from '../src/game/goods';
 import { makeJob, type Job } from '../src/game/jobs';
+import { MOVES } from '../src/game/moves';
 import type { JobKind } from '../src/game/types';
 import { STEP } from '../src/physics/physics';
 import { Layout } from '../src/world/layout';
@@ -67,7 +68,7 @@ describe('the last word', () => {
 
   it('is never written in vain: there is a job for each of them', () => {
     const deck = new Deck(new Rng(5)), rng = new Rng(6), flip = () => rng.chance(0.5), said = new Set<Txt>(), { places } = new Layout();
-    for (const kind of KINDS) for (const good of [null, ...GOODS.filter((g) => g.kind === kind)]) for (let i = 0; i < 400; i++) {
+    for (const kind of KINDS) for (const good of [null, ...GOODS.filter((g) => g.kind === kind), ...(kind === 'move' ? MOVES : [])]) for (let i = 0; i < 400; i++) {
       said.add(lastWords(deck, {
         kind, good, client: rng.pick(kind === 'tourist' ? TOURISTS : CLIENTS), medicine: kind === 'express' && flip(), place: flip() ? rng.pick(places).id : '', happy: flip(),
         perfect: flip(), lost: flip(), late: flip(), early: flip(), rain: flip(), night: flip(), contrary: flip(), famous: flip(), finished: flip(),

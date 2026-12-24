@@ -8,21 +8,23 @@ import { alegoriaArara } from './arara';
 import { boiCaprichoso, boiGarantido } from './boi';
 import { alegoriaCobra } from './cobra';
 import { acai, caixaPeixe, frutas, gelo, pirarucu } from './food';
-import { botijao, caixa, farinha, galao, mala, remedio } from './goods';
+import { botijao, caixa, engradado, farinha, galao, mala, remedio } from './goods';
 import { alegoriaOnca } from './onca';
 import { caixaSom, colchao, fogao, geladeira, sofa, tambor, tv } from './home';
 import { cargoMat, clearMat, ghostMats, gust } from './material';
 import type { Model, Rig } from './model';
+import { arCondicionado, cama, rede, ventilador } from './mudanca';
 import { bodo, caboquinho, flau, pacova, piracui, tacaca } from './quitutes';
 import { castanha, verdura } from './roca';
 
 /** [number of distinct variants, builder] */
 const BUILDERS: Record<CargoKind, [number, (variant: number) => Model]> = {
-  botijao: [8, botijao], galao: [1, galao], caixa: [3, caixa], farinha: [2, farinha], remedio: [1, remedio], mala: [4, mala],
+  botijao: [8, botijao], galao: [1, galao], engradado: [2, engradado], caixa: [3, caixa], farinha: [2, farinha], remedio: [1, remedio], mala: [4, mala],
   caixaPeixe: [2, caixaPeixe], pirarucu: [1, pirarucu], acai: [2, acai], gelo: [2, gelo], frutas: [2, frutas],
   pacova: [2, pacova], tacaca: [2, tacaca], piracui: [2, piracui], bodo: [2, bodo], flau: [2, flau], caboquinho: [2, caboquinho],
   verdura: [2, verdura], castanha: [2, castanha],
   geladeira: [4, geladeira], sofa: [3, sofa], tv: [2, tv], colchao: [2, colchao], fogao: [3, fogao],
+  cama: [4, cama], arCondicionado: [2, arCondicionado], ventilador: [3, ventilador], rede: [3, rede],
   tamborBatucada: [1, () => tambor('garantido')], tamborMarujada: [1, () => tambor('caprichoso')], caixaSom: [2, caixaSom],
   alegoriaOnca: [1, alegoriaOnca], alegoriaArara: [1, alegoriaArara], alegoriaCobra: [1, alegoriaCobra],
   boiGarantido: [1, boiGarantido], boiCaprichoso: [1, boiCaprichoso],
@@ -63,14 +65,14 @@ export function createCargo(kind: CargoKind, seed = 0): THREE.Object3D {
     }
     (p.parent ? parts[p.parent] : g).add(mesh);
   }
-  if (m.animate) g.userData.rig = { parts, animate: m.animate, phase: (seed * 0.37) % 1, last: new THREE.Vector3(), moved: false } satisfies Rig;
+  if (m.animate) g.userData.rig = { parts, animate: m.animate, phase: (seed * 0.37) % 1, last: new THREE.Vector3(), moved: false, draught: 0, blown: 0 } satisfies Rig;
   return g;
 }
 
 const vel = new THREE.Vector3();
 const inv = new THREE.Matrix3();
 
-/** Per-frame animation (wings, eyelids, nodding heads, ribbons in the slipstream). No-op for inanimate goods. */
+/** Per-frame animation (wings, eyelids, nodding heads, ribbons and fans in the slipstream). No-op for inanimate goods. */
 export function updateCargo(obj: THREE.Object3D, dt: number, time: number, night: number): void {
   const rig = obj.userData.rig as Rig | undefined;
   if (!rig) return;
@@ -78,8 +80,10 @@ export function updateCargo(obj: THREE.Object3D, dt: number, time: number, night
   if (rig.moved && dt > 0) {
     // Slipstream seen from the prop: ribbons trail behind the direction of travel.
     vel.set(rig.last.x - e[12], rig.last.y - e[13], rig.last.z - e[14]).divideScalar(dt);
-    vel.applyMatrix3(inv.setFromMatrix4(obj.matrixWorld).transpose()).multiplyScalar(0.012).clampLength(0, 0.17);
-    gust.value.lerp(vel, 1 - Math.exp(-5 * dt));
+    vel.applyMatrix3(inv.setFromMatrix4(obj.matrixWorld).transpose());
+    rig.draught += (THREE.MathUtils.clamp(-vel.z, -30, 30) - rig.draught) * (1 - Math.exp(-1.6 * dt));
+    rig.blown += rig.draught * dt;
+    gust.value.lerp(vel.multiplyScalar(0.012).clampLength(0, 0.17), 1 - Math.exp(-5 * dt));
   }
   rig.last.set(e[12], e[13], e[14]);
   rig.moved = true;

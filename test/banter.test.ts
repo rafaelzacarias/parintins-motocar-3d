@@ -37,7 +37,7 @@ describe('what gets said', () => {
     for (const kind of kinds) for (const d of doing) for (const hour of [6.5, 12, 16.5, 18, 21]) for (const rain of [false, true]) for (const speed of [0, 7, 18]) {
       const m: Moment = {
         kind, doing: d, team: kind === 'fan' ? 'garantido' : null, side: kind === 'fan' ? 'theirs' : null, place: '', hour, rain, flood: rain, speed, drift: false, boost: false, wreck: false, dry: false,
-        flashy: false, wears: [], loud: false, famous: false, loose: false, load: null, riders: false, job: null, racing: false,
+        flashy: false, wears: [], loud: false, famous: false, loose: false, runaway: null, load: null, riders: false, job: null, racing: false,
       };
       for (const rules of [STREET, DODGED, HONKED, SMASHED]) expect(deck.draw(rules, m), `${kind} ${d} ${hour}h`).toBeTruthy();
     }

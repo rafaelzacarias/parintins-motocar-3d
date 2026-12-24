@@ -10,7 +10,7 @@ import { releaseCanvas } from '../gfx/canvas';
 type IconName = MarkerSpec['icon'];
 export const ICONS: IconName[] = [
   'gas', 'fish', 'pax', 'acai', 'tourist', 'move', 'float', 'express', 'race', 'star', 'garage', 'fuel', 'drop', 'boi', 'flag', 'ice', 'feather',
-  'feira', 'banana', 'tacaca', 'piracui', 'flau', 'caboquinho',
+  'feira', 'banana', 'tacaca', 'piracui', 'flau', 'caboquinho', 'agua', 'cerveja',
 ];
 const COLS = 5;
 /** Room for every icon plus the two special cells at the end. */
@@ -53,6 +53,8 @@ function starPath(r: number, inner: number, cx = 0, cy = 0): string {
   return `${d}Z`;
 }
 
+/** A twenty-litre water jug. */
+const JUG = 'M-10 -38H10V-32C10 -25 29 -26 29 -11V37C29 43 26 46 20 46H-20C-26 46 -29 43 -29 37V-11C-29 -26 -10 -25 -10 -32Z';
 const HEART = 'M0 24C-26 6 -28 -8 -22 -17C-15 -26 -4 -23 0 -13C4 -23 15 -26 22 -17C28 -8 26 6 0 24Z';
 
 const ox = boiShapes({ k: 0.235, x: -47, y: -51 });
@@ -273,6 +275,28 @@ const GLYPHS: Record<IconName, Op[]> = {
     { d: 'M-43 -7H43V4H-43Z', fill: '#fff2cf' },
     { d: 'M-42 -7C-42 -29 -24 -37 0 -37C24 -37 42 -29 42 -7Z', fill: '#eaa94c' },
     { d: 'M-20 -21C-8 -27 8 -27 20 -21', line: CREAM, w: 5 },
+  ],
+  agua: [
+    { d: JUG, fill: '#d6f3ff' },
+    { clip: JUG, draw: (g) => {
+      g.fillStyle = '#5bbcf7';
+      g.fill(new Path2D('M-34 -13C-18 -20 -6 -6 10 -12C20 -16 28 -15 34 -12V50H-34Z'));
+      g.fillStyle = '#2f8fe6';
+      g.fill(new Path2D('M14 -12C22 -15 28 -15 34 -12V50H6C18 34 20 8 14 -12Z'));
+    } },
+    { d: 'M-29 -1H29M-29 32H29', line: '#1c6dc0', w: 3.6 },
+    { d: 'M0 2C7 11 11 15 11 20C11 26 6 29 0 29C-6 29 -11 26 -11 20C-11 15 -7 11 0 2Z', fill: '#ffffff' },
+    { d: 'M-12 -48H12V-36H-12Z', fill: BLUE },
+  ],
+  cerveja: [
+    ...[-30, -10, 10, 30].flatMap((x): Op[] => [
+      { d: `M${x - 7.5} 4V-15C${x - 7.5} -23 ${x - 4} -24 ${x - 4} -31V-40H${x + 4}V-31C${x + 4} -24 ${x + 7.5} -23 ${x + 7.5} -15V4Z`, fill: '#9c5218' },
+      { d: `M${x - 5.5} -46H${x + 5.5}V-38H${x - 5.5}Z`, fill: RED },
+    ]),
+    { d: 'M-44 -7H44V39C44 43 42 45 38 45H-38C-42 45 -44 43 -44 39Z', fill: GOLD },
+    { d: 'M-13 1H13V11H-13Z', fill: LINE },
+    { d: 'M-43 20H43V34H-43Z', fill: RED },
+    { d: 'M-24 27H24', line: CREAM, w: 5 },
   ],
   feather: [
     { d: 'M0 -48C20 -36 24 -4 9 26L2 33H-2L-9 26C-22 -4 -17 -36 0 -48Z', fill: RED, spin: 34 },
