@@ -7,6 +7,8 @@ export const G = {
   uNight: { value: 0 },
   /** 0 dry .. 1 downpour; also drives wet surfaces */
   uRain: { value: 0 },
+  /** 0 dry .. 1 the valetas are full to the brim; rises and drains slowly */
+  uFlood: { value: 0 },
   uWind: { value: 0.35 },
   /** 0 ordinary day .. 1 festival night */
   uFestival: { value: 0 },

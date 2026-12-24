@@ -20,8 +20,6 @@ const HALL: Record<Team, [number, number][]> = {
   caprichoso: [[-31, 5.6], [-24, 9.2], [-17, 6.9], [-11.5, 10.6], [-6, 9.4], [0, 15.4], [6, 9.4], [11.5, 10.6], [17, 6.9], [24, 9.2], [31, 5.6]],
 };
 const HALL_Z: [number, number] = [-27, 1.5];
-/** Pedestal of the boi, in the middle of the forecourt. */
-const OX_Z = 16.5;
 const STAGE_H = 1.3;
 /** Two rows of drums on the stage, every third one a big surdo, and the microphones in front of them. */
 const DRUMS = Array.from({ length: 18 }, (_, k) => {
@@ -151,8 +149,7 @@ function gather(site: Site, team: Team, M: number, counters: Spot[], tables: Spo
   for (const x of MIKES) put(x, STAGE_H, MIKES_Z - 0.45, 0);
   // The dancers rehearse in staggered rows, facing the street.
   for (let r = 0; r < 5; r++) for (let i = 0; i < 6; i++) put((i - 2.5) * 2.3 + (r % 2 ? 0.55 : -0.55), 0, -11 + r * 2.1, rng.range(-0.12, 0.12));
-  // Everybody wants a picture with the boi; a few wave people in from the gate.
-  circle(0, OX_Z, [5.6, 8.4], 14);
+  // A few wave people in from the gate. Whoever is around the boi moves about: see Pedestrians.useStatues().
   for (const k of [-1, 1]) for (let i = 0; i < 4; i++) facing(k * (8 + i * 1.15), 26.6 + (i % 2) * 1.1, k * 6, 60);
   for (const { x, z, rot } of counters) {
     put(x - Math.sin(rot) * 0.35, ground(x, z) + 0.14, z - Math.cos(rot) * 0.35, rot);

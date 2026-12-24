@@ -22,6 +22,8 @@ export class RideFeedback {
   private horn = false;
   private cruise = false;
   private hour = -1;
+  /** Wheels and vehicles standing in a flooded valeta. */
+  private wading = new Set<object>();
 
   constructor(private g: Game, private fx: FxSystem, private audio: AudioSystem) {}
 
@@ -57,6 +59,7 @@ export class RideFeedback {
       if (s.wet > 0.35 && planar > 5) fx.emit('spray', v, { vel, n: 1, size: 0.5 + planar * 0.04 });
     }
     this.slip = damp(this.slip, active ? slip : 0, 12, dt);
+    if (active) this.wade(camera.position, planar);
 
     // Exhaust: boost flames, tired-engine cough, damage smoke.
     this.puff -= dt;
@@ -108,6 +111,23 @@ export class RideFeedback {
       this.musicT = 1;
       g.tuneRadio(clamp(0.3 + this.heat * 0.6 + g.festival * 0.25));
     }
+  }
+
+  /** Water flies when a wheel of ours, or a vehicle close by, drops into a flooded valeta. */
+  private wade(eye: THREE.Vector3, planar: number) {
+    const { g, fx, audio } = this;
+    if (g.flood < 0.15) return;
+    const before = this.wading, now = (this.wading = new Set<object>());
+    const pass = (who: object, x: number, y: number, z: number, speed: number) => {
+      if ((g.w.layout.bumpAt(x, z)?.rise ?? 0) >= 0) return;
+      now.add(who);
+      if (before.has(who) || speed < 1.5) return;
+      v.set(x, y + 0.05, z);
+      fx.emit('splash', v, { n: 4 + speed * 1.3, size: 0.3 + speed * 0.045, color: 0xcdd6d6 });
+      audio.play('splash', { pos: v, gain: clamp(speed / 18, 0.12, 0.65), rate: 1.35 });
+    };
+    for (const w of g.sim.wheels) if (w.contact) pass(w, w.point.x, w.point.y, w.point.z, planar);
+    for (const t of g.w.traffic?.list() ?? []) if (Math.hypot(t.x - eye.x, t.z - eye.z) < 45) pass(t, t.x, t.y, t.z, t.speed);
   }
 
   /** Listen from the lens, including when the title camera flies away from the parked motocar. */

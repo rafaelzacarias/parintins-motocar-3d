@@ -7,7 +7,7 @@
  */
 import type { Surface, Team } from '../core/contracts';
 import { clamp, headingOf, smoothstep } from '../core/math';
-import { Rng } from '../core/rng';
+import { hash, Rng } from '../core/rng';
 import { SHOPS } from './shops';
 import { bankZ, deckHeight, isWater, orlaZ, teamBias, terrainHeight } from './terrain';
 
@@ -124,6 +124,19 @@ export interface PoleSpot {
   edge: number;
 }
 
+/** A lombada or, with a negative rise, its opposite: a valeta, the gutter that carries the rain across a corner. */
+export interface Bump {
+  x: number;
+  z: number;
+  /** Direction of travel across it. */
+  heading: number;
+  /** Extent across the street and along it. */
+  width: number;
+  length: number;
+  /** Height of the middle over the street. */
+  rise: number;
+}
+
 export interface GroundHit {
   y: number;
   surface: Surface;
@@ -137,6 +150,10 @@ export const CURB_H = 0.14;
 export const MEDIAN_W = 2.4;
 export const MEDIAN_GAP = 12;
 export const BOUNDS = { minX: -575, maxX: 545, minZ: -62, maxZ: 830 };
+const LOMBADA = { rise: 0.09, length: 2.4 };
+const VALETA = { rise: -0.11, length: 2.4 };
+/** Kerbs turn a corner on this radius. */
+const CORNER_R = 5;
 
 const CX = [-440, -350, -262, -175, -88, 0, 88, 175, 262, 350, 440];
 const RZ = [24, 104, 182, 260, 338, 416, 494, 572];
@@ -183,6 +200,14 @@ export function pointInPoly(x: number, z: number, poly: P2[]): boolean {
     if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
   }
   return inside;
+}
+
+/** Height of a bump `u` metres across the street from its middle and `v` metres along it. */
+export function bumpRise(b: Bump, u: number, v: number): number {
+  const t = (2 * v) / b.length, side = b.width / 2 - Math.abs(u);
+  if (Math.abs(t) >= 1 || side <= 0) return 0;
+  // Lombadas slope down to the gutters, valetas run on under the kerb.
+  return b.rise * (1 - t * t) * (b.rise > 0 ? Math.min(1, side / 0.35) : 1);
 }
 
 const signedArea = (p: P2[]) => {
@@ -352,9 +377,11 @@ export class Layout {
   poles: PoleSpot[] = [];
   /** Sidewalk spots where passengers wait. */
   hails: (Stop & { px: number; pz: number })[] = [];
+  bumps: Bump[] = [];
   private placeMap = new Map<string, Place>();
   private edgeGrid = new Map<number, number[]>();
   private blockGrid = new Map<number, number[]>();
+  private bumpGrid = new Map<number, Bump[]>();
   private static CELL = 24;
 
   constructor(public seed = 1913) {
@@ -365,6 +392,7 @@ export class Layout {
     this.buildLots();
     this.nameShops();
     this.buildStreetSlots();
+    this.buildBumps();
   }
 
   place(id: string): Place {
@@ -571,7 +599,7 @@ export class Layout {
   }
 
   private addBlock(ring: P2[], half: number[], isNode: boolean[]) {
-    const curb = insetRing(ring, half, 0, 5, isNode);
+    const curb = insetRing(ring, half, 0, CORNER_R, isNode);
     const inner = insetRing(ring, half, SIDEWALK_W, 2.6, isNode);
     let cx = 0, cz = 0;
     for (const [x, z] of ring) { cx += x; cz += z; }
@@ -777,7 +805,71 @@ export class Layout {
     }
   }
 
+  // ---- lombadas and valetas
+
+  /**
+   * Most blocks have a lombada halfway along, many corners a valeta across the street that gives way. Av. Amazonas has
+   * neither: it is the route of the parade.
+   */
+  private buildBumps() {
+    const rng = new Rng(this.seed + 61);
+    const paved = (e: RoadEdge) => e.city && e.surface === 'asphalt' && !e.median;
+    for (const e of this.edges) {
+      if (!paved(e) || e.length < 60) continue;
+      const q = alongPoly(e.pts, e.length * rng.range(0.42, 0.58));
+      // Room for whoever pulls up at a landmark, and for its driveway.
+      const busy = this.places.some((p) => Math.hypot(p.stop.x - q.x, p.stop.z - q.z) < clamp(p.w / 2 + 4, 14, 20));
+      if (rng.chance(0.8) && !busy) this.addBump({ ...LOMBADA, x: q.x, z: q.z, heading: headingOf(q.dx, q.dz), width: e.width - 0.6 });
+    }
+    for (const n of this.nodes) {
+      const legs = n.edges.map((id) => this.edges[id]).filter((e) => e.city).map((e) => ({ e, d: leaving(e, n) }));
+      if (legs.length < 3 || hash(n.id, 11) > 0.6) continue;
+      for (const { e, d } of legs) {
+        const across = legs.filter((o) => Math.abs(o.d[0] * d[0] + o.d[1] * d[1]) < 0.7);
+        if (across.length !== 2 || !paved(e) || across.some((o) => o.e.surface !== 'asphalt')) continue;
+        const [p, q] = across, wide = Math.max(p.e.width, q.e.width);
+        // The side street is the one that ends at a T, else the narrower one.
+        if (legs.length > 3 && (e.width > wide || (e.width === wide && !this.yields(e, n)))) continue;
+        // Parallel to the kerb of the street it opens into, just outside its lanes.
+        let nx = p.d[1] - q.d[1], nz = q.d[0] - p.d[0];
+        const l = Math.hypot(nx, nz) * Math.sign(nx * d[0] + nz * d[1]);
+        nx /= l;
+        nz /= l;
+        const s = (wide / 2 + VALETA.length / 2 + 0.15) / (nx * d[0] + nz * d[1]);
+        const x = n.x + d[0] * s, z = n.z + d[1] * s, reach = e.width / 2 + CORNER_R - 1.5;
+        if (this.places.some((o) => Math.hypot(o.stop.x - x, o.stop.z - z) < 8)) continue;
+        if (this.blockAt(x + nz * reach, z - nx * reach) && this.blockAt(x - nz * reach, z + nx * reach)) this.addBump({ ...VALETA, x, z, heading: headingOf(nx, nz), width: e.width + 2 * CORNER_R });
+      }
+    }
+  }
+
+  private addBump(b: Bump) {
+    const C = Layout.CELL, r = Math.hypot(b.width, b.length) / 2;
+    this.bumps.push(b);
+    for (let i = Math.floor((b.x - r) / C); i <= Math.floor((b.x + r) / C); i++) for (let j = Math.floor((b.z - r) / C); j <= Math.floor((b.z + r) / C); j++) {
+      const k = this.key(i, j), a = this.bumpGrid.get(k);
+      if (a) a.push(b);
+      else this.bumpGrid.set(k, [b]);
+    }
+  }
+
+  /** The bump at a point of the carriageway: its height there, and how steeply it climbs in the direction of its heading. */
+  bumpAt(x: number, z: number): { bump: Bump; rise: number; slope: number } | null {
+    for (const bump of this.bumpGrid.get(this.key(Math.floor(x / Layout.CELL), Math.floor(z / Layout.CELL))) ?? []) {
+      const fx = Math.sin(bump.heading), fz = Math.cos(bump.heading), dx = x - bump.x, dz = z - bump.z;
+      const u = dz * fx - dx * fz, v = dx * fx + dz * fz, rise = bumpRise(bump, u, v);
+      if (rise && !this.blockAt(x, z)) return { bump, rise, slope: (-8 * bump.rise * v) / bump.length ** 2 };
+    }
+    return null;
+  }
+
   // ---- queries
+
+  /** Whether a street gives way at a junction: to a wider one, or to whichever of two equals is luckier. */
+  yields(e: RoadEdge, n: RoadNode): boolean {
+    const big = Math.max(...n.edges.map((id) => this.edges[id]).filter((o) => o.id === e.id || (o.city && o.length > 4)).map((o) => o.width));
+    return big > e.width || (hash(n.id, 7) < 0.6) === (Math.abs(leaving(e, n)[1]) > 0.7);
+  }
 
   /** Closest point on the road network. `side` is +1 when the query lies right of the a->b direction. */
   nearestEdge(x: number, z: number, filter?: (e: RoadEdge) => boolean): { edge: number; x: number; z: number; dx: number; dz: number; s: number; d: number; side: number } {
@@ -823,6 +915,8 @@ export class Layout {
       const soft = inner && (b.kind === 'houses' || b.kind === 'pitch' || b.kind === 'park');
       return { y: h + CURB_H, surface: soft ? (b.kind === 'pitch' ? 'dirt' : 'grass') : 'concrete', zone: inner ? 'yard' : 'sidewalk' };
     }
+    const bump = this.bumpAt(x, z);
+    if (bump) return { y: h + bump.rise, surface: bump.rise < 0 ? 'concrete' : 'asphalt', zone: 'road' };
     const n = this.nearestEdge(x, z);
     if (n.edge >= 0 && n.d <= this.edges[n.edge].width / 2 + 0.4) {
       const s = this.edges[n.edge].surface;
@@ -921,6 +1015,13 @@ export class Layout {
     for (let i = 1; i < pts.length; i++) length += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
     return { points: pts, length };
   }
+}
+
+/** Unit vector along a street as it leaves one of its junctions. */
+function leaving(e: RoadEdge, n: RoadNode): P2 {
+  const [p, q] = e.a === n.id ? e.pts : [e.pts[e.pts.length - 1], e.pts[e.pts.length - 2]];
+  const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+  return [(q[0] - p[0]) / l, (q[1] - p[1]) / l];
 }
 
 function closestOnSeg(x: number, z: number, a: P2, b: P2) {

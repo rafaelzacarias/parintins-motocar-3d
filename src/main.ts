@@ -176,6 +176,7 @@ async function main() {
     G.uTime.value = ctx.time;
     G.uNight.value = ctx.night;
     G.uRain.value = g.mode === 'shop' ? 0 : Math.max(g.rain, g.sim.wet * 0.75);
+    G.uFlood.value = g.flood;
     G.uWind.value = ctx.wind;
     G.uFestival.value = ctx.festival;
 

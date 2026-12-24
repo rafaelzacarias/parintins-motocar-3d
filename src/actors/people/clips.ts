@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { clamp, lerp, smoothstep as ss } from '../../core/math';
-import { J, Pose, RIG, ROWS, type Side } from './rig';
+import { J, Pose, RIG, ROWS, type Side, type V3 } from './rig';
 
 export const FRAMES = 96;
 const TAU = Math.PI * 2;
@@ -236,6 +236,39 @@ export const CLIPS = {
     p.reach(-1, [-0.075, 1.4 + y, 0.33], [-0.8, -0.8, 0], [0.25, 0.9, 0.15], [0.1, 0.05, -1], 34);
     p.reach(1, [0.1, 1.37 + y, 0.31], [0.8, -0.8, 0], [-0.35, 0.85, 0.2], [0, 0.1, -1], 30);
     p.face = [0.08, 0.7, 0.3, 0.9];
+  } },
+  photo: { dur: 6.4, pose(p, t) {
+    // Leans back to fit it all in, then lowers the phone to see how it came out.
+    const k = kf(t, [[0, 0], [0.1, 1], [0.62, 1], [0.74, 0]]), w = S(t, 1, 0.1);
+    const mix = (low: V3, high: V3) => low.map((v, i) => lerp(v, high[i], k)) as V3;
+    p.hips(0.03 * w * k, -0.02 - 0.05 * k, -0.03 * k, -5 * k, 5 * w, 3 * w * k);
+    p.spine(3 - 8 * k, -3 * w, -3 * w * k);
+    p.head(24 - 22 * k, 0, 6 * w * k);
+    stand(p, 0.12 + 0.04 * k, 0.03 + 0.06 * k, 14);
+    p.reach(-1, mix([-0.075, 1.12, 0.27], [-0.13, 1.46, 0.33]), [-0.9, -0.6, 0], mix([0.35, 0.8, 0.25], [0.25, 0.9, 0.15]), mix([0.1, 0.25, -1], [0.1, 0.05, -1]), 36);
+    p.reach(1, mix([0.09, 1.07, 0.23], [0.13, 1.43, 0.32]), [0.9, -0.6, 0], mix([-0.6, 0.5, 0.3], [-0.35, 0.85, 0.2]), mix([-0.2, 0.3, -1], [0, 0.1, -1]), 30);
+    p.face = [0.05, 0.6, 0.35 * k, 0.9];
+  } },
+  pose: { dur: 6, pose(p, t) {
+    // Hip out, hand on it, the other one up for the camera.
+    const w = 0.03 + 0.006 * S(t), up = 0.03 * S(t, 2);
+    p.hips(w, -0.016, 0, 0, -8, 4);
+    p.spine(-2, 5, -5);
+    p.head(-3, 4, 7 + 2 * S(t, 2, 0.2));
+    stand(p, 0.12, 0.05, 15);
+    p.reach(1, [0.205, 0.985 + 0.004 * breathe(t), -0.015], [1, -0.05, -0.55], [-0.25, -0.5, 0.85], [-1, -0.2, -0.15], 20);
+    p.reach(-1, [-0.36, 1.43 + up, 0.17], [-0.7, -1, -0.1], [-0.15, 0.95, 0.15], [0.1, 0, 1], 12);
+    p.face = [0.45, 1, 0.5, 1];
+  } },
+  selfie: { dur: 5, pose(p, t) {
+    const w = S(t);
+    p.hips(-0.02 + 0.01 * w, -0.016, 0, 0, 6, -3);
+    p.spine(-3, -5, 4 + w);
+    p.head(-7, -6 + 2 * w, -8);
+    stand(p, 0.11, 0.05, 13);
+    p.reach(-1, [-0.13, 1.53 + 0.01 * S(t, 2), 0.4], [-0.9, -0.7, 0], [0.25, 0.9, 0.15], [0.1, 0.05, -1], 34);
+    p.reach(1, [0.26, 1.4, 0.18], [0.8, -1, -0.1], [-0.1, 0.95, 0.2], [0, 0, 1], 14);
+    p.face = [0.5, 1, 0.45, 1];
   } },
   idleOld: { dur: 8, pose(p, t) {
     const w = S(t);

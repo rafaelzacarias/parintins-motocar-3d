@@ -122,6 +122,7 @@ export async function buildWorld(engine: Engine, layout: Layout, ui: GameUi, inp
   ];
   const peds = new Pedestrians(layout, people, quality);
   peds.useBenches(streets.colliders);
+  peds.useStatues(currais.colliders);
   atmosphere.onLightning = (delay) => void setTimeout(() => audio.play('thunder', { gain: 0.9 - Math.min(0.5, delay * 0.12) }), delay * 1000);
   await mark('traffic');
   const traffic = new Traffic(layout, physics, quality);
