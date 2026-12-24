@@ -40,7 +40,7 @@ Versão final: `npm run build` gera um site estático em `dist/`, que roda em qu
 | Tour dos turistas | Paradas para foto, dirigindo macio |
 | Mudança e alegorias | Carga alta e pesada que quer tombar o motocar |
 
-**Lombada e valeta:** quase toda quadra tem lombada, e muita esquina tem valeta, que é a lombada ao contrário. Quando chove ela enche, e demora a secar. Freia antes: com corda velha, a carga pula fora. *(Most blocks have a speed bump, many corners its opposite: a gutter that fills up when it rains.)*
+**Lombada e valeta:** a maioria das quadras tem lombada, e muita esquina tem valeta, que é a lombada ao contrário. Quando chove ela enche, e demora a secar. Freia antes: com corda velha, a carga pula fora. *(Most blocks have a speed bump, many corners its opposite: a gutter that fills up when it rains.)*
 
 ## Controles / Controls
 
