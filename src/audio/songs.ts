@@ -59,6 +59,21 @@ export interface SongDef {
 export const GROOVES: Record<string, Record<string, string>> = {
   rio: { surdo: 'x.......o.....o.', surdo2: '....o.......o...', shaker: 'o-x-o-x-', block: '......o....o....' },
   rio2: { surdo: 'X.......x.....x.', surdo2: '....x.......x...', tambor: '......o....o..o.', shaker: 'o-x-o-x-', shakerAcc: '..o...o.', palminha: '..x...x...x..x..', ghost: '-.--..-.-.--.-.-' },
+  remanso: {
+    surdo: 'X.......x.....o.', surdo2: '....o.......x...', tambor: '...o..x....o...o', ghost: '.....-.-..o..-.-',
+    palminha2: '..x...o...x..x..', shaker: 'o-x-o-x-', block: '.......o...o....',
+  },
+  // Original call-and-response patterns heard from the two currais.
+  garantido: {
+    surdo: 'X.....x.X..o..x.', surdo2: '....X.......X..o', tambor: 'x..X.ox.x..X..xo', tamborSlap: '...x..o...o..x..',
+    caixa: 'x..o..x.x..o..xo', palminha: 'X..x..X.X..x..X.', claps: '....x.......x...', shaker: 'x-o-x-o-',
+    repique: '...........o..xo......x..x..xo..', hey: '............................x...',
+  },
+  caprichoso: {
+    surdo: 'X.......X....x..', surdo2: '....X..o....X.x.', tambor: '..ox..x..oox.ox.', repique: 'x..x..X....x.x.o',
+    repiqueHi: '..................X..X.........x', caixa2: 'X.ox.oX.X.ox.oXo', ghost: '.o..o..o.o..o..o',
+    palminha2: '..X..x....X..x.x', rocar: 'x.x.x.x.', claps: '....o.......x...', hey: '..............x.................',
+  },
   oficina: { surdo: 'x.....o.x.......', surdo2: '....o.......o...', shaker: 'x-o-x-o-', block: '..o..o....o..o..', ghost: '....o.......o..-' },
   chama: { tambor: 'x..x..x.x..x..x.', surdo: 'X.......X.......', shaker: 'x-o-x-o-', palminha: '..x...x...x...x.' },
   toada: {
@@ -87,6 +102,23 @@ export const GROOVES: Record<string, Record<string, string>> = {
     rocar: 'x.x.x.x.', claps: '....X.......X...',
   },
 };
+
+const RIVER_VERSE = `
+  .*3 a4*1 d5*3 e5*1 | f#5*4 e5*2 d5*2 | b4*3 a4*1 b4*4 | .*4 a4*1 b4*1 d5*2 |
+  e5*3 d5*1 b4*2 a4*2 | g4*5 .*1 a4*2 | c#5*3 b4*1 a4*2 e5*2 | e5*4 .*4 |
+  .*3 a4*1 d5*3 e5*1 | f#5*4 a5*3 f#5*1 | e5*3 c#5*1 a4*4 | .*4 a4*1 c#5*1 e5*2 |
+  g5*3 f#5*1 e5*2 d5*2 | b4*5 .*1 d5*2 | e5*2 d5*1 b4*2 a4*1 b4*2 | c#5*6 .*2 |`;
+const RIVER_LIFT = `
+  b4*3 d5*1 g5*4 | f#5*2 e5*2 d5*4 | a4*3 c#5*1 e5*4 | c#5*2 b4*2 a4*4 |
+  c#5*3 e5*1 f#5*4 | a5*2 f#5*2 e5*4 | d5*3 b4*1 e5*4 | e5*2 .*1 e5*1 f#5*2 a5*2 |`;
+const RIVER_CALL = `
+  g5*3 f#5*1 e5*2 d5*2 | b4*5 d5*1 e5*2 | .*16 | f#5*3 e5*1 d5*2 a4*2 | d5*5 e5*1 f#5*2 | .*16 |
+  e5*3 d5*1 b4*2 a4*2 | g4*3 b4*1 d5*4 | c#5*2 e5*2 a5*3 f#5*1 | e5*4 c#5*2 a4*2 |
+  d5*3 a4*1 f#4*2 a4*2 | d5*6 .*2 | .*8 | .*4 a4*1 b4*1 d5*2 |`;
+const RIVER_REPLY = `
+  .*16 | e5*3 c#5*1 b4*2 a4*2 | c#5*5 .*3 | .*16 | d5*3 b4*1 a4*2 f#4*2 | b4*5 .*3 |
+  .*16 | .*16 | .*16 | b4*3 a4*1 f#4*2 a4*2 | d5*6 .*2 |`;
+const RIVER_CHORUS = 'Gmaj7*2 A*2 D*2 Bm7*2 Em7*2 A7*2 D*4';
 
 /** One-bar figures that lead into the next section. */
 export const FILLS: Record<string, Record<string, string>> = {
@@ -230,6 +262,30 @@ export const SONGS: Record<Exclude<MusicTrack, 'none'>, SongDef> = {
       { bars: 16, chords: 'Cmaj7*2 Am7*2 Dm7*2 G7*2 Cmaj7*2 Am7*2 Dm7*2 G7*2', groove: 'oficina', bass: 'R..5..R.', pick: '1...4..3', strum: 'd.xu.ux.', lines: { charango: GARAGE_PICK } },
       { bars: 8, chords: 'Fmaj7*2 Em7*2 Dm7*2 G7*2', groove: 'rio', bass: 'R....5..', pick: '1.34.2.4', pad: true, lines: { flute: GARAGE_FLUTE } },
       { bars: 8, chords: 'Fmaj7 G7 Em7 Am7 Dm7 G7 Cmaj7*2', groove: 'oficina', bass: 'R..R..5A', strum: '..d..u.x', pick: '1.3.2.4.', pad: true, lines: { sanfona: GARAGE_B, marimba: '.*4 e5*1 g5*1 a5*2 | .*4 d5*1 f5*1 g5*2 | .*4 b4*1 d5*1 g5*2 | .*4 c5*1 e5*1 a5*2 | .*4 a4*1 d5*1 f5*2 | .*4 b4*1 d5*1 g5*2 | .*2 e5*1 g5*1 c6*4 | .*8 |' } },
+    ],
+  },
+
+  /** "Remanso da Francesa": nylon strings at first light, a flute answered by the crowd at dusk. */
+  river: {
+    bpm: 112, swing: 0.08, scale: 'd e f# g a b c#',
+    mix: {
+      tambores: { gain: 0.36, verb: 0.08 }, caixas: { gain: 0.26, pan: 0.18, verb: 0.12, from: 0.28, full: 0.6 },
+      palmas: { gain: 0.25, pan: -0.25, verb: 0.14 }, festa: { gain: 0.14, verb: 0.32 }, baixo: { gain: 0.35 },
+      violao: { gain: 0.37, pan: 0.24, verb: 0.14 }, cordas: { gain: 0.27, pan: -0.38, verb: 0.14, from: 0.22, full: 0.6 }, cama: { gain: 0.12, verb: 0.25 },
+      flauta: { gain: 0.37, pan: -0.1, verb: 0.38 }, sanfona: { gain: 0.34, pan: -0.12, verb: 0.24 }, marimba: { gain: 0.31, pan: 0.25, verb: 0.31 }, coro: { gain: 0.28, verb: 0.4 },
+    },
+    form: [
+      { bars: 8, chords: 'Dmaj7*2 Bm7*2 Gmaj7*2 A7*2', groove: 'rio', pick: '1.34.2.51.34.5.2', pad: true, lines: {
+        marimba: '.*2 a4*1 d5*3 e5*2 | f#5*6 .*2 | d5*3 b4*3 a4*2 | .*8 | .*2 g4*1 b4*3 d5*2 | e5*4 d5*2 b4*2 | c#5*4 a4*4 | .*8 |',
+      } },
+      { bars: 16, chords: 'Dmaj7*2 Bm7*2 Gmaj7*2 A7*2 D*2 F#m7*2 G*2 Em7 A7', groove: 'remanso', pick: '1.34.2.5', bass: 'R.....5.R..5....', strum: '..d..u.x', fill: 'leve', lines: { flute: RIVER_VERSE } },
+      { bars: 8, chords: 'G*2 A*2 F#m7*2 Em7 A7', groove: 'rio2', bass: 'R..5..R.', strum: 'D.du.udu', pad: true, fill: 'rufo', lines: { sanfona: RIVER_LIFT } },
+      { bars: 16, chords: RIVER_CHORUS, groove: 'toada', bass: 'R..5..8.', pick: '1.3.4.3.', strum: 'D.duxu.u', crash: true, fill: 'virada', lines: { flute: RIVER_CALL, choirO: RIVER_REPLY } },
+      { bars: 8, chords: 'Bm7*2 F#m7*2 G*2 Em7 A7', groove: 'rio', pick: '1.234.32', pad: true, lines: {
+        marimba: 'f#5*3 d5*1 b4*2 d5*2 | .*8 | e5*3 c#5*1 a4*2 c#5*2 | .*8 | d5*3 b4*1 g4*2 b4*2 | .*8 | b4*2 g4*2 e4*4 | a4*6 .*2 |',
+      } },
+      { bars: 16, chords: 'Dmaj7*2 Bm7*2 Gmaj7*2 A7*2 D*2 F#m7*2 G*2 Em7 A7', groove: 'remanso', bass: 'R..5..R.', strum: 'd.du.u.x', pick: '1.34.2.5', swell: true, fill: 'leve', lines: { sanfona: RIVER_VERSE } },
+      { bars: 16, chords: RIVER_CHORUS, groove: 'cheia', bass: 'R..5..8.', strum: 'D.du.uDu', pad: true, crash: true, fill: 'leve', lines: { sanfona: RIVER_CALL, choirO: RIVER_REPLY, marimba: RIVER_REPLY } },
     ],
   },
 

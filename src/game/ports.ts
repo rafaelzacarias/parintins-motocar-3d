@@ -1,16 +1,18 @@
 /** Everything the game logic needs from the outside world. Tests pass stubs, the app passes the real systems. */
 import type * as THREE from 'three';
-import type { AudioSystem, FxSystem, PeopleSystem, PersonLook, Team } from '../core/contracts';
+import type { AudioSystem, FxSystem, PeopleSystem, PersonLook, SoundPoint, Team, TrafficSource } from '../core/contracts';
 import type { Emitter } from '../core/events';
 import type { DriveInput } from '../vehicle/sim';
 import type { Physics } from '../physics/physics';
 import type { GameUi } from '../ui/contracts';
 import type { CargoKind, Loadout, MotocarModel } from '../vehicle/contracts';
 import type { Layout } from '../world/layout';
+import type { PropSystem } from '../world/props';
 import type { Store } from './progress';
 
 export interface TrafficPort {
   density: number;
+  list(): readonly TrafficSource[];
   events: Emitter<{
     nearMiss: { kind: string; pos: THREE.Vector3; dist: number; speed: number };
     hit: { kind: string; pos: THREE.Vector3; force: number };
@@ -28,7 +30,7 @@ export interface PedsPort {
 }
 
 export interface PropsPort {
-  onSmash: ((kind: string, pos: THREE.Vector3, force: number, byPlayer: boolean) => void) | null;
+  onSmash: PropSystem['onSmash'];
   reset(): void;
 }
 
@@ -64,6 +66,7 @@ export interface World {
   traffic: TrafficPort | null;
   peds: PedsPort | null;
   props: PropsPort | null;
+  river: { bell: THREE.Vector3; boats: readonly SoundPoint[] };
   arena: { finish: { x: number; y: number; z: number; heading: number }; stage: THREE.Vector3; setShow(level: number): void };
   garage: { spot: { x: number; y: number; z: number; heading: number }; camera: { pos: [number, number, number]; look: [number, number, number] } };
   store: Store | null;

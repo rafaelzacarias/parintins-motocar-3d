@@ -1,8 +1,8 @@
 /** Everything the simulation needs to know about each type of vehicle. */
-import type { Quality } from '../../core/contracts';
+import type { Quality, TrafficKind } from '../../core/contracts';
 
 export interface KindSpec {
-  name: string;
+  name: TrafficKind;
   /** Fraction of the population. */
   share: number;
   /** Half extents of the collision box, and the gap below it. */

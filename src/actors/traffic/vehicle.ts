@@ -27,7 +27,7 @@ export interface Bystander {
 const bystander = (): Bystander => ({ on: false, x0: 0, y0: 0, z0: 0, x1: 0, y1: 0, z1: 0, x: 0, y: 0, z: 0, heading: 0, t: 0, dur: 1, hops: 1 });
 
 export class Vehicle {
-  readonly kind: string;
+  readonly kind: KindSpec['name'];
   x = 0;
   y = 0;
   z = 0;

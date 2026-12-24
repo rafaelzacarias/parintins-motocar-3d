@@ -155,12 +155,45 @@ export interface FxSystem {
 // ---------------------------------------------------------------- audio
 
 export type HornType = 'bibi' | 'boi' | 'barco' | 'toada';
-export type MusicTrack = 'none' | 'menu' | 'garage' | 'city' | 'festival' | 'race';
+export type MusicTrack = 'none' | 'menu' | 'garage' | 'city' | 'river' | 'festival' | 'race';
 export type SfxName =
   | 'uiMove' | 'uiSelect' | 'uiBack' | 'uiDeny' | 'cash' | 'levelUp' | 'jobAccept' | 'jobDone' | 'jobFail' | 'starPing'
-  | 'load' | 'unload' | 'cargoDrop' | 'cargoCatch' | 'crash' | 'bump' | 'scrape' | 'smash' | 'land' | 'splash' | 'nearMiss'
+  | 'load' | 'unload' | 'cargoDrop' | 'cargoCatch' | 'shift' | 'crash' | 'bump' | 'scrape' | 'smash' | 'land' | 'splash' | 'nearMiss'
   | 'combo' | 'boost' | 'refuel' | 'repair' | 'buy' | 'checkpoint' | 'countdown' | 'go' | 'feather' | 'gasleak' | 'explosion'
-  | 'firework' | 'crowdCheer' | 'crowdAww' | 'moo' | 'dog' | 'thunder' | 'phone' | 'whistle' | 'shout' | 'boatHorn' | 'bell';
+  | 'firework' | 'crowdCheer' | 'crowdAww' | 'moo' | 'dog' | 'thunder' | 'phone' | 'whistle' | 'shout' | 'boatHorn' | 'bell'
+  | 'trafficHorn' | 'cycleBell' | 'clang' | 'plastic' | 'parcelDrop' | 'slosh';
+
+export type TrafficKind = 'motorbike' | 'motocar' | 'tricycle' | 'bicycle' | 'hatchback' | 'pickup' | 'minibus';
+
+export interface SoundPoint {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface TrafficSource extends SoundPoint {
+  id: number;
+  kind: TrafficKind;
+  heading: number;
+  speed: number;
+}
+
+export interface AmbienceMix {
+  river: number;
+  forest: number;
+  city: number;
+  crowd: number;
+  night: number;
+  rain: number;
+  wind: number;
+  boats?: readonly SoundPoint[];
+  traffic?: {
+    vehicles: readonly TrafficSource[];
+    velocity: Pick<SoundPoint, 'x' | 'z'>;
+    rival?: { pos: SoundPoint; heading: number; speed: number } | null;
+  };
+  curral?: { team: Team; x: number; z: number; near: number; rehearsal: number };
+}
 
 export interface AudioSystem {
   /** Must be called from a user gesture. Safe to call repeatedly. */
@@ -170,13 +203,13 @@ export interface AudioSystem {
   listener(pos: THREE.Vector3, forward: THREE.Vector3): void;
   /** Per-frame engine voice; null silences it. rpm/load/boost are 0..1, level is the engine upgrade tier. */
   engine(s: { rpm: number; load: number; speed: number; boost: number; level: number } | null): void;
-  /** Per-frame tyre voice. slip 0..1, speed m/s. */
-  tires(slip: number, surface: Surface, speed: number): void;
+  /** Ground wetness persists after rain; in the air only the slipstream should remain. */
+  tires(slip: number, surface: Surface, speed: number, wet?: number, contact?: boolean): void;
   horn(on: boolean, type: HornType): void;
   play(name: SfxName, opts?: { pos?: THREE.Vector3; gain?: number; rate?: number }): void;
-  music(track: MusicTrack, intensity?: number): void;
+  music(track: MusicTrack, intensity?: number, speakers?: number): void;
   /** The music-box tune every Brazilian gas truck plays (Fur Elise, public domain). */
   gasJingle(on: boolean): void;
-  /** Per-frame ambience mix, each 0..1. */
-  ambience(a: { river: number; forest: number; city: number; crowd: number; night: number; rain: number; wind: number }): void;
+  /** Per-frame ambience levels (0..1) and the world sources behind them. */
+  ambience(a: AmbienceMix): void;
 }

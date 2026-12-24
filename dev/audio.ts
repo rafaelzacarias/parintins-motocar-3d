@@ -1,11 +1,12 @@
 /**
  * Sound bench. Renders the real mixing desk through OfflineAudioContext, measures it and draws it, so that audio can be
- * reviewed without ears; open the page by hand and press "ligar som" to play with the live system.
+ * reviewed without ears. Click a strip to hear the render; use ?live for the hands-on desk.
  *
  *   window.__report            numbers and a list of failed checks
- *   window.__show(page)        'engine' | 'sfx' | 'music' | 'mix'
+ *   window.__show(page)        'engine' | 'sfx' | 'music' | 'mix' | 'island'
  */
-import type { HornType, MusicTrack, SfxName, Surface } from '../src/core/contracts';
+import type { HornType, MusicTrack, SfxName, Surface, Team } from '../src/core/contracts';
+import { smoothstep } from '../src/core/math';
 import { chroma, measure, spectrum, type Measured } from '../src/audio/analysis';
 import { bake } from '../src/audio/bake';
 import { Bank } from '../src/audio/bank';
@@ -14,11 +15,12 @@ import { tuneOf } from '../src/audio/player';
 import { SFX } from '../src/audio/sfx';
 import { SONGS } from '../src/audio/songs';
 
-const SR = 44100;
+const params = new URLSearchParams(location.search);
+const SR = Number(params.get('rate') ?? 48000);
 const NOTES = ['c', 'c#', 'd', 'd#', 'e', 'f', 'f#', 'g', 'g#', 'a', 'a#', 'b'];
 type Take = { name: string; ch: Float32Array[]; m: Measured; note?: string };
-type Page = 'engine' | 'sfx' | 'music' | 'mix';
-const takes: Record<Page, Take[]> = { engine: [], sfx: [], music: [], mix: [] };
+type Page = 'engine' | 'sfx' | 'music' | 'mix' | 'island';
+const takes: Record<Page, Take[]> = { engine: [], sfx: [], music: [], mix: [], island: [] };
 const failures: string[] = [];
 const bank = new Bank(bake);
 
@@ -64,6 +66,52 @@ function drive(t: number, level: number) {
 }
 
 async function run(want: Page[]) {
+  if (want.includes('island')) {
+    const quiet = { river: 0, forest: 0, city: 0, crowd: 0, night: 0, rain: 0, wind: 0 };
+    const cross = await render(5, (s) => s.rig.listener(0, 1, 0, 0, 0, -1), (s, t) => {
+      const bike = { id: 1, kind: 'motorbike', x: (t - 2) * 12, y: 0, z: -3, heading: Math.PI / 2, speed: 12 } as const;
+      s.ambience.set({ ...quiet, traffic: { vehicles: t < 4 ? [bike] : [], velocity: { x: 0, z: 0 } } });
+    });
+    keep('island', 'Moto passando da esquerda para a direita', cross);
+    const power = (c: number, a: number, b: number) => cross[c].subarray(a * SR, b * SR).reduce((n, v) => n + v * v, 0);
+    check(power(0, 1, 1.7) > 4 * power(1, 1, 1.7) && power(1, 2.3, 3) > 4 * power(0, 2.3, 3), 'traffic: pass did not cross the stereo field');
+    check(power(0, 4.7, 5) + power(1, 4.7, 5) < 1e-6, 'traffic: engine left running');
+
+    const road = await render(8, () => undefined, (s, t) => s.tyres.set(0, 'asphalt', 16, t < 2 ? 0 : 1, t < 4 || t > 6));
+    keep('island', 'Asfalto seco, pista molhada, salto e volta ao chão', road);
+    const section = (at: number) => measure(road.map((c) => c.subarray(at * SR, (at + 1) * SR)), SR);
+    const dry = section(1), wet = section(3), air = section(5);
+    check(wet.centroid > dry.centroid + 400, 'tyres: no spray on wet road');
+    check(air.rms < dry.rms - 5 && air.rms > -60, 'tyres: only wind should remain in the air');
+
+    let shifted = false;
+    keep('island', 'Manhã na orla: Remanso da Francesa, recreio e saída do motocar', await render(16, async (s) => {
+      s.rig.volumes(1, 0.75, 0.95);
+      s.music.set('river', 0.45, 1);
+      await s.engine.start();
+    }, (s, t) => {
+      const away = smoothstep(6, 14, t);
+      s.rig.listener(0, 3, 0, 0, 0, -1);
+      s.ambience.set({ ...quiet, river: 1 - away, city: 0.3 + 0.65 * away, boats: [{ x: 55 - t * 4.6, y: 0, z: -115 }] });
+      if (t < 6) return;
+      const engine = drive(t - 6, 1);
+      s.engine.set(engine);
+      s.tyres.set(0, 'asphalt', engine.speed);
+      if (!shifted && t > 8.7) {
+        shifted = true;
+        s.shots.play('shift');
+      }
+    }));
+    for (const team of ['garantido', 'caprichoso'] as const) {
+      const name = team === 'garantido' ? 'Batucada do Garantido' : 'Marujada de Guerra do Caprichoso';
+      keep('island', `${name}: chegada ao curral, rádio desligado aos 5 s`, await render(17, (s) => s.music.set('city', 0.7), (s, t) => {
+        const near = smoothstep(0, 5, t) * (1 - smoothstep(13, 17, t));
+        s.rig.listener((t - 8) * 9, 2, 0, 0, 0, -1);
+        if (t > 5) s.music.set('none');
+        s.ambience.set({ ...quiet, crowd: 0.8 * near, night: 1, curral: { team, x: 0, z: -25, near, rehearsal: 1 } });
+      }));
+    }
+  }
   if (want.includes('engine')) {
     for (let level = 0; level < 5; level++) {
       const ch = await render(9, (s) => s.engine.start(), (s, t) => s.engine.set(drive(t, level)));
@@ -123,6 +171,29 @@ async function run(want: Page[]) {
 // ---------------------------------------------------------------- drawing
 
 const canvas = document.createElement('canvas');
+let output: AudioContext | undefined;
+let playing: { src: AudioBufferSourceNode; take: Take } | undefined;
+
+function listen(take: Take) {
+  playing?.src.stop();
+  if (playing?.take === take) return;
+  output ??= new AudioContext();
+  void output.resume();
+  const src = output.createBufferSource();
+  const b = output.createBuffer(take.ch.length, take.ch[0].length, SR);
+  take.ch.forEach((ch, i) => b.getChannelData(i).set(ch));
+  src.buffer = b;
+  src.connect(output.destination);
+  src.onended = () => {
+    src.disconnect();
+    if (playing?.src === src) {
+      playing = undefined;
+      void output?.suspend();
+    }
+  };
+  playing = { src, take };
+  src.start();
+}
 
 function spectrogram(g: CanvasRenderingContext2D, t: Take, x: number, y: number, w: number, h: number) {
   const mono = t.ch[0], strip = Math.round(h * 0.22), img = g.createImageData(w, h - strip), N = 1024, top = 14000, low = 40;
@@ -164,12 +235,18 @@ function show(page: Page) {
   canvas.height = H;
   const g = canvas.getContext('2d')!, w = Math.floor(W / cols), h = Math.floor(H / Math.max(1, rows));
   list.forEach((t, i) => spectrogram(g, t, (i % cols) * w, Math.floor(i / cols) * h, w - 3, h - 3));
+  canvas.title = 'Toque numa faixa para ouvir. Toque de novo para parar.';
+  canvas.style.cursor = 'pointer';
+  canvas.onclick = (e) => {
+    const take = list[Math.floor(e.offsetY / h) * cols + Math.floor(e.offsetX / w)];
+    if (take) listen(take);
+  };
 }
 
 // ---------------------------------------------------------------- live desk
 
 function liveDesk() {
-  const audio = createAudio(), s = { rpm: 0, load: 0, boost: 0, level: 2, speed: 0, slip: 0, intensity: 0.7, river: 0, forest: 0, city: 0, crowd: 0, night: 0, rain: 0, wind: 0 };
+  const audio = createAudio(), s = { rpm: 0, load: 0, boost: 0, level: 2, speed: 0, slip: 0, wet: 0, intensity: 0.7, speakers: 0, river: 0, forest: 0, city: 0, crowd: 0, night: 0, rain: 0, wind: 0 };
   const box = document.createElement('div');
   box.style.cssText = 'position:fixed;inset:0;overflow:auto;background:#141a24;color:#fff;font:14px sans-serif;padding:12px';
   const button = (label: string, fn: () => void) => {
@@ -180,9 +257,10 @@ function liveDesk() {
     box.append(b);
     return b;
   };
-  let track: MusicTrack = 'none', motor = false, gas = false;
+  let track: MusicTrack = 'none', motor = false, gas = false, yard: Team | undefined;
   button('ligar som', () => void audio.unlock());
-  for (const t of ['none', 'menu', 'garage', 'city', 'race', 'festival'] as MusicTrack[]) button(`música ${t}`, () => (track = t));
+  for (const t of ['none', ...Object.keys(SONGS)] as MusicTrack[]) button(`música ${t}`, () => (track = t));
+  for (const team of ['garantido', 'caprichoso'] as const) button(`curral ${team}`, () => (yard = yard === team ? undefined : team));
   for (const h of ['bibi', 'boi', 'barco', 'toada'] as HornType[]) {
     const b = button(`buzina ${h}`, () => undefined);
     b.onpointerdown = () => audio.horn(true, h);
@@ -198,8 +276,8 @@ function liveDesk() {
   for (const k of Object.keys(s) as (keyof typeof s)[]) {
     const l = document.createElement('label'), r = document.createElement('input');
     r.type = 'range';
-    r.max = k === 'level' ? '4' : k === 'speed' ? '30' : '1';
-    r.step = k === 'level' ? '1' : '0.01';
+    r.max = k === 'level' ? '4' : k === 'speakers' ? '3' : k === 'speed' ? '30' : '1';
+    r.step = k === 'level' || k === 'speakers' ? '1' : '0.01';
     r.value = String(s[k]);
     r.oninput = () => (s[k] = Number(r.value));
     l.style.cssText = 'display:inline-block;width:230px';
@@ -208,23 +286,23 @@ function liveDesk() {
   }
   document.body.append(box);
   const frame = () => {
-    audio.music(track, s.intensity);
+    audio.music(track, s.intensity, s.speakers);
     audio.engine(motor ? s : null);
-    audio.tires(s.slip, 'asphalt', s.speed);
-    audio.ambience(s);
+    audio.tires(s.slip, 'asphalt', s.speed, s.wet);
+    audio.ambience({ ...s, curral: yard ? { team: yard, x: 0, z: -20, near: 1, rehearsal: s.night } : undefined });
     requestAnimationFrame(frame);
   };
   frame();
 }
 
-const params = new URLSearchParams(location.search), w = window as unknown as Record<string, unknown>;
+const w = window as unknown as Record<string, unknown>;
 document.body.style.cssText = 'margin:0;background:#000;overflow:hidden';
 if (params.has('live')) {
   liveDesk();
   w.__ready = true;
 } else {
   document.body.append(canvas);
-  const pages = (params.get('pages')?.split(',') ?? ['engine', 'sfx', 'music', 'mix']) as Page[];
+  const pages = (params.get('pages')?.split(',') ?? ['engine', 'sfx', 'music', 'mix', 'island']) as Page[];
   void run(pages).then(() => {
     const table = (p: Page) => Object.fromEntries(takes[p].map((t) => [t.name, `peak ${t.m.peak.toFixed(2)} | ${t.m.momentary.toFixed(1)} / ${t.m.loudness.toFixed(1)} LUFS | ${Math.round(t.m.centroid)} Hz | ${t.m.onsets.toFixed(1)}/s | dc ${t.m.dc.toFixed(5)}${t.note && p === 'music' ? ` | ${t.note}` : ''}`]));
     w.__report = { ok: failures.length === 0, failures, ...Object.fromEntries(pages.map((p) => [p, table(p)])) };

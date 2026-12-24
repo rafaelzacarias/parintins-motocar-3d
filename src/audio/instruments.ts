@@ -331,7 +331,7 @@ export function sampleFor(inst: string, midi: number): { id: string; rate: numbe
 export function instrumentRecipe(id: string): Recipe | null {
   const [kind, arg, extra] = id.split(':');
   if (kind === 'drum') return DRUMS[arg] ?? null;
-  if (kind === 'verb') return () => impulse(44100, 2.1, seedOf(id));
+  if (kind === 'verb' && arg === 'hall' && extra) return () => impulse(Number(extra), 2.1, seedOf('verb:hall'));
   if (kind === 'strum') return () => strum(arg === 'x' ? [60, 64, 69, 72] : arg.split('.').map(Number), arg === 'x' ? 'x' : extra);
   if (kind === 'pad') return () => pad(arg.split('.').map(Number));
   const d = INSTRUMENTS[kind];

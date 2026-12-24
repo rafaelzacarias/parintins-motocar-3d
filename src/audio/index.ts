@@ -6,8 +6,8 @@
  *   // every frame: audio.listener(...), audio.engine(...), audio.tires(...), audio.ambience(...), audio.music(track, intensity)
  */
 import type * as THREE from 'three';
-import type { AudioSystem, HornType, MusicTrack, SfxName, Surface } from '../core/contracts';
-import { Ambience, type AmbienceMix } from './ambience';
+import type { AmbienceMix, AudioSystem, HornType, MusicTrack, SfxName, Surface } from '../core/contracts';
+import { Ambience } from './ambience';
 import { Bank } from './bank';
 import { LOOPS } from './loops';
 import { OneShots } from './oneshots';
@@ -27,8 +27,10 @@ const sfxIds = (names: SfxName[]) => names.flatMap((n) => Array.from({ length: S
 /** Baking order: what the title screen needs, then the road, then everything else. The other tunes follow later. */
 export function bakeOrder(): string[] {
   const first: SfxName[] = ['uiMove', 'uiSelect', 'uiBack', 'uiDeny', 'cash', 'buy'];
+  // The long stereo rehearsals are requested on approach, not both at boot.
+  const loops = Object.keys(LOOPS).filter((id) => !id.startsWith('curral:'));
   const ids = [
-    ...sfxIds(first), 'verb:hall', ...tuneOf('menu').ids, 'horn:bibi', ...Object.keys(LOOPS), ...sfxIds((Object.keys(SFX) as SfxName[]).filter((n) => !first.includes(n))),
+    ...sfxIds(first), ...tuneOf('menu').ids, 'horn:bibi', ...loops, ...sfxIds((Object.keys(SFX) as SfxName[]).filter((n) => !first.includes(n))),
     'horn:boi', 'horn:toada', ...Array.from({ length: BIRDS }, (_, i) => `bird:${i}`), 'macaw:0', 'macaw:1', 'frog:0', 'frog:1', 'frog:2',
   ];
   return [...new Set(ids)];
@@ -52,7 +54,7 @@ export class SoundStage {
     this.engine = new EngineVoice(this.rig);
     this.tyres = new TyreVoice(this.rig);
     this.horn = new HornVoice(this.rig);
-    this.ambience = new Ambience(this.rig);
+    this.ambience = new Ambience(this.rig, this.shots);
     this.music = new MusicPlayer(this.rig);
     this.jingle = new LoopVoice(this.rig, 'jingle', this.rig.world);
   }
@@ -64,12 +66,12 @@ export class SoundStage {
   tick(ahead = AHEAD) {
     this.rig.tick();
     this.jingle.set(this.truck ? 0.3 : 0, 1, 0.12);
-    this.rig.duckFloor(this.jingle.audible && !this.rig.paused ? 0.36 : 1);
     this.horn.tick();
     this.engine.tick();
     this.tyres.tick();
-    this.ambience.tick();
     this.music.pump(ahead);
+    this.ambience.tick(this.music.clock);
+    this.rig.duckFloor(this.jingle.audible ? 0.36 : 1 - 0.6 * this.ambience.bandLevel);
   }
 }
 
@@ -83,6 +85,7 @@ class GameAudio implements AudioSystem {
   private vol = { master: 1, music: 1, sfx: 1 };
   private track: MusicTrack = 'none';
   private intensity: number | undefined;
+  private speakers = 0;
   private paused = false;
   private truck = false;
 
@@ -91,7 +94,7 @@ class GameAudio implements AudioSystem {
     this.bank = new Bank();
     this.bank.request(bakeOrder());
     // Writing out a tune takes a few milliseconds of main thread, so they go one at a time.
-    const later = ['city', 'garage', 'race', 'festival'] as const;
+    const later = ['river', 'city', 'garage', 'race', 'festival'] as const;
     const prepare = (i: number) => {
       if (i >= later.length) return;
       this.bank.request(tuneOf(later[i]).ids);
@@ -117,7 +120,7 @@ class GameAudio implements AudioSystem {
     stage.rig.volumes(this.vol.master, this.vol.music, this.vol.sfx);
     stage.rig.pause(this.paused);
     stage.gasTruck(this.truck);
-    if (this.intensity !== undefined || this.track !== 'none') stage.music.set(this.track, this.intensity);
+    if (this.intensity !== undefined || this.track !== 'none') stage.music.set(this.track, this.intensity, this.speakers);
     void stage.engine.start();
     this.stage = stage;
     // iOS only opens the output once a source has started inside the gesture.
@@ -126,15 +129,16 @@ class GameAudio implements AudioSystem {
     blip.connect(ctx.destination);
     blip.start();
     // A main thread that stalls (shader compilation, slow machines) earns a longer look-ahead, so the band keeps playing.
-    let ahead = AHEAD, last = performance.now();
+    let ahead = AHEAD, last = performance.now(), warned = false;
     setInterval(() => {
       const now = performance.now(), gap = (now - last) / 1000;
       last = now;
       ahead = Math.min(MAX_AHEAD, Math.max(AHEAD, gap * 2.5, ahead * 0.985));
       try {
         if (ctx.state === 'running') stage.tick(ahead);
-      } catch {
-        // One bad tick must not stop the clock.
+      } catch (error) {
+        if (!warned) console.warn('Audio scheduler missed a tick', error);
+        warned = true;
       }
     }, PERIOD * 1000);
     document.addEventListener('visibilitychange', () => {
@@ -169,9 +173,9 @@ class GameAudio implements AudioSystem {
     } catch { /* skip the frame */ }
   }
 
-  tires(slip: number, surface: Surface, speed: number) {
+  tires(slip: number, surface: Surface, speed: number, wet?: number, contact?: boolean) {
     try {
-      this.stage?.tyres.set(slip, surface, speed);
+      this.stage?.tyres.set(slip, surface, speed, wet, contact);
     } catch { /* skip the frame */ }
   }
 
@@ -187,11 +191,12 @@ class GameAudio implements AudioSystem {
     } catch { /* one lost effect */ }
   }
 
-  music(track: MusicTrack, intensity?: number) {
+  music(track: MusicTrack, intensity?: number, speakers = 0) {
     this.track = track;
+    this.speakers = speakers;
     if (intensity !== undefined) this.intensity = intensity;
     try {
-      this.stage?.music.set(track, intensity);
+      this.stage?.music.set(track, intensity, speakers);
     } catch { /* keep playing whatever is on */ }
   }
 

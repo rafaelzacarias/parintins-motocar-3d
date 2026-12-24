@@ -51,6 +51,19 @@ const DRUM_BUS: Record<string, [ChannelName, number]> = {
   crash: ['festa', 1], swell: ['festa', 0.5], hey: ['festa', 1.5],
 };
 
+/** Same notation, accents and fills for the radio sequencer and the outdoor drum sections. */
+export function drumBar(groove: Record<string, string>, bar: number, fill: Record<string, string> | undefined,
+  hit: (name: string, bus: ChannelName, step: number, gain: number) => void) {
+  const kit = fill ? { ...pickSteady(groove), ...fill } : groove;
+  for (const name in kit) {
+    const p = kit[name], [bus, trim] = DRUM_BUS[name];
+    for (let i = 0; i < 8; i++) {
+      const v = VEL[p[((fill?.[name] ? 0 : bar * 8) + i) % p.length]];
+      if (v) hit(name, bus, i, v * trim);
+    }
+  }
+}
+
 /** Per instrument: fader, release, extra voices added below the melody (chord tone, octave). */
 const VOICE: Record<string, { bus: ChannelName; rel: number; below: number; octave: number; ring?: number }> = {
   flute: { bus: 'flauta', rel: 0.045, below: 0, octave: 0 },
@@ -128,18 +141,11 @@ export function compose(track: Exclude<MusicTrack, 'none'>): Tune {
   const time = (s: number) => s * step + (s & 1 ? swing : 0);
 
   const drums = (s: Section, bar0: number) => {
-    const groove = GROOVES[s.groove ?? ''] ?? {}, fill = s.fill ? FILLS[s.fill] : null;
+    const groove = GROOVES[s.groove ?? ''] ?? {}, fill = s.fill ? FILLS[s.fill] : undefined;
     for (let b = 0; b < s.bars; b++) {
-      const filling = fill && b === s.bars - 1;
-      const kit = filling ? { ...pickSteady(groove), ...fill } : groove;
-      for (const name in kit) {
-        const p = kit[name], [bus, trim] = DRUM_BUS[name];
-        for (let i = 0; i < 8; i++) {
-          const v = VEL[p[((filling && fill[name] ? 0 : b * 8) + i) % p.length]];
-          if (!v) continue;
-          push(bus, time((bar0 + b) * 8 + i) + rng.range(-0.0025, 0.0025), `drum:${name}`, v * trim * rng.range(0.92, 1.04), { rate: rng.range(0.985, 1.015) });
-        }
-      }
+      drumBar(groove, b, b === s.bars - 1 ? fill : undefined, (name, bus, i, gain) => {
+        push(bus, time((bar0 + b) * 8 + i) + rng.range(-0.0025, 0.0025), `drum:${name}`, gain * rng.range(0.92, 1.04), { rate: rng.range(0.985, 1.015) });
+      });
     }
     if (s.crash) push('festa', time(bar0 * 8), 'drum:crash', DRUM_BUS.crash[1]);
     if (s.swell) push('festa', time((bar0 + s.bars) * 8) - 1.6, 'drum:swell', DRUM_BUS.swell[1]);

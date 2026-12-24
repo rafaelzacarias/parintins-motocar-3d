@@ -62,6 +62,10 @@ No celular e no tablet os botões aparecem na tela, e a interface fica enxuta pa
 
 Arrasta o dedo na rua para olhar em volta, também no modo foto. Soltou, a câmera volta para o caminho.
 
+**De fone:** gira a câmera quando uma moto passar ou um recreio cruzar a orla. Dá pra ouvir de que lado vem. Se a chuva parar, o chiado dos pneus continua até a pista secar.
+
+**Rádio (T):** *Remanso da Francesa* toca de manhã cedo e depois das 18h30. Na oficina, as caixas maiores dão mais corpo ao baixo e aos tambores. Desliga o rádio na porta de um curral: ainda dá pra ouvir a Batucada do Garantido ou a Marujada de Guerra do Caprichoso. Os ensaios fazem parte dos **Efeitos**, não das **Toadas** do rádio.
+
 Cansou o dedão? Empurra o acelerador para cima até o cadeado e solta: ele fica travado. Um toque nele ou no freio destrava.
 
 **Bateria:** no celular o jogo desenha 60 quadros por segundo (45 em telas de 90 Hz) só com o motocar andando ou a câmera girando no dedo, 30 com ele parado, nos menus e nas conversas, e nenhum com o jogo pausado ou o *Zap do Frete* aberto. Em **Ajustes → Poupar bateria**, *Ligado* segura tudo em 30 (no *Auto* isso acontece sozinho quando o aparelho não aguenta 60 ou, no Chrome do Android, com a bateria em 25% ou menos) e *Desligado* volta a acompanhar a tela.
@@ -88,6 +92,12 @@ npm test            # física, fretes e um robô que joga a campanha inteira sem
 npm run typecheck
 node tools/shot.mjs --url /dev/map.html --out mapa.png   # captura de tela sem placa de vídeo
 ```
+
+### Bancada de som / Sound bench
+
+Com `npm run dev`, abra `/dev/audio.html?pages=island` e toque numa faixa para ouvir ou parar. São cinco cenas renderizadas pela mesma mesa do jogo: uma moto passando, pneus no seco e no molhado, a orla e os dois currais. Para mexer nos controles em tempo real, abra `/dev/audio.html?live` e clique em **ligar som**.
+
+*Click a strip to play or stop a stereo scene. The full bench at `/dev/audio.html` checks the mix at 48 kHz; use `?rate=44100` or `?rate=96000` for other device rates. Results are in `window.__report`.*
 
 ### Item novo no cardápio / Adding goods
 

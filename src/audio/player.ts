@@ -6,8 +6,13 @@ import type { Rig } from './rig';
 type Track = Exclude<MusicTrack, 'none'>;
 
 /** Loudness trims so that every tune sits at the same level (festival a touch above). */
-const TRIM: Record<Track, number> = { menu: 0.62, garage: 0.62, city: 0.54, race: 0.57, festival: 0.56 };
+const TRIM: Record<Track, number> = { menu: 0.62, garage: 0.62, city: 0.54, river: 0.61, race: 0.57, festival: 0.56 };
 const FADE = 1.2;
+
+export interface BarClock {
+  origin: number;
+  seconds: number;
+}
 
 const tunes = new Map<Track, Tune>();
 export const tuneOf = (t: Track): Tune => {
@@ -20,13 +25,14 @@ interface Strip {
   input: GainNode;
   pan: StereoPannerNode | null;
   send: GainNode | null;
-  /** Current target weight from the intensity, 0..1. */
+  /** Current target weight from the arrangement and speaker upgrade. */
   weight: number;
 }
 
 class Deck {
   readonly track: Track;
   readonly tune: Tune;
+  readonly clock: BarClock;
   private rig: Rig;
   private out: GainNode;
   private verb: GainNode;
@@ -37,12 +43,13 @@ class Deck {
   private stopAt = Infinity;
   dead = false;
 
-  constructor(rig: Rig, track: Track, at: number, from: number, fadeIn: number, intensity: number) {
+  constructor(rig: Rig, track: Track, at: number, from: number, fadeIn: number, intensity: number, speakers: number) {
     const { ctx } = rig;
     this.rig = rig;
     this.track = track;
     this.tune = tuneOf(track);
     this.origin = at - from;
+    this.clock = { origin: this.origin, seconds: 2 * this.tune.beat };
     this.next = this.tune.events.findIndex((e) => e.t >= from - 0.001);
     this.out = ctx.createGain();
     this.verb = ctx.createGain();
@@ -53,12 +60,10 @@ class Deck {
     this.out.connect(rig.music);
     this.verb.connect(rig.musicVerb);
     this.strips = this.tune.channels.map(({ mix }) => {
-      const input = ctx.createGain(), weight = this.weigh(mix, intensity);
-      input.gain.value = mix.gain * weight;
+      const input = ctx.createGain();
       let tail: AudioNode = input, pan: StereoPannerNode | null = null, send: GainNode | null = null;
       if (mix.pan && ctx.createStereoPanner) {
         pan = ctx.createStereoPanner();
-        pan.pan.value = mix.pan;
         input.connect(pan);
         tail = pan;
       }
@@ -68,8 +73,9 @@ class Deck {
         send.gain.value = mix.verb;
         tail.connect(send).connect(this.verb);
       }
-      return { input, pan, send, weight };
+      return { input, pan, send, weight: 0 };
     });
+    this.balance(intensity, speakers, true);
   }
 
   private weigh(mix: { from?: number; full?: number }, x: number) {
@@ -78,13 +84,21 @@ class Deck {
     return t * t * (3 - 2 * t);
   }
 
-  intensity(x: number) {
+  balance(x: number, speakers: number, initial = false) {
     const now = this.rig.ctx.currentTime;
-    this.tune.channels.forEach(({ mix }, i) => {
-      const s = this.strips[i], w = this.weigh(mix, x);
-      if (Math.abs(w - s.weight) < 0.01) return;
+    this.tune.channels.forEach(({ name, mix }, i) => {
+      // Bigger boxes bring out the bass and the drum heads, not just a louder version of the same mix.
+      const body = name === 'baixo' ? 0.48 : name === 'tambores' ? 0.26 : name === 'coro' ? 0.18 : 0;
+      const s = this.strips[i], w = this.weigh(mix, x) * (1 + body * speakers);
+      if (s.pan && mix.pan) {
+        const pan = mix.pan * (1 + 0.6 * speakers);
+        if (initial) s.pan.pan.value = pan;
+        else if (Math.abs(s.pan.pan.value - pan) > 0.005) s.pan.pan.setTargetAtTime(pan, now, 0.2);
+      }
+      if (!initial && Math.abs(w - s.weight) < 0.01) return;
       s.weight = w;
-      s.input.gain.setTargetAtTime(mix.gain * w, now, 0.55);
+      if (initial) s.input.gain.value = mix.gain * w;
+      else s.input.gain.setTargetAtTime(mix.gain * w, now, 0.55);
     });
   }
 
@@ -165,17 +179,24 @@ export class MusicPlayer {
   private live: Deck | null = null;
   private want: MusicTrack = 'none';
   private level = 0.7;
-  /** Where the city tune left off, so that a visit to the garage does not restart it. */
-  private resume = 0;
+  private speakers = 0;
+  /** The radio returns at the next section instead of repeating the intro after each visit to the garage. */
+  private resume: Partial<Record<Track, number>> = {};
 
   constructor(rig: Rig) {
     this.rig = rig;
   }
 
-  set(track: MusicTrack, intensity?: number) {
-    if (intensity !== undefined && Number.isFinite(intensity) && Math.abs(intensity - this.level) > 0.005) {
-      this.level = Math.min(1, Math.max(0, intensity));
-      this.live?.intensity(this.level);
+  get clock() {
+    return this.live?.clock;
+  }
+
+  set(track: MusicTrack, intensity = this.level, speakers = 0) {
+    const strength = Number.isFinite(speakers) ? Math.min(1, Math.max(0, speakers / 3)) : 0;
+    if (strength !== this.speakers || Math.abs(intensity - this.level) > 0.005) {
+      this.speakers = strength;
+      if (Number.isFinite(intensity)) this.level = Math.min(1, Math.max(0, intensity));
+      if (this.live?.track === track) this.live.balance(this.level, this.speakers);
     }
     if (track === this.want) return;
     this.want = track;
@@ -190,12 +211,12 @@ export class MusicPlayer {
     if (this.want !== 'none' && !this.rig.bank.allReady(tuneOf(this.want).ids)) return;
     const now = this.rig.ctx.currentTime + 0.06, old = this.live, at = old ? old.beatAfter(now) : now;
     if (old) {
-      if (old.track === 'city') this.resume = old.nextSection();
+      if (old.track === 'city' || old.track === 'river') this.resume[old.track] = old.nextSection();
       old.fadeOut(at);
     }
     this.live = null;
     if (this.want === 'none') return;
-    this.live = new Deck(this.rig, this.want, at, this.want === 'city' ? this.resume : 0, old ? FADE : 0, this.level);
+    this.live = new Deck(this.rig, this.want, at, this.resume[this.want] ?? 0, old ? FADE : 0, this.level, this.speakers);
     this.decks.push(this.live);
   }
 

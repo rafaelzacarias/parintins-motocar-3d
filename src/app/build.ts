@@ -101,7 +101,8 @@ export async function buildWorld(engine: Engine, layout: Layout, ui: GameUi, inp
   const currais = createCurrais(layout, quality);
   add(currais, 'currais');
   await mark('port');
-  add(createRiverLandmarks(layout, quality), 'river');
+  const river = createRiverLandmarks(layout, quality);
+  add(river, 'river');
   await mark('places');
   const city = createCityLandmarks(layout, quality);
   add(city, 'places');
@@ -162,7 +163,7 @@ export async function buildWorld(engine: Engine, layout: Layout, ui: GameUi, inp
   };
 
   const world: World = {
-    layout, physics, dynamic, camera, people, fx, audio, ui, input, model, makeMotocar: createMotocar, makeCargo, traffic, peds, props,
+    layout, physics, dynamic, camera, people, fx, audio, ui, input, model, makeMotocar: createMotocar, makeCargo, traffic, peds, props, river,
     arena: { finish: arena.finish, stage: arena.stage, setShow: (l) => arena.setShow(l) }, garage: city.garage,
     store: storage(),
   };

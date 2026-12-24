@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import type { AudioSystem, FxSystem } from '../core/contracts';
 import { clamp, damp, smoothstep } from '../core/math';
 import type { Game } from '../game/game';
-import { bankZ } from '../world/terrain';
+import { IDLE_RPM } from '../vehicle/sim';
+import { bankZ, lagoonX, LAKE } from '../world/terrain';
 
 const v = new THREE.Vector3();
 const vel = new THREE.Vector3();
@@ -14,10 +15,13 @@ export class RideFeedback {
   private acc = 0;
   private puff = 0;
   private slip = 0;
+  private gear = 0;
+  private cut = 0;
   private musicT = 0;
   private heat = 0;
   private horn = false;
   private cruise = false;
+  private hour = -1;
 
   constructor(private g: Game, private fx: FxSystem, private audio: AudioSystem) {}
 
@@ -73,9 +77,19 @@ export class RideFeedback {
     camera.getWorldDirection(vel);
     audio.listener(camera.position, vel);
     const p = s.pose;
-    const running = g.mode === 'drive' || g.mode === 'cut';
-    audio.engine(running ? { rpm: p.rpm, load: p.throttle, speed, boost: s.boosting ? 1 : 0, level: g.progress.s.loadout.engine } : null);
-    audio.tires(active ? this.slip : 0, s.surface, active ? planar : 0);
+    const running = active || g.mode === 'cut';
+    this.cut = Math.max(0, this.cut - dt);
+    if (active && this.gear && this.gear !== s.gear && speed > 3 && !p.reverse) {
+      const up = s.gear > this.gear;
+      if (up) this.cut = 0.13;
+      audio.play('shift', { pos: g.viewPos, rate: up ? 1 : 0.84, gain: up ? 1 : 0.7 });
+    }
+    this.gear = active ? s.gear : 0;
+    // The motor already fires at idle when fed zero. Unload it briefly as the next gear engages.
+    const rpm = clamp((p.rpm - IDLE_RPM) / (1 - IDLE_RPM));
+    const load = p.reverse ? g.w.input.drive.brake : p.throttle * (1 - smoothstep(0, 0.08, this.cut));
+    audio.engine(running ? { rpm, load, speed, boost: s.boosting ? 1 : 0, level: g.progress.s.loadout.engine } : null);
+    audio.tires(active ? this.slip : 0, s.surface, active ? planar : 0, s.wet, s.airTime === 0);
     const honk = g.w.input.horn && g.mode === 'drive' && active;
     if (honk !== this.horn) {
       this.horn = honk;
@@ -85,21 +99,40 @@ export class RideFeedback {
       this.cruise = !this.cruise;
       if (active) audio.play(this.cruise ? 'uiSelect' : 'uiBack');
     }
-    const x = s.pos.x, z = s.pos.z;
-    const town = 1 - smoothstep(560, 640, z);
-    const arena = 1 - smoothstep(60, 260, Math.hypot(x, z - 495));
-    audio.ambience({
-      river: Math.max(1 - smoothstep(10, 110, z - bankZ(x)), smoothstep(400, 480, x) * 0.7), forest: Math.max(1 - town, smoothstep(380, 520, Math.abs(x)) * 0.6),
-      city: town * (0.45 + 0.55 * (1 - g.night)), crowd: clamp(arena * g.festival * 1.2), night: g.night, rain: g.rain, wind: clamp(planar / 30),
-    });
+    this.soundscape(camera.position, active);
 
     // Music breathes with the action.
     this.heat = damp(this.heat, clamp(speed / 24 + (g.stunts.active ? 0.3 : 0) + (s.boosting ? 0.3 : 0) + (g.runner ? 0.12 : 0)), 0.5, dt);
     this.musicT -= dt;
     if (this.musicT <= 0 && g.mode === 'drive' && g.radioOn) {
       this.musicT = 1;
-      const track = g.runner?.job.kind === 'race' ? 'race' : g.festivalNight ? 'festival' : 'city';
-      audio.music(track, clamp(0.3 + this.heat * 0.6 + g.festival * 0.25));
+      g.tuneRadio(clamp(0.3 + this.heat * 0.6 + g.festival * 0.25));
     }
+  }
+
+  /** Listen from the lens, including when the title camera flies away from the parked motocar. */
+  private soundscape(eye: THREE.Vector3, active: boolean) {
+    const { g, audio } = this, { x, z } = eye, { layout, river, traffic } = g.w;
+    const hour = Math.floor(g.hour);
+    if (active && this.hour === hour - 1) {
+      const gain = 0.45 * (1 - smoothstep(90, 270, eye.distanceTo(river.bell)));
+      if (gain) audio.play('bell', { pos: river.bell, gain });
+    }
+    this.hour = hour;
+    const town = (1 - smoothstep(560, 640, z)) * (1 - smoothstep(410, 540, Math.abs(x)));
+    const lake = 1 - smoothstep(1, 1.9, Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz));
+    const water = Math.max(1 - smoothstep(10, 110, z - bankZ(x)), smoothstep(-85, 0, x - lagoonX(z)) * 0.75, lake);
+    const hall = layout.place('bumbodromo'), team = x < 0 ? 'garantido' : 'caprichoso';
+    const yard = layout.place(`curral_${team}`), near = 1 - smoothstep(32, 127, Math.hypot(x - yard.x, z - yard.z));
+    const rehearsal = clamp(g.night * 0.8 + g.festival * 0.4);
+    const stands = 1 - smoothstep(65, 200, Math.hypot(x - hall.x, z - hall.z));
+    const avenue = 1 - smoothstep(12, 60, Math.hypot(x, z - clamp(z, 194, 408)));
+    const crowd = Math.max(near * (0.27 + 0.62 * rehearsal), stands * clamp(g.festival * 1.2), avenue * 0.78 * clamp(g.festival * 1.7 - 0.5));
+    audio.ambience({
+      river: water, forest: Math.max(1 - town, smoothstep(380, 520, Math.abs(x)) * 0.6),
+      city: town * (1 - 0.65 * water), crowd, night: g.night, rain: g.lookRain, wind: 0.24 + 0.5 * g.lookRain,
+      boats: river.boats, curral: near ? { team, x: yard.x, z: yard.z - 21, near, rehearsal } : undefined,
+      traffic: active ? { vehicles: traffic?.list() ?? [], velocity: g.sim.vel, rival: g.runner?.rival } : undefined,
+    });
   }
 }
