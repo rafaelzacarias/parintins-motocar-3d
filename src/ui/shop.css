@@ -8,9 +8,10 @@
 .sp-sign small { font-size: .98rem; font-weight: 700; line-height: 1.1; display: block; margin-top: .16rem; }
 .sp-cash { display: flex; align-items: center; gap: .4rem; font: 400 1.4rem/1 var(--disp); color: var(--gold); padding: 0 1rem 0 .7rem; background: var(--weave), linear-gradient(180deg, #17382a, #0d1f16); border: .16rem solid var(--ink); border-radius: .4rem .4rem 1.6rem .4rem; box-shadow: inset 0 0 0 .1rem #fff3dc40; white-space: nowrap; }
 .sp-cash .ic { font-size: 1.7rem; }
-.sp-tabs { display: flex; gap: .4rem; margin: .7rem 0 -.16rem .9rem; position: relative; z-index: 1; }
-.mpui .sp-tabs button { display: flex; align-items: center; gap: .5rem; padding: .55rem 1.1rem .5rem .8rem; font: 400 .95rem/1 var(--disp); border: .16rem solid var(--ink); border-bottom: 0; border-radius: .3rem 1rem 0 0; background: #17382a; color: #e6ddc6; }
-.sp-tabs .ic { font-size: 1.25rem; }
+/* Five of them share the width of the panel. */
+.sp-tabs { display: flex; gap: .3rem; margin: .7rem .9rem -.16rem .5rem; position: relative; z-index: 1; }
+.mpui .sp-tabs button { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: center; gap: .35rem; padding: .55rem .4rem .5rem; font: 400 .8rem/1 var(--disp); border: .16rem solid var(--ink); border-bottom: 0; border-radius: .3rem 1rem 0 0; background: #17382a; color: #e6ddc6; }
+.sp-tabs .ic { font-size: 1.15rem; }
 .mpui .sp-tabs [aria-selected='true'] { background: #fdf2da; color: #2b1d10; --ia: #2b1d10; --ib: #fdf2da; --ic: var(--red); }
 .sp-body { flex: 1; min-height: 0; display: flex; background: var(--weave), #10271b; border: .16rem solid var(--ink); border-radius: .4rem .4rem 1.6rem .4rem; overflow: hidden; }
 
@@ -83,11 +84,37 @@
 .mpui .extras button:hover { background: #fff3dc2e; }
 .mpui .extras [aria-pressed='true'] { border-color: var(--gold); background: #ffc21c26; }
 
+/* ---------------------------------------------------------------- mirror: a tab here, the whole panel for a new game */
+.mir { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mir-top { display: flex; align-items: center; justify-content: space-between; gap: .7rem; padding: .7rem .8rem .6rem; border-bottom: .16rem solid var(--ink); background: #0b151166; }
+.mir-tabs { display: flex; gap: .3rem; }
+.mpui .mir-tabs button { display: flex; align-items: center; gap: .45rem; padding: .5rem .85rem .45rem .65rem; font: 400 .88rem/1 var(--disp); border-radius: .3rem .9rem .3rem .9rem; background: #fff3dc14; color: #e6ddc6; }
+.mir-tabs .ic { font-size: 1.15rem; }
+.mpui .mir-tabs [aria-selected='true'] { background: #fdf2da; color: #2b1d10; --ia: #2b1d10; --ib: #fdf2da; }
+.mir-rows { flex: 1; min-height: 0; padding: .7rem .9rem 1rem; display: grid; align-content: start; gap: .8rem; }
+.mir h4 { font: 400 .88rem/1 var(--disp); color: var(--gold); margin-bottom: .45rem; }
+.mir-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: .45rem; } .mir-grid.sex { grid-template-columns: 1fr 1fr; } .mir-grid.top { grid-template-columns: repeat(6, 1fr); } .mir-grid.bottom { grid-template-columns: repeat(4, 1fr); }
+.mpui .mir-grid button { display: grid; justify-items: center; align-content: start; gap: .15rem; padding: .3rem .2rem .4rem; border-radius: .4rem 1rem .4rem 1rem; background: #fff3dc14; border: .14rem solid transparent; box-shadow: inset 0 0 0 .1rem #fff3dc26; text-align: center; transition: transform .16s var(--spring), background .12s; }
+.mpui .mir-grid button:hover { background: #fff3dc2e; transform: translateY(-.1rem); }
+.mpui .mir-grid [aria-checked='true'] { border-color: var(--gold); background: #ffc21c33; }
+.mir-grid .face { width: 4.6rem; height: 4.6rem; display: block; } .mir-grid.sex .face { width: 7.6rem; height: 7.6rem; } .mir-grid .garb { width: 4rem; height: 3.7rem; display: block; }
+.mir-grid b { font-size: .9rem; font-weight: 700; line-height: 1; } .mir-grid.sex b { font: 400 1.1rem/1.1 var(--disp); }
+.mir-dots { display: flex; flex-wrap: wrap; gap: .75rem; padding: .15rem .25rem; }
+.mpui .mir-dots button { width: 2.75rem; height: 2.75rem; border-radius: 50%; border: .16rem solid var(--ink); background: linear-gradient(180deg, #fff4, transparent 45%), var(--c); box-shadow: 0 0 0 .1rem #fff3dc66; transition: transform .16s var(--spring); }
+.mpui .mir-dots button:hover { transform: scale(1.1); }
+.mpui .mir-dots [aria-checked='true'] { box-shadow: 0 0 0 .26rem var(--gold); }
+.mir-note { display: flex; align-items: center; gap: .6rem; font-size: .98rem; color: #ffe7ae; line-height: 1.15; } .mir-note .ic { font-size: 1.3rem; }
+.make .sp-body { margin-top: .8rem; } .make .fx .btn[data-a='go'] { flex: 1; font-size: 1.15rem; }
+.make .sp-cash { font-size: 1.05rem; } .make [data-a='back'] .ic { transform: scaleX(-1); }
+
 @media (max-height: 520px) {
+  .mir-top { padding: .35rem .5rem; } .mpui .mir-tabs button { padding: .4rem .6rem .34rem .5rem; font-size: .76rem; } .mpui .mir-dice { font-size: .74rem; padding: .45rem .7rem .4rem; }
+  .mir-rows { padding: .45rem .6rem .6rem; gap: .5rem; } .mir h4 { font-size: .76rem; margin-bottom: .3rem; } .mir-grid { gap: .3rem; } .mir-grid .face { width: 3.5rem; height: 3.5rem; } .mir-grid.sex .face { width: 5rem; height: 5rem; } .mir-grid .garb { width: 3.2rem; height: 3rem; } .mir-grid b { font-size: .8rem; } .mir-grid.sex b { font-size: .9rem; }
+  .mir-dots { gap: .6rem; } .mpui .mir-dots button { width: 2.5rem; height: 2.5rem; } .make .sp-body { margin-top: .45rem; } .mpui .make .fx .btn[data-a='go'] { font-size: .95rem; } .make .sp-foot { grid-template-columns: 1fr; }
   .mpui .det .det-buy { position: sticky; bottom: .5rem; z-index: 1; }
   .sp-panel { top: .5rem; bottom: .5rem; width: 58%; min-width: 0; left: max(.8rem, env(safe-area-inset-left)); }
   .sp-sign { padding: .4rem .9rem .8rem; } .sp-sign h2 { font-size: 1.15rem; } .sp-sign small, .det-h p, .det-go span { display: none; }
-  .sp-cash { font-size: 1.1rem; } .sp-tabs { margin-top: .4rem; } .mpui .sp-tabs button { padding: .34rem .8rem .3rem .6rem; font-size: .82rem; }
+  .sp-cash { font-size: 1.1rem; } .sp-tabs { margin-top: .4rem; } .mpui .sp-tabs button { padding: .4rem .35rem .34rem; font-size: .74rem; }
   .mpui .ups button { min-height: 2.3rem; padding: .16rem .5rem .16rem .25rem; } .up-ic { width: 1.8rem; height: 1.8rem; font-size: 1.2rem; } .up-t b { font-size: .95rem; }
   .det { padding: .4rem .7rem .5rem; overflow: auto; } .det-ic { width: 2rem; height: 2rem; font-size: 1.4rem; } .det h3 { font-size: 1rem; } .det-go { min-height: 0; margin: .35rem 0; } .det-now, .det-next { padding: .3rem .5rem; } .det-go b { font-size: .92rem; margin: .1rem 0 0; }
   .stat { font-size: .84rem; } .stats { gap: .16rem .8rem; } .sbar { height: .36rem; margin-top: .06rem; } .mpui .det-buy { margin-top: .4rem; font-size: .9rem; padding: .5rem .9rem; }
@@ -95,6 +122,9 @@
   .shop { background: linear-gradient(90deg, #06140ddb 0, #06140d99 54%, transparent 64%); }
 }
 @media (max-aspect-ratio: 1/1) {
+  .make .sp-panel { top: 42%; } .mir-grid .face { width: 4rem; height: 4rem; } .mir-grid.top { grid-template-columns: repeat(3, 1fr); } .mir-grid .garb { width: 3.8rem; height: 3.5rem; }
+  .mir-dots { gap: .55rem; } .mpui .mir-dots button { width: 2.5rem; height: 2.5rem; }
+  .mpui .mir-tabs button { padding: .5rem .7rem .45rem .55rem; font-size: .8rem; } .mpui .mir-dice { font-size: .78rem; padding: .55rem .75rem .5rem; } .make .sp-sign small { font-size: .82rem; }
   .mpui .det .det-buy { position: sticky; bottom: .5rem; z-index: 1; }
   .shop { background: linear-gradient(0deg, #06140df2 0, #06140dcc 58%, transparent 68%); }
   .sp-panel { left: .6rem; right: .6rem; width: auto; min-width: 0; top: 34%; bottom: .6rem; }
@@ -102,6 +132,9 @@
   .det { overflow: auto; padding: .6rem .7rem .8rem; } .det > * { flex: none; } .det-go { flex-direction: column; min-height: 0; margin: .5rem 0; } .det-ar, .det-h p { display: none; }
   /* Only the bars this part changes. */
   .stats { grid-template-columns: 1fr; gap: .3rem; margin: 0; } .stat:not(.up, .dn) { display: none; } .det-buy { margin-top: auto; }
-  .sp-sign h2 { font-size: 1.1rem; } .sp-sign small { font-size: .85rem; } .sp-cash { font-size: 1.1rem; } .pgrid { grid-template-columns: 1fr; } .sp-tabs { margin-left: .4rem; gap: .3rem; } .mpui .sp-tabs button { gap: .35rem; font-size: .8rem; padding: .5rem .65rem .45rem .45rem; }
+  .sp-sign h2 { font-size: 1.1rem; } .sp-sign small { font-size: .85rem; } .sp-cash { font-size: 1.1rem; } .pgrid { grid-template-columns: 1fr; } .mpui .sp-tabs button { flex-direction: column; gap: .25rem; font-size: .74rem; padding: .4rem .3rem .35rem; }
   .mpui .sp-foot .btn { font-size: .78rem; padding: .65rem .8rem; }
 }
+/* The narrowest phones keep the words and drop the pictures. */
+@media (max-width: 345px) { .mir-tabs .ic { display: none; } .mpui .mir-tabs button { padding-left: .7rem; } }
+@media (max-height: 520px) and (max-width: 700px) { .sp-tabs .ic { display: none; } }

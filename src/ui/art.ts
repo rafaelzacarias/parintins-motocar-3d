@@ -1,7 +1,9 @@
 /** Illustrations: painted logo, ox heads, feathers and the little side-view motocar. All inline SVG. */
 import type { Team } from '../core/contracts';
 import { boiFaceSvg } from '../gfx/boiface';
+import type { DriverLook } from '../vehicle/look';
 import { raw, type Raw } from './dom';
+import { type Figure, figure } from './driver';
 import { HEART, starPath } from './icons';
 
 export const INK = '#10201a';
@@ -37,17 +39,22 @@ export function plumes(cx: number, cy: number, n: number, len: number, w: number
 
 // ------------------------------------------------------------ motocar
 
-export interface RideColors {
-  body: string;
-  bodyDark: string;
-  shirt: string;
-  cap: string;
-}
-const RIDE: RideColors = { body: '#ffc21c', bodyDark: '#e08a00', shirt: '#fff3dc', cap: '#e01f26' };
+/** Whoever rides on the logo and on the loading screen, before anybody has been chosen. */
+const SOMEBODY: Figure = {
+  leg: `<path d="M150 92 190 104 182 138" fill="none" stroke="${INK}" stroke-width="22"/><path d="M150 92 190 104 182 138" fill="none" stroke="#3a5f94" stroke-width="15"/>
+    <path d="M176 144h24" stroke="${INK}" stroke-width="11"/><path d="M177 143h20" stroke="#b97a4c" stroke-width="6"/>`,
+  torso: `<path d="M133 97c-4-24 4-47 23-53 14-3 22 7 20 21-2 14-6 26-12 34z" fill="#fff3dc" stroke="${INK}" stroke-width="4"/><path d="M160 46c10 0 16 8 15 19-2 14-6 26-12 34h-9c8-18 10-36 6-53z" fill="#000" opacity=".13"/>`,
+  arm: `<path d="M163 62 188 77 209 57" fill="none" stroke="${INK}" stroke-width="17"/><path d="M163 62 188 77 209 57" fill="none" stroke="#b97a4c" stroke-width="10"/><path d="M161 60 174 68.500" stroke="${INK}" stroke-width="21"/><path d="M160 59.500 173 68" stroke="#fff3dc" stroke-width="14"/>`,
+  head: `<path d="M157 32c-2 14 5 24 17 24 11 0 17-9 16-24z" fill="#b97a4c" stroke="${INK}" stroke-width="4"/><path d="M156 31c-1-15 8-22 18-22s17 7 18 17l14 3c1 5-10 6-18 5z" fill="#e01f26" stroke="${INK}" stroke-width="4"/>
+    <circle cx="183" cy="39" r="2.300" fill="${INK}"/><path d="M179 47c4 2 7 1 9-2" fill="none" stroke="${INK}" stroke-width="2.800"/>`,
+};
+let driver = SOMEBODY;
+/** From now on the player's character is in the saddle, in every drawing but the logo. */
+export const setDriver = (l: DriverLook, team: Team) => void (driver = figure(l, team));
 
 /** Side view facing right, 300 x 190, wheels touching y = 178. Wheels carry the class `whl` so they can spin. */
-export function motocar(c: Partial<RideColors> = {}, load: 'gas' | 'none' = 'gas'): string {
-  const { body, bodyDark, shirt, cap } = { ...RIDE, ...c };
+export function motocar(who: Figure = SOMEBODY, load: 'gas' | 'none' = 'gas'): string {
+  const body = '#ffc21c', bodyDark = '#e08a00';
   const wheel = (x: number) => {
     let sp = '';
     for (let i = 0; i < 6; i++) sp += `<path d="M0 0V-19" transform="rotate(${i * 60})"/>`;
@@ -72,20 +79,17 @@ export function motocar(c: Partial<RideColors> = {}, load: 'gas' | 'none' = 'gas
     <path d="M214 146a33 33 0 0 1 60-14" fill="none" stroke="${INK}" stroke-width="13"/><path d="M214 146a33 33 0 0 1 60-14" fill="none" stroke="${body}" stroke-width="7"/>
     <path d="M130 98c2-9 20-12 40-6l2 9-40 4z" fill="#3b2a22" stroke="${INK}" stroke-width="3.500"/>
     <path d="M166 98c4-18 28-25 48-19 11 3 13 13 3 19-14 8-38 8-51 0z" fill="${body}" stroke="${INK}" stroke-width="4"/><path d="M176 92c8-7 20-9 32-7" fill="none" stroke="#fff3dc" stroke-width="4"/>
-    <path d="M150 92 190 104 182 138" fill="none" stroke="${INK}" stroke-width="22"/><path d="M150 92 190 104 182 138" fill="none" stroke="#3a5f94" stroke-width="15"/>
-    <path d="M176 144h24" stroke="${INK}" stroke-width="11"/><path d="M177 143h20" stroke="#b97a4c" stroke-width="6"/>
-    <path d="M133 97c-4-24 4-47 23-53 14-3 22 7 20 21-2 14-6 26-12 34z" fill="${shirt}" stroke="${INK}" stroke-width="4"/><path d="M160 46c10 0 16 8 15 19-2 14-6 26-12 34h-9c8-18 10-36 6-53z" fill="#000" opacity=".13"/>
+    ${who.leg}${who.torso}
     <path d="M228 78 219 57 208 55" fill="none" stroke="${INK}" stroke-width="9"/><path d="M228 78 219 57 208 55" fill="none" stroke="#c9ced0" stroke-width="4"/>
     <path d="M219 57 226 42" stroke="${INK}" stroke-width="4"/><ellipse cx="228" cy="38" rx="7" ry="9" fill="#bfe6f5" stroke="${INK}" stroke-width="3.500"/>
-    <path d="M163 62 188 77 209 57" fill="none" stroke="${INK}" stroke-width="17"/><path d="M163 62 188 77 209 57" fill="none" stroke="#b97a4c" stroke-width="10"/><path d="M161 60 174 68.500" stroke="${INK}" stroke-width="21"/><path d="M160 59.500 173 68" stroke="${shirt}" stroke-width="14"/>
+    ${who.arm}
     <circle cx="238" cy="84" r="11" fill="#fff3a8" stroke="${INK}" stroke-width="4"/>
-    <path d="M157 32c-2 14 5 24 17 24 11 0 17-9 16-24z" fill="#b97a4c" stroke="${INK}" stroke-width="4"/><path d="M156 31c-1-15 8-22 18-22s17 7 18 17l14 3c1 5-10 6-18 5z" fill="${cap}" stroke="${INK}" stroke-width="4"/>
-    <circle cx="183" cy="39" r="2.300" fill="${INK}"/><path d="M179 47c4 2 7 1 9-2" fill="none" stroke="${INK}" stroke-width="2.800"/>
+    ${who.head}
   </g>`;
 }
 
-export const motocarSvg = (cls: string, c?: Partial<RideColors>, load?: 'gas' | 'none'): Raw =>
-  raw(`<svg class="${cls}" viewBox="-38 0 322 182" aria-hidden="true">${motocar(c, load)}</svg>`);
+export const motocarSvg = (cls: string, load?: 'gas' | 'none'): Raw =>
+  raw(`<svg class="${cls}" viewBox="-38 0 322 182" aria-hidden="true">${motocar(driver, load)}</svg>`);
 
 // ------------------------------------------------------------ logo
 

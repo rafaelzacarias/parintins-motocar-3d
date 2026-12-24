@@ -50,7 +50,11 @@ vec3 objectNormal = vec3( normal );
 vec3 softMove = vec3( 0.0 );
 {
   float w = aFx.w / 255.0;
-  if ( aFx.z > 3.5 ) {
+  if ( aFx.z > 4.5 ) {
+    // Hair: lifts and streams behind with the wind of the ride.
+    float gust = min( uSoft.w, 1.1 ), ph = uSoft.z * 0.7 + position.y * 16.0 + position.x * 9.0;
+    softMove = vec3( sin( ph ) * 0.05 * gust - uSoft.x * 0.1, ( 0.17 + 0.05 * sin( ph * 0.8 + 1.0 ) ) * gust, -0.26 * gust ) * w;
+  } else if ( aFx.z > 3.5 ) {
     float k = sin( uSoft.z * 0.55 + position.z * 8.0 + position.x * 4.0 );
     softMove = vec3( uSoft.x * 0.3 + k * 0.014, 0.0, uSoft.y * 0.3 + k * 0.016 ) * w;
   } else if ( aFx.z > 2.5 ) {

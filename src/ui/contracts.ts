@@ -1,8 +1,9 @@
 /** Boundary between game logic and the DOM interface. */
 import type { HornType, MarkerSpec, SfxName, Team } from '../core/contracts';
 import type { Line } from '../game/data';
-import type { DayGoal, JobKind, JobOffer, Keep, LifeStats, Settings, UpgradeId, VehicleStats } from '../game/types';
+import type { DayGoal, JobKind, JobOffer, Keep, LifeStats, SaveData, Settings, UpgradeId, VehicleStats } from '../game/types';
 import type { AccessoryId, Loadout, PaintId } from '../vehicle/contracts';
+import type { DriverLook } from '../vehicle/look';
 
 export interface Blip {
   x: number;
@@ -85,6 +86,7 @@ export interface ShopState {
   money: number;
   level: number;
   loadout: Loadout;
+  look: DriverLook;
   ownedPaints: PaintId[];
   ownedHorns: HornType[];
   ownedAccessories: AccessoryId[];
@@ -113,9 +115,21 @@ export interface DaySummary {
   headline: string;
 }
 
+/** What there is to go back to, one entry per slot. */
+export interface SavedGames {
+  slots: readonly (SaveData | null)[];
+  /** The one to continue; -1 when there is none. */
+  last: number;
+}
+
 export interface UiCallbacks {
-  onNewGame(team: Team): void;
-  onContinue(): void;
+  onNewGame(team: Team, look: DriverLook, slot: number): void;
+  onContinue(slot: number): void;
+  onErase(slot: number): void;
+  /** Shows a driver being made up at the mirror; null when it is put away. */
+  onTryLook(look: DriverLook | null, team: Team): void;
+  /** Keeps what was changed at the workshop's mirror. */
+  onLook(look: DriverLook): void;
   onPause(): void;
   onResume(): void;
   onQuit(): void;
@@ -165,7 +179,10 @@ export interface GameUi {
   readonly blocking: boolean;
   loading(progress: number, label: string): void;
   setHud(h: HudState): void;
-  showTitle(o: { hasSave: boolean; day?: number; level?: number }): void;
+  /** The title menu; while its list of saved games is open, that is brought up to date instead. */
+  showTitle(o: SavedGames): void;
+  /** Whoever is driving appears in every drawing of the motocar. */
+  setDriver(look: DriverLook, team: Team): void;
   showPause(stats: LifeStats): void;
   hidePause(): void;
   showPhone(o: { offers: JobOffer[]; active: JobHud | null; money: number }): void;
@@ -180,7 +197,7 @@ export interface GameUi {
   jobResult(r: JobResult): void;
   levelUp(o: { level: number; title: string; unlocks: string[] }): void;
   summary(s: DaySummary): Promise<void>;
-  ending(o: { team: Team; stats: LifeStats; days: number }): Promise<void>;
+  ending(o: { team: Team; look: DriverLook; stats: LifeStats; days: number }): Promise<void>;
   /** Stunt / combo pop near the vehicle: short, stacked, self-dismissing. The compact layout only keeps the money. */
   pop(text: string, tone?: 'good' | 'great' | 'bad' | 'money' | 'info'): void;
   /** `minor`: the screen already tells it some other way, so the compact layout skips it. */

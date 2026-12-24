@@ -9,6 +9,8 @@ export const J = {
 export const JOINTS = Object.keys(J).length;
 
 const ARM = 0.288, FORE = 0.262, THIGH = 0.425, SHIN = 0.415;
+/** From the spine to the shoulder joint. */
+export const SHOULDER = { m: 0.17, f: 0.151 } as const;
 /** Grip centre seen from the wrist: knuckle direction, back of the hand. */
 export const HAND_REACH = 0.08;
 export const HAND_DROP = 0.021;
@@ -49,7 +51,7 @@ export class RiderPose {
   private readonly pole = new THREE.Vector3();
   private readonly t = new THREE.Vector3();
 
-  constructor() {
+  constructor(public shoulder: number = SHOULDER.m) {
     this.solve(restState(), REST[B.steer]);
   }
 
@@ -92,8 +94,8 @@ export class RiderPose {
     this.basis(J.chest, this.u2, this.b.set(Math.sin(yaw), 0, Math.cos(yaw)));
     this.cx.copy(this.x);
     const lift = 0.25 + o.breath * 0.004;
-    P[J.armL].copy(P[J.chest]).addScaledVector(this.u2, lift).addScaledVector(this.cx, 0.17);
-    P[J.armR].copy(P[J.chest]).addScaledVector(this.u2, lift).addScaledVector(this.cx, -0.17);
+    P[J.armL].copy(P[J.chest]).addScaledVector(this.u2, lift).addScaledVector(this.cx, this.shoulder);
+    P[J.armR].copy(P[J.chest]).addScaledVector(this.u2, lift).addScaledVector(this.cx, -this.shoulder);
     P[J.head].copy(P[J.chest]).addScaledVector(this.u2, 0.306);
     // The head stays level while the spine folds, and keeps the eyes on the road.
     const gaze = yaw * 0.55 + o.look + o.back * 1.25;

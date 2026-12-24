@@ -169,7 +169,7 @@ export class Phone {
 
   private active(): HTMLElement {
     const j = this.s!.active;
-    if (!j) return el(html`<div class="empty">${motocarSvg('mc', undefined, 'none')}<h3>${t('noActive')}</h3><p>${t('noActiveSub')}</p><button class="btn" data-a="jobs">${icon('box')}${t('goJobs')}</button></div>`);
+    if (!j) return el(html`<div class="empty">${motocarSvg('mc', 'none')}<h3>${t('noActive')}</h3><p>${t('noActiveSub')}</p><button class="btn" data-a="jobs">${icon('box')}${t('goJobs')}</button></div>`);
     const def = JOBS[j.kind];
     const bar = (ic: string, l: string, v: number) => html`<div class="ac-bar">${icon(ic)}<span>${l}</span><span class="bar"><i style="transform:scaleX(${v.toFixed(3)})"></i></span></div>`;
     return el(html`<div class="act" style="--jc:${hexOf(def.color)}"><div class="ac-top">${disc(j.icon, def.color, 'big')}<div><h3>${j.title}</h3><p>${j.client}</p></div></div>

@@ -12,6 +12,7 @@ import './compact.css';
 import { getLang, setLang } from '../core/lang';
 import type { Settings } from '../game/types';
 import type { Layout } from '../world/layout';
+import { setDriver } from './art';
 import { CityBase } from './citymap';
 import type { GameUi, HudState, UiCallbacks } from './contracts';
 import { chapterCard, Dialogue } from './dialogue';
@@ -128,6 +129,7 @@ export function createUi(root: HTMLElement, layout: Layout, cb: UiCallbacks, set
       title.show(o);
       loading.hide();
     },
+    setDriver,
     showPause: (s) => pause.show(s),
     hidePause: () => pause.hide(),
     showPhone: (o) => phone.show(o),

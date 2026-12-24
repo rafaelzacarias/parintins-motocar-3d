@@ -8,9 +8,10 @@ import type { ShopState } from './contracts';
 import { $, anim, el, html, money, roll, type Raw } from './dom';
 import { t, type StrKey } from './i18n';
 import { icon, UPGRADE_ICON } from './icons';
+import { Mirror } from './mirror';
 import { actions, type Stage } from './stage';
 
-type Tab = 'up' | 'paint' | 'horn' | 'extras';
+type Tab = 'up' | 'paint' | 'horn' | 'extras' | 'look';
 const STATS: [keyof VehicleStats, StrKey][] = [
   ['speed', 'statSpeed'], ['accel', 'statAccel'], ['grip', 'statGrip'], ['braking', 'statBraking'], ['stability', 'statStability'], ['capacity', 'statCapacity'], ['protection', 'statProtection'], ['comfort', 'statComfort'],
 ];
@@ -20,8 +21,14 @@ export class Shop {
   private tab: Tab = 'up';
   private sel: UpgradeId = 'engine';
   private node: HTMLElement | null = null;
+  private readonly mirror: Mirror;
 
-  constructor(private stage: Stage) {}
+  constructor(private stage: Stage) {
+    this.mirror = new Mirror(stage, (l) => {
+      this.s!.look = l;
+      stage.cb.onLook(l);
+    });
+  }
 
   show(s: ShopState) {
     const old = this.s;
@@ -74,13 +81,15 @@ export class Shop {
   private render() {
     const tab = (id: Tab, ic: string, k: StrKey) => html`<button role="tab" data-a="tab" data-t="${id}">${icon(ic)}${t(k)}</button>`;
     const n = el(html`<section class="scr shop"><div class="sp-panel"><header class="sp-head"><div class="sp-sign"><h2>${t('shop')}</h2><small>${t('shopSub')}</small></div><b class="sp-cash">${icon('coin')}<span></span></b></header>
-      <nav class="sp-tabs" role="tablist">${tab('up', 'garage', 'tabUpgrades')}${tab('paint', 'paint', 'tabPaint')}${tab('horn', 'horn', 'tabHorn')}${tab('extras', 'feather', 'tabExtras')}</nav>
+      <nav class="sp-tabs" role="tablist">${tab('up', 'garage', 'tabUpgrades')}${tab('paint', 'paint', 'tabPaint')}${tab('horn', 'horn', 'tabHorn')}${tab('extras', 'feather', 'tabExtras')}${tab('look', 'mirror', 'tabMirror')}</nav>
       <div class="sp-body"></div>
       <footer class="sp-foot"></footer></div></section>`);
     actions(n, {
       tab: (b) => {
         if (b.dataset.t === this.tab) return;
         this.stage.sfx('uiSelect');
+        // Step back from the mirror to see the motocar again.
+        if (this.tab === 'look') this.stage.cb.onTryLook(null, this.s!.loadout.team);
         this.tab = b.dataset.t as Tab;
         this.fill();
       },
@@ -138,8 +147,9 @@ export class Shop {
     // After a purchase the list stays where it was.
     const same = b.dataset.t === this.tab, y = same ? (b.querySelector('.scroll')?.scrollTop ?? 0) : 0;
     b.dataset.t = this.tab;
+    const only = { paint: () => this.paints(), horn: () => this.horns(), extras: () => this.extras(), look: () => this.mirror.hang(s.look, s.loadout.team) };
     if (this.tab === 'up') b.replaceChildren(this.list(), this.detail());
-    else b.replaceChildren(this.tab === 'paint' ? this.paints() : this.tab === 'horn' ? this.horns() : this.extras());
+    else b.replaceChildren(only[this.tab]());
     const list = $(b, '.scroll');
     list.classList.toggle('still', same);
     list.scrollTop = y;

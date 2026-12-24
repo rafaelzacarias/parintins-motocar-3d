@@ -1,11 +1,19 @@
 /** Money, fame, upgrades and persistence. */
 import type { HornType, Team } from '../core/contracts';
+import { setSex } from '../core/lang';
+import { defaultLook, type DriverLook, fixLook } from '../vehicle/look';
 import { STOCK, statsFor, tuneFor, type Tune } from '../vehicle/tune';
 import type { AccessoryId, PaintId } from '../vehicle/contracts';
-import { ACCESSORIES, HORNS, LEVELS, MAX_LEVEL, PAINTS, UPGRADES } from './data';
+import { ACCESSORIES, HORNS, LEVELS, MAX_LEVEL, PAINTS, TEAM_INFO, UPGRADES } from './data';
 import type { LifeStats, SaveData, UpgradeId, VehicleStats } from './types';
 
+/** How many games fit on one device. */
+export const SLOTS = 3;
 const KEY = 'motocar-parintins-save-v1';
+/** The first slot keeps the key from the days when there was only one: those saves are simply in it. */
+const keyOf = (slot: number) => (slot ? `${KEY}-${slot + 1}` : KEY);
+/** Which slot was played last. */
+const LAST = 'motocar-parintins-slot';
 
 export interface Store {
   getItem(k: string): string | null;
@@ -15,43 +23,85 @@ export interface Store {
 
 const freshStats = (): LifeStats => ({ jobs: 0, perfect: 0, earned: 0, distance: 0, bestCombo: 0, bestAir: 0, topSpeed: 0, smashed: 0, gas: 0, pax: 0, playSeconds: 0 });
 
-export function newSave(team: Team): SaveData {
+export function newSave(team: Team, look: DriverLook = defaultLook(team)): SaveData {
   return {
-    v: 1, team, day: 1, money: 40, fame: 0, level: 1, storyDone: 0, loadout: { ...STOCK, team }, ownedPaints: ['ferrugem'], ownedHorns: ['bibi'], ownedAccessories: [],
+    v: 1, team, look, day: 1, money: 40, fame: 0, level: 1, storyDone: 0, loadout: { ...STOCK, team }, ownedPaints: ['ferrugem'], ownedHorns: ['bibi'], ownedAccessories: [],
     fuel: 0.85, health: 1, feathers: [], stats: freshStats(), finished: false, hints: [],
   };
 }
 
+/** Fills in what a save written by an older build does not know about. */
+const revive = (d: SaveData): SaveData => ({
+  ...newSave(d.team), ...d, look: fixLook(d.look, d.team), loadout: { ...STOCK, ...d.loadout, team: d.team }, stats: { ...freshStats(), ...d.stats },
+});
+
 export class Progress {
   s: SaveData;
   tune: Tune;
+  /** Where `save` writes. Null until a game is under way: looking at the menu never leaves a save behind. */
+  slot: number | null = null;
 
   constructor(private store: Store | null, team: Team = 'garantido') {
     this.s = newSave(team);
     this.tune = tuneFor(this.s.loadout);
   }
 
-  static peek(store: Store | null): SaveData | null {
+  static peek(store: Store | null, slot = 0): SaveData | null {
     try {
-      const d = JSON.parse(store?.getItem(KEY) ?? 'null') as SaveData | null;
-      return d && d.v === 1 && d.loadout && Number.isFinite(d.money) ? d : null;
+      const d = JSON.parse(store?.getItem(keyOf(slot)) ?? 'null') as SaveData | null;
+      return d && d.v === 1 && d.loadout && Number.isFinite(d.money) && TEAM_INFO[d.team] && LEVELS[(d.level ?? 1) - 1] ? revive(d) : null;
     } catch {
       return null;
     }
   }
 
-  start(save: SaveData) {
-    // Tolerate saves written by older builds.
-    this.s = { ...newSave(save.team), ...save, loadout: { ...STOCK, ...save.loadout, team: save.team }, stats: { ...freshStats(), ...save.stats } };
+  static slots(store: Store | null): (SaveData | null)[] {
+    return Array.from({ length: SLOTS }, (_, i) => Progress.peek(store, i));
+  }
+
+  /** The game to continue: the one played last, else the first there is. -1 when every slot is free. */
+  static last(store: Store | null): number {
+    const used = Progress.slots(store);
+    let n = 0;
+    try {
+      n = Number(store?.getItem(LAST));
+    } catch {
+      // Nothing to remember it by.
+    }
+    return used[n] ? n : used.findIndex((s) => s);
+  }
+
+  static erase(store: Store | null, slot: number) {
+    try {
+      store?.removeItem(keyOf(slot));
+    } catch {
+      // Storage unavailable: there was nothing there either.
+    }
+  }
+
+  start(save: SaveData, slot: number | null = this.slot) {
+    this.s = revive(save);
     this.tune = tuneFor(this.s.loadout);
+    this.slot = slot;
+    setSex(this.s.look.sex);
+    if (slot !== null) this.write(LAST, String(slot));
   }
 
   save() {
+    if (this.slot !== null) this.write(keyOf(this.slot), JSON.stringify(this.s));
+  }
+
+  private write(key: string, value: string) {
     try {
-      this.store?.setItem(KEY, JSON.stringify(this.s));
+      this.store?.setItem(key, value);
     } catch {
       // Private browsing or full storage: play on without saving.
     }
+  }
+
+  wear(look: DriverLook) {
+    this.s.look = look;
+    setSex(look.sex);
   }
 
   get title() {

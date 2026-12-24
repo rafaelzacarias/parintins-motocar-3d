@@ -4,9 +4,8 @@ import type { Settings } from '../game/types';
 import type { UiCallbacks } from './contracts';
 import { anim, el, html, raw, type Raw } from './dom';
 import { Focus, type Layer } from './focus';
-import { icon } from './icons';
 
-export type Surface = 'loading' | 'title' | 'team' | 'phone' | 'shop' | 'pause' | 'settings' | 'controls' | 'photo' | 'dialogue' | 'summary' | 'ending' | 'confirm';
+export type Surface = 'loading' | 'title' | 'slots' | 'team' | 'look' | 'phone' | 'shop' | 'pause' | 'settings' | 'controls' | 'photo' | 'dialogue' | 'summary' | 'ending' | 'confirm';
 
 export class Stage {
   readonly focus: Focus;
@@ -64,10 +63,10 @@ export class Stage {
     this.onChange();
   }
 
-  /** Small yes / no card on top of everything. */
-  confirm(o: { title: string; text: string; warn?: string; art?: Raw; yes: string; no: string; tone?: 'red' | 'blue' | 'green' }): Promise<boolean> {
+  /** Small yes / no card on top of everything. `careful`: there is no way back, so a stray Enter must not say yes. */
+  confirm(o: { title: string; text: string; art?: Raw; yes: string; no: string; tone?: 'red' | 'blue' | 'green'; careful?: boolean }): Promise<boolean> {
     return new Promise((done) => {
-      const n = el(html`<section class="scr confirm"><div class="cf-card" role="alertdialog" aria-modal="true" aria-label="${o.title}">${o.art ? html`<div class="cf-art">${o.art}</div>` : ''}<h2>${o.title}</h2><p>${o.text}</p>${o.warn ? html`<p class="cf-warn">${icon('warn')}<span>${o.warn}</span></p>` : ''}<div class="cf-row"><button class="btn wood" data-v="0">${o.no}</button><button class="btn ${o.tone ?? 'red'}" data-v="1">${o.yes}</button></div></div></section>`);
+      const n = el(html`<section class="scr confirm"><div class="cf-card" role="alertdialog" aria-modal="true" aria-label="${o.title}">${o.art ? html`<div class="cf-art">${o.art}</div>` : ''}<h2>${o.title}</h2><p>${o.text}</p><div class="cf-row"><button class="btn wood" data-v="0">${o.no}</button><button class="btn ${o.tone ?? 'red'}" data-v="1">${o.yes}</button></div></div></section>`);
       const end = (v: boolean) => {
         this.sfx(v ? 'uiSelect' : 'uiBack');
         this.unmount('confirm');
@@ -77,7 +76,7 @@ export class Stage {
         const b = (e.target as HTMLElement).closest<HTMLElement>('[data-v]');
         if (b) end(b.dataset.v === '1');
       });
-      this.mount('confirm', n, { back: () => end(false), initial: '[data-v="1"]' });
+      this.mount('confirm', n, { back: () => end(false), initial: `[data-v="${o.careful ? 0 : 1}"]` });
     });
   }
 

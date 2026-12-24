@@ -58,6 +58,18 @@ Na aba **Enfeites** da oficina dá para usar quantos quiser ao mesmo tempo; toca
 | Par de remos | Pintados à mão, em pé ao lado da carroceria |
 | Arara de madeira | Vermelha no Garantido, azul e amarela no Caprichoso, de olho na carga |
 
+## Quem dirige e onde guarda / Your driver and your saves
+
+![Três vagas de jogo salvo, a escolha da roupa, o espelho da oficina e a cunhantã na rua](docs/motorista.jpg)
+
+**Motorista:** antes do primeiro dia tu escolhe sexo, pele, cabelo e roupa. Sem paciência? **Sortear** joga o dado e **Pular** fica com o curumim de sempre. Dá para mudar tudo depois, de graça, no **Espelho** da oficina.
+
+A ilha repara: é curumim ou cunhantã, motocarreiro ou motocarreira, Rei ou Rainha da Rampa, na boca do povo, no jornal, na camisa e na carroceria. Passageiro comenta o chapéu, a camisa e até a cor do cabelo. E ninguém aqui tem roupa na cor do contrário.
+
+**Jogos salvos:** cabem três no mesmo aparelho, cada um com seu boi, seu motocar e seu motorista. **Continuar** abre o último que foi jogado. **Novo jogo** ocupa a primeira vaga livre e nunca apaga nada: para abrir espaço, só em **Jogos salvos → Apagar**. Quem já jogava encontra o progresso na vaga 1.
+
+*Pick your driver's sex, skin, hair and clothes, roll the dice or skip; change it any time at the workshop's mirror. The story, the crowd and the lettering follow. Three save slots; existing progress is in slot 1.*
+
 ## Controles / Controls
 
 | Ação | Teclado | Controle | 
@@ -98,7 +110,7 @@ TypeScript, [three.js](https://threejs.org), [Rapier](https://rapier.rs) e Vite.
 | --- | --- |
 | `src/world` | Planta da cidade (`layout.ts`), relevo, ruas, casas, marcos, rio, céu e floresta |
 | `src/gfx` | O visual de gibi: luz chapada (`toon.ts`), contorno a nanquim (`ink.ts`), paleta (`materials.ts`), o construtor de malhas e os dois bois (`boi.ts` em 3D, `boiface.ts` em desenho). O que poupa a placa de vídeo: malhas que só desenham o trecho visível (`slices.ts`) e a sombra da cidade guardada entre um quadro e outro (`shadows.ts`) |
-| `src/vehicle` | Física do motocar (`sim.ts`), ajuste das peças (`tune.ts`), carga solta (`cargobay.ts`) e modelos |
+| `src/vehicle` | Física do motocar (`sim.ts`), ajuste das peças (`tune.ts`), carga solta (`cargobay.ts`), as opções do motorista (`look.ts`) e modelos |
 | `src/actors` | Trânsito, pedestres e torcida |
 | `src/game` | Fretes, cardápio (`goods.ts`), economia, história, ciclo do dia. Balanceamento em `data.ts` e `tune.ts` |
 | `src/core` | O que todo o resto usa: renderização (`engine.ts`), ritmo dos quadros (`pace.ts`), controles, idioma e matemática |
@@ -132,7 +144,18 @@ Os saves não guardam nada sobre as entregas, então dá para criar, renomear e 
 2. O modelo em `src/vehicle/model/accessories.ts`. Veja em `/dev/motocar.html`, por exemplo com `__car(0, 'MID', { accessories: ['arara'] }); __shot('rear')` no console.
 3. `npm test` confere se ele aparece, se sai e se não invade o espaço da carga com nenhuma carroceria, cobertura ou caixa de som.
 
-Só mexa em `KEY` ou no `v` do save (`src/game/progress.ts`) com uma migração: `ownedPaints`, `ownedHorns`, `ownedAccessories` e `storyDone` ficam gravados, então pinturas, buzinas e enfeites não podem mudar de `id`, e missões novas entram no fim de `STORY`.
+Só mexa em `KEY` ou no `v` do save (`src/game/progress.ts`) com uma migração: `ownedPaints`, `ownedHorns`, `ownedAccessories`, `look` e `storyDone` ficam gravados, então pinturas, buzinas, enfeites e opções do motorista não podem mudar de `id`, e missões novas entram no fim de `STORY`. A vaga 1 usa a `KEY` de quando só existia uma; as outras acrescentam `-2` e `-3`.
+
+### Cabelo ou roupa nova / Adding looks
+
+1. **Opção**: uma entrada em `src/vehicle/look.ts` com nome, cor (se for cor) e a chance de sair no sorteio. Cores não precisam de mais nada.
+2. **Modelo**: cabelo em `hair.ts`, chapéu em `hats.ts`, estampa em `wardrobe.ts` e corte em `rider.ts`, todos em `src/vehicle/model`. Todo cabelo precisa funcionar solto, debaixo de chapéu e no que sobra do capacete.
+3. **Desenho**: o mesmo em `src/ui/driver.ts`, para os retratos e o motocar dos menus.
+4. Confira em `/dev/motocar.html` (`__cast([{ hair: 'liso' }, …])` e `__line('bust', 0, 4)` no console) e em `/dev/ui.html?screen=wardrobe`. O `npm test` reclama de opção que não aparece no modelo e de motorista com triângulos demais.
+
+### Texto que fala com quem dirige / Lines about the driver
+
+Escreva as duas formas entre chaves, a dele e a dela: `Bora, man{o|a}!`, `{Rei|Rainha} da Rampa`. O `tr()` escolhe a certa em qualquer lugar do jogo, também em inglês (`{man|girl}`). *(Anything said to or about the driver carries both forms.)*
 
 ## Sobre a cidade / About the setting
 

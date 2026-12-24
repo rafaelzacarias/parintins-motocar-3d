@@ -2,13 +2,15 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { ACCESSORIES } from '../src/game/data';
 import type { AccessoryId, Loadout, MotocarPose } from '../src/vehicle/contracts';
+import { defaultLook, type DriverLook, HAIRS, HATS, LOOKS, SEXES, TOPS, BOTTOMS } from '../src/vehicle/look';
 import { createMotocar } from '../src/vehicle/model';
 import { ACCESSORY_PARTS } from '../src/vehicle/model/accessories';
 import { Kit, LAYERS } from '../src/vehicle/model/kit';
 import { BODY_PARTS, WHEEL_PARTS } from '../src/vehicle/model/parts';
 import { B, GRIP, REST } from '../src/vehicle/model/rig';
-import { Rider } from '../src/vehicle/model/rider';
-import { J, restState, RiderPose } from '../src/vehicle/model/riderPose';
+import { buildDriver, Rider } from '../src/vehicle/model/rider';
+import { J, JOINTS, restState, RiderPose, SHOULDER } from '../src/vehicle/model/riderPose';
+import { shirt } from '../src/vehicle/model/wardrobe';
 import { MOTOCAR as M } from '../src/vehicle/spec';
 
 const STOCK: Loadout = { engine: 0, tires: 0, brakes: 0, suspension: 0, tank: 0, bed: 0, straps: 0, canopy: 0, guarana: 0, sound: 0, lights: 0, horn: 'bibi', paint: 'ferrugem', accessories: [], team: 'garantido' };
@@ -22,6 +24,8 @@ const ctx = new Proxy({} as Record<string, unknown>, {
 });
 Object.assign(globalThis, { document: { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) } });
 
+/** Most triangles a driver may have, whatever the hair and the hat. */
+const DRIVER_TRIS = 13000;
 const PARTS = [...BODY_PARTS, ...WHEEL_PARTS];
 const build = (l: Loadout, parts = PARTS) => parts.map((p) => {
   const k = new Kit();
@@ -60,11 +64,10 @@ describe('motocar model', () => {
 
   it('stays inside the triangle budget, rider included', () => {
     const rider = new Rider(new THREE.Object3D(), new THREE.MeshBasicMaterial(), new THREE.Sphere());
-    rider.dress('garantido');
-    const him = rider.mesh.geometry.index!.count / 3;
-    expect(him).toBeLessThan(13000);
-    expect(tris(build(STOCK)) + him).toBeLessThan(60000);
-    expect(tris(build(MAX)) + him).toBeLessThan(90000);
+    rider.dress(defaultLook('garantido'), 'garantido');
+    expect(rider.mesh.geometry.index!.count / 3).toBeLessThan(DRIVER_TRIS);
+    expect(tris(build(STOCK)) + DRIVER_TRIS).toBeLessThan(60000);
+    expect(tris(build(MAX)) + DRIVER_TRIS).toBeLessThan(90000);
     expect(tris(build({ ...STOCK, accessories: ALL }, [...ACCESSORY_PARTS]))).toBeLessThan(14000);
   });
 
@@ -87,14 +90,41 @@ describe('motocar model', () => {
     car.dispose();
   });
 
+  it('sculpts every driver there can be out of sound geometry, within the same budget', () => {
+    const size = (o: Partial<DriverLook>) => {
+      const { solid: c } = buildDriver({ ...defaultLook('garantido'), ...o }, 'garantido'), label = JSON.stringify(o);
+      expect(c.pos.every(Number.isFinite) && c.nor.every(Number.isFinite) && c.uv.every(Number.isFinite), label).toBe(true);
+      expect(c.idx.every((i) => i < c.n) && c.si.every((b) => b < JOINTS), label).toBe(true);
+      return c.idx.length / 3;
+    };
+    for (const { id: sex } of SEXES) {
+      // Head and clothes are built apart: the heaviest of each make the heaviest driver.
+      const heads = HAIRS.flatMap(({ id: hair }) => HATS.map(({ id: hat }) => size({ sex, hair, hat })));
+      const clothes = TOPS.flatMap(({ id: top }) => BOTTOMS.map(({ id: bottom }) => size({ sex, top, bottom })));
+      expect(Math.max(...heads) + Math.max(...clothes) - size({ sex })).toBeLessThan(DRIVER_TRIS);
+    }
+  }, 60000);
+
+  it('shows every choice about the driver, on the model or in print', () => {
+    // What it is made of, and everything that is painted on the shirt.
+    const seen = (look: DriverLook) => {
+      const { solid: c } = buildDriver(look, 'caprichoso'), ink: unknown[] = [];
+      const pen = new Proxy({} as Record<string, unknown>, { get: (_, k: string) => (k === 'measureText' ? () => ({ width: 100 }) : (...a: unknown[]) => void ink.push(k, ...a)), set: (_, k, v) => !!ink.push(k, v) });
+      for (const back of [true, false]) shirt(pen as unknown as CanvasRenderingContext2D, 480, 640, { look, team: 'caprichoso', name: 'X' }, back);
+      return `${c.idx.length}:${c.col.reduce((a, b) => (a * 31 + b) | 0, 7)}:${c.pos.reduce((a, b) => (a * 31 + Math.round(b * 1e4)) | 0, 7)}:${JSON.stringify(ink)}`;
+    };
+    const base: DriverLook = { ...defaultLook('caprichoso'), hat: 'nada', top: 'camiseta' };
+    for (const k of Object.keys(LOOKS) as (keyof DriverLook)[]) expect(new Set(LOOKS[k].map((o) => seen({ ...base, [k]: o.id }))).size, k).toBe(LOOKS[k].length);
+  }, 60000);
+
   it('makes every upgrade tier visibly different', () => {
     const print = (l: Loadout) => build(l).map((p) => p.chunks.map((c) => `${c.idx.length}:${c.col.reduce((a, b) => (a * 31 + b) | 0, 7)}:${c.pos.reduce((a, b) => (a * 31 + Math.round(b * 1e4)) | 0, 7)}`).join()).join();
     for (const [k, n] of Object.entries(TIERS)) expect(new Set(Array.from({ length: n }, (_, t) => print({ ...STOCK, [k]: t }))).size, k).toBe(n);
   }, 60000);
 
   it('never lets go of the handlebar', () => {
-    const pose = new RiderPose(), steer = new THREE.Matrix4(), grip = new THREE.Vector3();
-    for (const angle of [-0.6, 0, 0.6]) for (const o of [{}, { crouch: 1, lean: 1 }, { stand: 1, lean: -1 }, { back: 1 }]) {
+    const steer = new THREE.Matrix4(), grip = new THREE.Vector3();
+    for (const pose of [new RiderPose(SHOULDER.m), new RiderPose(SHOULDER.f)]) for (const angle of [-0.6, 0, 0.6]) for (const o of [{}, { crouch: 1, lean: 1 }, { stand: 1, lean: -1 }, { back: 1 }]) {
       steer.multiplyMatrices(REST[B.steer], new THREE.Matrix4().makeRotationY(angle));
       pose.solve({ ...restState(), steer: angle, ...o }, steer);
       for (const [s, hand, fore] of [[1, J.handL, J.foreL], [-1, J.handR, J.foreR]] as const) {
@@ -118,6 +148,12 @@ describe('motocar model', () => {
     expect(freed).toBe(1);
     expect(geo('paint')).toBe(paint);
     expect(geo('rider')).toBe(rider);
+    car.setDriver(defaultLook('garantido'));
+    expect(geo('rider')).toBe(rider);
+    rider.addEventListener('dispose', () => freed++);
+    car.setDriver({ ...defaultLook('garantido'), sex: 'f', hair: 'liso' });
+    expect(geo('rider')).not.toBe(rider);
+    expect(freed).toBe(2);
     car.dispose();
   });
 

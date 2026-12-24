@@ -2,6 +2,7 @@ import type { HornType, MarkerSpec, Quality, Team } from '../core/contracts';
 import type { Lang, Txt } from '../core/lang';
 import type { Saver } from '../core/pace';
 import type { AccessoryId, CargoKind, Loadout, PaintId } from '../vehicle/contracts';
+import type { DriverLook } from '../vehicle/look';
 
 export type JobKind = 'gas' | 'express' | 'feira' | 'fish' | 'ice' | 'lanche' | 'pax' | 'acai' | 'race' | 'tourist' | 'move' | 'float' | 'boi';
 
@@ -128,6 +129,7 @@ export interface DayGoal {
 export interface SaveData {
   v: 1;
   team: Team;
+  look: DriverLook;
   day: number;
   money: number;
   fame: number;

@@ -1,11 +1,15 @@
 /**
  * Motocar bench. `__view` draws whatever is parked; `__car(slot, loadout, pose, x)` changes or adds a motocar.
  * `__shot(name, { night, hour })` frames it: see VIEWS for the names. `rear` and `chase` are what the player sees all game.
+ * `__driver(slot, look)` dresses whoever sits on it, and `__cast(looks, team, pose)` lines up drivers without their motocars:
+ * frame them with `__line(view, first, count)`: front, bust, face, back, nape, or side for one at a time.
  */
+import type * as THREE from 'three';
 import '@fontsource/bungee';
 import '@fontsource-variable/baloo-2';
 import { createMotocar } from '../src/vehicle/model';
 import type { Loadout, MotocarModel, MotocarPose } from '../src/vehicle/contracts';
+import { defaultLook, type DriverLook } from '../src/vehicle/look';
 import { harness } from './harness';
 
 const STOCK: Loadout = { engine: 0, tires: 0, brakes: 0, suspension: 0, tank: 0, bed: 0, straps: 0, canopy: 0, guarana: 0, sound: 0, lights: 0, horn: 'bibi', paint: 'ferrugem', accessories: [], team: 'garantido' };
@@ -34,6 +38,26 @@ void harness(async (h) => {
     cars[slot].pose = { ...REST, ...pose };
     cars[slot].m.root.position.x = x;
     return { ms: Math.round(performance.now() - t0) };
+  };
+  w.__driver = (slot: number, look: Partial<DriverLook>, team: Loadout['team'] = 'garantido', name?: string) => {
+    const t0 = performance.now();
+    cars[slot].m.setDriver({ ...defaultLook(team), ...look }, name);
+    const g = (cars[slot].m.root.getObjectByName('rider') as THREE.SkinnedMesh).geometry;
+    return { ms: Math.round(performance.now() - t0), tris: g.index!.count / 3 };
+  };
+  const GAP = 1.15;
+  w.__cast = (looks: Partial<DriverLook>[], team: Loadout['team'] = 'garantido', pose: Partial<MotocarPose> = {}) => looks.map((l, i) => {
+    (w.__car as (s: number, b: string, o: object, p: object, x: number) => unknown)(i, 'STOCK', { team }, pose, i * GAP);
+    cars[i].m.root.traverse((o) => { if ((o as THREE.Mesh).isMesh && o.name !== 'rider') o.layers.disableAll(); });
+    return (w.__driver as (s: number, l: object, t: string) => { tris: number })(i, l, team).tris;
+  });
+  w.__line = (view: string, first = 0, count = 4, q: object = {}) => {
+    // [height of what has to fit, height of the middle, swing around it in degrees, lift of the camera]
+    const [tall, mid, swing, lift] = ({ front: [1.5, 0.82, 14, 0.25], bust: [0.82, 1.32, 14, 0.12], face: [0.42, 1.52, 16, 0.03], back: [1.5, 0.82, 196, 0.4], nape: [0.82, 1.3, 200, 0.3], side: [0.82, 1.3, 96, 0.1], sideR: [0.82, 1.3, -96, 0.1] } as Record<string, number[]>)[view];
+    const fov = 24, half = Math.tan((fov * Math.PI) / 360), a = (swing * Math.PI) / 180, x = (first + (count - 1) / 2) * GAP, z = 0.22;
+    const lone = Math.abs(Math.cos(a)) < 0.5, d = Math.max(tall, lone ? 0 : (count * GAP) / (innerWidth / innerHeight)) / (2 * half);
+    cars.forEach((c, i) => (c.m.root.visible = i >= first && i < first + count));
+    return (w.__view as View)([x + Math.sin(a) * d, mid + lift * d * 0.3, z + Math.cos(a) * d], [x, mid, z], { fov, shadow: 5, ...q });
   };
   w.__hide = (slot: number, hidden: boolean) => { cars[slot].m.root.visible = !hidden; };
   w.__cars = cars;
