@@ -1,7 +1,7 @@
-/** Liveries. One atlas per motocar with every painted panel, redrawn when the paint, team or bed changes. */
+/** Liveries. One atlas per motocar with every painted panel, redrawn when the paint, team, bed or driver's sex changes. */
+import { type Sex, tr } from '../../core/lang';
 import { Rng } from '../../core/rng';
-import type { Team } from '../../core/contracts';
-import type { PaintId } from '../contracts';
+import type { Loadout, PaintId } from '../contracts';
 import { type Ctx, emblem, flourish, HEAD_FONT, Painter, type Rect, star, TEAM_PAINT, text, uvOf } from './canvas';
 
 export const PAINT_W = 2048;
@@ -45,7 +45,7 @@ export const FINISH: Record<PaintId, Finish> = {
 };
 
 const SLOGANS = ['Foi Deus que me deu', 'Devagar é pressa', 'Levo até saudade', 'Só alegria'];
-const SIDES = ['FRETE & MUDANÇA', 'CARGA PESADA', 'REI DA RAMPA', 'FESTA NO GALPÃO'];
+const SIDES = ['FRETE & MUDANÇA', 'CARGA PESADA', '{REI|RAINHA} DA RAMPA', 'FESTA NO GALPÃO'];
 
 type Region = keyof typeof REG;
 /** Pattern family of a region. */
@@ -428,7 +428,7 @@ const PATTERN: Record<PaintId, (c: Ctx, w: number, h: number, part: Part, id: Pa
   boto, onca, arara, festival, ouro,
 };
 
-export function drawPaint(p: Painter, id: PaintId, team: Team, bed: number) {
+export function drawPaint(p: Painter, { paint: id, team, bed }: Pick<Loadout, 'paint' | 'team' | 'bed'>, sex: Sex) {
   const [fill, line, shade] = FINISH[id].ink;
   const T = TEAM_PAINT[team];
   const busy = id === 'onca' || id === 'arara' || id === 'festival';
@@ -466,7 +466,7 @@ export function drawPaint(p: Painter, id: PaintId, team: Team, bed: number) {
       c.roundRect(w * 0.2, h * 0.24, w * 0.56, h * 0.46, h * 0.22);
       c.fill();
     }
-    text(c, SIDES[bed] ?? SIDES[0], w * 0.48, h * 0.4, h * 0.27, w * 0.5, { ...ink, font: HEAD_FONT, weight: 400, lw: 5, drop: 0.08 });
+    text(c, tr(SIDES[bed] ?? SIDES[0], undefined, sex), w * 0.48, h * 0.4, h * 0.27, w * 0.5, { ...ink, font: HEAD_FONT, weight: 400, lw: 5, drop: 0.08 });
     text(c, 'PARINTINS • AM', w * 0.48, h * 0.6, h * 0.12, w * 0.4, { ...ink, lw: 3, drop: 0.05, spacing: 3 });
   });
   for (const part of ['tankL', 'tankR'] as const) p.region(REG[part], (c, w, h) => {

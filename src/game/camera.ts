@@ -40,10 +40,12 @@ export class CameraRig {
   private lookPos = new THREE.Vector3();
   private shot: Shot | null = null;
   private shotT = 0;
-  private orbit: { center: THREE.Vector3; radius: number; height: number; speed: number; a: number; lookY: number; sway: number; t: number } | null = null;
-  /** Fraction of the screen width the subject is pushed to the right (a menu covers the left). */
+  private orbit: { center: THREE.Vector3; radius: number; height: number; speed: number; a: number; lookY: number; sway: number; fov: number; t: number } | null = null;
+  /** Fractions of the screen the subject is pushed to the right (a menu covers the left) and up (it covers the bottom). */
   shift = 0;
+  lift = 0;
   private shifted = 0;
+  private lifted = 0;
   private blend = 1;
   private fromPos = new THREE.Vector3();
   private fromQuat = new THREE.Quaternion();
@@ -79,8 +81,8 @@ export class CameraRig {
   }
 
   /** Circles a point; with `sway` it swings that many radians either side of `start` instead. Dragging always adds to it. */
-  orbitAround(center: THREE.Vector3 | null, radius = 7, height = 2.4, speed = 0.25, start = 0, lookY = 1, sway = 0) {
-    this.orbit = center ? { center: center.clone(), radius, height, speed, a: start, lookY, sway, t: 0 } : null;
+  orbitAround(center: THREE.Vector3 | null, radius = 7, height = 2.4, speed = 0.25, start = 0, lookY = 1, sway = 0, fov = 48) {
+    this.orbit = center ? { center: center.clone(), radius, height, speed, a: start, lookY, sway, fov, t: 0 } : null;
     if (center) this.shot = null;
   }
 
@@ -90,7 +92,7 @@ export class CameraRig {
 
   /** Jumps behind the vehicle without interpolation. */
   snap(sim: MotocarSim) {
-    this.shift = 0;
+    this.shift = this.lift = 0;
     this.yaw = sim.heading;
     this.shot = null;
     this.orbit = null;
@@ -140,7 +142,7 @@ export class CameraRig {
       look.y += o.lookY;
       cam.up.set(0, 1, 0);
       cam.lookAt(look);
-      fov = 48;
+      fov = o.fov;
     } else if (this.mode === 'hood') {
       this.swing(dt, lookX, lookY, held, v);
       cam.position.set(0, 1.42, 0.05).applyQuaternion(quat).add(pos);
@@ -196,11 +198,12 @@ export class CameraRig {
       const n = (f: number, o: number) => Math.sin(this.t * f + o) * Math.sin(this.t * f * 0.63 + o * 2.1);
       cam.quaternion.multiply(qShake.setFromEuler(euler.set(n(47, 1) * 0.05 * s, n(41, 4) * 0.05 * s, n(53, 9) * 0.07 * s)));
     }
-    const shift = damp(this.shifted, this.shift, 5, dt);
-    if (Math.abs(cam.fov - this.fov) > 0.01 || Math.abs(shift - this.shifted) > 1e-4) {
+    const shift = damp(this.shifted, this.shift, 5, dt), lift = damp(this.lifted, this.lift, 5, dt);
+    if (Math.abs(cam.fov - this.fov) > 0.01 || Math.abs(shift - this.shifted) + Math.abs(lift - this.lifted) > 1e-4) {
       cam.fov = this.fov;
       this.shifted = shift;
-      if (Math.abs(shift) > 0.002) cam.setViewOffset(1000 * cam.aspect, 1000, -shift * 1000 * cam.aspect, 0, 1000 * cam.aspect, 1000);
+      this.lifted = lift;
+      if (Math.abs(shift) + Math.abs(lift) > 0.002) cam.setViewOffset(1000 * cam.aspect, 1000, -shift * 1000 * cam.aspect, lift * 1000, 1000 * cam.aspect, 1000);
       else cam.clearViewOffset();
       cam.updateProjectionMatrix();
     }

@@ -1,6 +1,7 @@
 /** Decal atlas: everything printed, woven or engraved that is not paint. Fully opaque so mip-maps never fringe. */
 import type { Team } from '../../core/contracts';
 import { type Ctx, emblem, HEAD_FONT, Painter, type Rect, star, TEAM_PAINT, text, uvOf, uvRect } from './canvas';
+import { type Garment, shirt } from './wardrobe';
 
 const PLATE_FONT = "'Baloo 2 Variable', 'DIN Alternate', 'Arial Narrow', sans-serif";
 
@@ -71,31 +72,6 @@ function gauge(c: Ctx, w: number, max: number, step: number, unit: string, needl
   c.fill();
 }
 
-function shirt(c: Ctx, w: number, h: number, team: Team, back: boolean) {
-  const T = TEAM_PAINT[team];
-  c.fillStyle = T.main;
-  c.fillRect(0, 0, w, h);
-  // Tone-on-tone vertical stripes and a white sash with the team's dark edge, amateur-league style.
-  c.fillStyle = team === 'garantido' ? 'rgba(120,4,10,.38)' : 'rgba(4,16,70,.42)';
-  for (let i = 0; i < 6; i++) c.fillRect(w * (0.03 + i * 0.172), 0, w * 0.075, h);
-  c.fillStyle = '#ffffff';
-  c.fillRect(0, h * 0.905, w, h * 0.018);
-  c.fillStyle = T.dark;
-  c.fillRect(0, h * 0.94, w, h * 0.06);
-  if (back) {
-    text(c, 'CURUMIM', w / 2, h * 0.25, h * 0.085, w * 0.66, { fill: '#fff', font: HEAD_FONT, weight: 400, stroke: T.dark, lw: 4 });
-    text(c, '13', w / 2, h * 0.52, h * 0.4, w * 0.62, { fill: '#fff', font: HEAD_FONT, weight: 400, stroke: T.dark, lw: 9 });
-  } else {
-    emblem(c, team, w * 0.68, h * 0.3, h * 0.05, '#fff', T.dark, 4);
-    text(c, '13', w * 0.32, h * 0.31, h * 0.09, w * 0.3, { fill: '#fff', font: HEAD_FONT, weight: 400, stroke: T.dark, lw: 3 });
-    c.fillStyle = '#fff';
-    c.beginPath();
-    c.roundRect(w * 0.16, h * 0.47, w * 0.68, h * 0.13, 12);
-    c.fill();
-    text(c, 'AÇAÍ DO MANO', w / 2, h * 0.538, h * 0.075, w * 0.6, { fill: '#5b1b86', font: HEAD_FONT, weight: 400 });
-  }
-}
-
 function helmet(c: Ctx, w: number, h: number, team: Team) {
   // Equirectangular: u = 0.5 is the face, 0 and 1 the nape; v runs from the crown (top) down.
   const T = TEAM_PAINT[team];
@@ -131,8 +107,8 @@ function helmet(c: Ctx, w: number, h: number, team: Team) {
   }
 }
 
-export function drawAtlas(p: Painter, team: Team) {
-  const T = TEAM_PAINT[team];
+export function drawAtlas(p: Painter, g: Garment) {
+  const { team } = g, T = TEAM_PAINT[team];
   p.ctx.fillStyle = '#808080';
   p.ctx.fillRect(0, 0, ATLAS_W, ATLAS_H);
   p.region(DECAL.plate, (c, w, h) => {
@@ -188,8 +164,8 @@ export function drawAtlas(p: Painter, team: Team) {
     c.fill();
     emblem(c, team, w * 0.5, h * 0.5, h * 0.24, '#ffffff', T.dark, 7);
   });
-  p.region(DECAL.shirtB, (c, w, h) => shirt(c, w, h, team, true));
-  p.region(DECAL.shirtF, (c, w, h) => shirt(c, w, h, team, false));
+  p.region(DECAL.shirtB, (c, w, h) => shirt(c, w, h, g, true));
+  p.region(DECAL.shirtF, (c, w, h) => shirt(c, w, h, g, false));
   p.region(DECAL.helmet, (c, w, h) => helmet(c, w, h, team));
   p.region(DECAL.crest, (c, w, h) => {
     c.fillStyle = '#fff8ea';
@@ -204,7 +180,7 @@ export function drawAtlas(p: Painter, team: Team) {
     c.fillRect(0, 0, w, h);
     c.fillStyle = '#1b1917';
     c.fillRect(0, h * 0.7, w, h * 0.3);
-    text(c, 'CURUMIM', w / 2, h * 0.37, h * 0.46, w * 0.88, { fill: '#1b1917', font: HEAD_FONT, weight: 400 });
+    text(c, g.name, w / 2, h * 0.37, h * 0.46, w * 0.88, { fill: '#1b1917', font: HEAD_FONT, weight: 400 });
     text(c, 'A BORDO', w / 2, h * 0.86, h * 0.26, w * 0.8, { fill: '#ffc62e', weight: 800, spacing: 4 });
   });
   p.region(DECAL.local, (c, w, h) => {

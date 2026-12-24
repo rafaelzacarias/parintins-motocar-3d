@@ -1,6 +1,10 @@
-/** Everything people shout, mumble and complain about. Written in the way Parintins talks. */
+/**
+ * Everything people shout, mumble and complain about. Written in the way Parintins talks. The driver may be a curumim or a
+ * cunhantã: words said to them come in both forms, "man{o|a}" (see core/lang.ts).
+ */
 import type { Team } from '../core/contracts';
 import type { Txt } from '../core/lang';
+import type { DriverLook } from '../vehicle/look';
 
 const T = (pt: string, en: string): Txt => ({ pt, en });
 
@@ -13,7 +17,7 @@ export const TOURISTS = ['Klaus', 'Priscila de Curitiba', 'Mr. Thompson', 'Yuki'
 
 export const PAX = {
   board: [
-    T('Bora, mano! Já tô atrasado!', "Let's go, man! I'm already late!"),
+    T('Bora, man{o|a}! Já tô atrasado!', "Let's go, {man|girl}! I'm already late!"),
     T('Pisa fundo que a toada já começou!', 'Floor it, the toada already started!'),
     T('Vai com emoção ou sem emoção? COM!', 'With thrills or without? WITH!'),
     T('Segura firme, galera!', 'Hold tight, everybody!'),
@@ -22,12 +26,12 @@ export const PAX = {
   thrill: [
     T('ÉGUA! Faz de novo!', 'WHOA! Do it again!'),
     T('Isso é motocar ou foguete?!', 'Is this a motocar or a rocket?!'),
-    T('Chibata, mano!', 'Awesome, man!'),
+    T('Chibata, man{o|a}!', 'Awesome, {man|girl}!'),
     T('Mamãe do céu, que curva linda!', 'Mother of heaven, what a corner!'),
     T('Meu chapéu! ...deixa, vai embora!', 'My hat! ...forget it, keep going!'),
   ],
   crash: [
-    T('Tu é leso, é?!', 'Are you nuts?!'),
+    T('Tu é les{o|a}, é?!', 'Are you nuts?!'),
     T('Olha a parede, criatura!', 'Watch the wall, you creature!'),
     T('Isso vai sair da gorjeta!', "That's coming out of your tip!"),
     T('Eu tenho filho pra criar!', 'I have kids to raise!'),
@@ -35,7 +39,7 @@ export const PAX = {
   slow: [
     T('De bicicleta eu já tinha chegado...', "I'd be there by now on a bike..."),
     T('Tá passeando, é?', 'Are we sightseeing?'),
-    T('O tempo tá correndo, mano!', "Clock's ticking, man!"),
+    T('O tempo tá correndo, man{o|a}!', "Clock's ticking, {man|girl}!"),
   ],
   happy: [
     T('Melhor corrida da ilha!', 'Best ride on the island!'),
@@ -57,6 +61,24 @@ export const PAX = {
     T('Passa rápido que aqui é território do contrário!', "Hurry, this is the other side's turf!"),
   ],
 };
+
+/** What people cannot help saying about whoever is driving, as they climb aboard. */
+const REMARKS: { on(l: DriverLook): boolean; text: Txt }[] = [
+  { on: (l) => l.hat === 'nada' && l.hair !== 'careca', text: T('Cadê o capacete, {curumim|cunhantã}? ...Bonito o cabelo.', 'Where is your helmet, kid? ...Nice hair, though.') },
+  { on: (l) => l.hat === 'palha', text: T('Esse chapéu faz sombra pra nós dois!', "That hat's got shade for the two of us!") },
+  { on: (l) => l.hat === 'bone', text: T('Segura o boné, que eu quero emoção!', 'Hold on to your cap, I want thrills!') },
+  { on: (l) => l.hat === 'faixa', text: T('De faixa na testa e tudo? Tu é da galera!', 'Headband and all? You are one of us!') },
+  { on: (l) => l.dye === 'boi' && l.hair !== 'careca', text: T('Pintou o cabelo da cor do boi! Isso que é fé.', 'You dyed your hair for the ox! Now that is faith.') },
+  { on: (l) => l.dye === 'acai' && l.hair !== 'careca', text: T('Esse cabelo é tinta ou é açaí?', 'Is that hair dye or açaí?') },
+  { on: (l) => l.hair === 'black' && l.hat !== 'capacete', text: T('Que black lindo! Não deixa o vento levar.', 'Gorgeous afro! Do not let the wind take it.') },
+  { on: (l) => l.hair === 'careca' && l.hat === 'nada', text: T('Passou protetor nessa careca?', 'Did you put sunscreen on that head?') },
+  { on: (l) => l.top === 'pesca', text: T('{Pescador|Pescadora} e motocarreir{o|a}? Então tu mente em dobro.', 'You fish and you drive? Twice the tall tales, then.') },
+  { on: (l) => l.top === 'regata', text: T('Tacacá cura tudo mesmo. Curou até meu sogro.', 'Tacacá really does cure everything. It cured my father-in-law.') },
+  { on: (l) => l.top === 'florida', text: T('Camisa de turista, guidão de quem nasceu aqui!', 'Dressed like a tourist, drives like a local!') },
+  { on: (l) => l.top === 'camiseta', text: T('Égua digo eu, olhando esse trânsito!', 'Égua is right, just look at this traffic!') },
+  { on: (l) => l.top === 'colete', text: T('Zero-treze? É o número da minha sorte!', 'Zero-thirteen? That is my lucky number!') },
+];
+export const remarks = (l: DriverLook) => REMARKS.filter((r) => r.on(l)).map((r) => r.text);
 
 export const DELIVERY = {
   gas: {
@@ -100,7 +122,7 @@ export const DELIVERY = {
 export const NEWS = {
   great: [
     T('MOTOCAR VOA BAIXO E CIDADE APLAUDE', 'MOTOCAR FLIES LOW, TOWN APPLAUDS'),
-    T('PREFEITO QUER SELFIE COM MOTOCARREIRO', 'MAYOR WANTS SELFIE WITH MOTOCAR DRIVER'),
+    T('PREFEITO QUER SELFIE COM MOTOCARREIR{O|A}', 'MAYOR WANTS SELFIE WITH MOTOCAR DRIVER'),
     T('ENTREGA TÃO RÁPIDA QUE CHEGOU ANTES DO PEDIDO', 'DELIVERY SO FAST IT BEAT THE ORDER'),
   ],
   ok: [
@@ -152,7 +174,7 @@ export const CHANTS: Record<Team, Txt[]> = {
 };
 
 export const RIVAL_LINES = {
-  ahead: [T('Come poeira, meu consagrado!', 'Eat my dust, champ!'), T('Tá de freio de mão puxado, é?', 'Is your handbrake on?'), T('Te espero na linha de chegada!', "I'll wait for you at the finish line!")],
+  ahead: [T('Come poeira, {meu consagrado|minha consagrada}!', 'Eat my dust, champ!'), T('Tá de freio de mão puxado, é?', 'Is your handbrake on?'), T('Te espero na linha de chegada!', "I'll wait for you at the finish line!")],
   behind: [T('Ei! Isso aí é turbo de quê?!', 'Hey! What kind of turbo is that?!'), T('Aproveita, que na reta eu te pego!', "Enjoy it, I'll get you on the straight!"), T('Meu motor tá frio, só isso!', "My engine's cold, that's all!")],
 };
 
@@ -175,7 +197,7 @@ export const RADIO: { hour: number; text: Txt }[] = [
 /** Mid-ride dares: finish one before the timer runs out for a cash tip. */
 export const REQUESTS = {
   drift: T('Faz um drift bonito aí!', 'Do a pretty drift!'),
-  boost: T('Solta o turbo, mano!', 'Hit the turbo, man!'),
+  boost: T('Solta o turbo, man{o|a}!', 'Hit the turbo, {man|girl}!'),
   horn: T('Buzina pro povo!', 'Honk for the people!'),
   near: T('Tira um fino daquela moto!', 'Shave past that motorbike!'),
   fast: T('Quero ver passar de {n} por hora!', 'Let me see you pass {n} km/h!'),

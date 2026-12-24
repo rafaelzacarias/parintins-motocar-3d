@@ -116,14 +116,14 @@ export const HORNS: HornDef[] = [
 
 /** Fame needed to REACH level index+1. */
 export const LEVELS: { fame: number; title: Txt }[] = [
-  { fame: 0, title: T('Curumim do Frete', 'Freight Kid') },
+  { fame: 0, title: T('{Curumim|Cunhantã} do Frete', 'Freight Kid') },
   { fame: 45, title: T('Ajudante de Motocar', 'Motocar Hand') },
-  { fame: 120, title: T('Motocarreiro', 'Motocar Driver') },
-  { fame: 220, title: T('Motocarreiro Raiz', 'True Motocar Driver') },
+  { fame: 120, title: T('Motocarreir{o|a}', 'Motocar Driver') },
+  { fame: 220, title: T('Motocarreir{o|a} Raiz', 'True Motocar Driver') },
   { fame: 350, title: T('Chefe da Praça', 'Boss of the Square') },
-  { fame: 510, title: T('Rei da Rampa', 'King of the Ramp') },
+  { fame: 510, title: T('{Rei|Rainha} da Rampa', '{King|Queen} of the Ramp') },
   { fame: 700, title: T('Lenda da Ilha', 'Island Legend') },
-  { fame: 920, title: T('Motocarreiro do Festival', 'Festival Driver') },
+  { fame: 920, title: T('Motocarreir{o|a} do Festival', 'Festival Driver') },
 ];
 export const MAX_LEVEL = LEVELS.length;
 
@@ -160,18 +160,21 @@ export interface StoryMission {
   fame: number;
 }
 
-/** One mission per level; `{boi}` is the player's ox, `{cor}` its colour, `{casa}` where it rehearses and `{banda}` who drums for it. */
+/**
+ * One mission per level; `{boi}` is the player's ox, `{cor}` its colour, `{casa}` where it rehearses and `{banda}` who drums for it.
+ * Whoever speaks to the driver, or about the driver, needs both forms: "{meu filho|minha filha}" (see core/lang.ts).
+ */
 export const STORY: StoryMission[] = [
   { id: 's1', kind: 'gas', level: 1, title: T('O primeiro gás', 'First gas run'), pay: 60, fame: 46,
     brief: [
-      { who: 'zeca', text: T('Curumim, esse motocar era do teu avô. Tá velho, mas tem alma.', "Kid, this motocar was your grandpa's. She's old, but she's got soul.") },
+      { who: 'zeca', text: T('{Curumim|Cunhantã}, esse motocar era do teu avô. Tá velho, mas tem alma.', "Kid, this motocar was your grandpa's. She's old, but she's got soul.") },
       { who: 'zeca', text: T('O Festival tá chegando. Quem tiver fama leva o {boi} pra arena. Quem não tem, assiste.', 'The Festival is coming. Whoever earns the fame carries {boi} into the arena. Everyone else watches.') },
       { who: 'zeca', text: T('Começa pelo gás: pega os botijões no depósito e entrega. Devagar nas lombadas!', 'Start with gas: load canisters at the depot and deliver them. Easy on the speed bumps!') },
     ],
     outro: [{ who: 'zeca', text: T('Égua, chegou inteiro! Toma tua parte. Junta grana e melhora essa máquina na oficina.', 'Égua, it arrived in one piece! Here is your cut. Save up and upgrade this machine at the shop.') }] },
   { id: 's2', kind: 'fish', level: 2, title: T('Pirarucu do almoço', 'Lunchtime pirarucu'), pay: 110, fame: 40,
     brief: [
-      { who: 'socorro', text: T('Meu filho, tem um pirarucu do teu tamanho me esperando no Mercado.', 'Honey, there is a pirarucu your size waiting for me at the Market.') },
+      { who: 'socorro', text: T('{Meu filho|Minha filha}, tem um pirarucu do teu tamanho me esperando no Mercado.', 'Honey, there is a pirarucu your size waiting for me at the Market.') },
       { who: 'socorro', text: T('O restaurante enche meio-dia. Peixe parado estraga, então voa!', 'We fill up at noon. Fish that sits goes bad, so fly!') },
     ],
     outro: [{ who: 'socorro', text: T('Olha o brilho desse bicho! Senta aí que tem caldeirada até o tucupi.', 'Look at that shine! Sit down, there is stew up to your eyeballs.') }] },
@@ -183,7 +186,7 @@ export const STORY: StoryMission[] = [
     outro: [{ who: 'nazare', text: T('Chegamos com emoção! Escuta {banda}: a galera já tá cantando teu nome.', 'What a ride! Hear {banda}? The crowd is already singing your name.') }] },
   { id: 's4', kind: 'race', level: 4, title: T('O contrário', 'The other side'), pay: 200, fame: 55,
     brief: [
-      { who: 'rival', text: T('Então é tu o motocar do {boi}? Ouvi dizer que freia com o chinelo.', 'So you are the {boi} driver? I heard you brake with your flip-flop.') },
+      { who: 'rival', text: T('Então é tu {o motocar|a motocarreira} do {boi}? Ouvi dizer que freia com o chinelo.', 'So you are the {boi} driver? I heard you brake with your flip-flop.') },
       { who: 'rival', text: T('Uma volta pela cidade. Quem perder lava o motocar do outro.', 'One lap around town. Loser washes the winner’s motocar.') },
     ],
     outro: [{ who: 'rival', text: T('Tá, tá... corre muito. Mas na arena quem ganha é o meu boi!', "Fine, fine... you're quick. But in the arena, my ox wins!") }] },
@@ -198,7 +201,7 @@ export const STORY: StoryMission[] = [
       { who: 'nazare', text: T('Vou alugar minha casa pro Festival e dormir na minha irmã. Leva minhas coisas?', "I'm renting my house for the Festival and staying with my sister. Will you move my things?") },
       { who: 'nazare', text: T('A geladeira é de 1987 e tem mais personalidade que tu. Cuidado com ela!', 'The fridge is from 1987 and has more character than you. Be careful with her!') },
     ],
-    outro: [{ who: 'nazare', text: T('Nem um arranhão! Tu é chibata mesmo, meu filho.', 'Not a scratch! You really are something, kid.') }] },
+    outro: [{ who: 'nazare', text: T('Nem um arranhão! Tu é chibata mesmo, {meu filho|minha filha}.', 'Not a scratch! You really are something, kid.') }] },
   { id: 's7', kind: 'float', level: 7, title: T('A onça vai passar', 'Make way for the jaguar'), pay: 380, fame: 80,
     brief: [
       { who: 'pajé', text: T('Seis meses de isopor, pena e fé. A cabeça da onça precisa chegar inteira na arena.', 'Six months of foam, feathers and faith. The jaguar head must reach the arena whole.') },
@@ -211,7 +214,7 @@ export const STORY: StoryMission[] = [
       { who: 'zeca', text: T('Teu avô sonhou com isso a vida toda. Vai lá e faz a arena tremer.', 'Your grandpa dreamed of this his whole life. Go make that arena shake.') },
     ],
     outro: [
-      { who: 'radio', text: T('O {boi} ENTROU NA ARENA! E quem trouxe foi ele: o motocar mais famoso da ilha!', '{boi} IS IN THE ARENA! And look who brought him: the most famous motocar on the island!') },
-      { who: 'zeca', text: T('Agora sim. Descansa, curumim. Amanhã tem gás pra entregar.', 'There it is. Rest up, kid. Tomorrow there is gas to deliver.') },
+      { who: 'radio', text: T('O {boi} ENTROU NA ARENA! E quem trouxe foi {ele: o motocar mais famoso|ela: a motocarreira mais famosa} da ilha!', '{boi} IS IN THE ARENA! And look who brought him: the most famous motocar on the island!') },
+      { who: 'zeca', text: T('Agora sim. Descansa, {curumim|cunhantã}. Amanhã tem gás pra entregar.', 'There it is. Rest up, kid. Tomorrow there is gas to deliver.') },
     ] },
 ];

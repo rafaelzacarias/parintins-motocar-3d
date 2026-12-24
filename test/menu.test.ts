@@ -56,7 +56,7 @@ describe('an old save meets the new menu', () => {
     if (good.good) expect(good.good.some((t) => line.endsWith(tr(t))), line).toBe(true);
     const s = saved();
     expect(s.stats.jobs).toBe(jobs + 1);
-    expect(Object.keys(s).sort()).toEqual(Object.keys(JSON.parse(OLD_SAVE)).sort());
+    expect(Object.keys(s).sort()).toEqual([...Object.keys(JSON.parse(OLD_SAVE)), 'look'].sort());
     expect(Object.keys(s.stats).sort()).toEqual(Object.keys(JSON.parse(OLD_SAVE).stats).sort());
     expect(JSON.stringify(s)).not.toContain(`"${id}"`);
   });

@@ -17,7 +17,7 @@ export const D = { fine: 0, brushed: 1, cast: 2, wood: 3, chequer: 4, weave: 5, 
 export const UVD = 8;
 
 export const GLOW = { none: 0, head: 1, tail: 2, reverse: 3, indL: 4, indR: 5, ledA: 6, ledB: 7, heat: 8, guarana: 9, dial: 10, spot: 11 } as const;
-export const SOFT = { none: 0, hang: 1, flag: 2, cone: 3, curtain: 4 } as const;
+export const SOFT = { none: 0, hang: 1, flag: 2, cone: 3, curtain: 4, hair: 5 } as const;
 
 export interface Surf {
   /** Roughness, which the flat look ignores, and metalness. */
@@ -331,6 +331,11 @@ export class Kit {
     return this;
   }
 
+  /** The current frame, for whoever has to tell where a local point ends up. Read-only. */
+  get frame(): THREE.Matrix4 {
+    return this.m;
+  }
+
   build(): Record<Layer, Chunk> {
     return { solid: this.soups.solid.freeze(), paint: this.soups.paint.freeze(), glass: this.soups.glass.freeze(), roof: this.soups.roof.freeze() };
   }
@@ -627,7 +632,7 @@ export class Kit {
     return this;
   }
 
-  /** Smooth skin over a stack of rings. Closed rings face outwards as seen at the first step; later ones may fold in. */
+  /** Smooth skin over a stack of rings. Closed rings face outwards as seen at the first step, unless `flip` settles it; later ones may fold in. */
   loft(rings: readonly (readonly THREE.Vector3[])[], o: { open?: boolean; cap0?: boolean; cap1?: boolean; flip?: boolean; /** Halves meeting on x = 0 share a normal there. */ sym?: boolean } = {}): this {
     const R = rings.length, C = rings[0].length, cols = o.open ? C : C + 1;
     const du = new THREE.Vector3(), dv = new THREE.Vector3(), n = new THREE.Vector3(), c = new THREE.Vector3();
@@ -640,7 +645,7 @@ export class Kit {
       return n.normalize();
     };
     let cw = !!o.flip;
-    if (!o.open) {
+    if (!o.open && o.flip === undefined) {
       let vote = 0;
       const mid = Math.min(1, R - 1);
       c.set(0, 0, 0);

@@ -8,9 +8,10 @@ import type { ShopState } from './contracts';
 import { $, anim, el, html, money, roll, type Raw } from './dom';
 import { t, type StrKey } from './i18n';
 import { icon, UPGRADE_ICON } from './icons';
+import { Mirror } from './mirror';
 import { actions, type Stage } from './stage';
 
-type Tab = 'up' | 'paint' | 'horn';
+type Tab = 'up' | 'paint' | 'horn' | 'look';
 const STATS: [keyof VehicleStats, StrKey][] = [
   ['speed', 'statSpeed'], ['accel', 'statAccel'], ['grip', 'statGrip'], ['braking', 'statBraking'], ['stability', 'statStability'], ['capacity', 'statCapacity'], ['protection', 'statProtection'], ['comfort', 'statComfort'],
 ];
@@ -20,8 +21,14 @@ export class Shop {
   private tab: Tab = 'up';
   private sel: UpgradeId = 'engine';
   private node: HTMLElement | null = null;
+  private readonly mirror: Mirror;
 
-  constructor(private stage: Stage) {}
+  constructor(private stage: Stage) {
+    this.mirror = new Mirror(stage, (l) => {
+      this.s!.look = l;
+      stage.cb.onLook(l);
+    });
+  }
 
   show(s: ShopState) {
     const old = this.s;
@@ -74,13 +81,15 @@ export class Shop {
   private render() {
     const tab = (id: Tab, ic: string, k: StrKey) => html`<button role="tab" data-a="tab" data-t="${id}">${icon(ic)}${t(k)}</button>`;
     const n = el(html`<section class="scr shop"><div class="sp-panel"><header class="sp-head"><div class="sp-sign"><h2>${t('shop')}</h2><small>${t('shopSub')}</small></div><b class="sp-cash">${icon('coin')}<span></span></b></header>
-      <nav class="sp-tabs" role="tablist">${tab('up', 'garage', 'tabUpgrades')}${tab('paint', 'paint', 'tabPaint')}${tab('horn', 'horn', 'tabHorn')}</nav>
+      <nav class="sp-tabs" role="tablist">${tab('up', 'garage', 'tabUpgrades')}${tab('paint', 'paint', 'tabPaint')}${tab('horn', 'horn', 'tabHorn')}${tab('look', 'mirror', 'tabMirror')}</nav>
       <div class="sp-body"></div>
       <footer class="sp-foot"></footer></div></section>`);
     actions(n, {
       tab: (b) => {
         if (b.dataset.t === this.tab) return;
         this.stage.sfx('uiSelect');
+        // Step back from the mirror to see the motocar again.
+        if (this.tab === 'look') this.stage.cb.onTryLook(null, this.s!.loadout.team);
         this.tab = b.dataset.t as Tab;
         this.fill();
       },
@@ -139,7 +148,7 @@ export class Shop {
     if (this.tab === 'up') {
       b.replaceChildren(this.list(), this.detail());
       $(b, '.ups').scrollTop = y;
-    } else b.replaceChildren(this.tab === 'paint' ? this.paints() : this.horns());
+    } else b.replaceChildren(this.tab === 'paint' ? this.paints() : this.tab === 'horn' ? this.horns() : this.mirror.hang(s.look, s.loadout.team));
 
     // Short of cash? The game still does a partial repair for whatever is left.
     const fine = s.repairCost <= 0, short = s.repairCost > s.money, broke = s.money <= 0;

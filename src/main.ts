@@ -79,8 +79,11 @@ async function main() {
   };
 
   const cb: UiCallbacks = {
-    onNewGame: (team) => game?.newGame(team),
-    onContinue: () => game?.continueGame(),
+    onNewGame: (team, look, slot) => game?.newGame(team, look, slot),
+    onContinue: (slot) => game?.continueGame(slot),
+    onErase: (slot) => game?.eraseGame(slot),
+    onTryLook: (look, team) => game?.tryLook(look, team),
+    onLook: (look) => game?.wear(look),
     onPause: () => game?.pause(),
     onResume: () => game?.resume(),
     onQuit: () => {
