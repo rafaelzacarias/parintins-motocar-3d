@@ -523,7 +523,7 @@ function clockHands(y: number): { mesh: THREE.InstancedMesh; set(hour: number): 
 }
 
 /** Builds the church into the site; returns its moving parts. */
-export function buildCathedral(s: Site): { group: THREE.Group; update(ctx: FrameCtx): void } {
+export function buildCathedral(s: Site): { group: THREE.Group; bell: THREE.Vector3; update(ctx: FrameCtx): void } {
   nave(s);
   aisles(s);
   transept(s);
@@ -542,6 +542,7 @@ export function buildCathedral(s: Site): { group: THREE.Group; update(ctx: Frame
   group.add(bell, hands.mesh);
   return {
     group,
+    bell: bell.position,
     update(ctx) {
       hands.set(ctx.hour);
       // Rings for the first minutes of every hour.

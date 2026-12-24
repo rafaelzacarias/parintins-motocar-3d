@@ -49,6 +49,8 @@ const COM_Z = -0.12;
 const RAY_UP = 0.55;
 const DROOP = 0.16;
 const MAX_COMPRESS = 0.2;
+/** Tachometer reading at rest, as a fraction of redline. */
+export const IDLE_RPM = 0.14;
 /** m/s in reverse. */
 const REVERSE_TOP = 5.4;
 /** Metres between two crumbs of the trail, and how many are kept. */
@@ -436,7 +438,7 @@ export class MotocarSim {
     else if (this.gear > 1 && this.speed < ratios[this.gear - 1] * 0.82) this.gear--;
     const gLo = ratios[this.gear - 1] * 0.55, gHi = ratios[this.gear];
     const rpm = clamp(0.16 + 0.8 * clamp((v - gLo) / (gHi - gLo)) + thr * 0.06 + (contacts === 0 ? thr * 0.3 : 0), 0.12, 1);
-    p.rpm = damp(p.rpm, thr > 0 || v > 1 ? rpm : 0.14, 10, dt);
+    p.rpm = damp(p.rpm, thr > 0 || v > 1 ? rpm : IDLE_RPM, 10, dt);
     for (let i = 0; i < 3; i++) {
       const s = this.wheels[i];
       p.wheels[i].contact = s.contact;

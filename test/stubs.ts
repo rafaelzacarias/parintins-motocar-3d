@@ -51,6 +51,7 @@ export async function makeWorld(log: string[] = []): Promise<World> {
     ui: noop<GameUi>({ blocking: false, touch: { active: false } as GameUi['touch'], toast: (t: string) => void log.push(`toast ${t}`), jobResult: (r) => void log.push(`${r.ok ? 'OK' : 'FAIL'} ${r.kind} ${r.stars}* R$${r.total} fame ${r.fame} | ${r.comment}`), levelUp: (l) => void log.push(`LEVEL ${l.level} ${l.title}`), pop: () => {} } as Partial<GameUi>, ['dialogue', 'chapter', 'summary', 'ending', 'fade']),
     input: { drive: { steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false }, horn: false, lookBack: false, interactHeld: false, lookX: 0, lookY: 0, looking: false, usingPad: false, cruise: false, rumble() {} },
     model: stubMotocar(), makeMotocar: stubMotocar, makeCargo: () => new THREE.Object3D(), traffic: null, peds: null, props: null,
+    river: { bell: new THREE.Vector3(), boats: [] },
     arena: { finish: { x: 0, y: b.y, z: b.z - 6, heading: 0 }, stage: new THREE.Vector3(0, b.y, b.z + 40), setShow() {} },
     garage: { spot: { x: o.x, y: o.y, z: o.z, heading: o.heading }, camera: { pos: [o.stop.x, o.y + 2, o.stop.z], look: [o.x, o.y + 1, o.z] } },
     store: new MemoryStore(),

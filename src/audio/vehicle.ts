@@ -1,7 +1,7 @@
 /** Continuous vehicle voices: engine, tyres, wind, horns. */
 import type { HornType, Surface } from '../core/contracts';
 import { ENGINE_PARAMS, engineWorkletSource } from './engine';
-import { LoopVoice, type Rig } from './rig';
+import { LoopVoice, type Rig, STALE } from './rig';
 
 const clamp = (v: number, lo = 0, hi = 1) => (v > lo ? (v < hi ? v : hi) : lo);
 const ramp = (a: number, b: number, v: number) => {
@@ -10,8 +10,6 @@ const ramp = (a: number, b: number, v: number) => {
 };
 
 const ENGINE_GAIN = 0.42;
-/** Seconds without a frame after which continuous vehicle voices fade out. */
-const STALE = 1.2;
 /** Idle and top firing rates per tier; mirrors the kernel so that fallback loops can be pitch-matched. */
 const FIRING = [[9.2, 60], [10.4, 67], [10.8, 73], [11.6, 82], [10, 78]];
 const STEPS = [0, 20, 45, 72, 100];
@@ -42,11 +40,7 @@ export class EngineVoice {
     this.rig = rig;
     this.bus = rig.ctx.createGain();
     this.bus.gain.value = ENGINE_GAIN;
-    this.bus.connect(rig.world);
-    // A whisper of room keeps the engine inside the scene.
-    const room = rig.ctx.createGain();
-    room.gain.value = 0.05;
-    this.bus.connect(room).connect(rig.worldVerb);
+    this.bus.connect(rig.road);
     this.whoosh = new LoopVoice(rig, 'bed:wind', this.bus);
   }
 
@@ -96,7 +90,7 @@ export class EngineVoice {
     }
     const tier = Math.round(clamp(s.level, 0, 4));
     if (tier !== this.loopTier) {
-      this.loops?.forEach((l) => l.voice.set(0));
+      this.loops?.forEach((l) => l.voice.release());
       this.loopTier = tier;
       this.loops = STEPS.flatMap((rpm) => [8, 100].map((load) => ({ rpm: rpm / 100, load, voice: new LoopVoice(this.rig, `engine:${tier}:${rpm}:${load}`, this.bus) })));
     }
@@ -129,6 +123,7 @@ export class TyreVoice {
   private rolls: LoopVoice[] = [];
   private screech: LoopVoice;
   private slide: LoopVoice;
+  private spray: LoopVoice;
   private wind: LoopVoice;
   private rig: Rig;
   private slip = 0;
@@ -136,8 +131,9 @@ export class TyreVoice {
 
   constructor(rig: Rig) {
     this.rig = rig;
-    this.screech = new LoopVoice(rig, 'tyre:screech', rig.world);
-    this.slide = new LoopVoice(rig, 'tyre:slide', rig.world);
+    this.screech = new LoopVoice(rig, 'tyre:screech', rig.road);
+    this.slide = new LoopVoice(rig, 'tyre:slide', rig.road);
+    this.spray = new LoopVoice(rig, 'tyre:spray', rig.world, { filter: true });
     this.wind = new LoopVoice(rig, 'bed:wind', rig.world, { filter: true });
   }
 
@@ -146,26 +142,29 @@ export class TyreVoice {
     for (const voice of this.rolls) voice.set(0);
     this.screech.set(0);
     this.slide.set(0);
+    this.spray.set(0);
     this.wind.set(0);
   }
 
-  set(slip: number, surface: Surface, speed: number) {
+  set(slip: number, surface: Surface, speed: number, wet = 0, contact = true) {
     this.seen = this.rig.ctx.currentTime;
-    const v = Math.abs(speed), [id, level, rate] = ROLL[surface] ?? ROLL.asphalt, [sq, sl, sr] = SKID[surface] ?? SKID.asphalt;
+    const air = Math.abs(speed), v = contact ? air : 0, film = clamp(wet);
+    const [id, level, rate] = ROLL[surface] ?? ROLL.asphalt, [sq, sl, sr] = SKID[surface] ?? SKID.asphalt;
     if (!this.rollIds.includes(id)) {
       this.rollIds.push(id);
-      this.rolls.push(new LoopVoice(this.rig, `tyre:${id}`, this.rig.world));
+      this.rolls.push(new LoopVoice(this.rig, `tyre:${id}`, this.rig.road));
     }
     const pace = id === 'wood' ? clamp(v / 8.5, 0.3, 2.1) : clamp(0.62 + v / 26, 0.6, 1.6);
     for (let i = 0; i < this.rolls.length; i++) {
       const here = this.rollIds[i] === id;
-      this.rolls[i].set(here ? level * clamp(v / 15) ** 0.9 : 0, here ? pace * rate : undefined, 0.07);
+      this.rolls[i].set(here ? level * clamp(v / 15) ** 0.9 * (1 - 0.2 * film) : 0, here ? pace * rate : undefined, 0.07);
     }
     this.slip += (clamp(slip) - this.slip) * 0.4;
     const bite = ramp(0.16, 0.8, this.slip) * clamp(v / 4);
-    this.screech.set(sq * bite, sr * (0.84 + 0.24 * this.slip + 0.05 * clamp(v / 25)), 0.045);
+    this.screech.set(sq * bite * (1 - 0.62 * film), sr * (0.84 + 0.24 * this.slip + 0.05 * clamp(v / 25)), 0.045);
     this.slide.set(sl * bite, sr * (0.85 + 0.25 * clamp(v / 20)), 0.06);
-    this.wind.set(0.36 * clamp((v - 5) / 26) ** 1.6, 1.15, 0.15, 350 + v * 75);
+    this.spray.set(film * ramp(1, 17, v) * (sq ? 0.22 : 0.11) * (1 + 0.35 * bite), 0.8 + clamp(v / 52), 0.08, 1400 + v * 340);
+    this.wind.set(0.36 * clamp((air - 5) / 26) ** 1.6, 1.15, 0.15, 350 + air * 75);
   }
 }
 
@@ -203,7 +202,7 @@ export class HornVoice {
     if (!b) return;
     const src = ctx.createBufferSource(), g = ctx.createGain(), send = ctx.createGain(), p = g.gain;
     src.buffer = b;
-    src.connect(g).connect(this.rig.world);
+    src.connect(g).connect(this.rig.road);
     send.gain.value = type === 'barco' ? 0.4 : 0.14;
     g.connect(send).connect(this.rig.worldVerb);
     if (phrase) {

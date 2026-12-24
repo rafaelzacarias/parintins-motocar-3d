@@ -79,7 +79,7 @@ export function engineKernel(sr: number, seed: number) {
   let rpm = 0, load = 0, boost = 0, speed = 0, gain = 0;
   let ph = 0, jit = 1, amp = 1, tp = 1, even = 1, evt = 0;
   let popAt = 2, popAmp = 0, popT = 1, popEnv = 0, echoPop = 0, echoT = 0;
-  let shake = 0, loose = 0.5, spool = 0, bov = 0, bovT = 0, lastLoad = 0;
+  let shake = 0, loose = 0.5, spool = 0, bov = 0, bovT = 0, lastLoad = 0, unburnt = 0;
   let w1 = 0, w2 = 0, w3 = 0;
   const EVENTS = [0.27, 0.36, 0.56, 0.8, 9];
 
@@ -110,13 +110,16 @@ export function engineKernel(sr: number, seed: number) {
     const hz = P[0] + (P[1] - P[0]) * r ** 1.12;
     const size = P[2], hot = 1 + 0.1 * l + 0.08 * r;
     const overrun = l < 0.14 && r > 0.26;
+    // A quick gulp through the carb on throttle opening; only a little fuel left to crackle on lift-off.
+    const gulp = Math.max(0, l - lastLoad);
+    unburnt += (l - unburnt) * ease(l > unburnt ? 0.1 : 0.28);
     for (let i = 0; i < 5; i++) tune(res[i], RES[i][0] * size * hot, RES[i][1]);
     const bright = 0.45 + 0.55 * l + 0.35 * r;
-    gains[0] = P[3] * (1.4 - 0.4 * r);
-    gains[1] = P[4] * (1.15 - 0.2 * r);
+    gains[0] = P[3] * (1.65 - 0.32 * r + 0.32 * l);
+    gains[1] = P[4] * (1.25 - 0.2 * r + 0.15 * l);
     gains[2] = P[5] * (1.25 + 0.45 * r + 0.3 * l);
     gains[3] = P[6] * 2.4 * bright;
-    gains[4] = P[6] * 2.2 * bright * bright;
+    gains[4] = P[6] * 1.7 * bright * bright;
     tune(air, 1250 * size, 0.6);
     tune(intake, (300 + 260 * r) * size, 1.6);
     tune(wind, 420 + 1500 * boost + 300 * r, 0.8);
@@ -159,7 +162,7 @@ export function engineKernel(sr: number, seed: number) {
         if (rnd() < P[12] * (1 - 0.6 * r)) amp *= 0.1;
         if (overrun) {
           amp *= 0.5;
-          if (rnd() < P[13] * Math.min(1, r * 1.5)) {
+          if (rnd() < P[13] * unburnt * Math.min(1, r * 1.5)) {
             popAt = 0.08 + 0.85 * rnd();
             popAmp = 0.55 + 1.15 * rnd() * rnd();
           }
@@ -212,7 +215,7 @@ export function engineKernel(sr: number, seed: number) {
       // Intake stroke: a breathy moan that opens up with the throttle.
       const v = (ph - 0.47) * 3.7;
       const suck = v > 0 && v < 1 ? 4 * v * (1 - v) : 0;
-      y += band(intake, suck * (0.5 + 0.75 * white)) * l * l * (0.35 + 0.5 * r);
+      y += band(intake, suck * (0.5 + 0.75 * white)) * (l * l * (0.35 + 0.5 * r) + 1.4 * gulp);
 
       // Everything below bypasses the silencer's low-pass.
       let z = 0;

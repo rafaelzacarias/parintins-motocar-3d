@@ -5,7 +5,7 @@ import { CURB_H, type Layout } from '../../layout';
 import { bankZ, WATER_Y } from '../../terrain';
 import { barge, canoe, deckLights, RECREIOS, recreio, voadeira } from './boats';
 import { buildCathedral } from './cathedral';
-import { Fleet } from './fleet';
+import { Fleet, type Mooring } from './fleet';
 import { buildFrancesa } from './francesa';
 import { NightLights } from './lights';
 import { buildMarket } from './market';
@@ -17,7 +17,7 @@ import { Site } from './site';
 /** The promenade paving ends this far beyond the edge of the plateau. */
 const QUAY = 1.2;
 
-export function createRiverLandmarks(layout: Layout, quality: Quality): WorldModule {
+export function createRiverLandmarks(layout: Layout, quality: Quality): WorldModule & { bell: THREE.Vector3; boats: Required<Mooring>[] } {
   const group = new THREE.Group();
   group.name = 'river-landmarks';
   const night = new NightLights(quality);
@@ -36,12 +36,14 @@ export function createRiverLandmarks(layout: Layout, quality: Quality): WorldMod
   };
 
   // ---- cathedral
+  let bell: THREE.Vector3;
   {
     const block = layout.blocks.find((b) => b.placeId === 'catedral')!;
     const y = layout.place('catedral').y + CURB_H + 0.02;
     night.setFlood(y);
     const s = new Site(signs).at(0, y, 0);
     const parts = buildCathedral(s);
+    bell = parts.bell;
     const water = buildPlaza(s, block, night);
     group.add(parts.group, water);
     updates.push(parts.update);
@@ -112,8 +114,10 @@ export function createRiverLandmarks(layout: Layout, quality: Quality): WorldMod
 
   // Two recreios ply the main channel for ever.
   const lane = { x0: -430, x1: 470, z: -128, r: 52, speed: 4.6 };
-  fleet.add('andira', { x: 0, z: -128, heading: 0, heave: 0.08, roll: 0.014 }, { ...lane, offset: 330 });
-  fleet.add('estrela', { x: 0, z: -232, heading: 0, heave: 0.08, roll: 0.014 }, { ...lane, offset: 1510 });
+  const boats = [
+    fleet.add('andira', { x: 0, z: -128, heading: 0, heave: 0.08, roll: 0.014 }, { ...lane, offset: 330 }),
+    fleet.add('estrela', { x: 0, z: -232, heading: 0, heave: 0.08, roll: 0.014 }, { ...lane, offset: 1510 }),
+  ];
   // Canoes at the market raft.
   const quayX = layout.place('mercado').x + 11.2;
   for (const [m, dx, dz, a] of [['canoe2', -5.6, -27.6, 0.2], ['canoe5', 6, -26.4, -0.3], ['canoe1', 0.4, -30.6, 1.5], ['voadeira0', -3.8, -33, 1.7]] as const)
@@ -123,7 +127,7 @@ export function createRiverLandmarks(layout: Layout, quality: Quality): WorldMod
   updates.push((c) => fleet.update(c));
 
   return {
-    group,
+    group, bell, boats,
     colliders,
     update(ctx) {
       const { x, z } = ctx.camera.position;

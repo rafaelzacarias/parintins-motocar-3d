@@ -249,12 +249,21 @@ export class Game {
       this.respawn(e.x, e.z, true);
     });
 
+    this.bay.events.on('hurt', ({ item, amount }) => {
+      if (CARGO[item.kind].spills) audio.play('slosh', { pos: this.sim.pos, gain: clamp(amount * 500, 0.28, 0.75) });
+      else if (item.kind === 'botijao' && amount > 0.01) audio.play('clang', { pos: this.sim.pos, rate: 1.3, gain: clamp(amount * 7, 0.2, 0.55) });
+    });
     this.bay.events.on('drop', (e) => {
-      audio.play('cargoDrop', { pos: e.pos });
+      const { burst, mass, spills } = CARGO[e.item.kind];
+      if (e.item.kind === 'botijao') audio.play('cargoDrop', { pos: e.pos });
+      else audio.play('parcelDrop', { pos: e.pos, rate: clamp(1.25 - mass * 0.01, 0.75, 1.2) });
+      if (spills || burst?.fx === 'splash') audio.play('slosh', { pos: e.pos });
       ui.pop(tr(TX.dropped), 'bad');
-      const burst = CARGO[e.item.kind].burst;
       if (burst) fx.emit(burst.fx, e.pos, { n: 24, color: burst.color });
-      if (e.item.kind === 'botijao') fx.emit('gasleak', e.pos, { n: 14 });
+      if (e.item.kind === 'botijao') {
+        fx.emit('gasleak', e.pos, { n: 14 });
+        audio.play('gasleak', { pos: e.pos, gain: 0.68 });
+      }
       this.refreshRoute(true);
     });
     this.bay.events.on('catch', () => {
@@ -307,12 +316,18 @@ export class Game {
     };
 
     const t = this.w.traffic;
+    t?.events.on('honk', ({ kind, pos }) => {
+      if (this.mode !== 'drive' || this.sim.pos.distanceToSquared(pos) > 60 ** 2) return;
+      const pedal = kind === 'bicycle' || kind === 'tricycle';
+      const rate = kind === 'minibus' ? 0.61 : kind === 'pickup' ? 0.75 : kind === 'motorbike' ? 1.16 : 1;
+      audio.play(pedal ? 'cycleBell' : 'trafficHorn', { pos, rate });
+    });
     t?.events.on('nearMiss', (e) => {
       if (this.mode !== 'drive') return;
       this.stunts.nearMiss(e.dist);
       this.nearMisses++;
       this.goals.add('near', 1);
-      audio.play('nearMiss', { pos: e.pos });
+      audio.play('nearMiss', { pos: e.pos, rate: 0.82 + 0.36 * clamp(e.speed / 25), gain: 1 - 0.4 * clamp(e.dist) });
       this.cabin.thrill(0.025);
     });
     this.w.peds?.events.on('dodge', (e) => {
@@ -328,8 +343,9 @@ export class Game {
       }
     });
     if (this.w.props) {
-      this.w.props.onSmash = (_k, pos, force, byPlayer) => {
-        audio.play('smash', { pos, gain: clamp(force / 9000, 0.3, 0.9) });
+      const impact = { wood: 'smash', metal: 'clang', plastic: 'plastic', light: 'bump' } as const;
+      this.w.props.onSmash = (_k, pos, force, byPlayer, sound) => {
+        audio.play(impact[sound], { pos, gain: clamp(force / 9000, 0.3, 0.9) });
         fx.emit('debris', pos, { n: 8 });
         if (!byPlayer || this.mode !== 'drive' || Math.abs(this.sim.speed) < 2) return;
         this.progress.s.stats.smashed++;
@@ -433,7 +449,7 @@ export class Game {
   async startDay() {
     if (this.busy) return;
     this.busy = true;
-    const { ui, audio } = this.w;
+    const { ui } = this.w;
     const s = this.progress.s;
     await ui.fade(1, 0.45);
     this.mode = 'cut';
@@ -455,7 +471,7 @@ export class Game {
     this.w.props?.reset();
     this.parkAtGarage();
     this.rig.play(this.dayShot());
-    audio.music('city', 0.25);
+    this.tuneRadio(0.25);
     ui.cinema(true);
     void ui.fade(0, 0.8);
     const first = s.day === 1 && s.storyDone === 0;
@@ -495,7 +511,7 @@ export class Game {
     this.rig.ease(1.1);
     this.syncMarkers();
     this.refreshRoute(true);
-    this.w.audio.music(this.festivalNight ? 'festival' : 'city', 0.5);
+    this.tuneRadio(0.5);
   }
 
   /** Dialogue over a slow orbit of the motocar. */
@@ -540,7 +556,7 @@ export class Game {
       Object.assign(job.plan[job.plan.length - 1], { x: f.x, z: f.z, heading: f.heading, px: f.x, pz: f.z + 7 });
       this.festivalNight = true;
       this.hour = Math.max(this.hour, 19.3);
-      this.w.audio.music('festival', 0.8);
+      this.tuneRadio(0.8);
     }
     this.runner = new Runner(this, job);
     this.w.audio.play('jobAccept');
@@ -569,7 +585,7 @@ export class Game {
     r.dispose();
     this.runner = null;
     audio.gasJingle(false);
-    if (job.kind === 'race' || job.kind === 'boi') audio.music(this.festivalNight ? 'festival' : 'city', 0.5);
+    if (job.kind === 'race' || job.kind === 'boi') this.tuneRadio(0.5);
 
     if (res.ok) {
       this.progress.earn(res.total);
@@ -839,7 +855,7 @@ export class Game {
   // ------------------------------------------------------------ input actions
 
   action(a: Action, inMenu = false) {
-    const { ui, audio } = this.w;
+    const { ui } = this.w;
     if (a === 'pause') {
       if (this.photo) return this.setPhoto(false);
       if (this.paused) return this.resume();
@@ -874,7 +890,7 @@ export class Game {
         break;
       case 'radio':
         this.radio = !this.radio;
-        audio.music(this.radio ? (this.festivalNight ? 'festival' : 'city') : 'none', 0.5);
+        this.tuneRadio(0.5);
         break;
       case 'lights':
         this.lights = this.lights === null ? this.night < 0.4 : null;
@@ -884,6 +900,12 @@ export class Game {
   private radio = true;
   get radioOn() {
     return this.radio;
+  }
+
+  tuneRadio(intensity: number) {
+    const regular = this.hour < 9 || this.hour >= 18.5 ? 'river' : 'city';
+    const track = this.runner?.job.kind === 'race' ? 'race' : this.festivalNight ? 'festival' : regular;
+    this.w.audio.music(this.radio ? track : 'none', intensity, this.progress.s.loadout.sound);
   }
   private lights: boolean | null = null;
 

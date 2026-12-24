@@ -46,7 +46,7 @@ const note = (t: Tape, inst: string, midi: number, o: { at?: number; gain?: numb
   const s = sampleFor(inst, midi);
   put(t, s.id, { ...o, rate: s.rate });
 };
-const drum = (t: Tape, name: string, at = 0, gain = 1, pan = 0) => put(t, `drum:${name}`, { at, gain, pan });
+export const drum = (t: Tape, name: string, at = 0, gain = 1, pan = 0, rate = 1) => put(t, `drum:${name}`, { at, gain, pan, rate });
 
 const COIN = [[1, 1, 0.13], [1.47, 0.6, 0.1], [2.09, 0.45, 0.07], [2.9, 0.3, 0.045]] as const;
 const GLOCK = [[1, 1, 0.42], [2.76, 0.4, 0.2], [5.4, 0.22, 0.09]] as const;
@@ -290,12 +290,38 @@ export const SFX: Record<SfxName, SfxDef> = {
     });
     return t.finish({ drive: 1.1, out: 0.3 });
   } },
+  parcelDrop: { n: 3, gain: 0.76, vary: 0.05, near: 9, gap: 0.09, verb: 0.1, duck: [0.55, 0.7], make: (v) => {
+    const t = new Tape(0.95, { seed: 45 + v });
+    for (const [at, gain] of [[0, 1], [0.17 + 0.02 * v, 0.5], [0.31 + 0.02 * v, 0.26]]) {
+      thud(t, t.rng.range(77, 118), { at, gain, tau: 0.055 });
+      t.noise({ at, dur: 0.18, d: 0.023, f: 760, q: 1.2, gain: 0.73 * gain });
+      rattle(t, 4, at, at + 0.1, gain * 0.28, 370, 1200);
+    }
+    t.noise({ at: 0.35, dur: 0.6, a: 0.03, d: 0.13, f: 1450, f1: 350, dense: 0.35, gain: 0.31 });
+    return t.finish({ drive: 1.6, out: 0.12 });
+  } },
+  slosh: { n: 3, gain: 0.49, vary: 0.08, near: 9, gap: 0.55, make: (v) => {
+    const t = new Tape(0.74, { seed: 55 + v }), r = t.rng;
+    t.noise({ dur: 0.52, a: 0.09, d: 0.1, f: 420, f1: 1700, gain: 0.52 });
+    t.noise({ at: 0.18, dur: 0.5, a: 0.03, d: 0.09, dense: 0.18, f: 2600, f1: 750, gain: 0.67 });
+    for (let i = 0; i < 22; i++) bubble(t, 0.1 + r.next() ** 2 * 0.49, r.range(400, 1420), r.range(0.023, 0.075), r.range(0.14, 0.44));
+    return t.finish({ hp: 120 });
+  } },
   cargoCatch: { n: 2, gain: 0.63, make: (v) => {
     const t = new Tape(0.6, { seed: 50 + v });
     t.noise({ dur: 0.12, env: holdEnv(0.05, 0.12, 0.04), f: 700, f1: 2700, q: 1.1, gain: 0.55 });
     thud(t, 120, { at: 0.1, gain: 0.8, tau: 0.04 });
     marimba(t, mtof(84 + v * 3), { at: 0.13, gain: 0.45 });
     return t.finish();
+  } },
+  shift: { n: 3, gain: 0.48, vary: 0.035, gap: 0.19, verb: 0.07, make: (v) => {
+    // Pawl clicks, the gear seats, then the slack comes out of the chain.
+    const t = new Tape(0.32, { seed: 60 + v }), at = 0.042 + v * 0.006;
+    t.ring(970, [[1, 0.42, 0.009], [2.34, 0.26, 0.008]]).noise({ dur: 0.04, d: 0.004, f: 2700, gain: 0.36 });
+    thud(t, 134 + v * 7, { at, tau: 0.027 });
+    t.ring(410, [[1, 0.55, 0.028], [1.58, 0.48, 0.017], [3.7, 0.28, 0.008]], { at });
+    rattle(t, 9, at + 0.012, at + 0.115, 0.18, 1100, 3400);
+    return t.finish({ drive: 1.3 });
   } },
   crash: { n: 3, gain: 0.97, vary: 0.05, near: 10, max: 4, gap: 0.09, verb: 0.1, duck: [0.45, 0.7], make: (v) => {
     const t = new Tape(1.5, { stereo: true, seed: 70 + v }), r = t.rng;
@@ -321,6 +347,24 @@ export const SFX: Record<SfxName, SfxDef> = {
     t.noise({ dur: 0.75, env: judder, f: 3100 + v * 250, q: 6, gain: 0.4 });
     t.noise({ dur: 0.75, env, f: 1200, q: 0.6, dense: 0.1, gain: 0.5 });
     return t.finish({ out: 0.1 });
+  } },
+  clang: { n: 3, gain: 0.68, vary: 0.07, gap: 0.12, verb: 0.16, make: (v) => {
+    const t = new Tape(1.1, { seed: 235 + v });
+    thud(t, 104, { tau: 0.042 });
+    t.ring(185 + 32 * v, [[1, 1, 0.16], [1.46, 0.84, 0.23], [2.71, 0.77, 0.17], [5.1, 0.49, 0.12], [9.4, 0.4, 0.07]]);
+    t.noise({ dur: 0.12, d: 0.015, f: 2100, gain: 1.1 });
+    rattle(t, 14, 0.02, 0.34, 0.45);
+    return t.finish({ drive: 1.5, out: 0.2 });
+  } },
+  plastic: { n: 3, gain: 0.77, vary: 0.1, gap: 0.08, verb: 0.06, make: (v) => {
+    const t = new Tape(0.65, { seed: 95 + v });
+    for (const [at, gain] of [[0, 1], [0.074, 0.48], [0.24, 0.42], [0.33, 0.22]]) {
+      const f = t.rng.range(185, 250) + v * 50;
+      t.noise({ at, dur: 0.13, d: 0.021, f, q: 3.1, gain });
+      t.ring(f, [[1, 0.89, 0.03], [2.7, 0.6, 0.017], [4.4, 0.24, 0.012]], { at, gain });
+      t.noise({ at, dur: 0.055, d: 0.006, f: 2800, gain: 0.52 * gain });
+    }
+    return t.finish({ drive: 1.15 });
   } },
   smash: { n: 3, gain: 0.93, vary: 0.07, near: 9, max: 5, gap: 0.05, verb: 0.06, make: (v) => {
     const t = new Tape(1.1, { stereo: true, seed: 100 + v }), r = t.rng;
@@ -462,6 +506,23 @@ export const SFX: Record<SfxName, SfxDef> = {
   phone: { n: 1, gain: 0.45, gap: 0.3, duck: [0.65, 1], make: phone },
   whistle: { n: 2, gain: 0.26, vary: 0.02, near: 14, max: 2, gap: 0.3, verb: 0.16, make: apito },
   shout: { n: 5, gain: 0.57, vary: 0.05, near: 8, max: 3, gap: 0.12, verb: 0.07, make: shout },
+  trafficHorn: { n: 3, gain: 0.31, vary: 0.04, near: 9, gap: 0.32, max: 2, verb: 0.16, make: (v) => {
+    const t = new Tape(0.55), reed = wave([0.6, 1, 0.7, 0.38, 0.51, 0.27, 0.16, 0.09, 0.05]);
+    const toot = (at: number, dur: number) => {
+      for (const f of [410, 498]) t.tone({ at, dur, f: (s) => f * (1 - 0.06 * Math.exp(-s / 0.009)), table: reed, env: holdEnv(0.008, dur, 0.042) });
+    };
+    toot(0, [0.17, 0.32, 0.13][v]);
+    if (v === 2) toot(0.19, 0.22);
+    return t.finish({ drive: 1.4 });
+  } },
+  cycleBell: { n: 2, gain: 0.32, vary: 0.04, near: 6, gap: 0.4, verb: 0.12, make: (v) => {
+    const t = new Tape(1.4);
+    for (const at of [0, 0.11 + 0.04 * v]) {
+      t.ring(1350 + v * 110, [[1, 1, 0.23], [1.008, 0.62, 0.21], [2.51, 0.48, 0.12], [4.36, 0.23, 0.046]], { at });
+      t.noise({ at, dur: 0.035, d: 0.004, f: 3500, gain: 0.34 });
+    }
+    return t.finish({ hp: 300, out: 0.18 });
+  } },
   boatHorn: { n: 1, gain: 0.86, vary: 0.02, near: 60, max: 2, gap: 1, verb: 0.35, make: boatHorn },
   bell: { n: 1, gain: 0.84, near: 60, max: 4, gap: 0.3, verb: 0.3, make: cathedral },
 };

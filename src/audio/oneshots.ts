@@ -1,5 +1,5 @@
 /** Fire-and-forget sound effects: random variants, 3D placement, voice limiting and ducking. */
-import type { SfxName } from '../core/contracts';
+import type { SfxName, SoundPoint } from '../core/contracts';
 import type { Rig } from './rig';
 import { SFX } from './sfx';
 
@@ -14,12 +14,6 @@ interface Voice {
   loud: number;
 }
 
-export interface Pos {
-  x: number;
-  y: number;
-  z: number;
-}
-
 /** Sounds whose blast arrives after the flash. */
 const SLOW: Partial<Record<SfxName, true>> = { explosion: true, firework: true, thunder: true, bell: true, boatHorn: true };
 
@@ -32,7 +26,7 @@ export class OneShots {
     this.rig = rig;
   }
 
-  play(name: SfxName, pos?: Pos, gain = 1, rate = 1) {
+  play(name: SfxName, pos?: SoundPoint, gain = 1, rate = 1) {
     const def = SFX[name], { ctx, bank } = this.rig;
     if (!def || !(gain > 0)) return;
     const now = ctx.currentTime, last = this.last.get(name);

@@ -1,6 +1,6 @@
 /** City traffic around the player: population, physics bodies, crashes, near misses. */
 import * as THREE from 'three';
-import type { FrameCtx, Quality } from '../../core/contracts';
+import type { FrameCtx, Quality, TrafficSource } from '../../core/contracts';
 import { Emitter } from '../../core/events';
 import { angleDiff, clamp, damp, smoothstep, wrapAngle } from '../../core/math';
 import { Rng } from '../../core/rng';
@@ -97,7 +97,7 @@ export class Traffic {
     return this.view;
   }
 
-  list(): readonly { kind: string; x: number; z: number; heading: number; speed: number }[] {
+  list(): readonly TrafficSource[] {
     return this.active;
   }
 

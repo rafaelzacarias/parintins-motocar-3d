@@ -10,9 +10,10 @@ import { LOOPS } from '../src/audio/loops';
 import { tuneOf } from '../src/audio/player';
 import { SFX } from '../src/audio/sfx';
 import { SONGS } from '../src/audio/songs';
-import type { SfxName } from '../src/core/contracts';
+import type { AmbienceMix, SfxName, TrafficSource } from '../src/core/contracts';
 
 const SR = 32000;
+const QUIET: AmbienceMix = { river: 0, forest: 0, city: 0, crowd: 0, night: 0, rain: 0, wind: 0 };
 const NOTES = ['c', 'c#', 'd', 'd#', 'e', 'f', 'f#', 'g', 'g#', 'a', 'a#', 'b'];
 
 function rev(frame: Omit<EngineFrame, 'gain'>, seconds: number) {
@@ -41,8 +42,8 @@ function pulseRate(x: Float32Array, lo: number, hi: number) {
 }
 
 /** Just enough of an audio context to run the desk: remembers what was started, when, and every parameter write. */
-function fakeContext() {
-  const log = { now: 0, bad: 0, started: [] as { id: string; t: number; stop: number }[] };
+function fakeContext(sampleRate = 48000) {
+  const log = { now: 0, bad: 0, started: [] as { id: string; t: number; stop: number; offset: number; rate: number }[] };
   const param = () => {
     const p = { value: 1 }, note = (...a: number[]) => {
       if (!a.every(Number.isFinite)) log.bad++;
@@ -63,14 +64,16 @@ function fakeContext() {
       },
     });
   };
+  const hall = node();
   const ctx = {
     get currentTime() { return log.now; },
-    sampleRate: 48000, destination: node(), listener: node(),
-    createBuffer: (c: number, n: number, rate: number) => ({ duration: n / rate, id: '', copyToChannel() {} }),
+    sampleRate, destination: node(), listener: node(), createConvolver: () => hall,
+    createBuffer: (c: number, n: number, rate: number) => ({ duration: n / rate, sampleRate: rate, copyToChannel() {} }),
     createBufferSource() {
-      const n = node() as Record<string, unknown>, entry = { id: '', t: 0, stop: Infinity };
-      n.start = (t = log.now) => {
+      const n = node(), entry = { id: '', t: 0, stop: Infinity, offset: 0, get rate() { return (n.playbackRate as AudioParam).value; } };
+      n.start = (t = log.now, offset = 0) => {
         entry.t = t;
+        entry.offset = offset;
         entry.id = (n.buffer as { duration: number }).duration.toFixed(5);
         log.started.push(entry);
       };
@@ -79,7 +82,7 @@ function fakeContext() {
     },
   };
   const make = new Proxy(ctx, { get: (o, k: string) => (k in o ? o[k as keyof typeof o] : k.startsWith('create') ? node : undefined) });
-  return { ctx: make as unknown as BaseAudioContext, log };
+  return { ctx: make as unknown as BaseAudioContext, log, hall };
 }
 
 describe('audio', () => {
@@ -96,6 +99,56 @@ describe('audio', () => {
     a.gasJingle(true);
     a.ambience({ river: 1, forest: 1, city: 1, crowd: 1, night: 1, rain: 1, wind: 1 });
     a.setPaused(true);
+  });
+
+  it('supplies a compatible convolution impulse on different output devices sharing a bank', () => {
+    const bank = new Bank(bake);
+    for (const rate of [44100, 48000, 96000]) {
+      const { ctx, hall } = fakeContext(rate);
+      new SoundStage(ctx, bank).tick();
+      expect(hall.buffer).toMatchObject({ sampleRate: rate });
+    }
+  });
+
+  it('tracks a passing bike without restarting it, limits traffic and retires voices when frames stop', () => {
+    const { ctx, log } = fakeContext(), stage = new SoundStage(ctx, new Bank(() => ({ rate: 1000, ch: [new Float32Array(500)] })));
+    const bike: TrafficSource = { id: 1, kind: 'motorbike', x: -8, y: 0, z: -3, heading: Math.PI / 2, speed: 12 };
+    const traffic = { vehicles: [bike], velocity: { x: 0, z: 0 } };
+    stage.ambience.set({ ...QUIET, traffic });
+    const approaching = log.started[0].rate;
+    log.now = 0.1;
+    bike.x = 8;
+    stage.ambience.set({ ...QUIET, traffic });
+    expect(log.started).toHaveLength(1);
+    expect(log.started[0].rate).toBeLessThan(approaching);
+    for (let i = 2; i <= 30; i++) traffic.vehicles.push({ ...bike, id: i, x: 8 + i });
+    const rival = { pos: { x: 1, y: 0, z: 4 }, speed: 14, heading: 0 };
+    stage.ambience.set({ ...QUIET, traffic: { ...traffic, rival } });
+    expect(log.started).toHaveLength(5);
+    log.now = 2;
+    stage.tick();
+    expect(log.started.every((n) => n.stop < 3)).toBe(true);
+  });
+
+  it('joins a rehearsal on the current bar, then leaves the drums playing when the radio is turned off', () => {
+    const { ctx, log } = fakeContext(), stage = new SoundStage(ctx, new Bank((id) => ({
+      rate: 1000, ch: [new Float32Array(id.startsWith('curral:') ? 16000 : 250)],
+    })));
+    stage.music.set('city');
+    stage.tick();
+    const clock = stage.music.clock!;
+    log.now = clock.origin + 5.25 * clock.seconds;
+    stage.ambience.set({ ...QUIET, curral: { team: 'garantido', near: 1, rehearsal: 1, x: 10, z: 15 } });
+    stage.tick();
+    const drums = log.started.find((n) => Number(n.id) === 16)!;
+    expect(drums.offset).toBeCloseTo(5.25);
+    expect(drums.rate * clock.seconds).toBeCloseTo(1);
+    stage.music.set('none');
+    stage.tick();
+    expect(drums.stop).toBe(Infinity);
+    stage.ambience.set(QUIET);
+    stage.tick();
+    expect(drums.stop).toBeLessThan(log.now + 2);
   });
 
   it('engine fires once every two revolutions and never clips', () => {
@@ -182,16 +235,17 @@ describe('audio', () => {
       return { rate: 1000, ch: [new Float32Array(500)] };
     }));
     await stage.engine.start();
-    const horns = ['bibi', 'boi', 'barco', 'toada'] as const, floors = ['asphalt', 'dirt', 'wood', 'water'] as const, tracks = ['menu', 'city', 'festival', 'none', 'city'] as const;
+    const horns = ['bibi', 'boi', 'barco', 'toada'] as const, floors = ['asphalt', 'dirt', 'wood', 'water'] as const, tracks = ['menu', 'river', 'festival', 'none', 'city'] as const;
+    const effects = Object.keys(SFX) as SfxName[];
     for (let i = 0; i < 1200; i++, log.now += 1 / 60) {
       const k = Math.floor(i / 300);
       stage.engine.set({ rpm: (i % 90) / 90, load: i % 2, speed: 12, boost: 1, level: k });
-      stage.tyres.set((i % 60) / 60, floors[k], 14);
+      stage.tyres.set((i % 60) / 60, floors[k], 14, k / 3, i % 70 < 60);
       stage.horn.set(i % 100 < 50, horns[k]);
       stage.ambience.set({ river: 1, forest: 1, city: 1, crowd: 1, night: k / 3, rain: 0.5, wind: 1 });
       stage.gasTruck(k === 2);
-      stage.music.set(tracks[Math.floor(i / 240)], i / 1200);
-      if (i % 7 === 0) stage.shots.play((Object.keys(SFX) as SfxName[])[i % 43], i % 2 ? { x: i % 90, y: 0, z: 3 } : undefined);
+      stage.music.set(tracks[Math.floor(i / 240)], i / 1200, k);
+      if (i % 7 === 0) stage.shots.play(effects[(i / 7) % effects.length], i % 2 ? { x: i % 90, y: 0, z: 3 } : undefined);
       if (i % 3 === 0) stage.tick(0.4);
     }
     expect(log.bad).toBe(0);

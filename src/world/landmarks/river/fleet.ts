@@ -55,7 +55,6 @@ export class Fleet {
   private items: Item[] = [];
   private batches: THREE.BatchedMesh[] = [];
   private wake: THREE.InstancedMesh | null = null;
-  private pose = { x: 0, z: 0, h: 0 };
 
   define(name: string, draw: (b: Batcher) => void) {
     const b = new Batcher(0);
@@ -63,9 +62,11 @@ export class Fleet {
     this.models.set(name, b.geometries(true));
   }
 
-  add(model: string, o: Mooring, course?: Course) {
+  add(model: string, o: Mooring, course?: Course): Required<Mooring> {
     if (!this.models.has(model)) throw new Error(`Unknown boat ${model}`);
-    this.items.push({ y: 0, heave: 0.05, roll: 0.012, range: 1e9, ...o, model, phase: hash(o.x, o.z) * TAU, ids: [], shown: true, course });
+    const it: Item = { y: 0, heave: 0.05, roll: 0.012, range: 1e9, ...o, model, phase: hash(o.x, o.z) * TAU, ids: [], shown: true, course };
+    this.items.push(it);
+    return it;
   }
 
   build(signs: Signs, night: NightLights): THREE.Group {
@@ -117,11 +118,8 @@ export class Fleet {
   private place(time: number, eye: THREE.Vector3 | null) {
     let w = 0;
     for (const it of this.items) {
-      let { x, z, heading } = it;
-      if (it.course) {
-        along(it.course, time, this.pose);
-        ({ x, z, h: heading } = this.pose);
-      }
+      if (it.course) along(it.course, time, it);
+      const { x, z, heading } = it;
       if (eye) {
         const d = Math.hypot(eye.x - x, eye.z - z), near = d < it.range;
         if (near !== it.shown) {
@@ -146,19 +144,19 @@ export class Fleet {
 }
 
 /** Position on the stadium route: east along z, half turn, back west along z - 2r. */
-function along(c: Course, time: number, out: { x: number; z: number; h: number }) {
+function along(c: Course, time: number, out: Mooring) {
   const L = c.x1 - c.x0, arc = Math.PI * c.r, total = 2 * L + 2 * arc;
   let s = (time * c.speed + c.offset) % total;
-  if (s < L) return void Object.assign(out, { x: c.x0 + s, z: c.z, h: Math.PI / 2 });
+  if (s < L) return void Object.assign(out, { x: c.x0 + s, z: c.z, heading: Math.PI / 2 });
   s -= L;
   if (s < arc) {
     const a = s / c.r;
-    return void Object.assign(out, { x: c.x1 + Math.sin(a) * c.r, z: c.z - c.r + Math.cos(a) * c.r, h: Math.PI / 2 + a });
+    return void Object.assign(out, { x: c.x1 + Math.sin(a) * c.r, z: c.z - c.r + Math.cos(a) * c.r, heading: Math.PI / 2 + a });
   }
   s -= arc;
-  if (s < L) return void Object.assign(out, { x: c.x1 - s, z: c.z - 2 * c.r, h: -Math.PI / 2 });
+  if (s < L) return void Object.assign(out, { x: c.x1 - s, z: c.z - 2 * c.r, heading: -Math.PI / 2 });
   const a = (s - L) / c.r;
-  Object.assign(out, { x: c.x0 - Math.sin(a) * c.r, z: c.z - c.r - Math.cos(a) * c.r, h: -Math.PI / 2 + a });
+  Object.assign(out, { x: c.x0 - Math.sin(a) * c.r, z: c.z - c.r - Math.cos(a) * c.r, heading: -Math.PI / 2 + a });
 }
 
 /** Flat fan of foam trailing a hull that points at +z. */

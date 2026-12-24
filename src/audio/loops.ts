@@ -1,7 +1,10 @@
 /** Looping material: ambience beds, tyre surfaces, held horns and the gas truck's loudspeaker. */
+import type { Team } from '../core/contracts';
+import { drumBar } from './compose';
 import { filt, mtof, normalise, peak, smooth, Svf, Tape, TAU, voice, wave, type Baked, type Vowel } from './dsp';
-import { engineKernel } from './engine';
-import { bubble } from './sfx';
+import { engineLoop } from './engine';
+import { bubble, drum } from './sfx';
+import { FILLS, GROOVES } from './songs';
 import { bark, bird, BIRDS, frog, HORN_REED } from './voices';
 
 /** Someone chatting: random syllables with a falling sentence melody. */
@@ -96,16 +99,6 @@ function city(): Baked {
   talker(radio, len, { gain: 1, f: 150, size: 0.98, pan: 0, busy: 3 });
   radio.each((b, sr) => peak(filt(filt(b, sr, 'hp', 650), sr, 'lp', 2600), sr, 1700, 1.5, 1));
   t.add(radio.ch[0], { gain: 0.12, pan: 0.65 });
-  // Two motorbikes going by a few streets away.
-  for (const [at, pan, top] of [[1.2, -0.7, 0.55], [7.6, 0.5, 0.7]]) {
-    const run = engineKernel(t.sr, 77 + at), n = Math.round(4.6 * t.sr), out = new Float32Array(n), block = new Float32Array(128);
-    for (let i = 0; i + 128 <= n; i += 128) {
-      const s = i / t.sr, near = Math.sin((Math.PI * s) / 4.6) ** 2;
-      run(block, 128, { rpm: top * smooth(s / 2.6), load: 0.7, boost: 0, level: 1, speed: 9, gain: near });
-      out.set(block, i);
-    }
-    t.add(filt(out, t.sr, 'lp', 620), { at, gain: 0.55, pan });
-  }
   t.add(filt(bark(0).ch[0].slice(), 32000, 'lp', 1500), { at: 5.6, gain: 0.13, pan: -0.8 });
   t.add(filt(bark(1).ch[0].slice(), 32000, 'lp', 1500), { at: 11.1, gain: 0.1, pan: 0.8 });
   for (const pan of [-0.8, 0.8]) t.noise({ dur: len, env: drift(t, 0.5, 0.7), kind: 'lp', f: 210, gain: 0.2, pan });
@@ -119,6 +112,23 @@ function crowdBed(): Baked {
   for (const pan of [-0.85, 0.85]) for (const [f, g] of [[430, 0.3], [900, 0.24], [1900, 0.12]]) t.noise({ dur: len, env: drift(t, 0.45, r.range(0.7, 1.6)), f, q: 1, gain: g, pan });
   for (let i = 0; i < 90; i++) t.noise({ at: r.next() * (len - 0.1), dur: 0.05, d: 0.006, f: r.range(950, 1900), q: 1.2, gain: r.range(0.03, 0.12), pan: r.range(-0.95, 0.95) });
   return t.loop(0.8, { hp: 90 });
+}
+
+/** Two rows of players, a little apart in time and tuning. Bake at one second per 2/4 bar for the radio clock. */
+function rehearsal(team: Team): Baked {
+  const red = team === 'garantido', t = new Tape(17, { sr: 24000, stereo: true, seed: red ? 642 : 643 }), r = t.rng;
+  const fills = red ? ['leve', 'rufo', 'virada', 'breque'] : ['rufo', 'virada', 'leve', 'virada'];
+  for (let b = 0; b <= 16; b++) {
+    const fill = b % 4 === 3 ? FILLS[fills[b >> 2]] : undefined;
+    drumBar(GROOVES[team], b, fill, (name, bus, i, gain) => {
+      const at = b + i / 8 + r.range(0.002, 0.009);
+      const pan = bus === 'tambores' ? -0.26 : bus === 'caixas' ? 0.4 : 0;
+      const level = gain * (bus === 'tambores' ? 1 : 0.64) * r.range(0.85, 1.04);
+      drum(t, name, at, level, pan, r.range(0.98, 1.02));
+      if (bus === 'tambores' || bus === 'caixas') drum(t, name, at + r.range(0.009, 0.023), level * 0.64, -pan, r.range(0.88, 0.95));
+    });
+  }
+  return t.loop(1, { hp: 42 });
 }
 
 /** Downpour drumming on corrugated zinc. */
@@ -193,6 +203,20 @@ const SURFACES: Record<string, () => Baked> = {
     for (let i = 0; i < 90; i++) bubble(t, r.next() * (len - 0.08), r.range(320, 1500), r.range(0.02, 0.06), r.range(0.08, 0.3));
     return t.loop(0.3);
   },
+  /** Two fans of spray behind the rear wheels, with droplets hitting the mudguards. */
+  spray: () => {
+    const len = 3.9, t = new Tape(len, { sr: 32000, stereo: true, seed: 708 }), r = t.rng;
+    for (const pan of [-0.78, 0.78]) {
+      const fan = drift(t, 0.32, 8);
+      t.noise({ dur: len, env: fan, f: 1850, q: 0.55, gain: 0.34, pan });
+      t.noise({ dur: len, env: drift(t, 0.35, 14), f: 5500, q: 0.9, dense: 0.38, gain: 0.25, pan });
+      for (let i = 0; i < 230; i++) {
+        const at = r.range(0, len - 0.05);
+        t.noise({ at, dur: 0.04, d: r.range(0.001, 0.007), f: r.range(950, 4700), f1: 910, gain: fan(at) * r.range(0.08, 0.6), pan });
+      }
+    }
+    return t.loop(0.4, { hp: 450 });
+  },
   metal: () => {
     const len = 2.6, t = new Tape(len, { sr: 32000, seed: 705 });
     for (const [f, q, g] of [[236, 14, 0.4], [517, 18, 0.3], [1130, 22, 0.2], [2080, 20, 0.12]]) t.noise({ dur: len, env: drift(t, 0.5, 12), f, q, gain: g });
@@ -217,6 +241,36 @@ const SURFACES: Record<string, () => Baked> = {
     return t.loop(0.35, { hp: 300 });
   },
 };
+
+// ---------------------------------------------------------------- passing traffic
+
+function motorbike(rival: boolean): Baked {
+  const rate = 24000, ch = [engineLoop(rate, { rpm: rival ? 0.56 : 0.39, load: rival ? 0.95 : 0.65, level: rival ? 3 : 1, boost: 0, speed: 10 }, 2.1)];
+  normalise(ch, 0.9);
+  return { rate, ch };
+}
+
+/** Four cylinders under a bonnet, with the road audible above the muffled exhaust. */
+function car(): Baked {
+  const len = 3, t = new Tape(len, { sr: 24000, seed: 710 });
+  const motor = wave([1, 0.76, 0.39, 0.27, 0.18, 0.1, 0.08, 0.07, 0.03]);
+  t.tone({ dur: len, f: (s) => 74 + 0.5 * Math.sin(6 * s), env: drift(t, 0.76, 6), table: motor });
+  t.tone({ dur: len, f: 37, env: drift(t, 0.48, 9), table: motor, gain: 0.36 });
+  t.noise({ dur: len, env: drift(t, 0.6, 8), f: 240, q: 1.5, gain: 0.32 });
+  t.noise({ dur: len, env: drift(t, 0.6, 15), f: 1160, q: 0.75, gain: 0.13 });
+  return t.loop(0.5);
+}
+
+function freewheel(): Baked {
+  const len = 2.4, t = new Tape(len, { sr: 24000, seed: 711 });
+  t.noise({ dur: len, env: drift(t, 0.65, 10), f: 940, q: 0.6, gain: 0.09 });
+  for (let at = 0; at < len; at += 1 / 38) {
+    const gain = t.rng.range(0.5, 1) * (0.65 + 0.35 * Math.cos(13 * at));
+    t.ring(1370, [[1, 0.5, 0.003], [2.2, 0.4, 0.002]], { at, gain });
+    t.noise({ at, dur: 0.012, f: 3200, d: 0.002, gain });
+  }
+  return t.loop(0.4);
+}
 
 // ---------------------------------------------------------------- held horns
 
@@ -315,5 +369,7 @@ function jingle(): Baked {
 export const LOOPS: Record<string, () => Baked> = {
   'bed:river': river, 'bed:forest': forest, 'bed:night': night, 'bed:city': city, 'bed:crowd': crowdBed, 'bed:rain': rain, 'bed:wind': wind,
   'horn:bibi': hornBibi, 'horn:barco': hornBarco, 'amb:popopo': popopo, jingle,
+  'traffic:bike': () => motorbike(false), 'traffic:rival': () => motorbike(true), 'traffic:car': car, 'traffic:cycle': freewheel,
+  'curral:garantido': () => rehearsal('garantido'), 'curral:caprichoso': () => rehearsal('caprichoso'),
   ...Object.fromEntries(Object.entries(SURFACES).map(([k, f]) => [`tyre:${k}`, f])),
 };
