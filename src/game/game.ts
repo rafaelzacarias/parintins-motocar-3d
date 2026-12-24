@@ -98,6 +98,8 @@ export class Game {
   hour = 16.7;
   night = 0;
   rain = 0;
+  /** How full the valetas are, 0..1: half a minute of rain fills them, and they take their time to drain. */
+  flood = 0;
   festival = 0;
   festivalNight = false;
   flash = 0;
@@ -390,7 +392,7 @@ export class Game {
     this.photo = false;
     this.dropJob();
     this.hour = 16.75;
-    this.rain = 0;
+    this.rain = this.flood = 0;
     this.festivalNight = false;
     this.clearMarkers();
     const save = Progress.peek(this.w.store);
@@ -456,6 +458,7 @@ export class Game {
     this.applyLoadout();
     this.rig.shift = 0;
     this.hour = DAY_START;
+    this.flood = 0;
     this.festivalNight = false;
     this.festival = 0;
     this.stats = { jobs: 0, stars: 0, earned: 0, tips: 0, fuel: 0, repair: 0, fame: 0, combo: 0, crashes: 0 };
@@ -1186,6 +1189,7 @@ export class Game {
     }
     this.rain = damp(this.rain, inStorm && this.mode !== 'title' ? 1 : 0, 0.32, dt);
     this.wetness = damp(this.wetness, this.rain > 0.2 ? 1 : 0, this.rain > 0.2 ? 0.35 : 0.06, dt);
+    this.flood = damp(this.flood, this.rain > 0.2 ? 1 : 0, this.rain > 0.2 ? 0.1 : 0.015, dt);
     const base = this.night * clamp(0.18 + 0.075 * this.progress.s.level + (this.progress.s.finished ? 0.6 : 0));
     this.festival = damp(this.festival, this.festivalNight ? 1 : base, 0.8, dt);
     this.showLevel = damp(this.showLevel, this.finaleT > 0 ? 1 : this.festivalNight ? 0.45 : this.festival * 0.25, 0.7, dt);

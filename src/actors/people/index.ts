@@ -44,10 +44,12 @@ const FLAG_ARM = CLIP_ID.flagArm;
 /** Clips whose hands are busy: what they hide and what they add. */
 const HANDS = new Map<number, [hide: number, show: number]>();
 for (const [n, hide, show] of [
-  ['idlePhone', PROPS, PHONE], ['idlePhoto', PROPS, PHONE], ['carryStand', PROPS, BOX], ['carryWalk', PROPS, BOX],
+  ['idlePhone', PROPS, PHONE], ['idlePhoto', PROPS, PHONE], ['photo', PROPS, PHONE], ['selfie', PROPS, PHONE], ['pose', hiBit(P.cane), 0], ['carryStand', PROPS, BOX], ['carryWalk', PROPS, BOX],
   ['sitA', PROPS, 0], ['sitB', PROPS, 0], ['holdA', PROPS, 0], ['holdB', PROPS, 0], ['ridePanic', PROPS, 0], ['panicStand', PROPS, 0], ['panicRun', PROPS, 0],
   ['talkC', hiBit(P.flag) | hiBit(P.pompoms), 0], ['idleC', hiBit(P.flag) | hiBit(P.pompoms), 0],
 ] as [ClipName, number, number][]) HANDS.set(CLIP_ID[n], [hide, show]);
+/** Clips that keep the eyes on a screen or a lens, whatever goes past. */
+const INTENT = new Set((['idlePhone', 'idlePhoto', 'photo', 'pose', 'selfie'] as ClipName[]).map((n) => CLIP_ID[n]));
 
 /** One instanced draw: a model plus the list of data rows to draw it with. */
 class Batch {
@@ -211,6 +213,9 @@ class People implements PeopleStage, Stage {
       case 'cheer': return CLIP_ID[pick(d.cheer, 6)];
       case 'dance': return CLIP_ID[d.dance];
       case 'talk': return CLIP_ID[pick(d.talk, 7)];
+      case 'photo': return CLIP_ID.photo;
+      case 'selfie': return CLIP_ID.selfie;
+      case 'pose': return CLIP_ID[pick(['pose', 'idleB', 'pose', 'waveHigh'], 6)];
       case 'panic': return p.speed > 0.6 ? CLIP_ID.panicRun : CLIP_ID.panicStand;
       case 'carry': return p.speed > 0.08 ? CLIP_ID.carryWalk : CLIP_ID.carryStand;
       default: return CLIP_ID[pick(d.idle, 14)];
@@ -301,7 +306,7 @@ class People implements PeopleStage, Stage {
         }
       }
     }
-    if (want === CLIP_ID.idlePhone || want === CLIP_ID.idlePhoto) yaw = pitch = 0;
+    if (INTENT.has(want)) yaw = pitch = 0;
     p.gaze = damp(p.gaze, clamp((yaw - p.yaw) * 2.2, -1, 1), 16, dt);
     p.yaw = damp(p.yaw, yaw, 4.5, dt);
     p.pitch = damp(p.pitch, pitch, 4.5, dt);

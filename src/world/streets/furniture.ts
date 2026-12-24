@@ -3,7 +3,6 @@ import { hash, Rng } from '../../core/rng';
 import { type Layout, type P2, alongPoly } from '../layout';
 import { teamBias } from '../terrain';
 import { type Kit, TEAM, colors, standY } from './kit';
-import type { Bump } from './markings';
 import { bench, busStop, foodCart, litterBin, nameSign, newsStand, noticeSign, oxPhone, planter, popcornCart } from './models';
 import type { Food } from './signs';
 import { type Walk, clearOfStops, frontage, junctionInset, onWalk, roadUnder, side, sidewalks } from './util';
@@ -20,7 +19,7 @@ export function blocksDoor(layout: Layout, x: number, z: number, half: number): 
   });
 }
 
-export function buildFurniture(k: Kit, bumps: Bump[]) {
+export function buildFurniture(k: Kit) {
   const { layout } = k;
   const rng = new Rng(layout.seed + 211);
   const walks = rng.shuffle(sidewalks(layout));
@@ -30,7 +29,7 @@ export function buildFurniture(k: Kit, bumps: Bump[]) {
   newsStands(k, walks);
   carts(k, walks, rng);
   cornerSigns(k);
-  warningSigns(k, bumps);
+  warningSigns(k);
 
   // The rest is sprinkled along whatever sidewalk is still free.
   for (const w of walks) {
@@ -176,14 +175,15 @@ function cornerSigns(k: Kit) {
   }
 }
 
-function warningSigns(k: Kit, bumps: Bump[]) {
+function warningSigns(k: Kit) {
   const { layout } = k;
-  for (const b of bumps) {
+  for (const b of layout.bumps) {
+    if (b.rise < 0) continue;
     for (const dir of [1, -1]) {
       const h = b.heading + (dir < 0 ? Math.PI : 0);
       const fx = Math.sin(h), fz = Math.cos(h);
       // 7 m ahead of the bump on the right-hand sidewalk, facing oncoming traffic.
-      const x = b.x - fx * 7 - fz * (b.width / 2 + 0.6), z = b.z - fz * 7 + fx * (b.width / 2 + 0.6);
+      const x = b.x - fx * 7 - fz * (b.width / 2 + 0.9), z = b.z - fz * 7 + fx * (b.width / 2 + 0.9);
       if (frontage(layout, x, z) || !k.occ.take(x, z, 0.3)) continue;
       noticeSign(k, k.small.at(x, standY(layout, x, z), z, h + Math.PI), 'bump');
     }

@@ -72,7 +72,7 @@ export async function harness(build: (h: Harness) => void | Promise<void>, o: { 
     ctx.time += dt;
     G.uTime.value = ctx.time;
     G.uNight.value = ctx.night;
-    G.uRain.value = ctx.rain;
+    G.uRain.value = G.uFlood.value = ctx.rain;
     G.uFestival.value = ctx.festival;
     for (const t of ticks) t(ctx);
   };

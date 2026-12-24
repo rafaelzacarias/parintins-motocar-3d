@@ -40,6 +40,8 @@ Versão final: `npm run build` gera um site estático em `dist/`, que roda em qu
 | Tour dos turistas | Paradas para foto, dirigindo macio |
 | Mudança e alegorias | Carga alta e pesada que quer tombar o motocar |
 
+**Lombada e valeta:** a maioria das quadras tem lombada, e muita esquina tem valeta, que é a lombada ao contrário. Quando chove ela enche, e demora a secar. Freia antes: com corda velha, a carga pula fora. *(Most blocks have a speed bump, many corners its opposite: a gutter that fills up when it rains.)*
+
 ### Enfeites / Extras
 
 Na aba **Enfeites** da oficina dá para usar quantos quiser ao mesmo tempo; tocar de novo num que está em uso tira. Não mudam a direção, só o respeito. *(Wear as many as you like; press one again to take it off. Looks only.)*

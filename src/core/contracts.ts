@@ -61,7 +61,7 @@ export interface WorldModule {
 
 // ---------------------------------------------------------------- people
 
-export type PersonAnim = 'idle' | 'walk' | 'run' | 'sit' | 'hold' | 'wave' | 'cheer' | 'dance' | 'talk' | 'panic' | 'carry';
+export type PersonAnim = 'idle' | 'walk' | 'run' | 'sit' | 'hold' | 'wave' | 'cheer' | 'dance' | 'talk' | 'panic' | 'carry' | 'photo' | 'pose' | 'selfie';
 export type PersonKind = 'man' | 'woman' | 'kid' | 'elder' | 'tourist' | 'fan' | 'worker' | 'vendor';
 
 export interface PersonLook {
