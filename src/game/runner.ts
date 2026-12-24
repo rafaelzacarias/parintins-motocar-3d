@@ -5,8 +5,10 @@ import { tr, type Txt } from '../core/lang';
 import { clamp, dist2, headingOf } from '../core/math';
 import type { JobHud, JobResult } from '../ui/contracts';
 import { CARGO } from '../vehicle/contracts';
-import { CHANTS, DELIVERY, PAX, remarks, REQUESTS, RIVAL_LINES } from './chatter';
-import { JOBS, TEAM_INFO } from './data';
+import { ALARM, voiceOf, type Voice } from './banter';
+import { AWAITED, BAIL, CHANTS, DELIVERY, HAIL, LOADING, PAX, remarks, REQUESTS, RIVAL_LINES, SERVED, SNAP, type Wait } from './chatter';
+import { JOBS, SPEAKERS, TEAM_INFO } from './data';
+import { ZAP } from './farewells';
 import type { Game } from './game';
 import type { Job, StopPlan } from './jobs';
 import { Rival } from './rival';
@@ -56,6 +58,8 @@ const TX = {
   dares: T('Pedidos atendidos', 'Dares completed'),
 };
 
+/** Metres from which somebody waiting can be heard, and from which there is no need to shout any more. */
+const EARSHOT = 36, HERE = 9;
 const ZONE_R = 5.2;
 const ZONE_SPEED = 2.6;
 /** Seconds after the deadline before the client walks away. */
@@ -78,7 +82,7 @@ export class Runner {
   private seed = 1;
   private warned = false;
   private chatT = 9;
-  private flights: { obj: THREE.Object3D; from: THREE.Vector3; to: THREE.Vector3; t: number }[] = [];
+  private hailed = false;
   private raceT = 0;
   private count = 4;
   private dare: { kind: Dare; t: number; base: number; speed: number; text: string } | null = null;
@@ -108,23 +112,52 @@ export class Runner {
     return this.target;
   }
 
-  private spawnClient(p: StopPlan, happy = false) {
-    if (this.client) this.g.w.people.remove(this.client);
-    const stall = p === this.job.pickup && (this.job.good || this.job.kind === 'fish');
-    const h = this.g.w.people.spawn({ seed: this.job.seed + this.idx * 31 + 7, kind: stall ? 'vendor' : undefined });
-    h.pos.set(p.px, this.g.groundY(p.px, p.pz), p.pz);
+  /** Somebody waits at a stop: the supplier, a neighbour who ordered too and, at the last door, the client in person. */
+  private spawnClient(p: StopPlan) {
+    const { job: j, g } = this;
+    if (this.client) g.doorsteps.leave(this.client);
+    g.doorsteps.makeRoom(p.px, p.pz);
+    const pickup = p === j.pickup, look = pickup ? j.kind === 'move' && j.face : (p.who?.look ?? j.face);
+    const h = g.w.people.spawn(look || { seed: j.seed + 7, kind: j.good || j.kind === 'fish' ? 'vendor' : j.kind === 'gas' ? 'worker' : undefined });
+    h.pos.set(p.px, g.groundY(p.px, p.pz), p.pz);
     h.heading = headingOf(p.x - p.px, p.z - p.pz);
-    h.anim = happy ? 'cheer' : 'wave';
+    h.anim = 'wave';
     h.speed = 0;
     this.client = h;
   }
 
+  /** Whoever the job is being done for right now. */
+  get host(): PersonHandle | null {
+    return this.client ?? (this.job.riders.length ? this.g.cabin.lead : null);
+  }
+
+  /** Suppliers go without a name. */
+  private get voice(): Voice | null {
+    const h = this.host, j = this.job;
+    return h && voiceOf(h, j.riders.length || h.look === j.face ? j.client : this.target?.who?.name);
+  }
+
+  private get wait(): Wait {
+    const j = this.job;
+    return { kind: j.kind, load: j.load[0] ?? null, keep: j.decay ? j.keep : null, late: this.timeLeft <= 0 };
+  }
+
+  /** Whoever is waiting calls out as soon as the motocar is within earshot. */
+  private hail() {
+    const p = this.target, s = this.g.sim;
+    const d = p ? dist2(s.pos.x, s.pos.z, p.x, p.z) : Infinity;
+    if (d > EARSHOT) return;
+    const going = this.phase === 'go';
+    // Nobody waits where a ride ends.
+    const voice = going || this.client ? this.voice : null;
+    this.hailed = d < HERE || !voice || this.g.banter.draw(voice, going ? HAIL : AWAITED, this.wait);
+  }
+
   dispose() {
-    if (this.client) this.g.w.people.remove(this.client);
+    if (this.client) this.g.doorsteps.leave(this.client);
     this.client = null;
     this.rival?.dispose();
     this.rival = null;
-    for (const f of this.flights) f.obj.removeFromParent();
     this.g.bay.clear();
     this.g.sim.speedCap = Infinity;
     this.g.rig.loadSize = 0;
@@ -140,18 +173,7 @@ export class Runner {
     const g = this.g;
     const j = this.job;
     this.t += dt;
-    for (let i = this.flights.length - 1; i >= 0; i--) {
-      const f = this.flights[i];
-      f.t += dt * 2.2;
-      const k = clamp(f.t);
-      f.obj.visible = f.t > 0;
-      f.obj.position.lerpVectors(f.from, f.to, k);
-      f.obj.position.y += Math.sin(k * Math.PI) * 1.2;
-      if (f.t > 9) {
-        f.obj.removeFromParent();
-        this.flights.splice(i, 1);
-      }
-    }
+    if (!this.hailed && (this.phase === 'go' || this.phase === 'run')) this.hail();
 
     if (this.phase === 'run' || this.phase === 'drop' || this.phase === 'photo') {
       this.timeLeft -= dt * (this.phase === 'photo' ? 0 : 1);
@@ -163,21 +185,18 @@ export class Runner {
           g.w.ui.toast(tr(TX.late1), 'clock', true);
           g.w.audio.play('uiDeny');
         }
-        if (this.late > GRACE && !j.story) return this.fail(tr(TX.cancel));
+        if (this.late > GRACE && !j.story) return this.fail(tr(TX.cancel), ZAP.late);
       }
       if (j.load.length) {
-        if (!g.bay.items.some((i) => i.state !== 'gone') && this.delivered === 0) return this.fail(tr(TX.allLost));
-        if (g.bay.items.every((i) => i.fixed) && g.bay.items.length && g.bay.integrity < 0.12) return this.fail(tr(TX.ruined));
+        if (!g.bay.items.some((i) => i.state !== 'gone') && this.delivered === 0) return this.fail(tr(TX.allLost), ZAP.lost);
+        if (g.bay.items.every((i) => i.fixed) && g.bay.items.length && g.bay.integrity < 0.12) return this.fail(tr(TX.ruined), ZAP.lost);
       }
-      if (j.riders.length && g.cabin.mood <= 0.02) {
-        g.cabin.leave(g.sim.pos.x + 3, g.sim.pos.z + 3);
-        return this.fail(tr(TX.mood));
-      }
+      if (j.riders.length && g.cabin.mood <= 0.02) return this.fail(tr(TX.mood));
       if (this.phase === 'run' && j.riders.length && j.kind !== 'tourist') this.stepDare(dt);
       this.chatT -= dt;
       if (this.chatT < 0 && j.riders.length) {
         this.chatT = 14 + Math.random() * 9;
-        if (j.kind === 'tourist') g.say(j.client, PAX.tourist);
+        if (j.kind === 'tourist') g.banter.aboard(j.client, PAX.tourist);
       }
     }
 
@@ -188,6 +207,7 @@ export class Runner {
         if (j.kind === 'race') return this.lineUp();
         this.phase = 'load';
         this.t = 0;
+        if (this.client && this.voice) g.banter.draw(this.voice, LOADING, this.wait);
         g.w.audio.play('load');
         if (j.riders.length) g.cabin.board();
         else {
@@ -212,7 +232,7 @@ export class Runner {
           if (j.kind === 'float' || j.kind === 'boi') g.sim.speedCap = 17;
           if (this.client) this.client.anim = 'idle';
           const fans = j.riders[0]?.team;
-          if (j.riders.length) g.say(j.client, j.kind === 'tourist' ? PAX.tourist : [...PAX.board, ...remarks(g.progress.s.look), ...(fans ? CHANTS[fans] : [])]);
+          if (j.riders.length) g.banter.aboard(j.client, j.kind === 'tourist' ? PAX.tourist : [...PAX.board, ...remarks(g.progress.s.look), ...(fans ? CHANTS[fans] : [])]);
           g.w.audio.play('jobAccept');
           if (j.kind === 'gas') g.w.audio.gasJingle(true);
           this.toNext();
@@ -228,8 +248,10 @@ export class Runner {
           this.phase = p.photo ? 'photo' : 'drop';
           this.t = 0;
           if (p.photo) {
-            if (j.riders.length) g.cabin.photo(p.px, p.pz);
-            else g.w.fx.emit('confetti', new THREE.Vector3(p.px, g.groundY(p.px, p.pz) + 2, p.pz), { n: 60, team: g.team });
+            if (j.riders.length) {
+              g.cabin.photo(p.px, p.pz);
+              if (this.voice) g.banter.say(this.voice, SNAP);
+            } else g.w.fx.emit('confetti', new THREE.Vector3(p.px, g.groundY(p.px, p.pz) + 2, p.pz), { n: 60, team: g.team });
             g.w.audio.play(j.riders.length ? 'starPing' : 'crowdCheer', { pos: g.sim.pos });
           } else this.handOver(p);
         }
@@ -304,7 +326,8 @@ export class Runner {
       const speed = Math.round((g.sim.tune.topSpeed * 3.6 * 0.94) / 5) * 5;
       const text = tr(REQUESTS[kind], { n: speed });
       this.dare = { kind, t: 13, base: this.dareMeter(kind), speed, text };
-      g.w.ui.say(this.job.client, text);
+      // On a phone the objective already spells it out.
+      g.banter.aboard(this.job.client, text, true);
       g.w.audio.play('phone', { gain: 0.5 });
       return;
     }
@@ -338,16 +361,17 @@ export class Runner {
     // Whatever fell off for good is missing here.
     this.delivered += items.length;
     items.forEach((it, i) => {
-      g.w.dynamic.add(it.obj);
       const a = (i - (items.length - 1) / 2) * 0.5;
       const h = headingOf(p.x - p.px, p.z - p.pz);
       const tx = p.px + Math.cos(h) * (a + 0.8), tz = p.pz - Math.sin(h) * (a + 0.8);
       it.obj.rotation.set(0, h, 0);
-      this.flights.push({ obj: it.obj, from: it.from.clone(), to: new THREE.Vector3(tx, g.groundY(tx, tz), tz), t: -i * 0.3 });
+      g.doorsteps.drop(it.obj, it.from.clone(), new THREE.Vector3(tx, g.groundY(tx, tz), tz), i * 0.3);
       this.handed.push(it.integrity);
     });
     g.w.audio.play('unload', { pos: g.sim.pos });
     if (this.client) this.client.anim = this.job.load.length && !items.length ? 'panic' : 'cheer';
+    // At the last door it comes once the job is closed, see Game.farewell.
+    if (this.voice && this.idx < this.job.plan.length - 1) g.banter.say(this.voice, items.length < p.items ? SERVED.bad : SERVED.good);
     g.w.fx.emit('coins', new THREE.Vector3(p.px, g.groundY(p.px, p.pz) + 1.9, p.pz), { n: 12 });
   }
   private handed: number[] = [];
@@ -367,6 +391,7 @@ export class Runner {
   private toNext() {
     const p = this.job.plan[this.idx];
     if (p && !this.job.riders.length) this.spawnClient(p);
+    this.hailed = false;
     this.g.refreshRoute(true);
   }
 
@@ -383,6 +408,18 @@ export class Runner {
     this.rival = new Rival(g.w.physics, g.w.layout, this.job.gates, g.w.makeMotocar, g.team, g.progress.s.level, g.raceLosses, g.w.dynamic);
     g.tuneRadio(1);
     g.refreshRoute(true);
+    this.taunt(RIVAL_LINES.start);
+  }
+
+  private taunt(lines: readonly Txt[]) {
+    this.g.banter.say({ name: this.job.client, at: this.rival!.pos, up: 2, color: SPEAKERS.rival.color }, lines);
+  }
+
+  /** The player ran into the opponent. */
+  bump(speed: number) {
+    if (!this.rival) return;
+    this.rival.bump(speed);
+    this.taunt(RIVAL_LINES.bump);
   }
 
   private stepRace(dt: number) {
@@ -396,7 +433,7 @@ export class Runner {
     this.tauntT -= dt;
     if (this.tauntT < 0) {
       this.tauntT = 11 + Math.random() * 6;
-      g.say(this.job.client, this.place === 2 ? RIVAL_LINES.ahead : RIVAL_LINES.behind, '#c0c7d0');
+      this.taunt(this.place === 2 ? RIVAL_LINES.ahead : RIVAL_LINES.behind);
     }
     if (gt && dist2(g.sim.pos.x, g.sim.pos.z, gt.x, gt.z) < 8.5) {
       this.gate++;
@@ -417,8 +454,14 @@ export class Runner {
 
   // ---- outcome
 
-  fail(why: string) {
+  /** Passengers get off and say why. Any other client is somewhere else: the last word, one of `zap`, comes over the phone. */
+  fail(why: string, zap?: readonly Txt[]) {
     if (this.phase === 'over') return;
+    const { cabin, banter, sim, goodbyes, w } = this.g, { riders, local, client, pickup } = this.job;
+    const met = this.phase !== 'go';
+    if (riders.length) cabin.leave(met ? sim.pos.x + 3 : pickup.px, met ? sim.pos.z + 3 : pickup.pz);
+    if (riders.length && met) banter.say(this.voice!, BAIL, ALARM);
+    else if (zap && local) w.ui.toast(`${client}: ${tr(goodbyes.pick(zap))}`, 'phone');
     this.phase = 'over';
     this.g.sim.locked = false;
     this.g.finishJob(this, {
@@ -427,7 +470,7 @@ export class Runner {
   }
 
   abandon() {
-    this.fail(tr(TX.abandoned));
+    this.fail(tr(TX.abandoned), ZAP.dropped);
   }
 
   private complete() {

@@ -84,6 +84,15 @@ export interface PersonHandle {
   matrix: THREE.Matrix4 | null;
 }
 
+/** What somebody in the street is up to. */
+export type Doing = 'walk' | 'cross' | 'carry' | 'stand' | 'chat' | 'sit' | 'play' | 'dance';
+
+export interface Bystander {
+  who: PersonHandle;
+  team: Team | null;
+  doing: Doing;
+}
+
 export interface CrowdPoint {
   x: number;
   y: number;

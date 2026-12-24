@@ -1,6 +1,6 @@
 /** City traffic around the player: population, physics bodies, crashes, near misses. */
 import * as THREE from 'three';
-import type { FrameCtx, Quality, TrafficSource } from '../../core/contracts';
+import type { FrameCtx, Quality, TrafficKind, TrafficSource } from '../../core/contracts';
 import { Emitter } from '../../core/events';
 import { angleDiff, clamp, damp, smoothstep, wrapAngle } from '../../core/math';
 import { Rng } from '../../core/rng';
@@ -25,9 +25,9 @@ export interface PlayerProbe {
 }
 
 export interface TrafficEvents {
-  nearMiss: { kind: string; pos: THREE.Vector3; dist: number; speed: number };
-  hit: { kind: string; pos: THREE.Vector3; force: number };
-  honk: { kind: string; pos: THREE.Vector3 };
+  nearMiss: { kind: TrafficKind; pos: THREE.Vector3; dist: number; speed: number };
+  hit: { kind: TrafficKind; pos: THREE.Vector3; force: number };
+  honk: { kind: TrafficKind; pos: THREE.Vector3 };
 }
 
 const NEAR = 90;

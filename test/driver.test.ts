@@ -2,8 +2,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { getLang, setLang, setSex, tr, type Txt } from '../src/core/lang';
 import { Rng } from '../src/core/rng';
 import * as chatter from '../src/game/chatter';
+import { CLIENTS, TOURISTS } from '../src/game/cast';
 import { LEVELS, STORY } from '../src/game/data';
+import * as farewells from '../src/game/farewells';
 import { Game } from '../src/game/game';
+import { GOODS } from '../src/game/goods';
 import { newSave, SLOTS } from '../src/game/progress';
 import type { SaveData } from '../src/game/types';
 import { STR } from '../src/ui/i18n';
@@ -51,8 +54,17 @@ describe('the driver', () => {
 
 describe('what people call the driver', () => {
   const texts = (o: unknown): Txt[] => (!o || typeof o !== 'object' ? [] : 'pt' in o && 'en' in o ? [o as Txt] : Object.values(o).flatMap(texts));
-  /** Everything said to the player or about the player. The loading tips and the clients talk in general. */
+  const chatterGenderForms = texts(chatter).filter((t) => /\{[^{}]*\|[^{}]*\}/.test(t.pt) || /\{[^{}]*\|[^{}]*\}/.test(t.en));
+  const farewellAddresses = [
+    farewells.ENDINGS.gas.bye[0], farewells.ENDINGS.ice.bye[0], farewells.ENDINGS.race.sorry[0], farewells.ENDINGS.race.bye[2],
+    farewells.ENDINGS.move.bye[0], farewells.ENDINGS.float.bye[1], farewells.MEDICINE.bye[0], farewells.REMARKS[1].say[0],
+    farewells.REMARKS[1].say[1], farewells.REMARKS[4].say[0], farewells.REMARKS[8].say[0],
+  ];
+  const goodsAddresses = texts(GOODS).filter((t) => !t.pt.startsWith('Espia a fila que já formou:'));
+  /** Speech addressed to or about the driver; other collections can quote or describe other people. */
   const said = [LEVELS, STORY, chatter.PAX, chatter.NEWS, chatter.RIVAL_LINES, chatter.REQUESTS, chatter.remarks(HER), STR.noJobs, STR.statsTitle, STR.photoCap, STR.thanks].flatMap(texts);
+  const addedSpeech = [chatterGenderForms, CLIENTS, goodsAddresses, farewellAddresses, farewells.ZAP].flatMap(texts);
+  const allSpeech = [chatter, CLIENTS, TOURISTS, GOODS, farewells.ENDINGS, farewells.MEDICINE, farewells.ARRIVALS, farewells.REMARKS, farewells.ZAP].flatMap(texts);
 
   it('follows who is driving', () => {
     setLang('pt');
@@ -71,11 +83,30 @@ describe('what people call the driver', () => {
     for (const t of said) expect(tr(t)).not.toMatch(him);
   });
 
+  it.each(['pt', 'en'] as const)('uses the driver gender in added address collections (%s)', (l) => {
+    setLang(l);
+    setSex('f');
+    const male = l === 'pt'
+      ? /\b(curumim|mano|maninho|leso|meu filho|motocarreiro|moço|magrinho|menino|pávulo|trabalhador|encantado|herói|contrário)\b/i
+      : /\b(man|king|boy|dude|bro)\b/i;
+    for (const t of addedSpeech) expect(tr(t)).not.toMatch(male);
+    if (l === 'pt') expect(tr(farewells.ENDINGS.race.bye[2])).toMatch(/^Parabéns, contrária\./);
+  });
+
+  it('uses the driver pronouns in the newly added street and arrival lines', () => {
+    setLang('pt');
+    setSex('f');
+    const lines = [...chatter.STREET, ...chatter.HONKED, ...chatter.AWAITED].flatMap((r) => r.say);
+    const addressed = lines.filter((t) => /(?:lá vai \{ele\|ela\}|É \{ele\|ela\}|let \{him\|her\}|Hush, \{he\|she\}|Did \{he\|she\}|Olha \{ele\|ela\})/.test(`${t.pt} ${t.en}`));
+    expect(addressed.length).toBeGreaterThanOrEqual(6);
+    for (const t of addressed) expect(tr(t)).not.toMatch(/\b(?:ele|he|him)\b/i);
+  });
+
   it('leaves no unresolved form behind in either language', () => {
     for (const l of ['pt', 'en'] as const) for (const sex of ['m', 'f'] as const) {
       setLang(l);
       setSex(sex);
-      for (const t of [...said, ...texts(STR), ...texts(chatter.RADIO)]) expect(tr(t)).not.toContain('|');
+      for (const t of [...said, ...allSpeech, ...texts(STR)]) expect(tr(t)).not.toContain('|');
     }
   });
 

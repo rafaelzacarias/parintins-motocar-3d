@@ -1,6 +1,6 @@
 /** Everything the game logic needs from the outside world. Tests pass stubs, the app passes the real systems. */
 import type * as THREE from 'three';
-import type { AudioSystem, FxSystem, PeopleSystem, PersonLook, SoundPoint, Team, TrafficSource } from '../core/contracts';
+import type { AudioSystem, Bystander, FxSystem, PeopleSystem, PersonHandle, PersonLook, SoundPoint, Team, TrafficKind, TrafficSource } from '../core/contracts';
 import type { Emitter } from '../core/events';
 import type { DriveInput } from '../vehicle/sim';
 import type { Physics } from '../physics/physics';
@@ -15,9 +15,9 @@ export interface TrafficPort {
   density: number;
   list(): readonly TrafficSource[];
   events: Emitter<{
-    nearMiss: { kind: string; pos: THREE.Vector3; dist: number; speed: number };
-    hit: { kind: string; pos: THREE.Vector3; force: number };
-    honk: { kind: string; pos: THREE.Vector3 };
+    nearMiss: { kind: TrafficKind; pos: THREE.Vector3; dist: number; speed: number };
+    hit: { kind: TrafficKind; pos: THREE.Vector3; force: number };
+    honk: { kind: TrafficKind; pos: THREE.Vector3 };
   }>;
   step(dt: number, p: { pos: THREE.Vector3; vel: THREE.Vector3; heading: number; honking: boolean; hornPower: number }): void;
   clearAround(x: number, z: number, r: number): void;
@@ -25,8 +25,12 @@ export interface TrafficPort {
 
 export interface PedsPort {
   density: number;
-  events: Emitter<{ dodge: { pos: THREE.Vector3; team: Team | null }; cheer: { pos: THREE.Vector3; team: Team | null } }>;
+  events: Emitter<{ dodge: { who: PersonHandle; pos: THREE.Vector3; team: Team | null }; cheer: { who: PersonHandle; pos: THREE.Vector3; team: Team | null } }>;
   step(dt: number, p: { pos: THREE.Vector3; vel: THREE.Vector3; honking: boolean }): void;
+  /** Somebody the driver is getting close to, with something to say. `wide`: metres in view to either side per metre ahead. */
+  engage(pos: THREE.Vector3, heading: number, speed: number, wide: number): Bystander | null;
+  /** Whoever stands closest to a point, within `r` metres. */
+  witness(x: number, z: number, r: number): Bystander | null;
   clearAround(x: number, z: number, r: number): void;
 }
 

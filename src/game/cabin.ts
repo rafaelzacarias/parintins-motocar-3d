@@ -27,6 +27,8 @@ export class Cabin {
   mood = 0.7;
   /** Tourists hate g-forces, fans pay for them. */
   calm = false;
+  /** Those who got off have something to say first: they stay until it is said. */
+  linger = false;
   onReact: (r: MoodReason) => void = () => {};
   private slow = 0;
   private cd = 0;
@@ -42,6 +44,10 @@ export class Cabin {
   }
   get mass() {
     return this.aboard * 62;
+  }
+  /** Whoever speaks for the party, even after getting off. */
+  get lead(): PersonHandle | null {
+    return (this.riders[0] ?? this.leavers[0])?.h ?? null;
   }
 
   /** People waiting on the sidewalk around a point. */
@@ -68,16 +74,19 @@ export class Cabin {
   photo(x: number, z: number) {
     for (const r of this.riders) {
       if (r.state !== 'ride') continue;
-      this.drop(r, x, z);
+      this.send(r, x, z);
       r.state = 'photo';
       r.t = 0;
     }
   }
 
-  private drop(r: Rider, x: number, z: number) {
-    r.h.matrix = null;
-    r.h.pos.setFromMatrixPosition(r.m);
-    r.h.pos.y = this.groundY(r.h.pos.x, r.h.pos.z);
+  /** Off to a spot around a point, from the seat or from wherever they are. */
+  private send(r: Rider, x: number, z: number) {
+    if (r.state === 'ride') {
+      r.h.matrix = null;
+      r.h.pos.setFromMatrixPosition(r.m);
+      r.h.pos.y = this.groundY(r.h.pos.x, r.h.pos.z);
+    }
     const a = r.seat * 1.7;
     r.tx = x + Math.cos(a) * 0.9;
     r.tz = z + Math.sin(a) * 0.9;
@@ -85,7 +94,7 @@ export class Cabin {
 
   leave(x: number, z: number) {
     for (const r of this.riders) {
-      if (r.state === 'ride') this.drop(r, x, z);
+      this.send(r, x, z);
       r.state = 'leave';
       r.t = 0;
       this.leavers.push(r);
@@ -97,6 +106,7 @@ export class Cabin {
     for (const r of [...this.riders, ...this.leavers]) this.people.remove(r.h);
     this.riders = [];
     this.leavers = [];
+    this.linger = false;
   }
 
   thrill(amount: number) {
@@ -169,10 +179,14 @@ export class Cabin {
     }
     for (let i = this.leavers.length - 1; i >= 0; i--) {
       const r = this.leavers[i];
-      r.t += dt;
+      r.t = this.linger ? Math.min(r.t + dt, 4.4) : r.t + dt;
       if (r.t < 0.2 + r.seat * 0.15) continue;
       if (r.t < 4.5) {
-        if (walk(r, r.tx, r.tz, 2.8)) { r.h.anim = this.mood > 0.5 ? 'cheer' : 'talk'; r.h.speed = 0; }
+        if (walk(r, r.tx, r.tz, 2.8)) {
+          r.h.anim = this.mood > 0.5 && !(this.linger && r.h === this.lead) ? 'cheer' : 'talk';
+          r.h.speed = 0;
+          r.h.heading = dampAngle(r.h.heading, headingOf(sim.pos.x - r.h.pos.x, sim.pos.z - r.h.pos.z), 7, dt);
+        }
       } else if (r.t < 9) {
         const a = r.seat * 2.1;
         walk(r, r.tx + Math.cos(a) * 14, r.tz + Math.sin(a) * 14, 1.5);

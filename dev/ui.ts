@@ -1,7 +1,8 @@
 /**
  * Interface bench with mock data; no WebGL.
- *   /dev/ui.html?screen=hud|title|loading|slots|erase|team|side|look|phone|map|see|active|help|pause|settings|controls|photo|shop|paint
- *               |horn|extras|mirror|summary|dialogue|outro|ending|result|fail|levelup|chapter|feedback|touch|art|wardrobe
+ *   /dev/ui.html?screen=hud|title|loading|slots|erase|team|side|look|overwrite|phone|map|see|active|help|pause|settings|controls|photo|shop|paint
+ *               |horn|extras|mirror|summary|dialogue|outro|farewell|speech|ending|result|fail|levelup|chapter|feedback|touch|art|cast|wardrobe
+ *   screen=farewell &who=0..27 &cross=1; screen=speech &x=0..1 &y=0..1 (where the head is) &name=... &text=... &aboard=1
  *   &lang=pt|en &night=1 &save=0..3 (games saved) &sex=f &part=hair|wear (of the mirror) &static=1 (freeze the fake drive) &job=gas|pax|fish|lanche|flau|race|none &menu=1 (offers from the menu) &combo=3 &warn=fuel &prompt=1
  *   window.__go("screen=shop&lang=en", ms) switches scene without reloading and shows it `ms` later.
  *   ?host=1 runs every scene in a disposable frame instead; there &size=844x390 picks the viewport, scaled to fit.
@@ -11,6 +12,7 @@
  */
 import type { SfxName } from '../src/core/contracts';
 import { setLang, setSex, tr, type Lang } from '../src/core/lang';
+import { CLIENTS, tint, TOURISTS } from '../src/game/cast';
 import { JOBS, LEVELS, SPEAKERS, STORY, type Speaker } from '../src/game/data';
 import { GOODS } from '../src/game/goods';
 import { newSave, SLOTS } from '../src/game/progress';
@@ -19,6 +21,7 @@ import { createUi } from '../src/ui';
 import { logo, motocarSvg, oxSvg, setDriver } from '../src/ui/art';
 import type { Blip, GameUi, HudState, JobHud, ShopState } from '../src/ui/contracts';
 import { bottomSvg, driverFace, topSvg } from '../src/ui/driver';
+import { localPortrait } from '../src/ui/faces';
 import { icon, ICONS } from '../src/ui/icons';
 import { portrait } from '../src/ui/portraits';
 import { BOTTOMS, defaultLook, type DriverLook, HAIRS, HATS, TOPS } from '../src/vehicle/look';
@@ -183,10 +186,20 @@ function artSheet() {
   <div style="background:#10201a;padding:6px">${Object.keys(ICONS).map((k) => `<span class="i">${icon(k)}<br>${k}</span>`).join('')}</div>`;
 }
 
+const LOCALS = [...CLIENTS, ...TOURISTS];
+
+/** Every regular, pleased and not so pleased. */
+function castSheet() {
+  document.body.style.cssText = 'margin:0;background:#2c5a44;color:#fff3dc;font:700 13px "Baloo 2 Variable";overflow:auto';
+  document.body.innerHTML = `<style>.face{width:104px;border-radius:50%;border:4px solid #fff3dc}.i{display:inline-block;width:230px;text-align:center;margin:6px 2px}</style>
+  ${LOCALS.map((l) => `<span class="i">${localPortrait(l.look, tint(l.look))}${localPortrait(l.look, tint(l.look), true)}<br>${l.name}</span>`).join('')}`;
+}
+
 function scene(search: string) {
   const q = new URLSearchParams(search);
   const screen = q.get('screen') ?? 'title';
   if (screen === 'art') return artSheet();
+  if (screen === 'cast') return castSheet();
   if (screen === 'wardrobe') return wardrobeSheet();
   const lang = (q.get('lang') as Lang) || 'pt';
   const pt = lang === 'pt';
@@ -242,7 +255,7 @@ function scene(search: string) {
     prompt: ({ 1: { key: 'E', text: pt ? 'Segure para abastecer · R$ 6/L' : 'Hold to refuel · R$ 6/L', progress: 0.6 }, 2: { key: '', text: pt ? 'Carregando' : 'Loading', progress: 0.4 }, 3: { key: pt ? 'ESPAÇO' : 'SPACE', text: pt ? 'Segura na curva pra fazer drift e encher o guaraná' : 'Hold in a corner to drift and fill the guaraná' } } as Record<string, HudState['prompt']>)[q.get('prompt') ?? ''] ?? null,
     combo: q.get('combo') ? { points: 2450, mult: Number(q.get('combo')), timeLeft: 2.1, label: pt ? 'Derrapada' : 'Drift' } : null,
     goals: [{ text: pt ? 'Entrega 6 botijões' : 'Deliver 6 canisters', value: 4, target: 6, done: false, reward: 40 }, { text: pt ? 'Faz um combo de 3.000' : 'Land a 3,000 combo', value: 3000, target: 3000, done: true, reward: 30 }, { text: pt ? 'Ganha R$ 300 no dia' : 'Earn R$ 300 today', value: 186, target: 300, done: false, reward: 50 }],
-    map: { x: start.x, z: start.z, heading: start.heading, blips, route }, warning: q.get('warn') as HudState['warning'],
+    map: { x: start.x, z: start.z, heading: start.heading, blips, route }, warning: q.get('warn') as HudState['warning'], speech: null,
   };
 
   const offer = (o: Partial<JobOffer> & Pick<JobOffer, 'id' | 'kind' | 'title'>): JobOffer => ({ client: 'Seu Zeca', from: 'Depósito Boto Gás', to: 'Rua Cordovil, 88', stops: 1, distance: 640, pay: 60, time: 120, cargo: [], passengers: 0, tags: [], story: false, locked: null, x: -134, z: 185, icon: JOBS[o.kind].icon, ...o });
@@ -310,6 +323,16 @@ function scene(search: string) {
     mirror: () => (show.shop(), click('[data-t="look"]'), part()),
     dialogue: () => void ui.dialogue(STORY[Number(q.get('s') ?? 0)].brief, { boi: q.get('boi') ?? 'Garantido', cor: 'vermelho' }),
     outro: () => void ui.dialogue(STORY[Number(q.get('s') ?? 0)].outro, { boi: 'Caprichoso', cor: 'azul' }),
+    farewell: () => {
+      const l = LOCALS[Number(q.get('who') ?? 0)];
+      void ui.dialogue([{ who: { name: l.name, look: l.look, color: tint(l.look), cross: q.get('cross') === '1' }, text: l.bye[0] }], { boi: 'Garantido' });
+    },
+    speech: () => {
+      hud.speech = {
+        id: 1, name: q.get('name') ?? '', text: q.get('text') ?? (pt ? 'Essa hora só tu e os carapanãs.' : "At this hour it's just you and the bugs."), color: '#ffb52e',
+        x: Number(q.get('x') ?? 0.7), y: Number(q.get('y') ?? 0.45), aboard: q.get('aboard') === '1', minor: false,
+      };
+    },
     chapter: () => void ui.chapter(pt ? 'Capítulo 2' : 'Chapter 2', STORY[1].title[lang], pt ? 'O restaurante enche meio-dia' : 'The restaurant fills up at noon'),
     result: () => ui.jobResult({ ok: true, kind: 'gas', icon: 'gas', title: job.title, stars: Number(q.get('stars') ?? 5), lines: [{ label: pt ? 'Frete' : 'Fare', amount: 60 }, { label: pt ? 'Chegou inteiro' : 'Intact cargo', amount: 18 }, { label: pt ? 'Dentro do prazo' : 'On time', amount: 12 }, { label: pt ? 'Emoção' : 'Thrills', amount: 9 }], total: 99, fame: 46, comment: pt ? 'Égua, nem um amassado!' : 'Égua, not a single dent!' }),
     fail: () => ui.jobResult({ ok: false, kind: 'ice', icon: 'ice', title: pt ? 'Gelo pro recreio' : 'Ice for the riverboat', stars: 1, lines: [{ label: pt ? 'Multa do freguês' : 'Client fine', amount: -15 }], total: -15, fame: -4, comment: pt ? 'Isso aí é água, maninho.' : 'That is just water, pal.' }),
@@ -317,7 +340,7 @@ function scene(search: string) {
     feedback: () => {
       ui.toast(pt ? 'Pena sagrada 3/12' : 'Sacred feather 3/12', 'feather');
       ui.toast(pt ? 'Tanque cheio' : 'Tank full', 'fuel');
-      ui.say('Tia Nazaré', pt ? 'Devagar, meu filho, que o tacacá tá quente!' : 'Easy, kid, this tacacá is hot!', '#ff8a5c');
+      ui.say(SPEAKERS.radio.name[lang], pt ? 'Caiu a temperatura: 33! Já dá pra pegar um casaco.' : 'Temperature dropped to 33! Time for a sweater.', SPEAKERS.radio.color);
       setTimeout(() => ui.pop(pt ? 'Fininha!' : 'Near miss!', 'good'), Number(q.get('at') ?? 500));
       setTimeout(() => ui.pop(pt ? 'VOO 2,1 s' : 'AIR 2.1 s', 'great'), Number(q.get('at') ?? 500) + 120);
       setTimeout(() => (hud.money += 45), Number(q.get('at') ?? 500));
@@ -453,6 +476,16 @@ async function check(): Promise<string[]> {
   key('Escape');
   ok('Escape closes the phone', log().includes('onPhone([false])') && !ui().blocking);
 
+  // The widest line there is, from every direction: nothing may cover the road between the pavements, nor the thumbs.
+  const covered = [0, 0.2, 0.45, 0.55, 0.8, 1].filter((x) => {
+    scene(`screen=speech&static=1&touch=1&x=${x}&y=0.4&name=Professor Bosco&text=${encodeURIComponent('W'.repeat(10) + ' ' + 'W'.repeat(10))}`);
+    ui().setHud(w.__hud as HudState);
+    const r = document.querySelector('.say')!.getBoundingClientRect(), wide = innerWidth > innerHeight;
+    const hits = (sel: string) => { const q = document.querySelector(sel)!.getBoundingClientRect(); return r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top; };
+    return !r.width || (wide && r.left < innerWidth * 0.62 && r.right > innerWidth * 0.38) || ['.obj', '.mm', '.steer', '.tb.boost', '.tb.handbrake'].some(hits);
+  });
+  ok(`balloons keep clear of the road and the thumbs (${covered})`, !covered.length);
+
   scene('screen=touch&static=1');
   const touch = ui().touch;
   const hand = new Map<number, Touch>();
@@ -556,7 +589,7 @@ async function main() {
   if (!location.search) {
     const bar = document.createElement('div');
     bar.style.cssText = 'position:fixed;z-index:99;right:0;top:0;width:96px;display:grid;gap:2px;padding:4px;background:#000c;font:12px sans-serif';
-    for (const k of 'title loading slots erase team side look hud touch phone map see active help pause settings controls photo shop paint horn extras mirror dialogue chapter result fail levelup feedback count summary ending art wardrobe'.split(' ')) {
+    for (const k of 'title loading slots erase team side look overwrite hud touch phone map see active help pause settings controls photo shop paint horn extras mirror dialogue farewell speech chapter result fail levelup feedback count summary ending art cast wardrobe'.split(' ')) {
       const b = document.createElement('button');
       b.textContent = k;
       b.onclick = () => scene(`screen=${k}`);

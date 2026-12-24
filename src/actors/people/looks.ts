@@ -379,7 +379,7 @@ export const CROWD_PARTS: readonly PartName[] = [
 ];
 const WARDROBE = mask(CROWD_PARTS);
 const HAIR = mask(['hairShort', 'hairBuzz', 'hairCurly', 'hairSleek', 'hairLong', 'hairBob']);
-const has = (d: Design, p: PartName) => ((P[p] < 24 ? d.lo >> P[p] : d.hi >> (P[p] - 24)) & 1) === 1;
+export const has = (d: Design, p: PartName) => ((P[p] < 24 ? d.lo >> P[p] : d.hi >> (P[p] - 24)) & 1) === 1;
 const swap = (d: Design, from: PartName, to: PartName) => {
   if (has(d, from)) P[to] < 24 ? (d.lo |= 1 << P[to]) : (d.hi |= 1 << (P[to] - 24));
 };
