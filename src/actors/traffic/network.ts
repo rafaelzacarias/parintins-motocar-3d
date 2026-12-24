@@ -74,6 +74,8 @@ const CLOSED = new Set(['Pista de Pouso', 'Ramal da Pista', 'Rampa do Porto']);
 const STEP = 1.5;
 const LATERAL_G = 3;
 const COMFORT_BRAKE = 2;
+/** Speed over a lombada or through a valeta. */
+const BUMP_SPEED = 5.5;
 
 interface Leg {
   e: RoadEdge;
@@ -105,7 +107,7 @@ export class Network {
   /** Places where a vehicle may be created. */
   readonly spots: Spot[] = [];
 
-  constructor(layout: Layout) {
+  constructor(readonly layout: Layout) {
     // Nodes joined by a very short street behave as a single junction.
     const parent = layout.nodes.map((n) => n.id);
     const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
@@ -198,7 +200,7 @@ export class Network {
       grade[i] = (y[b] - y[a]) / ((b - a) * ds);
       const a2 = Math.max(0, i - 2), b2 = Math.min(n, i + 2);
       const k = Math.abs(h[b2] - h[a2]) / ((b2 - a2) * ds);
-      vlim[i] = Math.min(30, Math.sqrt(LATERAL_G / Math.max(k, 1e-4)));
+      vlim[i] = Math.min(this.layout.bumpAt(x[i], z[i]) ? BUMP_SPEED : 30, Math.sqrt(LATERAL_G / Math.max(k, 1e-4)));
       if (i < n) vlim[i] = Math.min(vlim[i], Math.sqrt(vlim[i + 1] ** 2 + 2 * COMFORT_BRAKE * ds));
     }
     const g: Seg = {

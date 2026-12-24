@@ -5,6 +5,7 @@ import { JOBS } from '../src/game/data';
 import { Game } from '../src/game/game';
 import { GOODS } from '../src/game/goods';
 import { rollGood } from '../src/game/jobs';
+import { newSave } from '../src/game/progress';
 import type { SaveData } from '../src/game/types';
 import { STEP } from '../src/physics/physics';
 import { makeWorld } from './stubs';
@@ -56,8 +57,29 @@ describe('an old save meets the new menu', () => {
     if (good.good) expect(good.good.some((t) => line.endsWith(tr(t))), line).toBe(true);
     const s = saved();
     expect(s.stats.jobs).toBe(jobs + 1);
-    expect(Object.keys(s).sort()).toEqual([...Object.keys(JSON.parse(OLD_SAVE)), 'look'].sort());
-    expect(Object.keys(s.stats).sort()).toEqual(Object.keys(JSON.parse(OLD_SAVE).stats).sort());
+    const blank = newSave('caprichoso');
+    expect(Object.keys(s).sort()).toEqual(Object.keys(blank).sort());
+    expect(Object.keys(s.stats).sort()).toEqual(Object.keys(blank.stats).sort());
     expect(JSON.stringify(s)).not.toContain(`"${id}"`);
+  });
+});
+
+describe('an old save meets the accessories', () => {
+  it('pays once, puts them on and takes them off for free, and finds them again next time', async () => {
+    const { g, log, saved } = await resume(OLD_SAVE);
+    const state = ({ money, ownedAccessories, loadout }: SaveData) => [money, ownedAccessories, loadout.accessories];
+    expect(state(g.progress.s)).toEqual([88, [], []]);
+    g.accessory('penas');
+    expect(state(saved())).toEqual([28, ['penas'], ['penas']]);
+    g.accessory('sementes');
+    expect(state(g.progress.s)).toEqual([28, ['penas'], ['penas']]);
+    expect(log.at(-1)).toMatch(/^toast /);
+    g.accessory('penas');
+    expect(state(saved())).toEqual([28, ['penas'], []]);
+    g.accessory('penas');
+    const again = await resume(JSON.stringify(saved()));
+    expect(state(again.g.progress.s)).toEqual([28, ['penas'], ['penas']]);
+    // Nobody else's motocar gets dressed by accident.
+    expect(newSave('garantido').loadout.accessories).toEqual([]);
   });
 });

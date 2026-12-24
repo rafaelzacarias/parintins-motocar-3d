@@ -2,11 +2,12 @@
  * Ground sheets. Every horizontal street surface is clipped against the triangles of one shared height grid, the same
  * 3 m grid and diagonals as the physics heightfield. Overlapping ribbons are therefore exactly coplanar (no visible
  * z-fighting at junctions) and paint laid a few millimetres above the asphalt can neither sink into it nor float.
- * Where the terrain is nearly flat, 2 x 2 cells collapse into one for every sheet alike.
+ * Where the terrain is nearly flat, 2 x 2 cells collapse into one for every sheet alike. Whatever lies on the carriageway is
+ * folded down into the valetas it crosses.
  */
 import * as THREE from 'three';
 import { mat, type MatName } from '../../gfx/materials';
-import { BOUNDS, type P2 } from '../layout';
+import { BOUNDS, type Bump, bumpRise, CURB_H, type P2 } from '../layout';
 import { terrainHeight } from '../terrain';
 import { ChunkSet, type MeshBuf, type Rgb, rgb } from './meshbuf';
 
@@ -122,8 +123,18 @@ export interface DrapeOpts {
   uvScale?: number;
 }
 
-const ST = 4;
-const [A, B, C, D] = [0, 0, 0, 0].map(() => new Float64Array(ST * 160));
+interface Sheet {
+  key: MatName;
+  c0: Rgb;
+  c1: Rgb;
+  uvs: number;
+}
+
+/** Flat facets that make up the round section of a valeta. */
+const FOLDS = 6;
+
+const ST = 4, ROOM = ST * 160;
+const [A, B, C, D] = [0, 0, 0, 0].map(() => new Float64Array(ROOM));
 
 /** Sutherland-Hodgman against a*x + b*z + c >= 0. Vertices are (x, z, lift, weight). */
 function clip(src: Float64Array, n: number, dst: Float64Array, a: number, b: number, c: number): number {
@@ -146,20 +157,26 @@ function clip(src: Float64Array, n: number, dst: Float64Array, a: number, b: num
   return m;
 }
 
+function bounds(src: Float64Array, n: number): [x0: number, x1: number, z0: number, z1: number] {
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (let i = 0; i < n * ST; i += ST) {
+    x0 = Math.min(x0, src[i]); x1 = Math.max(x1, src[i]);
+    z0 = Math.min(z0, src[i + 1]); z1 = Math.max(z1, src[i + 1]);
+  }
+  return [x0, x1, z0, z1];
+}
+
 /** Everything horizontal, batched per (240 m chunk, material). */
 export class Ground {
   readonly chunks = new ChunkSet(80 * CELL, X0, Z0);
 
+  constructor(private readonly valetas: readonly Bump[] = []) {}
+
   /** Lays a CONVEX polygon on the ground, `lift` metres above it (optionally per vertex). UVs are planar world metres. */
   drape(key: MatName, poly: readonly P2[], lift: number | readonly number[], o: DrapeOpts = {}): void {
     const count = poly.length;
-    let area = 0, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-    for (let i = 0, j = count - 1; i < count; j = i++) {
-      const [x, z] = poly[i];
-      area += poly[j][0] * z - x * poly[j][1];
-      x0 = Math.min(x0, x); x1 = Math.max(x1, x);
-      z0 = Math.min(z0, z); z1 = Math.max(z1, z);
-    }
+    let area = 0;
+    for (let i = 0, j = count - 1; i < count; j = i++) area += poly[j][0] * poly[i][1] - poly[i][0] * poly[j][1];
     if (Math.abs(area) < 1e-5) return;
     for (let i = 0; i < count; i++) {
       const k = area > 0 ? count - 1 - i : i;
@@ -169,8 +186,32 @@ export class Ground {
       A[i * ST + 3] = o.s ? o.s[k] : 0;
     }
     const c0 = rgb(o.color ?? 0xffffff);
-    const c1 = o.color2 === undefined ? c0 : rgb(o.color2);
-    const uvs = o.uvScale ?? 1;
+    const sheet = { key, c0, c1: o.color2 === undefined ? c0 : rgb(o.color2), uvs: o.uvScale ?? 1 };
+    // Pavements and planters bridge the valetas.
+    const [x0, x1, z0, z1] = bounds(A, count), low = typeof lift === 'number' && lift < CURB_H / 2;
+    this.fold(A, count, low ? this.valetas.filter((b) => Math.max(x0 - b.x, b.x - x1, z0 - b.z, b.z - z1) < b.width / 2) : [], sheet);
+  }
+
+  /** Cuts a sheet along the facets of each valeta and lowers what lies inside. */
+  private fold(src: Float64Array, n: number, [b, ...rest]: readonly Bump[], sheet: Sheet): void {
+    if (n < 3) return;
+    if (!b) return this.lay(src, n, sheet);
+    const fx = Math.sin(b.heading), fz = Math.cos(b.heading), mid = b.x * fx + b.z * fz;
+    const cut = new Float64Array(ROOM), piece = new Float64Array(ROOM);
+    /** Keeps what lies beyond (side 1) or before (side -1) a line `v` metres past the middle. */
+    const keep = (from: Float64Array, m: number, to: Float64Array, side: number, v: number) => clip(from, m, to, side * fx, side * fz, -side * (mid + v));
+    for (const side of [-1, 1]) this.fold(piece, keep(src, n, piece, side, (side * b.length) / 2), rest, sheet);
+    for (let k = 0; k < FOLDS; k++) {
+      const v0 = (k / FOLDS - 0.5) * b.length, v1 = v0 + b.length / FOLDS;
+      const m = keep(cut, keep(src, n, cut, 1, v0), piece, -1, v1);
+      const y0 = bumpRise(b, 0, v0), slope = (bumpRise(b, 0, v1) - y0) / (v1 - v0);
+      for (let q = 0; q < m * ST; q += ST) piece[q + 2] += y0 + slope * (piece[q] * fx + piece[q + 1] * fz - mid - v0);
+      this.fold(piece, m, rest, sheet);
+    }
+  }
+
+  private lay(src: Float64Array, count: number, { key, c0, c1, uvs }: Sheet): void {
+    const [x0, x1, z0, z1] = bounds(src, count);
     const i0 = Math.max(0, Math.floor((x0 - X0) / CELL)) >> 1, i1 = Math.min(NX, Math.ceil((x1 - X0) / CELL)) / 2;
     const j0 = Math.max(0, Math.floor((z0 - Z0) / CELL)) >> 1, j1 = Math.min(NZ, Math.ceil((z1 - Z0) / CELL)) / 2;
     const cell = (i: number, j: number, n: number, m: number) => {
@@ -182,7 +223,7 @@ export class Ground {
       emit(buf, B, clip(D, k, B, -1, -1, d), i, j, n, false, c0, c1, uvs);
       emit(buf, B, clip(D, k, B, 1, 1, -d), i, j, n, true, c0, c1, uvs);
     };
-    const row = (j: number, n: number) => clip(B, clip(A, count, B, 0, 1, -(Z0 + j * CELL)), C, 0, -1, Z0 + (j + n) * CELL);
+    const row = (j: number, n: number) => clip(B, clip(src, count, B, 0, 1, -(Z0 + j * CELL)), C, 0, -1, Z0 + (j + n) * CELL);
     for (let j2 = j0; j2 < j1; j2++) {
       const m = row(j2 * 2, 2);
       if (m < 3) continue;

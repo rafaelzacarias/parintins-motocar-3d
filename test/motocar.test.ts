@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import type { Loadout, MotocarPose } from '../src/vehicle/contracts';
+import { ACCESSORIES } from '../src/game/data';
+import type { AccessoryId, Loadout, MotocarPose } from '../src/vehicle/contracts';
 import { defaultLook, type DriverLook, HAIRS, HATS, LOOKS, SEXES, TOPS, BOTTOMS } from '../src/vehicle/look';
 import { createMotocar } from '../src/vehicle/model';
+import { ACCESSORY_PARTS } from '../src/vehicle/model/accessories';
 import { Kit, LAYERS } from '../src/vehicle/model/kit';
 import { BODY_PARTS, WHEEL_PARTS } from '../src/vehicle/model/parts';
 import { B, GRIP, REST } from '../src/vehicle/model/rig';
@@ -11,7 +13,7 @@ import { J, JOINTS, restState, RiderPose, SHOULDER } from '../src/vehicle/model/
 import { shirt } from '../src/vehicle/model/wardrobe';
 import { MOTOCAR as M } from '../src/vehicle/spec';
 
-const STOCK: Loadout = { engine: 0, tires: 0, brakes: 0, suspension: 0, tank: 0, bed: 0, straps: 0, canopy: 0, guarana: 0, sound: 0, lights: 0, horn: 'bibi', paint: 'ferrugem', team: 'garantido' };
+const STOCK: Loadout = { engine: 0, tires: 0, brakes: 0, suspension: 0, tank: 0, bed: 0, straps: 0, canopy: 0, guarana: 0, sound: 0, lights: 0, horn: 'bibi', paint: 'ferrugem', accessories: [], team: 'garantido' };
 const MAX: Loadout = { ...STOCK, engine: 4, tires: 3, brakes: 3, suspension: 3, tank: 3, bed: 3, straps: 3, canopy: 3, guarana: 3, sound: 3, lights: 2, horn: 'toada', team: 'caprichoso' };
 const TIERS = { engine: 5, tires: 4, brakes: 4, suspension: 4, tank: 4, bed: 4, straps: 4, canopy: 4, guarana: 4, sound: 4, lights: 3 } as const;
 
@@ -25,7 +27,7 @@ Object.assign(globalThis, { document: { createElement: () => ({ width: 0, height
 /** Most triangles a driver may have, whatever the hair and the hat. */
 const DRIVER_TRIS = 13000;
 const PARTS = [...BODY_PARTS, ...WHEEL_PARTS];
-const build = (l: Loadout) => PARTS.map((p) => {
+const build = (l: Loadout, parts = PARTS) => parts.map((p) => {
   const k = new Kit();
   p.build(k, l);
   const out = k.build();
@@ -37,10 +39,15 @@ const tris = (parts: ReturnType<typeof build>) => parts.reduce((s, p) => s + p.c
 const variants: Loadout[] = [STOCK, MAX];
 for (const base of [STOCK, MAX]) for (const [k, n] of Object.entries(TIERS)) for (let t = 0; t < n; t++) variants.push({ ...base, [k]: t });
 
+/** Every accessory at once, on everything that can stand where they go. */
+const ALL = ACCESSORIES.map((a) => a.id);
+const dressed: Loadout[] = [];
+for (const bed of [0, 1, 2, 3]) for (const canopy of [0, 1, 2, 3]) for (const straps of [0, 3]) for (const sound of [0, 3]) dressed.push({ ...STOCK, bed, canopy, straps, sound, accessories: ALL });
+
 describe('motocar model', () => {
   it('builds finite, well-formed geometry and keeps the cargo box clear at every tier', () => {
     const e = 0.004, half = M.bed.w / 2 - 0.13, back = M.bed.z - M.bed.l / 2 + e, front = M.bed.z + M.bed.l / 2 - e;
-    for (const l of variants) for (const p of build(l)) for (const c of p.chunks) {
+    for (const [l, parts] of [...variants.map((v) => [v, PARTS] as const), ...dressed.map((v) => [v, ACCESSORY_PARTS] as const)]) for (const p of build(l, [...parts])) for (const c of p.chunks) {
       const label = `${p.id} ${JSON.stringify(l)}`;
       let bad = 0, inside = 0;
       for (let i = 0; i < c.n; i++) {
@@ -61,6 +68,26 @@ describe('motocar model', () => {
     expect(rider.mesh.geometry.index!.count / 3).toBeLessThan(DRIVER_TRIS);
     expect(tris(build(STOCK)) + DRIVER_TRIS).toBeLessThan(60000);
     expect(tris(build(MAX)) + DRIVER_TRIS).toBeLessThan(90000);
+    expect(tris(build({ ...STOCK, accessories: ALL }, [...ACCESSORY_PARTS]))).toBeLessThan(14000);
+  });
+
+  it('shows every accessory while it is worn, and only then', () => {
+    const car = createMotocar(STOCK), paint = () => ((car.root.getObjectByName('paint') as THREE.Mesh).material as THREE.MeshStandardMaterial).map!.version;
+    const solid = () => (car.root.getObjectByName('solid') as THREE.Mesh).geometry.index!.count;
+    const bare = solid();
+    for (const id of ALL) {
+      const was = paint();
+      car.setLoadout({ ...STOCK, accessories: [id] });
+      // The painted band is in the livery, everything else is bolted on.
+      if (id === 'grafismo') expect([solid(), paint()], id).toEqual([bare, was + 1]);
+      else expect(solid(), id).toBeGreaterThan(bare);
+      car.setLoadout(STOCK);
+      expect(solid(), id).toBe(bare);
+    }
+    // Saved by another version of the game: nothing to show, no harm done.
+    car.setLoadout({ ...STOCK, accessories: ['cocar-de-led' as AccessoryId] });
+    expect(solid()).toBe(bare);
+    car.dispose();
   });
 
   it('sculpts every driver there can be out of sound geometry, within the same budget', () => {

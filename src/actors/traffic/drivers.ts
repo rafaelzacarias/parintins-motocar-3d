@@ -362,8 +362,12 @@ export class Drivers {
     }
     v.heading = wrapAngle(heading);
     v.speed = v.v;
+    // Each axle climbs over lombadas and drops into valetas in its turn.
+    const { layout } = this.net, half = v.spec.wheelbase / 2, dx = Math.sin(v.heading) * half, dz = Math.cos(v.heading) * half;
+    const front = layout.bumpAt(v.x + dx, v.z + dz)?.rise ?? 0, back = layout.bumpAt(v.x - dx, v.z - dz)?.rise ?? 0;
+    v.y += (front + back) / 2;
     // Yaw, pitch with the road, and roll with its camber (bikes stay upright).
-    const hy = v.heading / 2, hp = -Math.atan(p.grade) / 2, hr = v.spec.lean ? 0 : -Math.atan(p.bank) / 2;
+    const hy = v.heading / 2, hp = -Math.atan(p.grade + (front - back) / v.spec.wheelbase) / 2, hr = v.spec.lean ? 0 : -Math.atan(p.bank) / 2;
     const sy = Math.sin(hy), cy = Math.cos(hy), sp = Math.sin(hp), cp = Math.cos(hp), sr = Math.sin(hr), cr = Math.cos(hr);
     v.qx = cy * sp * cr + sy * cp * sr;
     v.qy = sy * cp * cr - cy * sp * sr;

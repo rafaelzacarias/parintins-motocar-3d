@@ -122,8 +122,9 @@ function blockWalk(layout: Layout, g: Ground, plants: ChunkSet, b: Block, lots: 
     const marks: number[] = [];
     if (scheme && scheme.length > 1 && !corner) for (let s = DASH; s < len; s += DASH) marks.push(s / len);
     const paint = scheme?.map(rgb);
+    const gutter = corner && layout.bumpAt(mx + nor[i][0] * 0.1, mz + nor[i][1] * 0.1);
     curbStone(g.chunks.at('curb', mx, mz), c0, c1, nor[i], nor[j], CURB_H,
-      (t) => (paint ? paint[corner ? i % paint.length : Math.floor((t * len) / DASH) % paint.length] : plain), marks);
+      (t) => (paint ? paint[corner ? i % paint.length : Math.floor((t * len) / DASH) % paint.length] : plain), marks, gutter ? 0.08 - gutter.bump.rise : undefined);
 
     // --- weeds in the joints, mostly in the outskirts
     if (!fancy && !corner) {

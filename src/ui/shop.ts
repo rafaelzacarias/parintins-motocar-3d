@@ -1,9 +1,9 @@
 /** Seu Zeca's garage. The right side of the screen stays clear for the 3D motocar. */
 import type { HornType } from '../core/contracts';
 import { tr } from '../core/lang';
-import { HORNS, PAINTS, UPGRADES } from '../game/data';
+import { ACCESSORIES, HORNS, PAINTS, UPGRADES } from '../game/data';
 import type { UpgradeDef, UpgradeId, VehicleStats } from '../game/types';
-import type { PaintId } from '../vehicle/contracts';
+import type { AccessoryId, PaintId } from '../vehicle/contracts';
 import type { ShopState } from './contracts';
 import { $, anim, el, html, money, roll, type Raw } from './dom';
 import { t, type StrKey } from './i18n';
@@ -11,7 +11,7 @@ import { icon, UPGRADE_ICON } from './icons';
 import { Mirror } from './mirror';
 import { actions, type Stage } from './stage';
 
-type Tab = 'up' | 'paint' | 'horn' | 'look';
+type Tab = 'up' | 'paint' | 'horn' | 'extras' | 'look';
 const STATS: [keyof VehicleStats, StrKey][] = [
   ['speed', 'statSpeed'], ['accel', 'statAccel'], ['grip', 'statGrip'], ['braking', 'statBraking'], ['stability', 'statStability'], ['capacity', 'statCapacity'], ['protection', 'statProtection'], ['comfort', 'statComfort'],
 ];
@@ -81,7 +81,7 @@ export class Shop {
   private render() {
     const tab = (id: Tab, ic: string, k: StrKey) => html`<button role="tab" data-a="tab" data-t="${id}">${icon(ic)}${t(k)}</button>`;
     const n = el(html`<section class="scr shop"><div class="sp-panel"><header class="sp-head"><div class="sp-sign"><h2>${t('shop')}</h2><small>${t('shopSub')}</small></div><b class="sp-cash">${icon('coin')}<span></span></b></header>
-      <nav class="sp-tabs" role="tablist">${tab('up', 'garage', 'tabUpgrades')}${tab('paint', 'paint', 'tabPaint')}${tab('horn', 'horn', 'tabHorn')}${tab('look', 'mirror', 'tabMirror')}</nav>
+      <nav class="sp-tabs" role="tablist">${tab('up', 'garage', 'tabUpgrades')}${tab('paint', 'paint', 'tabPaint')}${tab('horn', 'horn', 'tabHorn')}${tab('extras', 'feather', 'tabExtras')}${tab('look', 'mirror', 'tabMirror')}</nav>
       <div class="sp-body"></div>
       <footer class="sp-foot"></footer></div></section>`);
     actions(n, {
@@ -105,6 +105,7 @@ export class Shop {
       buy: (b) => this.buy(b, () => this.stage.cb.onBuy(this.sel)),
       paint: (b) => this.buy(b, () => this.stage.cb.onPaint(b.dataset.id as PaintId)),
       horn: (b) => this.buy(b, () => this.stage.cb.onHorn(b.dataset.id as HornType)),
+      extra: (b) => this.buy(b, () => this.stage.cb.onAccessory(b.dataset.id as AccessoryId)),
       repair: (b) => this.buy(b, () => this.stage.cb.onRepair()),
       end: (b) => {
         if (b.getAttribute('aria-disabled') === 'true') return this.stage.deny(b);
@@ -143,12 +144,15 @@ export class Shop {
     n.querySelectorAll<HTMLElement>('.sp-tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.t === this.tab)));
     $(n, '.sp-cash span').textContent = money(s.money);
     const b = $(n, '.sp-body');
+    // After a purchase the list stays where it was.
+    const same = b.dataset.t === this.tab, y = same ? (b.querySelector('.scroll')?.scrollTop ?? 0) : 0;
     b.dataset.t = this.tab;
-    const y = b.querySelector('.ups')?.scrollTop ?? 0;
-    if (this.tab === 'up') {
-      b.replaceChildren(this.list(), this.detail());
-      $(b, '.ups').scrollTop = y;
-    } else b.replaceChildren(this.tab === 'paint' ? this.paints() : this.tab === 'horn' ? this.horns() : this.mirror.hang(s.look, s.loadout.team));
+    const only = { paint: () => this.paints(), horn: () => this.horns(), extras: () => this.extras(), look: () => this.mirror.hang(s.look, s.loadout.team) };
+    if (this.tab === 'up') b.replaceChildren(this.list(), this.detail());
+    else b.replaceChildren(only[this.tab]());
+    const list = $(b, '.scroll');
+    list.classList.toggle('still', same);
+    list.scrollTop = y;
 
     // Short of cash? The game still does a partial repair for whatever is left.
     const fine = s.repairCost <= 0, short = s.repairCost > s.money, broke = s.money <= 0;
@@ -199,6 +203,15 @@ export class Shop {
     return el(html`<div class="horns scroll"><p class="sp-note">${t('hornTry')}</p>${HORNS.map((h, i) => {
       const own = s.ownedHorns.includes(h.id) || h.cost === 0, use = s.loadout.horn === h.id;
       return html`<button data-a="horn" data-id="${h.id}" ${!own && h.cost > s.money ? html`aria-disabled="true"` : ''} aria-pressed="${String(use)}" style="--i:${i}"><span class="up-ic">${icon(ic[h.id])}</span><b>${tr(h.name)}</b>${this.tag(own, use, h.cost, 'buyHorn')}</button>`;
+    })}</div>`);
+  }
+
+  /** Unlike paint and horn these add up, so pressing one in use takes it off. */
+  private extras(): HTMLElement {
+    const s = this.s!;
+    return el(html`<div class="extras scroll"><p class="sp-note">${t('extrasTry')}</p>${ACCESSORIES.map((x, i) => {
+      const own = s.ownedAccessories.includes(x.id), use = s.loadout.accessories.includes(x.id);
+      return html`<button data-a="extra" data-id="${x.id}" ${!own && x.cost > s.money ? html`aria-disabled="true"` : ''} aria-pressed="${String(use)}" style="--i:${i}"><span class="up-ic">${icon(x.id)}</span><b>${tr(x.name)}</b>${use ? html`<span class="own used">${icon('check')}${t('takeOff')}</span>` : this.tag(own, false, x.cost, 'buyHorn')}<small>${tr(x.desc)}</small></button>`;
     })}</div>`);
   }
 }

@@ -1,6 +1,6 @@
 /**
  * FX bench. Set up a scene with window.__fx.<name>(), then draw it with __view().
- *   grid() / row(0..3) / solo(kind, seconds) particles at mid-life · markers() every icon · street() / curve() GPS ribbon · skids() · fireworks() · icons() the atlas
+ *   grid() / row(0..3) / solo(kind, seconds) particles at mid-life · markers() every icon · street() a goal in town · curve() a race gate on a bend · skids() · fireworks() · icons() the atlas
  *   hdr() redraws the current view through the game's pipeline (HDR target, bloom, AgX); __view() alone is plain ACES.
  */
 import '@fontsource/bungee';
@@ -175,7 +175,7 @@ harness((h) => {
     advance(2.2);
   };
 
-  /** City route from A to B as the game would pass it: ground-level points every few metres. */
+  /** City route from A to B: ground-level points every few metres. */
   const cityRoute = (ax: number, az: number, bx: number, bz: number) => {
     const pts: THREE.Vector3[] = [];
     const r = h.layout.route(ax, az, bx, bz).points;
@@ -222,7 +222,6 @@ harness((h) => {
     street: () => {
       reset('street');
       const r = cityRoute(4, 236, 88, 330);
-      fx.setRoute(r);
       drive(4.2, 243, 0);
       const end = r[r.length - 1];
       fx.setMarker('goal', { x: end.x, y: end.y, z: end.z, radius: 3.6, color: 0xffc21c, icon: 'drop', beam: true });
@@ -232,11 +231,10 @@ harness((h) => {
     curve: () => {
       reset('curve');
       const r = cityRoute(88, 560, 330, 694);
-      fx.setRoute(r, 0xffc21c);
       const a = r[8], b = r[9];
       drive(a.x, a.z, Math.atan2(b.x - a.x, b.z - a.z));
       const g = r[20];
-      fx.setMarker('gate', { x: g.x, y: g.y, z: g.z, radius: 4, color: 0xff3b3b, icon: 'flag' });
+      fx.setMarker('gate', { x: g.x, y: g.y, z: g.z, radius: 4, color: 0xff3b3b, icon: 'flag', heading: Math.atan2(r[21].x - g.x, r[21].z - g.z) });
       h.ctx.player.copy(car.position);
       advance(1);
     },

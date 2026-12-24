@@ -28,8 +28,13 @@ export interface Loadout {
   lights: number;
   horn: HornType;
   paint: PaintId;
+  /** Ornaments on top of all that, in any combination. */
+  accessories: readonly AccessoryId[];
   team: Team;
 }
+
+/** Saved games name these: never rename one. */
+export type AccessoryId = 'penas' | 'sementes' | 'palha' | 'paneiro' | 'grafismo' | 'remos' | 'testeira' | 'arara' | 'leque';
 
 export type PaintId = 'ferrugem' | 'vermelho' | 'azul' | 'amarelo' | 'verde' | 'boto' | 'onca' | 'arara' | 'festival' | 'ouro';
 

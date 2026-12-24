@@ -146,6 +146,26 @@ describe('motocar dynamics', () => {
     kill(s);
   });
 
+  it('drops its wheels into a valeta and climbs out of it', () => {
+    for (const b of L.bumps.filter((q) => q.rise < 0).slice(0, 8)) {
+      const s = new MotocarSim(phys, tuneFor({ ...STOCK, team: 'garantido' }));
+      // Out of the side street, in the right-hand lane.
+      const h = b.heading + Math.PI, fx = Math.sin(h), fz = Math.cos(h), x = b.x - fx * 22 - fz * 1.9, z = b.z - fz * 22 + fx * 1.9;
+      s.teleport(x, L.groundAt(x, z).y, z, h);
+      let deepest = 0, jolt = 0, flips = 0;
+      s.events.on('flipped', () => flips++);
+      run(s, 5, { ...idle, throttle: 0.8 }, () => {
+        const w = s.wheels[1];
+        if (w.contact) deepest = Math.max(deepest, terrainHeight(w.point.x, w.point.z) - w.point.y);
+        if (Math.hypot(s.pos.x - b.x, s.pos.z - b.z) < 4) jolt = Math.max(jolt, s.jolt);
+      });
+      expect(deepest).toBeGreaterThan(0.08);
+      expect(jolt).toBeGreaterThan(0.1);
+      expect(flips).toBe(0);
+      kill(s);
+    }
+  });
+
   it('a bot can follow GPS routes across the whole map', () => {
     const pairs: [string, string][] = [['oficina', 'deposito_gas'], ['deposito_gas', 'cantagalo'], ['porto', 'bumbodromo'], ['curral_garantido', 'curral_caprichoso'], ['mercado', 'aeroporto']];
     for (const [a, b] of pairs) {

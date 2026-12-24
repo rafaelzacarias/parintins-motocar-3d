@@ -116,9 +116,9 @@ class Motocar implements MotocarModel {
 
   /** Rebuilds the rider, the prints and the lettering, whichever of them changed. */
   private dress() {
-    const { team, paint, bed } = this.loadout!, { sex, top, cloth, skin } = this.driver;
+    const { team, paint, bed, accessories } = this.loadout!, { sex, top, cloth, skin } = this.driver;
     const worn = [team, ...Object.values(this.driver)].join(), name = this.name ?? NICKNAME[sex];
-    const printed = [team, name, sex, top, cloth, top === 'regata' ? skin : ''].join(), lettered = [team, paint, bed, sex].join();
+    const printed = [team, name, sex, top, cloth, top === 'regata' ? skin : ''].join(), lettered = [team, paint, bed, sex, accessories.includes('grafismo')].join();
     if (worn !== this.worn) this.rider.dress(this.driver, team);
     if (printed !== this.printed) withFonts(() => drawAtlas(this.atlas, { look: this.driver, team: this.loadout!.team, name: this.name ?? NICKNAME[this.driver.sex] }), () => this.alive);
     if (lettered !== this.lettered) {

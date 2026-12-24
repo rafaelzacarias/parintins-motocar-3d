@@ -464,7 +464,7 @@ export class Traffic {
     const b = v.body;
     const p = b.translation(this.vec);
     v.x = p.x;
-    v.y = p.y;
+    v.y = p.y + this.physics.dip(p.x, p.z);
     v.z = p.z;
     const q = b.rotation();
     v.qx = q.x;

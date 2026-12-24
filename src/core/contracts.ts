@@ -61,7 +61,7 @@ export interface WorldModule {
 
 // ---------------------------------------------------------------- people
 
-export type PersonAnim = 'idle' | 'walk' | 'run' | 'sit' | 'hold' | 'wave' | 'cheer' | 'dance' | 'talk' | 'panic' | 'carry';
+export type PersonAnim = 'idle' | 'walk' | 'run' | 'sit' | 'hold' | 'wave' | 'cheer' | 'dance' | 'talk' | 'panic' | 'carry' | 'photo' | 'pose' | 'selfie';
 export type PersonKind = 'man' | 'woman' | 'kid' | 'elder' | 'tourist' | 'fan' | 'worker' | 'vendor';
 
 export interface PersonLook {
@@ -137,6 +137,8 @@ export interface MarkerSpec {
   beam?: boolean;
   /** 0..1 fill of the ground ring while loading / unloading. */
   progress?: number;
+  /** Direction of travel through a race gate (`flag`). */
+  heading?: number;
 }
 
 export interface FxSystem {
@@ -145,8 +147,6 @@ export interface FxSystem {
   emit(kind: FxKind, pos: THREE.Vector3, opts?: FxOpts): void;
   /** Continuous tyre marks. Call every frame per wheel slot (0..7); alpha 0 lifts the pen. */
   skid(slot: number, pos: THREE.Vector3, normal: THREE.Vector3, width: number, alpha: number): void;
-  /** GPS ribbon painted on the road. */
-  setRoute(points: THREE.Vector3[] | null, color?: number): void;
   setMarker(id: string, m: MarkerSpec | null): void;
   firework(pos: THREE.Vector3, color: number, size?: number): void;
   clear(): void;
