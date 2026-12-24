@@ -59,6 +59,11 @@ export interface Good {
 const DRUMS = {
   good: [T('Chegou afinado! Escuta só: TUM!', 'Still in tune! Listen: BOOM!')],
   bad: [T('Esse couro já era. Agora é mesa.', "This skin is done for. It's a table now.")],
+  bye: [
+    T('Tambor ninguém carrega: acompanha. Eu vi que tu veio batendo o pé o caminho todo.', 'Nobody hauls a drum: you keep it company. I saw you tapping your foot the whole way.'),
+    T('Hoje até quem não sabe dançar vai ter vergonha de ficar parado. Fica, que já vai começar!', "Today even people who can't dance will be ashamed to stand still. Stay, we're about to start!"),
+  ],
+  sorry: [T('Veio tocando sozinho em cada buraco, foi? O pior é que o ritmo ficou bom. Vou copiar.', 'It played itself on every pothole, did it? Worst of all, the beat is good. I am stealing it.')],
 };
 
 export const GOODS: Good[] = [
@@ -117,6 +122,11 @@ export const GOODS: Good[] = [
     from: ['parananema', 'parananema', 'aninga', 'macurany'], to: ['mercado', 'peixaria', 'tacaca', 'kikao', 'house', 'sobrado'], n: [2, 5], stops: 2, reach: [90, 360], far: 1000, keep: 'fresh', decay: 0.003, tags: ['fresh'], pay: 1.1, fame: 1.2, time: 1.1,
     good: [T('Senti o cheiro quando tu virou a esquina!', 'I smelled it when you turned the corner!'), T('Agora sim o caldo tem futuro.', 'Now the broth has a future.')],
     bad: [T('Isso era verde quando saiu de lá?', 'Was this green when it left?')],
+    bye: [
+      T('Cheiro-verde é que nem fofoca: ou chega fresco, ou ninguém quer. Esse ainda tá com orvalho!', 'Herbs are like gossip: fresh, or nobody wants them. These still have the dew on!'),
+      T('Sem coentro, caldeirada é só um peixe tomando banho. Agora sim, bora pra panela!', 'Without coriander, fish stew is just a fish taking a bath. Now we can start cooking!'),
+    ],
+    sorry: [T('Murchou, mas eu também murchei de tanto esperar. Vai pro caldo, que lá dentro ninguém repara.', 'It wilted, but so did I, waiting. Into the broth it goes: nobody will notice in there.')],
   },
   {
     id: 'castanha', kind: 'feira', cargo: 'castanha', name: T('Castanha do Macurany', 'Macurany Brazil nuts'),
@@ -124,6 +134,11 @@ export const GOODS: Good[] = [
     from: ['macurany'], to: ['mercado', 'porto', 'aeroporto', 'cafe', 'house', 'sobrado'], n: [2, 4], stops: 2, reach: [100, 380], far: 780, tags: ['heavy'], pay: 1.1, fame: 1.2, time: 1.1,
     good: [T('Essa é da boa! Agora só falta quem quebre.', 'The good stuff! Now I just need someone to crack them.')],
     bad: [T('Metade ficou na estrada. As cutias agradecem.', 'Half of it stayed on the road. The agoutis say thanks.')],
+    bye: [
+      T('Castanheira leva mais de dez anos pra dar fruto. Tu levou dez minutos. Vou plantar motocar.', "A Brazil nut tree takes over ten years to bear fruit. You took ten minutes. I'm planting motocars."),
+      T('Vou fazer bombom de castanha com cupuaçu. Vendo dez e como vinte: é negócio de família.', "I'll make nut and cupuaçu sweets. I sell ten and eat twenty: it's a family business."),
+    ],
+    sorry: [T('O ouriço cai lá do alto e não racha. Contigo rachou tudo. Quer trabalhar no castanhal?', 'The pods fall from way up there and never crack. With you, they all did. Want a job at the grove?')],
   },
 
   // ---- gas for whoever is off the depot's rounds
@@ -133,6 +148,11 @@ export const GOODS: Good[] = [
     from: ['deposito_gas'], to: ['aninga', 'parananema', 'macurany', 'cantagalo'], n: [2, 4], stops: 2, reach: [150, 760], tags: ['fragile'], pay: 1.12, fame: 1.25, time: 1.2,
     good: [T('Já tava cozinhando na lenha! Fica pro almoço.', 'I was back to firewood! Stay for lunch.')],
     bad: [T('Veio pulando desde a cidade, né? Deixa longe da galinha.', 'Bounced all the way from town, did it? Keep it away from the hens.')],
+    bye: [
+      T('Aqui o gás só vem quando quer. Hoje quis, e em boa companhia. Leva uma galinha! ...Tá, leva um ovo.', 'Out here the gas comes when it feels like it. Today it did, in good company. Take a hen! ...Fine, take an egg.'),
+      T('Eu nasci vermelho, mas fogo de fogão eu prefiro azul. Não conta pra ninguém!', 'I was born red, but I like my stove flame blue. Not a word to anybody!'),
+    ],
+    sorry: [T('Com essa estrada e essa tua pressa, o botijão chegou mais cansado que eu. Vou armar uma rede pra ele.', "With that road and your hurry, the canister got here more tired than I am. I'll hang up a hammock for it.")],
   },
 
   // ---- parcels with a story
@@ -142,6 +162,11 @@ export const GOODS: Good[] = [
     from: ['aeroporto'], to: ['shop', 'shop', 'sobrado', 'house', 'mercado', 'hospital', 'chiado'], n: [1, 2], reach: [260, 620], far: 760, tags: ['urgent'], pay: 1.12, fame: 1.15, time: 0.92,
     good: [T('Comprei mês passado! Já tinha até esquecido o que era.', "I bought this last month! I'd forgotten what it was.")],
     bad: [T('Cruzou o Amazonas inteirinha e amassou na minha rua?', 'It crossed the whole Amazon and got crushed on my street?')],
+    bye: [
+      T('Uma hora de voo, três dias parada no balcão e três minutos contigo. Quem devia ter asa era tu.', 'One hour in the air, three days on a counter and three minutes with you. You should be the one with wings.'),
+      T('É o meu ventilador novo! Agora calor eu só passo no dia que chegar a conta de luz.', "It's my new fan! From now on I'll only sweat on the day the power bill comes."),
+    ],
+    sorry: [T('Na etiqueta tá escrito “frágil” em três línguas. Faltou em motocarês.', 'The label says “fragile” in three languages. None of them was motocar.')],
   },
   {
     id: 'mala', kind: 'express', cargo: 'mala', name: T('Mala esquecida', 'Forgotten suitcase'),
@@ -149,6 +174,11 @@ export const GOODS: Good[] = [
     from: ['porto', 'cantagalo'], to: ['aeroporto'], n: [1, 2], reach: [260, 700], tags: ['urgent'], pay: 1.15, fame: 1.2, time: 0.85,
     good: [T('O piloto esperou. Disse que é a última vez. É a quinta.', "The pilot waited. He says it's the last time. It's the fifth.")],
     bad: [T('Decolou agorinha. Quer a mala de lembrança?', 'It just took off. Want the suitcase as a souvenir?')],
+    bye: [
+      T('Minha mala! É só farinha, tucumã e saudade, mas é tudo o que eu tô levando daqui.', "My suitcase! It's only farinha, tucumã and longing, but it's everything I'm taking from here."),
+      T('Avião faz a gente esperar e mala a gente esquece. Agora, gente que traz correndo, só aqui mesmo.', 'Planes keep you waiting and suitcases get left behind. Somebody who comes running with yours? Only here.'),
+    ],
+    sorry: [T('Saiu de casa fechada e chegou aberta. Igual a mim quando vou embora desta ilha.', 'It left home shut and arrived wide open. Same as me, whenever I leave this island.')],
   },
   {
     id: 'achado', kind: 'express', cargo: 'caixa', name: T('Achados e perdidos', 'Lost and found'),
@@ -156,6 +186,11 @@ export const GOODS: Good[] = [
     from: ['cantagalo'], to: ['house', 'sobrado', 'shop'], n: [1, 1], reach: [220, 600], tags: ['urgent'], pay: 1.12, fame: 1.15, time: 0.9,
     good: [T('Jurei que tinha sido o boto!', 'I swore the river dolphin took it!')],
     bad: [T('Pensando bem, joga no lago de novo.', 'On second thought, throw it back in the lake.')],
+    bye: [
+      T('Perdi isso no balneário, junto com a minha vergonha. A vergonha, se tu achar, pode ficar.', 'I lost this at the lake, together with my dignity. If you find the dignity, keep it.'),
+      T('Prometi três pulinhos pra São Longuinho se isso aparecesse. Licença. Um... dois... ai, meu joelho!', 'I promised Saint Longinus three little hops if this turned up. Excuse me. One... two... ow, my knee!'),
+    ],
+    sorry: [T('No fundo do lago tava mais inteiro. Vou te falar: os peixes têm mais cuidado.', 'It was in better shape at the bottom of the lake. I tell you, the fish are more careful.')],
   },
   {
     id: 'correio', kind: 'express', cargo: 'caixa', name: T('Encomenda pro interior', 'Parcel for the countryside'),
@@ -163,6 +198,11 @@ export const GOODS: Good[] = [
     from: ['porto', 'mercado'], to: ['aninga', 'parananema', 'macurany'], n: [1, 3], stops: 2, reach: [200, 840], tags: ['urgent'], pay: 1.12, fame: 1.2, time: 0.95,
     good: [T('Tu achou! O carteiro desistiu em 2009.', 'You found us! The postman gave up in 2009.')],
     bad: [T('Chegou mais barro que encomenda.', 'More mud than parcel arrived.')],
+    bye: [
+      T('Encomenda aqui é festa: vem compadre, vem cachorro, vem o padre. Não abre ainda! Falta a vovó.', "A parcel is an event out here: neighbours, dogs, the priest. Don't open it yet! Grandma is missing."),
+      T('Seis pessoas te ensinaram o caminho e tu chegou assim mesmo. Isso que é talento!', "Six people gave you directions and you still found the place. Now that's talent!"),
+    ],
+    sorry: [T('A estrada é ruim, eu sei. Mas essa caixa tá igualzinha a ela, buraco por buraco.', 'The road is bad, I know. But this box looks just like it, pothole for pothole.')],
   },
   {
     id: 'uniforme', kind: 'express', cargo: 'mala', name: T('Uniforme do time', 'Team kit'),
@@ -170,18 +210,23 @@ export const GOODS: Good[] = [
     from: ['campinho'], to: ['house', 'house', 'sobrado'], n: [1, 2], reach: [220, 560], tags: ['urgent'], pay: 1.1, fame: 1.1, time: 0.95,
     good: [T('Deixa aí fora. MAIS longe. Obrigada!', 'Leave it outside. FURTHER. Thank you!')],
     bad: [T('Demorou tanto que o meião veio andando.', 'You took so long the socks walked here.')],
+    bye: [
+      T('Onze camisas, onze meiões e nenhum gol. Vou lavar com sal grosso, que isso aí é azar.', "Eleven shirts, eleven pairs of socks and not one goal. I'll wash them in rock salt: that is bad luck."),
+      T('Tu trouxe isso nesse calor sem tampar o nariz? Vou te indicar pra uma medalha.', "You drove that here in this heat without holding your nose? I'm putting you up for a medal."),
+    ],
+    sorry: [T('O cheiro já veio do campinho. A marca de pneu na camisa dez, não.', "The smell came from the pitch. The tyre mark on the number ten shirt didn't.")],
   },
   {
     id: 'batucada', kind: 'express', cargo: 'tamborBatucada', name: T('Tambor da Batucada', 'Batucada drums'),
     titles: [T('A Batucada vai tocar fora', 'The Batucada has a gig')],
     from: ['curral_garantido'], to: ['galpao_garantido', 'bumbodromo', 'aeroporto', 'aeroporto', 'aninga'], n: [1, 3], reach: [180, 560], tags: ['fragile'], pay: 1.15, fame: 1.2, time: 1.05,
-    good: DRUMS.good, bad: DRUMS.bad,
+    ...DRUMS,
   },
   {
     id: 'marujada', kind: 'express', cargo: 'tamborMarujada', name: T('Tambor da Marujada', 'Marujada drums'),
     titles: [T('A Marujada vai tocar fora', 'The Marujada has a gig')],
     from: ['curral_caprichoso'], to: ['galpao_caprichoso', 'bumbodromo', 'cantagalo', 'cantagalo', 'macurany'], n: [1, 3], reach: [180, 560], tags: ['fragile'], pay: 1.15, fame: 1.2, time: 1.05,
-    good: DRUMS.good, bad: DRUMS.bad,
+    ...DRUMS,
   },
   {
     id: 'fantasia', kind: 'express', cargo: 'caixa', name: T('Fantasia de última hora', 'Last-minute costume'),
@@ -189,6 +234,11 @@ export const GOODS: Good[] = [
     from: ['costura'], to: ['curral_garantido', 'curral_caprichoso', 'galpao_garantido', 'galpao_caprichoso', 'bumbodromo'], n: [1, 3], stops: 2, reach: [140, 820], tags: ['urgent'], pay: 1.1, fame: 1.2, time: 0.9,
     good: [T('Serviu! Nem parece que foi costurada no escuro.', "It fits! You'd never know it was sewn in the dark.")],
     bad: [T('Era pra ser uma arara. Virou pombo.', "It was meant to be a macaw. It's a pigeon now.")],
+    bye: [
+      T('Faltava uma hora, uma pena e juízo. A pena tu trouxe. O resto a gente improvisa.', "We were short of an hour, a feather and common sense. You brought the feather. We'll improvise the rest."),
+      T('A arquibancada vê o brilho. Eu vejo a linha, a cola quente e quem trouxe correndo. Valeu!', 'The stands see the sparkle. I see the thread, the hot glue and who came running with it. Thank you!'),
+    ],
+    sorry: [T('Pena torta, brilho no chão e cola molhada. Se perguntarem, é conceito.', "Bent feathers, glitter on the floor and wet glue. If anybody asks, it's a concept.")],
   },
   {
     id: 'tv', kind: 'express', cargo: 'tv', name: T('TV consertada', 'Mended TV'),
@@ -196,6 +246,11 @@ export const GOODS: Good[] = [
     from: ['chiado'], to: ['house', 'sobrado', 'cantagalo', 'curral_caprichoso', 'praca_bois'], n: [1, 2], stops: 2, reach: [160, 480], tags: ['fragile'], pay: 1.15, fame: 1.15, time: 1.15,
     good: [T('Pegou! Só um canal, mas é o do Festival.', 'It works! Only one channel, but it is the Festival one.')],
     bad: [T('Agora ela chia dos dois lados.', 'Now it hisses on both sides.')],
+    bye: [
+      T('Hoje tem novela, tem jogo e tem a rua inteira na frente dessa tela. Traz a tua cadeira de casa!', 'Tonight: the soap, the match and the whole street in front of this screen. Bring your own chair!'),
+      T('Três semanas sem novela! A gente teve que conversar um com o outro. Somos gente boa, sabia?', "Three weeks without the soap! We had to talk to each other. Turns out we're nice people."),
+    ],
+    sorry: [T('Liguei e só dá chuvisco. Deixa ligada assim mesmo: nesse calor, refresca.', 'I switched it on and all I get is snow. Leave it on: in this heat, it helps.')],
   },
   {
     id: 'som', kind: 'express', cargo: 'caixaSom', name: T('Caixa de som', 'Loudspeaker'),
@@ -203,6 +258,11 @@ export const GOODS: Good[] = [
     from: ['chiado'], to: ['cantagalo', 'cantagalo', 'praca_bois', 'curral_caprichoso', 'macurany'], n: [1, 2], reach: [160, 480], tags: ['heavy'], pay: 1.15, fame: 1.15, time: 1.15,
     good: [T('Testando, um, dois... o vizinho já acordou. Perfeito!', 'Testing, one, two... the neighbour is up. Perfect!')],
     bad: [T('Só sai grave. E fumaça.', 'Only bass comes out. And smoke.')],
+    bye: [
+      T('Com essa caixa a festa vai ser ouvida em Nhamundá. Se reclamarem, eu não escuto.', "With this speaker they'll hear the party in Nhamundá. If they complain, I won't hear them."),
+      T('Agora vai! A última festa foi no gogó, e a gente passou uma semana falando por mímica.', 'At last! We sang the whole of the last party, and spent a week talking in mime.'),
+    ],
+    sorry: [T('Agora ela só toca uma nota. Tudo bem: dá pra fazer um brega inteiro com isso.', 'Now it only plays one note. Never mind: you can get a whole brega song out of that.')],
   },
 
   // ---- fresh fish

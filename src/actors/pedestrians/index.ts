@@ -37,8 +37,9 @@ interface Ped {
   t: number;
   /** Seconds left of a wave or cheer. */
   greet: number;
-  /** Seconds before they have something new to say to the driver. */
+  /** Seconds before they have something new to say to the driver, and metres from which they say it. */
   quiet: number;
+  reach: number;
   crossed: number;
   /** The statue a visitor came to see, who came along, and the seconds left at this spot. */
   statue: { x: number; z: number; r: number } | null;
@@ -75,6 +76,8 @@ export const LOCALS: Record<string, [kind: PersonKind, x: number, z: number, fac
 
 /** Seconds somebody keeps quiet after speaking to the driver, and seconds between two shouts from a crowd. */
 const SPOKEN = 45, CROWD_SPOKEN = 6;
+/** Metres from which people speak up in town, and out where they stand well back from the road and a motocar is an event. */
+const REACH = 8.5, FAR_REACH = 22;
 const DOING: Partial<Record<PersonAnim, Doing>> = { walk: 'walk', carry: 'carry', talk: 'chat', sit: 'sit', dance: 'dance', cheer: 'dance', photo: 'photo', pose: 'photo', selfie: 'photo' };
 /** These carry on with it while they talk; everybody else turns to the driver. */
 const BUSY: readonly Doing[] = ['sit', 'dance', 'photo', 'play', 'cross'];
@@ -151,7 +154,7 @@ export class Pedestrians {
     const p: Ped = {
       h, mode: o.mode ?? 'stay', duty: o.duty ?? 'stay', team, ring: o.ring ?? null, s: o.s ?? 0, dir: o.dir ?? 1, off: o.off ?? 0,
       pace: (kind === 'elder' ? 0.72 : kind === 'kid' ? 1.05 : 1.28) * r.range(0.88, 1.14), hx: x, hz: z, hh: heading, anim: h.anim,
-      tx: x, tz: z, to: null, t: r.range(0, 4), greet: 0, quiet: 0, crossed: 0, statue: o.statue ?? null, mate: null, stay: 0,
+      tx: x, tz: z, to: null, t: r.range(0, 4), greet: 0, quiet: 0, reach: o.reach ?? REACH, crossed: 0, statue: o.statue ?? null, mate: null, stay: 0,
     };
     this.list.push(p);
     return p;
@@ -192,7 +195,7 @@ export class Pedestrians {
     for (const [id, crew] of Object.entries(LOCALS)) {
       const p = this.layout.place(id), fx = Math.sin(p.heading), fz = Math.cos(p.heading);
       scene(p.x, p.z, 0, always, (s) => {
-        for (const [kind, a, d, face, anim] of crew) s.peds.push(this.add(p.x + fz * a + fx * d, p.z - fx * a + fz * d, p.heading + face, { kind, anim }));
+        for (const [kind, a, d, face, anim] of crew) s.peds.push(this.add(p.x + fz * a + fx * d, p.z - fx * a + fz * d, p.heading + face, { kind, anim, reach: FAR_REACH }));
       });
     }
 
@@ -415,18 +418,18 @@ export class Pedestrians {
    */
   engage(pos: THREE.Vector3, heading: number, speed: number, wide: number): Bystander | null {
     const fx = Math.sin(heading), fz = Math.cos(heading), v = Math.abs(speed);
-    let near = 8.5 + v * 0.8;
-    const closer = (x: number, z: number) => {
+    let near = Infinity;
+    const closer = (x: number, z: number, reach = REACH) => {
       const rx = x - pos.x, rz = z - pos.z, d = Math.hypot(rx, rz);
-      if (d >= near) return false;
+      if (d >= Math.min(near, reach + v * 0.8)) return false;
       // In front of the lens, which hangs a few metres behind the motocar.
       const ahead = rx * fx + rz * fz, side = Math.abs(rx * fz - rz * fx);
-      if (ahead < v * 0.45 - 1 || side > (ahead + 5) * Math.min(wide, 0.9) || side > 10) return false;
+      if (ahead < v * 0.45 - 1 || side > (ahead + 5) * Math.min(wide, 0.9) || side > reach + 1.5) return false;
       near = d;
       return true;
     };
     let best: Ped | null = null;
-    for (const p of this.list) if (p.quiet <= 0 && p.mode !== 'dodge' && p.mode !== 'recover' && p.mode !== 'return' && closer(p.h.pos.x, p.h.pos.z)) best = p;
+    for (const p of this.list) if (p.quiet <= 0 && p.mode !== 'dodge' && p.mode !== 'recover' && p.mode !== 'return' && closer(p.h.pos.x, p.h.pos.z, p.reach)) best = p;
     if (!best) {
       if (this.crowdQuiet > 0) return null;
       let c: CrowdPoint | null = null;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { Pedestrians } from '../src/actors/pedestrians';
+import { LOCALS, Pedestrians } from '../src/actors/pedestrians';
 import type { PeopleSystem, PersonHandle, PersonLook } from '../src/core/contracts';
 import { angleDiff } from '../src/core/math';
 import { G } from '../src/gfx/globals';
@@ -114,6 +114,20 @@ describe('pedestrians', () => {
     }
     expect(met.size).toBeGreaterThan(1);
     expect(peds.engage(new THREE.Vector3(0, 0, -200), 0, 0, 1), 'out on the river').toBeNull();
+  });
+
+  it.each(Object.entries(LOCALS))('most of the people at %s call out to a motocar that drives by, however far from the road they stand', (id, crew) => {
+    const { people } = fakePeople(), peds = new Pedestrians(layout, people, 'low', 4), { stop, x, z, heading } = layout.place(id);
+    const posts = crew.map(([, a, d]) => new THREE.Vector3(x + Math.cos(heading) * a + Math.sin(heading) * d, 0, z - Math.sin(heading) * a + Math.cos(heading) * d));
+    const pos = new THREE.Vector3(), vel = new THREE.Vector3(), speed = 8, heard = new Set<number>();
+    for (let s = -35; s < 0; s += speed * DT) {
+      pos.set(stop.x + Math.sin(stop.heading) * s, 0, stop.z + Math.cos(stop.heading) * s);
+      peds.step(DT, { pos, vel, honking: false });
+      const at = peds.engage(pos, stop.heading, speed, 1)?.who.pos;
+      if (at) heard.add(posts.findIndex((p) => Math.hypot(p.x - at.x, p.z - at.z) < 0.5));
+    }
+    heard.delete(-1);
+    expect(heard.size).toBeGreaterThan(crew.length / 2);
   });
 
   it('a crowd speaks too, one shout at a time and only once everybody has turned up', () => {

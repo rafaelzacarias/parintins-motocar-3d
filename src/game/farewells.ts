@@ -40,7 +40,7 @@ export interface Parting {
 
 type Ending = Record<'bye' | 'sorry', Txt[]>;
 
-/** By kind of job. Items on the menu mostly speak for themselves (goods.ts), so these have to suit all of their kind. */
+/** By kind of job. Items on the menu mostly speak for themselves (goods.ts), so these have to suit all of their kind. Parcels are the exception: no two are alike. */
 export const ENDINGS: Record<Exclude<JobKind, 'boi'>, Ending> = {
   gas: {
     bye: [
@@ -160,6 +160,11 @@ export const ARRIVALS: Record<string, Txt[]> = {
   bumbodromo: [T('Quando eu entro aqui eu esqueço a conta, a dor nas costas e o nome do meu chefe.', 'When I walk in here I forget the bills, my bad back and the name of my boss.')],
   aeroporto: [T('Eu tinha medo de avião. Depois dessa corrida, vou dormir o voo inteiro.', "I used to be scared of flying. After this ride, I'll sleep through the whole flight.")],
   francesa: [T('Agora é rabeta até a outra beira. Depois de ti, banzeiro nenhum me assusta.', "Now it's a canoe to the other shore. After you, no wave on this river can scare me.")],
+  campinho: [T('Hoje tem pelada! Se perguntarem, eu sou o craque que chegou de fora.', "There's a kickabout today! If anybody asks, I'm the star signing from out of town.")],
+  cantagalo: [T('Só saio dessa água quando o dedo enrugar. Se ligarem do trabalho, eu tô no médico.', "I'm not leaving that water until my fingers wrinkle. If work calls, I'm at the doctor's.")],
+  aninga: [T('Aqui o celular não pega, mas a rede pega a gente. Volto segunda. Ou na outra.', 'Phones catch nothing out here, but hammocks catch you. Back on Monday. Or the one after.')],
+  parananema: [T('Tá sentindo? É a horta da minha mãe. Ela já sabe que eu cheguei e já separou a enxada.', 'Smell that? My mother’s vegetable garden. She knows I am here, and she has a hoe waiting for me.')],
+  macurany: [T('Vim ver a castanheira do meu avô. Tem mais de cem anos e nunca andou de motocar. Sorte dela.', 'I came to see my grandfather’s Brazil nut tree. Over a hundred years old, never been on a motocar. Lucky tree.')],
 };
 
 /** What a client who was left waiting writes on the Zap. */
@@ -221,8 +226,9 @@ export const REMARKS: Rule<Parting>[] = [
 /** The last word on a job. */
 export function lastWords(deck: Deck, p: Parting): Txt {
   const mood = p.happy ? 'bye' : 'sorry', own = p.good?.[mood], always = () => true;
-  const rules: Rule<Parting>[] = [{ w: own ? 2 : 6, when: always, say: (p.medicine ? MEDICINE : ENDINGS[p.kind as keyof typeof ENDINGS])[mood] }, ...REMARKS];
+  const rules: Rule<Parting>[] = [...REMARKS];
   if (own) rules.push({ w: 6, when: always, say: own });
+  if (!own || (p.kind !== 'express' && home(p))) rules.push({ w: own ? 2 : 6, when: always, say: (p.medicine ? MEDICINE : ENDINGS[p.kind as keyof typeof ENDINGS])[mood] });
   if (p.happy && p.kind === 'pax' && ARRIVALS[p.place]) rules.push({ w: 9, when: always, say: ARRIVALS[p.place] });
   // Regulars open their hearts at their own front door, tourists anywhere.
   if (p.happy && p.client && (home(p) || p.kind === 'tourist')) rules.push({ w: p.kind === 'tourist' ? 14 : 4, when: always, say: p.client.bye });
