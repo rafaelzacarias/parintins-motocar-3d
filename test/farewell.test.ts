@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import type { PersonLook } from '../src/core/contracts';
-import { getLang, setLang, tr } from '../src/core/lang';
+import { tr, type Txt } from '../src/core/lang';
 import { Rng } from '../src/core/rng';
 import { CLIENTS, TOURISTS } from '../src/game/cast';
 import { JOBS, SPEAKERS, STORY, type Line } from '../src/game/data';
-import { ARRIVALS, ENDINGS, MEDICINE, REMARKS } from '../src/game/farewells';
+import { Deck } from '../src/game/deck';
+import { lastWords } from '../src/game/farewells';
 import { Game } from '../src/game/game';
 import { GOODS } from '../src/game/goods';
 import { makeJob, type Job } from '../src/game/jobs';
 import type { JobKind } from '../src/game/types';
 import { STEP } from '../src/physics/physics';
+import { Layout } from '../src/world/layout';
+import { heard, LAST_WORDS } from './lines';
 import { makeWorld } from './stubs';
 
 const KINDS = (Object.keys(JOBS) as JobKind[]).filter((k) => k !== 'boi');
@@ -58,20 +61,19 @@ async function driver(level = 8) {
 }
 
 describe('the last word', () => {
-  it('fits the panel, whoever says it', () => {
-    const own = [...CLIENTS, ...TOURISTS].flatMap((l) => l.bye), menu = GOODS.flatMap((g) => [...(g.bye ?? []), ...(g.sorry ?? [])]);
-    const texts = (o: unknown): { pt: string; en: string }[] => (!o || typeof o !== 'object' ? [] : 'pt' in o && 'en' in o ? [o as { pt: string; en: string }] : Object.values(o).flatMap(texts));
-    const all = [...own, ...menu, ...texts([ENDINGS, MEDICINE, ARRIVALS, REMARKS])], previous = getLang();
-    try {
-      for (const language of ['pt', 'en'] as const) {
-        setLang(language);
-        for (const sex of ['m', 'f'] as const) {
-          expect(all.map((line) => tr(line, undefined, sex)).filter((line) => line.length < 20 || line.length > 130)).toEqual([]);
-        }
-      }
-    } finally {
-      setLang(previous);
+  it('fits the panel, whoever says it, in both languages', () => {
+    expect(LAST_WORDS.flatMap((l) => [...heard(l, 'm'), ...heard(l, 'f')]).filter((s) => s.length < 20 || s.length > 130 || /[{|}]/.test(s))).toEqual([]);
+  });
+
+  it('is never written in vain: there is a job for each of them', () => {
+    const deck = new Deck(new Rng(5)), rng = new Rng(6), flip = () => rng.chance(0.5), said = new Set<Txt>(), { places } = new Layout();
+    for (const kind of KINDS) for (const good of [null, ...GOODS.filter((g) => g.kind === kind)]) for (let i = 0; i < 400; i++) {
+      said.add(lastWords(deck, {
+        kind, good, client: rng.pick(kind === 'tourist' ? TOURISTS : CLIENTS), medicine: kind === 'express' && flip(), place: flip() ? rng.pick(places).id : '', happy: flip(),
+        perfect: flip(), lost: flip(), late: flip(), early: flip(), rain: flip(), night: flip(), contrary: flip(), famous: flip(), finished: flip(),
+      }));
     }
+    expect(LAST_WORDS.filter((l) => !said.has(l))).toEqual([]);
   });
 
   it.each(KINDS)('after a %s job belongs to whoever it was done for', async (kind) => {

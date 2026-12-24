@@ -5,7 +5,7 @@
  */
 import type { Team, TrafficKind } from '../core/contracts';
 import type { Txt } from '../core/lang';
-import type { CargoKind } from '../vehicle/contracts';
+import type { AccessoryId, CargoKind } from '../vehicle/contracts';
 import type { DriverLook } from '../vehicle/look';
 import type { Moment } from './banter';
 import type { Rule } from './deck';
@@ -218,6 +218,7 @@ const idle = (m: Moment) => m.speed < 1.5;
 const night = (m: Moment) => m.hour >= 18.7 || m.hour < 5;
 const at = (...ids: string[]) => (m: Moment) => ids.includes(m.place);
 const carries = (...kinds: CargoKind[]) => (m: Moment) => !!m.load && kinds.includes(m.load);
+const wears = (...some: AccessoryId[]) => (m: Moment) => some.some((a) => m.wears.includes(a));
 const BOI: CargoKind[] = ['boiGarantido', 'boiCaprichoso'];
 const FLOATS: CargoKind[] = ['alegoriaOnca', 'alegoriaArara', 'alegoriaCobra'];
 
@@ -255,6 +256,7 @@ export const STREET: Rule<Moment>[] = [
     T('Tá chovendo até dentro de casa!', "It's raining even inside my house!"),
     T('Não espirra água em mim! ...Espirrou.', "Don't splash me! ...And you splashed me.")),
   on(9, (m) => m.kind === 'kid' && m.rain, T('Passa na poça! Passa na poça!', 'Hit the puddle! Hit the puddle!')),
+  on(9, (m) => local(m) && m.flood, T('Passa na valeta! ...Não, não passa!', "Hit the gutter! ...No, no, please don't!"), T('Essa valeta já tem até peixe!', 'There are fish in that gutter by now!')),
   on(9, (m) => m.kind === 'tourist' && m.rain, T('Isso é chuva ou o rio subiu?', 'Is this rain, or did the river come up?')),
 
   // ---- how it is being driven
@@ -286,6 +288,13 @@ export const STREET: Rule<Moment>[] = [
   on(4, (m) => local(m) && m.flashy,
     T('Espia a pavulagem dessa pintura!', 'Would you look at that show-off paint!'),
     T('Que motocar chibata, maninh{o|a}!', "That's one fine motocar, friend!")),
+  on(4, (m) => local(m) && wears('penas', 'testeira', 'leque')(m),
+    T('Tá mais enfeitado que o meu boi!', "You're wearing more feathers than my ox!"),
+    T('Que pena bonita! Solta uma aí!', 'What lovely feathers! Drop me one!')),
+  on(4, (m) => local(m) && wears('arara')(m), T('Essa arara é de verdade? Ela piscou!', 'Is that macaw real? It blinked at me!')),
+  on(4, (m) => local(m) && wears('remos')(m), T('Remo no motocar? Vai pra onde assim?', 'Paddles on a motocar? Going where?')),
+  on(4, (m) => local(m) && wears('paneiro')(m), T('Tem pacovã nesse paneiro? Joga uma!', 'Plantains in that basket? Toss me one!')),
+  on(3, (m) => local(m) && wears('sementes', 'palha', 'grafismo')(m), T('Foi feito aqui na ilha, né? Dá pra ver!', 'Made right here, was it? It shows!')),
   on(4, (m) => local(m) && m.loud && calm(m), T('Aumenta, que essa eu sei cantar!', 'Turn it up, I know this one!')),
   on(9, (m) => grown(m) && m.loose, T('Ei! Caiu coisa tua lá atrás!', 'Hey! You dropped something back there!')),
   on(4, (m) => local(m) && m.famous && !m.racing,
@@ -325,7 +334,7 @@ export const STREET: Rule<Moment>[] = [
     T('Se cair uma pena, eu guardo!', "If a feather falls off, it's mine!"),
     T('Devagar! Isso é seis meses de cola!', "Easy! That's six months of glue!")),
   on(20, (m) => m.side !== 'theirs' && carries(...BOI)(m),
-    T('É {ele|ela}! É o {boi}! Tô chorando!', "It's {him|her}! It's {boi}! I'm crying!"),
+    T('É ele! É o {boi}! Tô chorando!', "It's him! It's {boi}! I'm crying!"),
     T('Passa devagar, deixa eu ver meu boi!', 'Go slow, let me see my ox!')),
   on(20, (m) => m.side === 'theirs' && carries(...BOI)(m), T('Não olho, não olho... Tá bonito, vai.', "Not looking, not looking... Fine, he's pretty.")),
   on(5, (m) => grown(m) && m.riders && m.job !== 'tourist',
@@ -352,7 +361,7 @@ export const STREET: Rule<Moment>[] = [
   on(5, (m) => m.kind === 'elder',
     T('No meu tempo era no remo, {curumim|cunhantã}.', 'In my day we paddled, kid.'),
     T('Conheci teu avô. Esse corria mais!', 'I knew your grandpa. He was faster!'),
-    T('{Devagar, meu filho|Devagar, minha filha}, o rio não foge.', 'Slow down, child, the river can wait.'),
+    T('Devagar, {meu filho|minha filha}, o rio não foge.', 'Slow down, child, the river can wait.'),
     T('Já comeu hoje? Tá tão magrinh{o|a}!', "Have you eaten today? You're so thin!")),
   on(7, (m) => m.doing === 'sit',
     T('Tô aqui só fiscalizando a rua.', "I'm just supervising the street."),
@@ -362,6 +371,10 @@ export const STREET: Rule<Moment>[] = [
     T('...e aí ela... Disfarça, {ele|ela} tá olhando!', "...and then she... Hush, {he|she}'s looking!"),
     T('A gente não tava falando de ti. Juro!', "We weren't talking about you. Honest!"),
     T('É {esse|essa} aí que corre? Espia!', 'Is that the fast one? Look!')),
+  on(12, (m) => m.doing === 'photo',
+    T('Tira outra! Eu pisquei, o boi não.', "One more! I blinked, the ox didn't."),
+    T('Sai da frente, motocar! Tô na foto!', "Move, motocar! You're in my picture!"),
+    T('Pega o boi todo! O chifre também!', 'Get the whole ox in! Horns and all!')),
   on(6, (m) => m.doing === 'carry',
     T('Vai pra lá? Leva essa caixa, vai!', 'Going that way? Take this box, please!'),
     T('E eu aqui, fazendo frete na mão...', 'And here I am, hauling by hand...')),
@@ -379,7 +392,7 @@ export const STREET: Rule<Moment>[] = [
     T('O boto vai na festa? Que horas?', 'Is the dolphin going to the party? When?')),
   on(9, (m) => m.side === 'ours',
     T('É dos nossos! Buzina aí!', "You're one of ours! Honk!"),
-    T('Esse é {cor} até o tucupi!', 'That one is {cor} to the bone!')),
+    T('Tem sangue {cor} até o tucupi!', 'That one bleeds {cor}!')),
   on(8, (m) => m.kind === 'fan' && m.team === 'garantido', ...CHANTS.garantido),
   on(8, (m) => m.kind === 'fan' && m.team === 'caprichoso', ...CHANTS.caprichoso),
   on(10, (m) => m.doing === 'dance' && m.side !== 'theirs', T('Desce e dança! Dois pra lá, dois pra cá!', 'Come and dance! Two steps left, two right!')),

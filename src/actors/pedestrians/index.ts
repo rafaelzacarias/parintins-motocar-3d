@@ -75,7 +75,9 @@ export const LOCALS: Record<string, [kind: PersonKind, x: number, z: number, fac
 
 /** Seconds somebody keeps quiet after speaking to the driver, and seconds between two shouts from a crowd. */
 const SPOKEN = 45, CROWD_SPOKEN = 6;
-const DOING: Partial<Record<PersonAnim, Doing>> = { walk: 'walk', carry: 'carry', talk: 'chat', sit: 'sit', dance: 'dance', cheer: 'dance' };
+const DOING: Partial<Record<PersonAnim, Doing>> = { walk: 'walk', carry: 'carry', talk: 'chat', sit: 'sit', dance: 'dance', cheer: 'dance', photo: 'photo', pose: 'photo', selfie: 'photo' };
+/** These carry on with it while they talk; everybody else turns to the driver. */
+const BUSY: readonly Doing[] = ['sit', 'dance', 'photo', 'play', 'cross'];
 
 /** From this much festival on, the sidewalks of the avenue are packed with the parade crowd. */
 const PARADE = 0.3;
@@ -402,7 +404,8 @@ export class Pedestrians {
   // ---------------------------------------------------------------- small talk
 
   private bystander(p: Ped): Bystander {
-    return { who: p.h, team: p.team, doing: p.mode === 'play' || p.mode === 'cross' ? p.mode : (DOING[p.anim] ?? 'stand') };
+    const strolling = p.mode === 'visit' && p.h.speed > 0;
+    return { who: p.h, team: p.team, doing: p.mode === 'play' || p.mode === 'cross' ? p.mode : strolling ? 'walk' : (DOING[p.anim] ?? 'stand') };
   }
 
   /**
@@ -435,7 +438,7 @@ export class Pedestrians {
     }
     best.quiet = SPOKEN;
     const said = this.bystander(best);
-    if (best.mode === 'walk' || (best.mode === 'stay' && best.anim !== 'sit' && best.anim !== 'dance')) {
+    if (!BUSY.includes(said.doing)) {
       best.greet = 2.2;
       best.h.anim = this.rng.chance(0.5) ? 'wave' : 'talk';
       best.tx = pos.x;

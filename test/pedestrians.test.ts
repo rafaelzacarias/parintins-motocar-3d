@@ -165,6 +165,21 @@ describe('pedestrians', () => {
     }
   });
 
+  it('whoever is taking a picture of the boi talks about that, without putting the phone down', () => {
+    const { people, alive } = fakePeople(), peds = new Pedestrians(layout, people, 'high', 21), { stop } = layout.place('curral_garantido');
+    peds.useStatues(createCurrais(layout, 'high').colliders);
+    const pos = new THREE.Vector3(stop.x, 0, stop.z), vel = new THREE.Vector3();
+    let h: PersonHandle | undefined;
+    for (let i = 0; i < 60 / DT && !h; i++) {
+      peds.step(DT, { pos, vel, honking: false });
+      h = [...alive].find((p) => p.anim === 'photo');
+    }
+    const b = peds.engage(new THREE.Vector3(h!.pos.x, 0, h!.pos.z - 1), 0, 0, 1);
+    expect(b?.who).toBe(h);
+    expect(b?.doing).toBe('photo');
+    expect(h!.anim).toBe('photo');
+  });
+
   it.each([['at noon', 0], ['after dark', 1]])('greets a honking driver and has dancers outside the currais %s', (_, night) => {
     const { people, alive } = fakePeople();
     G.uNight.value = night;

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import type { Bystander, Doing, PersonHandle, PersonKind, Team } from '../src/core/contracts';
 import { Emitter } from '../src/core/events';
-import { getLang, setLang, tr, type Txt } from '../src/core/lang';
+import { tr } from '../src/core/lang';
 import { Rng } from '../src/core/rng';
 import type { Moment } from '../src/game/banter';
 import * as chatter from '../src/game/chatter';
@@ -12,41 +12,32 @@ import { makeJob } from '../src/game/jobs';
 import type { PedsPort } from '../src/game/ports';
 import { STEP } from '../src/physics/physics';
 import { berth } from '../src/ui/balloon';
+import { heard, LAST_WORDS, STREET_LINES } from './lines';
 import { makeWorld } from './stubs';
 
 const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
 
 describe('what gets said', () => {
-  const { STREET, DODGED, HONKED, SMASHED, HAIL, LOADING, AWAITED, SCRAPED, HIT, COLLEAGUES, BLOCKED, SERVED, SNAP, BAIL, CHANTS } = chatter;
-  // Chants are titles of toadas: those are as long as they are.
-  const titles = Object.values(CHANTS).flat();
-  const lines: Txt[] = [
-    ...[...STREET, ...DODGED, ...HONKED, ...SMASHED].flatMap((r) => r.say), ...[...HAIL, ...LOADING, ...AWAITED].flatMap((r) => r.say),
-    ...[SCRAPED, HIT, COLLEAGUES].flatMap((r) => Object.values(r).flat()), ...BLOCKED, ...SERVED.good, ...SERVED.bad, ...SNAP, ...BAIL,
-  ].filter((l) => !titles.includes(l));
+  const { STREET, DODGED, HONKED, SMASHED } = chatter;
 
   it('in the street fits two lines of a balloon on a phone, in both languages', () => {
-    expect(lines.length).toBeGreaterThan(200);
-    const previous = getLang();
-    try {
-      for (const language of ['pt', 'en'] as const) {
-        setLang(language);
-        for (const sex of ['m', 'f'] as const) {
-          expect(lines.map((l) => tr(l, undefined, sex)).filter((s) => !s || s.length > 48)).toEqual([]);
-        }
-      }
-    } finally {
-      setLang(previous);
-    }
+    expect(STREET_LINES.length).toBeGreaterThan(200);
+    expect(STREET_LINES.flatMap((l) => [...heard(l, 'm'), ...heard(l, 'f')]).filter((s) => !s || s.length > 48 || /[{|}]/.test(s))).toEqual([]);
+  });
+
+  it('suits whoever is driving', () => {
+    const his = /(?<!“)\bmaninho\b|\bmano\b|\bmeu filho\b|\bleso\b|\bpávulo\b|\bmoço[,.!]/i, all = [...STREET_LINES, ...LAST_WORDS];
+    expect(all.flatMap((l) => heard(l, 'm')).filter((s) => his.test(s)).length).toBeGreaterThan(30);
+    expect(all.flatMap((l) => heard(l, 'f')).filter((s) => his.test(s)), 'said to her').toEqual([]);
   });
 
   it('always exists, whoever is asked and whenever', () => {
-    const kinds: PersonKind[] = ['man', 'woman', 'kid', 'elder', 'tourist', 'fan', 'worker', 'vendor'], doing: Doing[] = ['walk', 'cross', 'carry', 'stand', 'chat', 'sit', 'play', 'dance'];
+    const kinds: PersonKind[] = ['man', 'woman', 'kid', 'elder', 'tourist', 'fan', 'worker', 'vendor'], doing: Doing[] = ['walk', 'cross', 'carry', 'stand', 'chat', 'sit', 'play', 'dance', 'photo'];
     const deck = new Deck(new Rng(3));
     for (const kind of kinds) for (const d of doing) for (const hour of [6.5, 12, 16.5, 18, 21]) for (const rain of [false, true]) for (const speed of [0, 7, 18]) {
       const m: Moment = {
-        kind, doing: d, team: kind === 'fan' ? 'garantido' : null, side: kind === 'fan' ? 'theirs' : null, place: '', hour, rain, speed, drift: false, boost: false, wreck: false, dry: false,
-        flashy: false, loud: false, famous: false, loose: false, load: null, riders: false, job: null, racing: false,
+        kind, doing: d, team: kind === 'fan' ? 'garantido' : null, side: kind === 'fan' ? 'theirs' : null, place: '', hour, rain, flood: rain, speed, drift: false, boost: false, wreck: false, dry: false,
+        flashy: false, wears: [], loud: false, famous: false, loose: false, load: null, riders: false, job: null, racing: false,
       };
       for (const rules of [STREET, DODGED, HONKED, SMASHED]) expect(deck.draw(rules, m), `${kind} ${d} ${hour}h`).toBeTruthy();
     }
@@ -54,10 +45,10 @@ describe('what gets said', () => {
 
   it('is not repeated while there is something else to say', () => {
     const deck = new Deck(new Rng(1)), say = ['a', 'b', 'c'].map((s) => ({ pt: s, en: s }));
-    const heard = Array.from({ length: 6 }, () => deck.pick(say).pt);
-    expect(new Set(heard.slice(0, 3)).size).toBe(3);
+    const order = Array.from({ length: 6 }, () => deck.pick(say).pt);
+    expect(new Set(order.slice(0, 3)).size).toBe(3);
     // Then in the same order: always the one from longest ago.
-    expect(heard.slice(3)).toEqual(heard.slice(0, 3));
+    expect(order.slice(3)).toEqual(order.slice(0, 3));
     const rules: Rule<null>[] = [{ w: 1000, when: () => true, say }, { w: 1, when: () => true, say: [{ pt: 'novidade', en: 'news' }] }];
     expect(deck.draw(rules, null)!.pt).toBe('novidade');
   });
@@ -164,16 +155,16 @@ describe('street talk', () => {
 
   it('does not go on and on about a motocar that keeps bumping into the same van', async () => {
     const { g, run, voice, person } = await town();
-    const heard = new Map<number, string>(), van = person(-3, 6).pos;
+    const seen = new Map<number, string>(), van = person(-3, 6).pos;
     for (let t = 0; t < 20; t += 0.5) {
       g.banter.hit('minibus', van);
       const s = voice();
-      if (s) heard.set(s.id, s.text);
+      if (s) seen.set(s.id, s.text);
       run(0.5);
     }
-    expect(heard.size).toBeGreaterThan(1);
-    expect(heard.size).toBeLessThan(5);
-    expect(new Set(heard.values()).size, 'always something else').toBe(heard.size);
+    expect(seen.size).toBeGreaterThan(1);
+    expect(seen.size).toBeLessThan(5);
+    expect(new Set(seen.values()).size, 'always something else').toBe(seen.size);
   });
 
   it('suppliers call out once from afar and say more while loading', async () => {
