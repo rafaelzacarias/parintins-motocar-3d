@@ -8,7 +8,7 @@ import type { Action } from '../core/input';
 import { STEP } from '../physics/physics';
 import type { DaySummary, HudState, JobResult, ShopState } from '../ui/contracts';
 import { CargoBay } from '../vehicle/cargobay';
-import { CARGO } from '../vehicle/contracts';
+import { CARGO, type AccessoryId } from '../vehicle/contracts';
 import { MotocarSim } from '../vehicle/sim';
 import type { Place } from '../world/layout';
 import { BOUNDS } from '../world/layout';
@@ -34,7 +34,7 @@ const T = (pt: string, en: string): Txt => ({ pt, en });
 const TX = {
   day: T('Dia {n}', 'Day {n}'),
   pick: T('Escolhe um frete', 'Pick a job'),
-  pickD: T('Siga a linha até um marcador ou abra o celular', 'Follow the line to a marker or open your phone'),
+  pickD: T('Siga o mapa ou abra o Zap', 'Follow the map or open Zap'),
   mission: T('Missão: {t}', 'Mission: {t}'),
   take: T('Pegar: {t} · R$ {p}', 'Take: {t} · R$ {p}'),
   garage: T('Entrar na oficina', 'Enter the workshop'),
@@ -395,7 +395,6 @@ export class Game {
     this.rain = this.flood = 0;
     this.festivalNight = false;
     this.clearMarkers();
-    this.w.fx.setRoute(null);
     const save = Progress.peek(this.w.store);
     if (save) this.progress.start(save);
     this.applyLoadout();
@@ -655,12 +654,11 @@ export class Game {
   // ------------------------------------------------------------ finale
 
   private async finale(res: JobResult) {
-    const { ui, audio, arena, fx } = this.w;
+    const { ui, audio, arena } = this.w;
     this.busy = true;
     this.mode = 'cut';
     this.sim.locked = true;
     this.clearMarkers();
-    fx.setRoute(null);
     ui.cinema(true);
     this.finaleT = 0.001;
     audio.music('festival', 1);
@@ -703,7 +701,6 @@ export class Game {
     await ui.fade(1, 0.3);
     this.mode = 'shop';
     this.clearMarkers();
-    this.w.fx.setRoute(null);
     const g = garage.spot;
     this.sim.teleport(g.x, g.y, g.z, g.heading);
     this.sim.locked = true;
@@ -721,17 +718,18 @@ export class Game {
   shopState(): ShopState {
     const s = this.progress.s;
     return {
-      money: s.money, level: s.level, loadout: s.loadout, ownedPaints: s.ownedPaints, ownedHorns: s.ownedHorns, health: s.health, repairCost: this.progress.repairCost,
+      money: s.money, level: s.level, loadout: s.loadout, ownedPaints: s.ownedPaints, ownedHorns: s.ownedHorns, ownedAccessories: s.ownedAccessories, health: s.health, repairCost: this.progress.repairCost,
       stats: this.progress.stats, preview: (id) => this.progress.preview(id), canEndDay: true,
     };
   }
 
-  private shopChanged(ok: boolean) {
-    this.w.audio.play(ok ? 'buy' : 'uiDeny');
+  /** `off`: something came off, which is no reason to celebrate. */
+  private shopChanged(ok: boolean, off = false) {
+    this.w.audio.play(!ok ? 'uiDeny' : off ? 'uiBack' : 'buy');
     if (ok) {
       this.applyLoadout();
       const p = this.sim.pos;
-      this.w.fx.emit('stars', new THREE.Vector3(p.x, p.y + 1.2, p.z), { n: 18 });
+      if (!off) this.w.fx.emit('stars', new THREE.Vector3(p.x, p.y + 1.2, p.z), { n: 18 });
       this.progress.save();
     } else this.w.ui.toast(tr(TX.noMoney), 'coin');
     if (this.mode === 'shop') this.w.ui.showShop(this.shopState());
@@ -745,6 +743,10 @@ export class Game {
       this.w.audio.horn(true, id);
       this.after(0.7, () => this.w.audio.horn(false, id));
     }
+  }
+  accessory(id: AccessoryId) {
+    const off = this.progress.s.loadout.accessories.includes(id);
+    this.shopChanged(this.progress.accessory(id), off);
   }
   repair() {
     const s = this.progress.s;
@@ -791,7 +793,6 @@ export class Game {
     this.dropJob();
     this.mode = 'summary';
     this.clearMarkers();
-    this.w.fx.setRoute(null);
     this.sim.locked = true;
     const upkeep = Math.min(s.money, 6 + s.level * 4);
     s.money -= upkeep;
@@ -952,12 +953,12 @@ export class Game {
     return best;
   }
 
+  /** The line on the maps, and how far there is to go. */
   refreshRoute(force = false) {
     if (this.mode !== 'drive' && this.mode !== 'cut') return;
     const goal = this.runner ? this.runner.goal : this.suggestion;
     if (!goal) {
       this.route = null;
-      this.w.fx.setRoute(null);
       return;
     }
     const moved = dist2(goal.x, goal.z, this.routeGoal.x, this.routeGoal.z) > 3;
@@ -971,33 +972,11 @@ export class Game {
         off = Math.min(off, Math.hypot(a.x + dx * t - p.x, a.z + dz * t - p.z));
       }
     }
-    const L = this.w.layout;
-    const r = L.route(p.x, p.z, goal.x, goal.z);
+    const r = this.w.layout.route(p.x, p.z, goal.x, goal.z);
     this.routeLen = r.length;
     if (!force && !moved && off < 13) return;
     this.routeGoal = { x: goal.x, z: goal.z };
-    // Paint it on the right-hand lane.
-    const pts: THREE.Vector3[] = [];
-    const raw = r.points;
-    const lane = (i: number, j: number) => {
-      const p = raw[Math.max(0, i)], q = raw[Math.min(raw.length - 1, j)];
-      const e = L.edges[L.nearestEdge((p.x + q.x) / 2, (p.z + q.z) / 2).edge];
-      return e.name === 'Pista de Pouso' ? 2 : L.laneOffset(e);
-    };
-    for (let i = 0; i < raw.length; i++) {
-      const a = raw[Math.max(0, i - 1)], b = raw[Math.min(raw.length - 1, i + 1)];
-      const dx = b.x - a.x, dz = b.z - a.z;
-      const l = Math.hypot(dx, dz) || 1;
-      const o = (lane(i - 1, i) + lane(i, i + 1)) / 2;
-      const x = raw[i].x - (dz / l) * o, z = raw[i].z + (dx / l) * o;
-      const last = pts[pts.length - 1];
-      if (last && Math.hypot(last.x - x, last.z - z) < 1.5) continue;
-      pts.push(new THREE.Vector3(x, L.groundAt(raw[i].x, raw[i].z).y, z));
-    }
-    if (pts.length < 2) pts.push(new THREE.Vector3(goal.x, this.groundY(goal.x, goal.z), goal.z));
-    this.route = pts.map((v) => ({ x: v.x, z: v.z }));
-    const job = this.runner?.job ?? this.suggestion;
-    this.w.fx.setRoute(pts, this.bay.loose.length ? 0xff5a3c : this.runner ? this.runner.color : job?.story ? 0xffd23c : 0x7fe0ff);
+    this.route = r.points;
   }
 
   private clearMarkers() {
@@ -1018,7 +997,7 @@ export class Game {
         if (this.story) put(this.story.id, this.story.x, this.story.z, 'star', 0xffd23c, { beam: true, radius: 5 });
       } else if (r.phase === 'race' || r.phase === 'countdown') {
         const gates = r.job.gates;
-        for (let i = r.gate; i < Math.min(r.gate + 2, gates.length); i++) put(`gate${i}`, gates[i].x, gates[i].z, 'flag', i === r.gate ? 0xffd23c : 0xffffff, { radius: 6, beam: i === r.gate });
+        for (let i = r.gate; i < Math.min(r.gate + 2, gates.length); i++) put(`gate${i}`, gates[i].x, gates[i].z, 'flag', i === r.gate ? 0xffd23c : 0xffffff, { radius: 6, beam: i === r.gate, heading: gates[i].heading });
       } else {
         const t = r.target;
         if (t) put('target', t.x, t.z, r.phase === 'go' || r.phase === 'load' ? r.icon : r.job.kind === 'boi' ? 'boi' : 'drop', r.color, { beam: true, radius: 5, progress: r.progress });

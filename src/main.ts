@@ -112,6 +112,7 @@ async function main() {
     onBuy: (id) => game?.buy(id),
     onPaint: (id) => game?.paint(id),
     onHorn: (id) => game?.hornBuy(id),
+    onAccessory: (id) => game?.accessory(id),
     onRepair: () => game?.repair(),
     onCloseShop: () => void game?.closeShop(),
     onEndDay: () => void game?.endDay(),

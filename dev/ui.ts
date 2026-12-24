@@ -1,6 +1,6 @@
 /**
  * Interface bench with mock data; no WebGL.
- *   /dev/ui.html?screen=hud|title|loading|team|overwrite|phone|map|see|active|help|pause|settings|controls|photo|shop|paint|horn
+ *   /dev/ui.html?screen=hud|title|loading|team|overwrite|phone|map|see|active|help|pause|settings|controls|photo|shop|paint|horn|extras
  *               |summary|dialogue|outro|ending|result|fail|levelup|chapter|feedback|touch|art
  *   &lang=pt|en &night=1 &save=0 &static=1 (freeze the fake drive) &job=gas|pax|fish|lanche|flau|race|none &menu=1 (offers from the menu) &combo=3 &warn=fuel &prompt=1
  *   window.__go("screen=shop&lang=en", ms) switches scene without reloading and shows it `ms` later.
@@ -230,8 +230,8 @@ function scene(search: string) {
 
   const vs = (n: number): VehicleStats => ({ speed: 38 + n, accel: 34 + n, grip: 46, braking: 40, stability: 52, capacity: 33, protection: 28, comfort: 22 });
   const shop: ShopState = {
-    money: 640, level: 3, health: 0.58, repairCost: 42, canEndDay: true, ownedPaints: ['ferrugem', 'amarelo'], ownedHorns: ['bibi'],
-    loadout: { engine: 1, tires: 1, brakes: 0, suspension: 2, tank: 0, bed: 1, straps: 0, canopy: 1, guarana: 1, sound: 0, lights: 2, horn: 'bibi', paint: 'amarelo', team: 'garantido' },
+    money: 640, level: 3, health: 0.58, repairCost: 42, canEndDay: true, ownedPaints: ['ferrugem', 'amarelo'], ownedHorns: ['bibi'], ownedAccessories: ['penas', 'sementes'],
+    loadout: { engine: 1, tires: 1, brakes: 0, suspension: 2, tank: 0, bed: 1, straps: 0, canopy: 1, guarana: 1, sound: 0, lights: 2, horn: 'bibi', paint: 'amarelo', accessories: ['sementes'], team: 'garantido' },
     stats: vs(0),
     preview: (id) => (id === 'engine' ? { ...vs(12), stability: 49 } : id === 'tires' ? { ...vs(0), grip: 60, stability: 56 } : { ...vs(0), braking: 52, protection: 40, comfort: 30 }),
   };
@@ -266,6 +266,7 @@ function scene(search: string) {
     },
     paint: () => (show.shop(), click('[data-t="paint"]')),
     horn: () => (show.shop(), click('[data-t="horn"]')),
+    extras: () => (show.shop(), click('[data-t="extras"]')),
     dialogue: () => void ui.dialogue(STORY[Number(q.get('s') ?? 0)].brief, { boi: q.get('boi') ?? 'Garantido', cor: 'vermelho' }),
     outro: () => void ui.dialogue(STORY[Number(q.get('s') ?? 0)].outro, { boi: 'Caprichoso', cor: 'azul' }),
     chapter: () => void ui.chapter(pt ? 'Capítulo 2' : 'Chapter 2', STORY[1].title[lang], pt ? 'O restaurante enche meio-dia' : 'The restaurant fills up at noon'),
@@ -459,7 +460,7 @@ async function main() {
   if (!location.search) {
     const bar = document.createElement('div');
     bar.style.cssText = 'position:fixed;z-index:99;right:0;top:0;width:96px;display:grid;gap:2px;padding:4px;background:#000c;font:12px sans-serif';
-    for (const k of 'title loading team overwrite hud touch phone map see active help pause settings controls photo shop paint horn dialogue chapter result fail levelup feedback count summary ending art'.split(' ')) {
+    for (const k of 'title loading team overwrite hud touch phone map see active help pause settings controls photo shop paint horn extras dialogue chapter result fail levelup feedback count summary ending art'.split(' ')) {
       const b = document.createElement('button');
       b.textContent = k;
       b.onclick = () => scene(`screen=${k}`);

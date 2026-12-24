@@ -124,8 +124,9 @@ class Motocar implements MotocarModel {
       this.rider.dress(l.team);
       withFonts(() => this.loadout && drawAtlas(this.atlas, this.loadout.team), () => this.alive);
     }
-    if (!old || old.team !== l.team || old.paint !== l.paint || old.bed !== l.bed) {
-      withFonts(() => this.loadout && drawPaint(this.paint, this.loadout.paint, this.loadout.team, this.loadout.bed), () => this.alive);
+    const trim = l.accessories.includes('grafismo');
+    if (!old || old.team !== l.team || old.paint !== l.paint || old.bed !== l.bed || old.accessories.includes('grafismo') !== trim) {
+      withFonts(() => this.loadout && drawPaint(this.paint, this.loadout.paint, this.loadout.team, this.loadout.bed, trim), () => this.alive);
       const f = FINISH[l.paint];
       this.look.uShine.value = f.metal;
       this.look.uRust.value = f.rust;

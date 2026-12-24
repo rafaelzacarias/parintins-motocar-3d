@@ -1,8 +1,8 @@
 /** Money, fame, upgrades and persistence. */
 import type { HornType, Team } from '../core/contracts';
 import { STOCK, statsFor, tuneFor, type Tune } from '../vehicle/tune';
-import type { PaintId } from '../vehicle/contracts';
-import { HORNS, LEVELS, MAX_LEVEL, PAINTS, UPGRADES } from './data';
+import type { AccessoryId, PaintId } from '../vehicle/contracts';
+import { ACCESSORIES, HORNS, LEVELS, MAX_LEVEL, PAINTS, UPGRADES } from './data';
 import type { LifeStats, SaveData, UpgradeId, VehicleStats } from './types';
 
 const KEY = 'motocar-parintins-save-v1';
@@ -17,7 +17,7 @@ const freshStats = (): LifeStats => ({ jobs: 0, perfect: 0, earned: 0, distance:
 
 export function newSave(team: Team): SaveData {
   return {
-    v: 1, team, day: 1, money: 40, fame: 0, level: 1, storyDone: 0, loadout: { ...STOCK, team }, ownedPaints: ['ferrugem'], ownedHorns: ['bibi'],
+    v: 1, team, day: 1, money: 40, fame: 0, level: 1, storyDone: 0, loadout: { ...STOCK, team }, ownedPaints: ['ferrugem'], ownedHorns: ['bibi'], ownedAccessories: [],
     fuel: 0.85, health: 1, feathers: [], stats: freshStats(), finished: false, hints: [],
   };
 }
@@ -116,6 +116,19 @@ export class Progress {
       this.s.ownedHorns.push(id);
     }
     this.s.loadout = { ...this.s.loadout, horn: id };
+    return true;
+  }
+
+  /** Buys when needed and puts it on; pressed again, it comes off. */
+  accessory(id: AccessoryId): boolean {
+    const worn = this.s.loadout.accessories;
+    if (!this.s.ownedAccessories.includes(id)) {
+      const { cost } = ACCESSORIES.find((x) => x.id === id)!;
+      if (cost > this.s.money) return false;
+      this.s.money -= cost;
+      this.s.ownedAccessories.push(id);
+    }
+    this.s.loadout = { ...this.s.loadout, accessories: worn.includes(id) ? worn.filter((x) => x !== id) : [...worn, id] };
     return true;
   }
 

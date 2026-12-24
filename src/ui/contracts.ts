@@ -2,7 +2,7 @@
 import type { HornType, MarkerSpec, SfxName, Team } from '../core/contracts';
 import type { Line } from '../game/data';
 import type { DayGoal, JobKind, JobOffer, Keep, LifeStats, Settings, UpgradeId, VehicleStats } from '../game/types';
-import type { Loadout, PaintId } from '../vehicle/contracts';
+import type { AccessoryId, Loadout, PaintId } from '../vehicle/contracts';
 
 export interface Blip {
   x: number;
@@ -87,6 +87,7 @@ export interface ShopState {
   loadout: Loadout;
   ownedPaints: PaintId[];
   ownedHorns: HornType[];
+  ownedAccessories: AccessoryId[];
   health: number;
   repairCost: number;
   stats: VehicleStats;
@@ -126,6 +127,8 @@ export interface UiCallbacks {
   onBuy(id: UpgradeId): void;
   onPaint(id: PaintId): void;
   onHorn(id: HornType): void;
+  /** Buys it, puts it on or takes it off. */
+  onAccessory(id: AccessoryId): void;
   onRepair(): void;
   onCloseShop(): void;
   onEndDay(): void;
