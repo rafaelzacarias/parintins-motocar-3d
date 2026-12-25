@@ -202,6 +202,17 @@ export const SFX: Record<SfxName, SfxDef> = {
     }
     return t.finish();
   } },
+  shutter: { n: 1, gain: 0.5, make: () => {
+    // The mirror flips up, the curtain runs, the mirror drops back.
+    const t = new Tape(0.3, { seed: 4 });
+    for (const [at, f, gain] of [[0, 2500, 1], [0.095, 1850, 0.8]] as const) {
+      t.noise({ at, dur: 0.05, d: 0.005, f, q: 0.8, gain });
+      t.ring(f * 0.62, [[1, 0.5, 0.012], [1.73, 0.35, 0.008], [2.9, 0.2, 0.005]], { at, gain: gain * 0.7 });
+      thud(t, 150, { at, gain: gain * 0.35, tau: 0.016 });
+    }
+    t.noise({ at: 0.012, dur: 0.08, a: 0.012, d: 0.03, kind: 'hp', f: 4200, gain: 0.12 });
+    return t.finish();
+  } },
   starPing: { n: 1, gain: 0.27, verb: 0.2, max: 6, make: () => {
     const t = new Tape(1.4, { stereo: true });
     t.ring(1568, GLOCK, { gain: 0.8, pan: -0.2 }).ring(2349, GLOCK, { at: 0.06, pan: 0.25, gain: 0.8 });

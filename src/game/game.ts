@@ -1051,14 +1051,14 @@ export class Game {
         this.w.input.cruise = !this.w.input.cruise;
         break;
       case 'photo':
-        this.setPhoto(!this.photo);
+        if (this.photo || !(inMenu || ui.blocking)) this.setPhoto(!this.photo);
         break;
       case 'radio':
         this.radio = !this.radio;
         this.tuneRadio(0.5);
         break;
       case 'lights':
-        this.lights = this.lights === null ? this.night < 0.4 : null;
+        if (!inMenu || this.photo) this.lights = this.lights === null ? this.night < 0.4 : null;
         break;
     }
   }
@@ -1107,6 +1107,7 @@ export class Game {
     this.photo = on;
     this.rig.ease(0.6);
     this.rig.orbitAround(on ? this.sim.pos : null, 6.2, 1.6, 0, this.sim.heading + 0.6, 0.95);
+    this.w.ui.photoMode(on);
   }
 
   // ------------------------------------------------------------ guidance
@@ -1390,6 +1391,8 @@ export class Game {
     w.model.update(pose, dt, this.night);
     // What rolls away takes its sign along.
     for (const i of this.bay.loose) if (this.markers.has(looseId(i))) w.fx.setMarker(looseId(i), this.looseSign(i));
+    // They belong to the interface, which stays out of photos.
+    w.fx.signs = !this.photo;
     this.cabin.render();
     this.runner?.rival?.render(dt, this.night);
 

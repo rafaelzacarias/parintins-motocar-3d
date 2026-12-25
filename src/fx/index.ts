@@ -96,6 +96,13 @@ export function createFx(quality: Quality): FxSystem {
       markers.set(id, m);
     },
 
+    get signs() {
+      return markers.signs;
+    },
+    set signs(on: boolean) {
+      markers.signs = on;
+    },
+
     firework(pos: THREE.Vector3, color: number, size = 1): void {
       fireworks.launch(pos, color, size, eye);
     },

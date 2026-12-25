@@ -10,8 +10,6 @@ export interface Layer {
   nav?: (d: Dir) => boolean;
   /** Selector of the element focused when the layer opens. */
   initial?: string;
-  /** Let every key except Escape through (photo mode). */
-  passKeys?: boolean;
   /** Let Tab reach the game (it toggles the phone). */
   passTab?: boolean;
   /** Focused element to return to once the layer above closes. */
@@ -83,7 +81,7 @@ export class Focus {
     const l = this.top;
     if (!l || e.altKey || e.ctrlKey || e.metaKey) return;
     if (e.code === 'Tab') {
-      if (l.passTab || l.passKeys) return;
+      if (l.passTab) return;
       e.preventDefault();
       e.stopPropagation();
       this.host.classList.add('kb');
@@ -94,7 +92,7 @@ export class Focus {
       return;
     }
     const d = KEYS[e.code];
-    if (!d || (l.passKeys && d !== 'back')) return;
+    if (!d) return;
     const range = (document.activeElement as HTMLInputElement | null)?.type === 'range' && l.root.contains(document.activeElement);
     e.stopPropagation();
     if (range && (d === 'left' || d === 'right') && e.code.startsWith('Arrow')) {

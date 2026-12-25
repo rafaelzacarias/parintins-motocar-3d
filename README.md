@@ -102,11 +102,16 @@ A ilha repara: é curumim ou cunhantã, motocarreiro ou motocarreira, Rei ou Rai
 | Olhar em volta | arrastar com o mouse | Analógico direito |
 | Desvirar / voltar pra rua | R | R3 |
 | Farol / rádio / modo foto | L / T / F | direcional cima: rádio |
+| Tirar foto, no modo foto | Espaço | A |
 | Pausa | Esc | Start |
 
 No celular e no tablet os botões aparecem na tela, e a interface fica enxuta para deixar a rua livre: avisos curtos no canto, um de cada vez.
 
 Arrasta o dedo no motocar para olhar em volta. Soltou, a câmera volta para o caminho. No resto da tela o dedo não mexe na câmera: errar o guidão não tira teu olho da rua. No modo foto e na oficina, arrasta em qualquer lugar.
+
+**Fotos:** em **Pausa → Modo foto** (ou F), arrasta para enquadrar e toca no botão vermelho. A foto sai nítida, sem os botões nem os sinais dos fretes, e fica guardada no aparelho: a miniatura ao lado abre o álbum. **Compartilhar** abre a lista de apps do próprio celular, com WhatsApp, Instagram e, no iPhone, *Salvar Imagem*, que põe a foto na galeria. No Android quem faz isso é **Baixar**, no álbum. Limpar os dados do navegador apaga o álbum também, então manda antes as que tu quer guardar. *(Pause → Photo mode, or F: drag to frame, press the red button. Pictures leave out the buttons and the job markers, and stay on the device. Share opens the phone's own share sheet; on Android, Download in the album puts them in the gallery. Clearing the browser's data clears the album.)*
+
+![Modo foto com o celular em pé, o álbum com os botões de compartilhar, baixar e apagar, e o modo foto com o celular deitado](docs/fotos.jpg)
 
 **De fone:** gira a câmera quando uma moto passar ou um recreio cruzar a orla. Dá pra ouvir de que lado vem. Se a chuva parar, o chiado dos pneus continua até a pista secar.
 
@@ -114,7 +119,7 @@ Arrasta o dedo no motocar para olhar em volta. Soltou, a câmera volta para o ca
 
 Cansou o dedão? Empurra o acelerador para cima até o cadeado e solta: ele fica travado. Um toque nele ou no freio destrava.
 
-**Bateria:** no celular o jogo desenha 60 quadros por segundo (45 em telas de 90 Hz) só com o motocar andando ou a câmera girando no dedo, 30 com ele parado, nos menus e nas conversas, e nenhum com o jogo pausado ou o *Zap do Frete* aberto. Em **Ajustes → Poupar bateria**, *Ligado* segura tudo em 30 (no *Auto* isso acontece sozinho quando o aparelho não aguenta 60 ou, no Chrome do Android, com a bateria em 25% ou menos) e *Desligado* volta a acompanhar a tela.
+**Bateria:** no celular o jogo desenha 60 quadros por segundo (45 em telas de 90 Hz) só com o motocar andando ou a câmera girando no dedo, 30 com ele parado, nos menus e nas conversas, e nenhum com o jogo pausado, o *Zap do Frete* ou o álbum de fotos aberto. Em **Ajustes → Poupar bateria**, *Ligado* segura tudo em 30 (no *Auto* isso acontece sozinho quando o aparelho não aguenta 60 ou, no Chrome do Android, com a bateria em 25% ou menos) e *Desligado* volta a acompanhar a tela.
 
 Ficou preso? Segure a ré: o motocar volta pelo caminho por onde entrou. Se nem assim, toque em **Volta pra rua** ou use **Pausa → Chamar o guincho**.
 

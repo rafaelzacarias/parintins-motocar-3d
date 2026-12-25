@@ -49,6 +49,7 @@ class Marker {
 
 export class Markers {
   readonly meshes: THREE.Object3D[];
+  signs = true;
   private list: Marker[] = [];
   private byId = new Map<string, Marker>();
   private data = new Float32Array(CAPACITY * STRIDE);
@@ -184,8 +185,8 @@ export class Markers {
       this.buffer.needsUpdate = true;
       for (let i = 0; i < 3; i++) this.shared[i].instanceCount = kept;
     }
-    this.zone.visible = kept > 0;
-    this.badge.visible = badges > 0;
+    this.zone.visible = kept > 0 && this.signs;
+    this.badge.visible = badges > 0 && this.signs;
     this.plume.visible = feathers > 0;
     this.gates.end();
   }

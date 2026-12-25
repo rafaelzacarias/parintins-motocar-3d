@@ -167,9 +167,27 @@
 /* ---------------------------------------------------------------- photo mode */
 .photo { pointer-events: none; }
 .photo .pc { position: absolute; width: 3rem; height: 3rem; border: .22rem solid #fff; filter: drop-shadow(0 .08rem .1rem #000a); }
-.pc.a { left: 2rem; top: 2rem; border-right: 0 !important; border-bottom: 0 !important; } .pc.b { right: 2rem; top: 2rem; border-left: 0 !important; border-bottom: 0 !important; }
-.pc.c { left: 2rem; bottom: 2rem; border-right: 0 !important; border-top: 0 !important; } .pc.d { right: 2rem; bottom: 2rem; border-left: 0 !important; border-top: 0 !important; }
-.ph-bar { position: absolute; left: 50%; bottom: 1.6rem; transform: translateX(-50%); display: flex; align-items: center; gap: 1.2rem; font-weight: 700; text-shadow: 0 .1rem .2rem #000; pointer-events: auto; white-space: nowrap; }
+.pc.a, .pc.c { left: calc(var(--sl) + .4rem); border-right: 0 !important; } .pc.b, .pc.d { right: calc(var(--sr) + .4rem); border-left: 0 !important; }
+.pc.a, .pc.b { top: calc(var(--st) + .4rem); border-bottom: 0 !important; } .pc.c, .pc.d { bottom: calc(var(--sb) + .4rem); border-top: 0 !important; }
+.cam-flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
+.mpui .cam-x { position: absolute; left: calc(var(--sl) + 1.4rem); top: calc(var(--st) + 1.4rem); pointer-events: auto; }
+.cam-say { position: absolute; left: 50%; bottom: calc(var(--sb) + .5rem); transform: translateX(-50%); padding: .3rem 1rem; font-weight: 700; white-space: nowrap; background: #0b1511b3; border-radius: 2rem; }
+/* Where a thumb expects them from the phone's own camera: down the right side, or along the bottom when it is held upright. */
+.cam-bar { position: absolute; right: calc(var(--sr) + 1rem); top: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.8rem; }
+.mpui .cam-bar button { display: grid; place-items: center; width: 4.6rem; height: 4.6rem; font-size: 2.1rem; border-radius: 50%; pointer-events: auto; background: #0b1511cc; border: .18rem solid var(--ink); box-shadow: inset 0 0 0 .16rem #fff3dc; transition: transform .1s; }
+.mpui .cam-bar button:active { transform: scale(.9); }
+.mpui .cam-bar .cam-shot { width: 6.8rem; height: 6.8rem; font-size: 3.2rem; background: linear-gradient(180deg, #ff5a4a, #c10f16); box-shadow: inset 0 0 0 .3rem #fff3dc, inset 0 0 0 .46rem var(--ink), 0 .3rem 0 #0006; --ia: #fff; --ib: var(--red2); --ic: var(--gold); }
+.mpui .cam-bar .cam-last { overflow: hidden; border: .2rem solid #fff; border-radius: 1rem; box-shadow: 0 0 0 .14rem var(--ink); } .cam-last img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.cam-last[disabled] { visibility: hidden; } .cam-send[aria-disabled='true'] .ic { opacity: .45; }
+
+/* ---------------------------------------------------------------- album */
+.album { display: flex; flex-direction: column; gap: .8rem; padding: var(--st) var(--sr) var(--sb) var(--sl); background: #06120cf5; animation: in-fade .2s; z-index: 4; }
+.album header { display: flex; align-items: center; justify-content: space-between; } .album header b { font: 400 1.15rem/1 var(--disp); color: var(--gold); }
+.alb-pic { position: relative; flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; }
+.alb-pic img { max-width: 100%; max-height: 100%; border: .4rem solid #fff; border-radius: .2rem; box-shadow: 0 .4rem 1.2rem #000a; }
+.mpui .alb-pic button { position: absolute; right: .4rem; top: 50%; width: 3.4rem; height: 3.4rem; margin-top: -1.7rem; display: grid; place-items: center; font-size: 1.5rem; border-radius: 50%; background: #0b1511cc; border: .16rem solid var(--ink); box-shadow: inset 0 0 0 .14rem #fff3dc; } .mpui .alb-pic .prev { right: auto; left: .4rem; transform: scaleX(-1); }
+.alb-pic button[disabled] { visibility: hidden; }
+.album footer { display: flex; justify-content: center; gap: 1rem; padding-bottom: .4rem; }
 
 /* ---------------------------------------------------------------- small and tall screens */
 @media (max-height: 520px) {
@@ -224,5 +242,6 @@
   .ps-card { position: static; transform: none; width: auto; margin: 1.4rem; max-height: none; animation: none; }
   .st-row { grid-template-columns: 1fr; gap: .35rem; } .st-list, .ct-list { padding: .4rem 1.2rem; }
   .seg { flex-wrap: wrap; } .ct-row { grid-template-columns: 1fr 8.5rem 3.4rem; font-size: .95rem; gap: .4rem; } .ct-row > span { flex-wrap: wrap; }
+  .cam-bar { left: 0; right: 0; top: auto; bottom: calc(var(--sb) + 1.4rem); flex-direction: row; gap: 2.4rem; } .cam-say { bottom: calc(var(--sb) + 9.6rem); }
   .ld-logo { width: 88vw; }
 }

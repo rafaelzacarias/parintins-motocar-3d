@@ -9,6 +9,8 @@ export type NavDir = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back';
 const KEY_ACTIONS: Record<string, Action> = {
   KeyE: 'interact', Enter: 'interact', Tab: 'phone', KeyM: 'phone', Escape: 'pause', KeyP: 'pause', KeyC: 'camera', KeyR: 'reset', KeyF: 'photo', KeyL: 'lights', KeyT: 'radio', KeyQ: 'cruise',
 };
+/** What still gets through while a menu is open. Photo mode counts as one: F leaves it again and L lights the scene. */
+const MENU_ACTIONS = new Set<Action>(['phone', 'pause', 'photo', 'lights']);
 const PEDAL_KEYS: Record<string, 'gas' | 'brake'> = { KeyW: 'gas', ArrowUp: 'gas', KeyS: 'brake', ArrowDown: 'brake' };
 /** A finger has less room than a mouse: half the width of a phone held sideways makes a half turn. */
 const FINGER = 1.6;
@@ -32,6 +34,8 @@ export class Input {
   onNav: (d: NavDir) => void = () => {};
   /** Menus are open: keys go to the interface instead of the motocar. */
   menu = false;
+  /** Photo mode: buttons are up as in a menu, but the right stick still turns the camera. */
+  framing = false;
   usingPad = false;
   private keys = new Set<string>();
   private padPrev: boolean[] = [];
@@ -54,7 +58,7 @@ export class Input {
       this.keys.add(e.code);
       if (PEDAL_KEYS[e.code]) this.cruise = false;
       const a = KEY_ACTIONS[e.code];
-      if (a && (!this.menu || a === 'phone' || a === 'pause')) this.onAction(a, this.menu);
+      if (a && (!this.menu || MENU_ACTIONS.has(a))) this.onAction(a, this.menu);
     });
     addEventListener('keyup', (e) => {
       this.keys.delete(e.code);
@@ -139,10 +143,12 @@ export class Input {
         horn ||= b[1] || b[10];
         look ||= b[4];
         held ||= b[2];
-        this.lookX += dz(pad.axes[2] ?? 0) * dt * 2.6;
-        this.lookY += dz(pad.axes[3] ?? 0) * dt * 1.6;
         if (b[7] && !this.padPrev[7]) this.cruise = false;
         for (const [i, a] of PAD_ACTIONS) if (b[i] && !this.padPrev[i]) this.onAction(a, false);
+      }
+      if (!this.menu || this.framing) {
+        this.lookX += dz(pad.axes[2] ?? 0) * dt * 2.6;
+        this.lookY += dz(pad.axes[3] ?? 0) * dt * 1.6;
       }
       this.padPrev = b;
     }

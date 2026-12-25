@@ -152,6 +152,8 @@ export interface UiCallbacks {
   onCloseShop(): void;
   onEndDay(): void;
   onPhotoMode(on: boolean): void;
+  /** Takes the picture that is on screen, without the interface. Null when none came out. */
+  onSnap(): Promise<Blob | null>;
   sfx(name: SfxName): void;
   /** Whether a finger at this point of the window, give or take `r` pixels, has hold of the motocar and may turn the camera. */
   grabs(x: number, y: number, r: number): boolean;
@@ -187,6 +189,8 @@ export interface GameUi {
   readonly touch: TouchPad;
   /** A full-screen or modal surface is open and the simulation should hold. */
   readonly blocking: boolean;
+  /** The album hides the whole view: drawing it would only cost battery. */
+  readonly covered: boolean;
   loading(progress: number, label: string): void;
   setHud(h: HudState): void;
   /** The title menu; while its list of saved games is open, that is brought up to date instead. */
@@ -195,6 +199,8 @@ export interface GameUi {
   setDriver(look: DriverLook, team: Team): void;
   showPause(stats: LifeStats): void;
   hidePause(): void;
+  /** The buttons of photo mode, however it was opened. A pause menu steps aside for them and comes back afterwards. */
+  photoMode(on: boolean): void;
   showPhone(o: { offers: JobOffer[]; active: JobHud | null; money: number }): void;
   hidePhone(): void;
   showShop(s: ShopState): void;

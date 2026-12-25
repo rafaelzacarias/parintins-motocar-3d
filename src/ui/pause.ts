@@ -1,4 +1,4 @@
-/** Pause menu, settings, controls page and photo mode. */
+/** Pause menu, settings and controls page. */
 import { getLang, tr } from '../core/lang';
 import { RESCUE } from '../game/data';
 import type { LifeStats, Settings } from '../game/types';
@@ -37,7 +37,14 @@ export class Pause {
     if (!this.stats) return;
     this.stats = null;
     // The pause key may close everything while a sheet is still open on top.
-    for (const s of ['confirm', 'settings', 'controls', 'photo', 'pause'] as const) this.stage.unmount(s);
+    for (const s of ['confirm', 'settings', 'controls', 'pause'] as const) this.stage.unmount(s);
+  }
+
+  /** Photo mode needs the whole view: the menu makes way for it, and is back when it ends. */
+  aside(on: boolean) {
+    if (!this.stats) return;
+    if (on) this.stage.unmount('pause');
+    else this.render();
   }
 
   relang() {
@@ -59,7 +66,10 @@ export class Pause {
       resume: this.resume,
       settings: this.openSettings,
       controls: this.openControls,
-      photo: () => this.photo(),
+      photo: () => {
+        this.stage.sfx('uiSelect');
+        this.stage.cb.onPhotoMode(true);
+      },
       rescue: () => {
         this.stage.sfx('uiSelect');
         this.hide();
@@ -74,22 +84,6 @@ export class Pause {
       },
     });
     this.stage.mount('pause', n, { back: this.resume, initial: '.mbtn' });
-  }
-
-  private photo() {
-    this.stage.sfx('uiSelect');
-    const stats = this.stats!;
-    this.stage.unmount('pause');
-    const n = el(html`<section class="scr photo"><i class="pc a"></i><i class="pc b"></i><i class="pc c"></i><i class="pc d"></i><div class="ph-bar"><span>${t('photoHint')}</span><button class="btn sm" data-a="x"><kbd class="keycap">Esc</kbd>${t('photoExit')}</button></div></section>`);
-    const back = () => {
-      this.stage.sfx('uiBack');
-      this.stage.unmount('photo');
-      this.stage.cb.onPhotoMode(false);
-      this.show(stats);
-    };
-    actions(n, { x: back });
-    this.stage.mount('photo', n, { back, passKeys: true, initial: '.btn' });
-    this.stage.cb.onPhotoMode(true);
   }
 }
 
