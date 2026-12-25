@@ -127,6 +127,20 @@ export interface SavedGames {
   last: number;
 }
 
+/** The copy of the game for playing without internet, and the icon on the home screen that opens it. */
+export interface Offline {
+  /** `no`: this browser cannot keep one. */
+  copy: 'no' | 'loading' | 'ready' | 'failed';
+  /** 0..1, while loading. */
+  progress: number;
+  /** A newer version is complete and starts as soon as the game does. */
+  update: boolean;
+  /** Opened from its icon, not in a browser. */
+  app: boolean;
+  /** Who puts the icon there: the browser, once asked, or the player, through a menu or in the iPhone's three steps. `done`: it is on its way. */
+  install: 'ask' | 'menu' | 'iphone' | 'done' | null;
+}
+
 export interface UiCallbacks {
   onNewGame(team: Team, look: DriverLook, slot: number): void;
   onContinue(slot: number): void;
@@ -154,6 +168,8 @@ export interface UiCallbacks {
   onPhotoMode(on: boolean): void;
   /** Takes the picture that is on screen, without the interface. Null when none came out. */
   onSnap(): Promise<Blob | null>;
+  /** Goes on with a download that broke off, puts the game on the home screen, or restarts it with the new version. */
+  onOffline(what: 'retry' | 'install' | 'update'): void;
   sfx(name: SfxName): void;
   /** Whether a finger at this point of the window, give or take `r` pixels, has hold of the motocar and may turn the camera. */
   grabs(x: number, y: number, r: number): boolean;
@@ -195,6 +211,8 @@ export interface GameUi {
   setHud(h: HudState): void;
   /** The title menu; while its list of saved games is open, that is brought up to date instead. */
   showTitle(o: SavedGames): void;
+  /** How things stand with playing without internet. Until this is called the title screen does not mention it. */
+  setOffline(o: Offline): void;
   /** Whoever is driving appears in every drawing of the motocar. */
   setDriver(look: DriverLook, team: Team): void;
   showPause(stats: LifeStats): void;

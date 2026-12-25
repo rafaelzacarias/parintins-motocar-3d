@@ -2,7 +2,7 @@
  * Pictures taken in photo mode: where they are kept and how they leave. They stay on this device, apart from the saved
  * games: however many there are, they never take the room somebody's progress needs.
  */
-import { isPhone } from '../core/pace';
+import { isIphone } from '../core/pace';
 
 export interface Photo {
   /** When it was taken, in milliseconds. Also its key, so the album is always in order. */
@@ -92,7 +92,7 @@ export const canShare = () => !!navigator.canShare?.({ files: [new File([], 'a.j
  * Whether a download is of any use. On Android it lands in the gallery, which the share sheet there does not offer. On an
  * iPhone it is the other way round: the sheet saves to Photos, and a download gets lost among the files.
  */
-export const canSave = () => !(canShare() && isPhone() && /iphone|ipad|mac os/i.test(navigator.userAgent));
+export const canSave = () => !(canShare() && isIphone());
 
 export function save(p: Photo) {
   const a = document.createElement('a');

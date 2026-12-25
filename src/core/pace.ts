@@ -25,6 +25,8 @@ const TRUST = 60_000;
 const short = (gaps: number[]) => gaps.sort((a, b) => a - b)[gaps.length >> 2];
 
 export const isPhone = (nav: Navigator = navigator) => /android|iphone|ipad|mobile/i.test(nav.userAgent) || (nav.maxTouchPoints > 2 && /mac/i.test(nav.platform));
+/** An iPad counts too: it passes itself off as a Mac. */
+export const isIphone = (nav: Navigator = navigator) => isPhone(nav) && /iphone|ipad|mac os/i.test(nav.userAgent);
 
 interface Battery extends EventTarget {
   charging: boolean;

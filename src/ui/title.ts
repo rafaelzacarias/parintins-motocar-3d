@@ -11,6 +11,7 @@ import { driverFace } from './driver';
 import { t, TIPS } from './i18n';
 import { icon } from './icons';
 import { Mirror } from './mirror';
+import type { OfflineScreen } from './offline';
 import { actions, bunting, type Stage, type Surface } from './stage';
 
 // ------------------------------------------------------------ loading
@@ -91,7 +92,7 @@ export class Title {
   private draft: DriverLook | null = null;
   private mirror!: Mirror;
 
-  constructor(private stage: Stage, private openSettings: () => void, private openControls: () => void) {}
+  constructor(private stage: Stage, private openSettings: () => void, private openControls: () => void, private offline: OfflineScreen) {}
 
   show(o: SavedGames) {
     const listing = this.o && this.step === 'slots';
@@ -144,7 +145,7 @@ export class Title {
           ${item('settings', 'gear', t('settings'))}
           ${item('controls', 'pad', t('controls'))}
         </nav></div>
-      <div class="langs" role="group" aria-label="${t('language')}">${(['pt', 'en'] as const).map((l) => html`<button data-a="lang" data-l="${l}" aria-pressed="${String(getLang() === l)}" aria-label="${l === 'pt' ? 'Português' : 'English'}">${l.toUpperCase()}</button>`)}</div>
+      <div class="tt-end">${this.offline.button()}<div class="langs" role="group" aria-label="${t('language')}">${(['pt', 'en'] as const).map((l) => html`<button data-a="lang" data-l="${l}" aria-pressed="${String(getLang() === l)}" aria-label="${l === 'pt' ? 'Português' : 'English'}">${l.toUpperCase()}</button>`)}</div></div>
       <footer class="tt-foot"><span><kbd class="keycap">↑↓</kbd><kbd class="keycap">Enter</kbd> ${t('pressHint')}</span></footer></section>`);
     actions(n, {
       continue: () => this.load(last),
@@ -160,6 +161,7 @@ export class Title {
       },
       settings: () => this.openSettings(),
       controls: () => this.openControls(),
+      offline: () => this.offline.press(used > 0),
       lang: (b) => this.setLang(b.dataset.l as Lang),
     });
     this.stage.mount('title', n, { initial: '.mbtn' });

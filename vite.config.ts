@@ -1,7 +1,9 @@
 import { defineConfig } from 'vite';
+import { offline } from './tools/offline.ts';
 
 export default defineConfig({
   base: './',
+  plugins: [offline()],
   server: { host: true, port: 5173, strictPort: true, hmr: false, allowedHosts: true },
   preview: { host: true, port: 4173, strictPort: true, allowedHosts: true },
   build: {

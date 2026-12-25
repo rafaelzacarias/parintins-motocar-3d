@@ -50,9 +50,13 @@
 .tt-col .menu { margin-left: 1rem; }
 /* With games to go back to the menu is one line longer. */
 .tt-col:has(.mbtn:nth-child(5)) { top: 2rem; } .tt-col:has(.mbtn:nth-child(5)) .tt-logo { width: 90%; align-self: center; } .tt-col:has(.mbtn:nth-child(5)) .menu { gap: .42rem; } .mpui .tt-col:has(.mbtn:nth-child(5)) .mbtn { min-height: 3.1rem; padding-top: .3rem; padding-bottom: .3rem; }
-.langs { position: absolute; right: max(1.8rem, env(safe-area-inset-right)); bottom: 1.5rem; display: flex; background: var(--ink); border-radius: var(--leaf); padding: .22rem; box-shadow: 0 0 0 .12rem var(--paper); }
+.tt-end { position: absolute; right: max(1.8rem, env(safe-area-inset-right)); bottom: max(1.5rem, var(--sb)); display: flex; align-items: center; gap: 1rem; }
+.langs { display: flex; background: var(--ink); border-radius: var(--leaf); padding: .22rem; box-shadow: 0 0 0 .12rem var(--paper); }
 .mpui .langs button { font: 400 1.02rem/1 var(--disp); padding: .6rem 1rem .55rem; border-radius: .3rem 1.1rem .3rem 1.1rem; }
 .mpui .langs [aria-pressed='true'] { background: var(--gold); color: #2b1600; }
+/* Playing without internet: a luggage tag beside the languages. */
+.mpui .fly { display: flex; align-items: center; gap: .55rem; padding: .62rem 1.1rem .56rem .8rem; font-size: 1.08rem; font-weight: 800; line-height: 1; white-space: nowrap; background: var(--ink); border-radius: var(--leaf); box-shadow: 0 0 0 .12rem var(--paper); --ia: var(--gold); --ib: var(--ink); transition: transform .16s var(--spring); }
+.mpui .fly:hover { transform: translateY(-.12rem); } .fly .ic { font-size: 1.35rem; }
 .tt-foot { position: absolute; left: max(4.4rem, env(safe-area-inset-left)); bottom: 1.3rem; font-size: .95rem; opacity: .85; }
 .tt-foot span { display: flex; align-items: center; gap: .45rem; }
 
@@ -164,6 +168,17 @@
 .ct-row.hd b { font: 400 .88rem/1 var(--disp); color: #a3200f; }
 .ct-tip { display: none; } .touching .ct-tip { display: flex; align-items: center; gap: .6rem; padding: .7rem 1.8rem 0; font-size: 1rem; font-weight: 700; line-height: 1.15; } .ct-tip .ic { font-size: 1.5rem; }
 
+/* ---------------------------------------------------------------- without internet */
+.offline .sh-card { width: min(38rem, 95vw); }
+.of-body { display: grid; gap: .9rem; min-height: 0; padding: .9rem 1.8rem .3rem; font-size: 1.1rem; font-weight: 600; line-height: 1.2; text-wrap: balance; }
+.of-now { display: flex; align-items: center; gap: 1.1rem; } .of-now > .ic { font-size: 3.2rem; } .of-now b { font: 400 1.25rem/1.08 var(--disp); } .of-now p { margin-top: .25rem; }
+.of-body .bar { height: .9rem; background: #2b1d1033; }
+.of-note { display: flex; align-items: center; gap: .8rem; padding-top: .8rem; border-top: .1rem dashed #2b1d1040; } .of-note .ic { font-size: 1.6rem; }
+.of-steps { display: grid; gap: .55rem; counter-reset: step; }
+.of-steps li { display: flex; align-items: center; gap: .8rem; counter-increment: step; font-weight: 700; } .of-steps li::before { content: counter(step); flex: none; display: grid; place-items: center; width: 2rem; height: 2rem; font: 400 1.05rem/1 var(--disp); color: #fff; background: #17382a; border-radius: .3rem .8rem .3rem .8rem; }
+.of-steps .ic { display: inline-block; vertical-align: -.2em; font-size: 1.35em; --ia: #1463d8; }
+.offline footer { justify-content: space-between; gap: 1rem; padding-top: 1.1rem; } .offline .wood .ic { transform: scaleX(-1); }
+
 /* ---------------------------------------------------------------- photo mode */
 .photo { pointer-events: none; }
 .photo .pc { position: absolute; width: 3rem; height: 3rem; border: .22rem solid #fff; filter: drop-shadow(0 .08rem .1rem #000a); }
@@ -202,6 +217,9 @@
   .tt-col:has(.mbtn:nth-child(5)) { top: 1.4rem; } .tt-col:has(.mbtn:nth-child(5)) .menu { grid-template-columns: 1fr 1fr; width: 22rem; gap: .32rem .4rem; } .mpui .tt-col:has(.mbtn:nth-child(5)) .mbtn { width: 100%; min-height: 2.6rem; padding-top: .22rem; padding-bottom: .22rem; }
   .tt-col .mbtn:nth-child(-n+3):nth-last-child(n+3) { grid-column: 1 / -1; } .mpui .tt-col .mbtn:nth-child(n+4) { gap: .55rem; padding-right: .5rem; } .tt-col .mbtn:nth-child(n+4) .mb-t b { font-size: 1rem; }
   .mb-t b { font-size: 1.08rem; } .mb-t small { font-size: .82rem; }
+  /* Beside the menu, or one above the other where that is too narrow. */
+  .tt-end { flex-wrap: wrap; justify-content: flex-end; gap: .7rem 1rem; max-width: calc(100vw - 27rem); }
+  .of-body { gap: .6rem; padding-top: .6rem; } .of-now > .ic { font-size: 2.6rem; } .of-steps { gap: .4rem; } .of-note { padding-top: .6rem; } .offline footer { padding-top: .8rem; }
   .slots { gap: .7rem; } .slots h2 { font-size: 1.4rem; } .slots header p { font-size: .95rem; margin-top: .2rem; } .bays { gap: .8rem; }
   .mpui .bay > button:first-child { min-height: 14.5rem; padding: .6rem .7rem 3rem; gap: .05rem; } .bay-face .face { width: 4.6rem; height: 4.6rem; margin: .1rem 0 .35rem; } .bay b { font-size: 1rem; } .bay small { font-size: .9rem; } .bay-row { margin-top: .2rem; font-size: .88rem; gap: .1rem .6rem; }
   .bay em { right: .8rem; top: .5rem; font-size: .75rem; } .mpui .bay-x { bottom: .55rem; padding: .42rem .8rem .36rem; font-size: .9rem; } .bay-done { margin-top: .1rem; font-size: .88rem; } .bay-plus { width: 3.6rem; height: 3.6rem; font-size: 1.8rem; margin-bottom: .4rem; }
@@ -218,13 +236,13 @@
 }
 @media (max-aspect-ratio: 1/1) {
   .title { background: linear-gradient(0deg, #06140df7 0, #06140dd9 42%, transparent 62%), linear-gradient(180deg, #06140dbb, transparent 40%); }
-  .tt-col { left: 1.4rem; right: 1.4rem; width: auto; top: 2.6rem; bottom: 5rem; align-items: center; }
+  .tt-col { left: 1.4rem; right: 1.4rem; width: auto; top: 2.6rem; bottom: calc(var(--sb) + 3.8rem); align-items: center; }
   .tt-logo { max-width: 30rem; }
   .tt-tag { order: 3; margin: .6rem 0 0; }
   .tt-col .menu { margin: auto 0 0; justify-items: center; }
   .tt-foot { display: none; }
   .mpui .mbtn { width: min(24rem, 84vw); }
-  .langs { bottom: 1.2rem; }
+  .tt-end { left: 1.4rem; bottom: var(--sb); flex-wrap: nowrap; justify-content: space-between; max-width: none; } .langs { margin-left: auto; }
   .slots { gap: 1rem; padding-top: 3.4rem; } .slots h2 { font-size: 1.6rem; } .slots header p { font-size: 1rem; max-width: 24rem; } .bays { grid-template-columns: 1fr; gap: .8rem; width: calc(100vw - 2rem); }
   .mpui .bay > button:first-child { min-height: 9.4rem; grid-template-columns: 7.4rem 1fr; grid-auto-rows: min-content; align-content: center; justify-items: start; column-gap: 1rem; text-align: left; padding: .9rem 1rem; }
   .bay > button > * { grid-column: 2; } .bay-face { grid-area: 1 / 1 / span 6 !important; align-self: center; } .bay-face .face { width: 7.4rem; height: 7.4rem; margin: 0; } .bay-row { justify-content: flex-start; font-size: .95rem; margin-top: .3rem; }

@@ -5,7 +5,7 @@ import type { UiCallbacks } from './contracts';
 import { anim, el, html, raw, type Raw } from './dom';
 import { Focus, type Layer } from './focus';
 
-export type Surface = 'loading' | 'title' | 'slots' | 'team' | 'look' | 'phone' | 'shop' | 'pause' | 'settings' | 'controls' | 'photo' | 'album' | 'dialogue' | 'summary' | 'ending' | 'confirm';
+export type Surface = 'loading' | 'title' | 'offline' | 'slots' | 'team' | 'look' | 'phone' | 'shop' | 'pause' | 'settings' | 'controls' | 'photo' | 'album' | 'dialogue' | 'summary' | 'ending' | 'confirm';
 
 export class Stage {
   readonly focus: Focus;

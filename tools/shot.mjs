@@ -17,6 +17,8 @@
  *   --eval     JS expression evaluated once after ready; the result is printed as JSON
  *              (in --eval and --shot, "@file.js" evaluates the contents of a file)
  *   --touch    emulate a touch device
+ *   --offline  once ready, cut the network and load the page again, as on a plane. Needs the final version:
+ *              npm run build && npm run preview, then --base http://localhost:4173
  *
  * A lock file serialises Chrome instances: software rendering is heavy on CPU and memory.
  */
@@ -45,7 +47,7 @@ const opt = { url: '/', base: 'http://localhost:5173', size: '960x540', wait: 'w
 const shots = [];
 for (let i = 0; i < args.length; i++) {
   const k = args[i].replace(/^--/, '');
-  if (k === 'touch') { opt.touch = true; continue; }
+  if (k === 'touch' || k === 'offline') { opt[k] = true; continue; }
   const v = args[++i];
   if (k === 'shot') {
     const at = v.lastIndexOf('::');
@@ -76,10 +78,19 @@ try {
   page.on('pageerror', (e) => { failed = true; log('PAGEERROR', e.stack || e.message); });
   page.route('**/favicon.ico', (r) => r.fulfill({ status: 204 }));
   page.on('requestfailed', (r) => log('REQFAIL', r.url()));
-  const t0 = Date.now();
-  await page.goto(new URL(opt.url, opt.base).href, { waitUntil: 'load', timeout: 60000 });
-  await page.waitForFunction(opt.wait, null, { timeout: Number(opt.timeout) * 1000, polling: 250 });
-  console.log(`ready in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+  const ready = async (how, load) => {
+    const t0 = Date.now();
+    await load();
+    await page.waitForFunction(opt.wait, null, { timeout: Number(opt.timeout) * 1000, polling: 250 });
+    console.log(`${how} in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+  };
+  await ready('ready', () => page.goto(new URL(opt.url, opt.base).href, { waitUntil: 'load', timeout: 60000 }));
+  if (opt.offline) {
+    // The service worker only starts work once the whole game has been downloaded.
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+    await ctx.setOffline(true);
+    await ready('ready without a network', () => page.reload({ waitUntil: 'load', timeout: 60000 }));
+  }
   if (opt.eval) console.log('eval:', JSON.stringify(await page.evaluate(code(opt.eval)), null, 1));
   for (const s of shots) {
     if (s.js) {
