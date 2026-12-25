@@ -132,7 +132,7 @@ export function tacaca(v: number): Model {
     color: 0xf0ae12, rough: 0.07, sheen: 0.5, tint: 0xffffff,
     paint: (p) => { if (p.y > 0.192) p.set(0xd7141a); else p.mix(0xffe08a, smoothstep(0.13, 0.16, p.y)).mix(0xe0311a, smoothstep(0.62, 0.7, noise(p.x * 95, p.y * 70, p.z * 95)) * (1 - smoothstep(0.12, 0.14, p.y))); },
   });
-  return solidOnly(s, { reach: 0.024 });
+  return { ...solidOnly(s, { reach: 0.024 }), tied: 0.165 };
 }
 
 // ---------------------------------------------------------------- bolinho de piracuí
@@ -192,7 +192,7 @@ export function piracui(v: number): Model {
     s.ribbon([[0, 0.043, 0], [0.013, 0.045, 0.004], [0.028, 0.042, -0.003]], [0, 1, 0], 0.018, { color: c, rough: 0.6 }, 4);
     s.pop();
   });
-  return solidOnly(s, { reach: 0.024 });
+  return { ...solidOnly(s, { reach: 0.024 }), tied: 0.21 };
 }
 
 // ---------------------------------------------------------------- bodó
@@ -293,6 +293,7 @@ export function bodo(v: number): Model {
       const fit = smoothstep(0.62, 0.8, Math.sin(time * 1.1)) + 0.12;
       rig.parts.tail.rotation.set(0, Math.sin(time * 17) * 0.42 * fit, 0);
     },
+    tied: 0.2,
   };
 }
 

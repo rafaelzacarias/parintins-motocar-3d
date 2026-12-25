@@ -28,6 +28,8 @@ export interface Rig {
 export interface Model {
   parts: Part[];
   animate?: Rig['animate'];
+  /** How high ropes go over it, where that is not over its very top: handles and antennas stick out, and what is tall and delicate is tied by the foot. */
+  tied?: number;
 }
 
 export const GOLD: Skin = { color: 0xffba26, rough: 0.27, metal: 0.72 };

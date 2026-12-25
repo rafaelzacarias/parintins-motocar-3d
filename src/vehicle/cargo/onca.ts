@@ -1,7 +1,7 @@
 /** Alegoria "Onça-Pintada": giant roaring jaguar head with a feather mane, riding a decorated float base. */
 import { lerp, smoothstep, TAU } from '../../core/math';
 import { Rng } from '../../core/rng';
-import { blink, fan, floatBase, flower, goldSequins, jewel, leaf, streamer } from './festival';
+import { blink, fan, floatBase, flower, FOOT, goldSequins, jewel, leaf, streamer } from './festival';
 import { GOLD, sequins, wood, type Model, type Rig } from './model';
 import { bone, carve, ellipsoid, hit, smin, type Field } from './sdf';
 import { D, scaled, Sculpt, star, steps, type Skin, type V3 } from './sculpt';
@@ -257,5 +257,6 @@ export function alegoriaOnca(): Model {
       { geo: buildLids().build({ ao: 0 }), name: 'lids', pos: [0, EYE[1], EYE[2]] },
     ],
     animate: roar,
+    tied: FOOT,
   };
 }

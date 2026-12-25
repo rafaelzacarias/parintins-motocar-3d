@@ -62,7 +62,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 const RECOVER_R = 3.7;
 /** Seconds on the road before something can be picked up. What rolls gets a head start, or slamming on the brakes would be enough to catch it. */
 const GRAB_AFTER = 0.9, HEAD_START = 2.2;
-/** Sideways acceleration (m/s^2) an old rope can hold indefinitely. */
+/** Sideways acceleration (m/s^2) that straps with a `hold` of 1 can take indefinitely. */
 const HOLD_G = 8.6;
 export const LOOSE_SECONDS = 32;
 /** What the road takes from something that rolls: m/s^2 at any speed. Its damping sees to the rest. */
@@ -76,6 +76,8 @@ function across(x: number, z: number, like: THREE.Vector3, to: THREE.Vector3): T
 
 export class CargoBay {
   items: BayItem[] = [];
+  /** What the ropes are over: they are thrown once the last of a load has landed, and let go of whatever leaves. */
+  tied: readonly BayItem[] = [];
   readonly events = new Emitter<BayEvents>();
   private nextId = 1;
 
@@ -216,8 +218,8 @@ export class CargoBay {
       this.weigh(sim, paxMass, 1.15);
     }
     const g = sim.gLocal;
-    const hold = sim.tune.hold;
-    const k = 95 * hold;
+    const { hold, tight } = sim.tune;
+    const k = 95 * tight;
     const lat = Math.hypot(g.x, g.z);
     for (const i of this.items) {
       const waiting = i.age < 0;
@@ -238,10 +240,10 @@ export class CargoBay {
         const ax = -clamp(g.x, -32, 32), az = -clamp(g.z, -32, 32);
         const ay = -clamp(g.y, -40, 60) - 9.81;
         // Speed bumps throw things up long before the suspension has moved the chassis.
-        if (sim.jolt > 0 && i.off.y < 0.02) i.vel.y = Math.max(i.vel.y, Math.min(2.6, sim.jolt * 1.45 * i.luck * (0.45 + 0.55 * sim.tune.shock)) / hold ** 0.45);
+        if (sim.jolt > 0 && i.off.y < 0.02) i.vel.y = Math.max(i.vel.y, Math.min(2.6, sim.jolt * 1.45 * i.luck * (0.45 + 0.55 * sim.tune.shock)) / tight ** 0.45);
         i.vel.x += (ax - k * i.off.x - 6.5 * i.vel.x) * dt;
         i.vel.z += (az - k * i.off.z - 6.5 * i.vel.z) * dt;
-        i.vel.y += (ay - (i.off.y > 0 ? 26 * hold * i.off.y : 0) - 0.8 * i.vel.y) * dt;
+        i.vel.y += (ay - (i.off.y > 0 ? 26 * tight * i.off.y : 0) - 0.8 * i.vel.y) * dt;
         i.off.addScaledVector(i.vel, dt);
         if (i.off.y < 0) {
           i.off.y = 0;
@@ -356,6 +358,8 @@ export class CargoBay {
 
   /** Visual sync, once per rendered frame. */
   render() {
+    const landing = this.items.some((i) => i.state === 'transit');
+    this.tied = this.items.filter((i) => i.state === 'aboard' && (!landing || this.tied.includes(i)));
     for (const i of this.items) {
       if (i.state === 'aboard') {
         i.obj.position.copy(i.home).add(i.off);

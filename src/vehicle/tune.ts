@@ -25,8 +25,10 @@ export interface Tune {
   boostSeconds: number;
   fuelLitres: number;
   slots: number;
-  /** Cargo hold multiplier from straps. */
+  /** What the straps can take before the load gets away from them, as a multiplier. */
   hold: number;
+  /** How tightly they are tied, whatever they can take: the tighter, the less the load shifts and hops. */
+  tight: number;
   /** Share of shocks that reach the cargo, 0..1. */
   shock: number;
   passengers: number;
@@ -53,7 +55,8 @@ export function tuneFor(l: Loadout): Tune {
     boostSeconds: pick([2.6, 3.5, 4.4, 5.5], l.guarana),
     fuelLitres: pick([8, 12, 17, 24], l.tank),
     slots: pick([4, 6, 9, 12], l.bed),
-    hold: pick([1, 1.35, 1.75, 2.3], l.straps),
+    hold: pick([0.8, 1.08, 1.4, 2.3], l.straps),
+    tight: pick([1, 1.35, 1.75, 2.3], l.straps),
     shock: pick([1, 0.75, 0.55, 0.35], l.suspension),
     passengers: pick([0, 2, 4, 4], l.canopy),
     comfort: pick([0.55, 0.75, 1, 1.25], l.canopy) * pick([0.85, 1, 1.12, 1.25], l.suspension),

@@ -69,7 +69,7 @@ export const UPGRADES: UpgradeDef[] = [
     { name: T('Corda velha', 'Old rope'), effect: T('Fé e nó cego', 'Faith and a bad knot'), cost: 0 },
     { name: T('Rede elástica', 'Elastic net'), effect: T('+35% segurança', '+35% hold'), cost: 130 },
     { name: T('Cinta catraca', 'Ratchet straps'), effect: T('+75% segurança', '+75% hold'), cost: 380 },
-    { name: T('Gaiola de aço', 'Steel cage'), effect: T('+130% segurança', '+130% hold'), cost: 900 },
+    { name: T('Gaiola de aço', 'Steel cage'), effect: T('+187% segurança', '+187% hold'), cost: 900 },
   ] },
   { id: 'canopy', icon: '⛱️', name: T('Cobertura e bancos', 'Canopy & benches'), desc: T('Libera passageiros e melhora o conforto.', 'Unlocks passengers and comfort.'), tiers: [
     { name: T('Sem cobertura', 'None'), effect: T('Só carga', 'Cargo only'), cost: 0 },

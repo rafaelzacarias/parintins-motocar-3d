@@ -112,7 +112,7 @@ export function galao(): Model {
       p.set(Math.sin(t) * 0.1385, lerp(0.139, 0.262, h), Math.cos(t) * 0.1385);
     }, { color: 0xdfeefa, rough: 0.6 }, 'in');
   }
-  return { parts: [{ geo: s.build({ reach: 0.02 }) }, { geo: c.build({ ao: 0 }), clear: true }] };
+  return { parts: [{ geo: s.build({ reach: 0.02 }) }, { geo: c.build({ ao: 0 }), clear: true }], tied: 0.45 };
 }
 
 // ---------------------------------------------------------------- engradado
@@ -264,7 +264,7 @@ export function farinha(v: number): Model {
   s.tube([[-0.004, 0.49, 0.054], [-0.03, 0.45, 0.088], [-0.03, 0.385, 0.137]], 0.0042, cord, { seg: 6 });
   // Bottom corners gathered like ears.
   s.twin(() => s.ell(0.176, 0.022, 0.06, 0.03, 0.02, 0.035, sack, { seg: 8 }));
-  return solidOnly(s, { reach: 0.035 });
+  return { ...solidOnly(s, { reach: 0.035 }), tied: 0.45 };
 }
 
 // ---------------------------------------------------------------- remédio
@@ -364,5 +364,5 @@ export function mala(v: number): Model {
     s.pop();
   }
   s.twin(() => s.rbox(0.13, y0 - 0.012, 0, 0.018, 0.014, 0.05, 0.005, IRON));
-  return solidOnly(s, { reach: 0.03 });
+  return { ...solidOnly(s, { reach: 0.03 }), tied: 0.61 };
 }

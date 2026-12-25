@@ -3,7 +3,7 @@
  * light Group of 1-4 meshes with its origin at the centre of the base, facing +z.
  */
 import * as THREE from 'three';
-import type { CargoKind } from '../contracts';
+import { CARGO, type CargoKind } from '../contracts';
 import { alegoriaArara } from './arara';
 import { boiCaprichoso, boiGarantido } from './boi';
 import { alegoriaCobra } from './cobra';
@@ -15,6 +15,7 @@ import { cargoMat, clearMat, ghostMats, gust } from './material';
 import type { Model, Rig } from './model';
 import { arCondicionado, cama, rede, ventilador } from './mudanca';
 import { bodo, caboquinho, flau, pacova, piracui, tacaca } from './quitutes';
+import { relief, type Relief } from './relief';
 import { castanha, verdura } from './roca';
 
 /** [number of distinct variants, builder] */
@@ -30,14 +31,17 @@ const BUILDERS: Record<CargoKind, [number, (variant: number) => Model]> = {
   boiGarantido: [1, boiGarantido], boiCaprichoso: [1, boiCaprichoso],
 };
 
-const cache = new Map<string, Model>();
+const cache = new Map<string, Model & { relief: Relief }>();
 
-function model(kind: CargoKind, seed: number): Model {
+function model(kind: CargoKind, seed: number) {
   const [n, build] = BUILDERS[kind];
   const variant = ((Math.floor(seed) % n) + n) % n;
   const key = `${kind}${variant}`;
   let m = cache.get(key);
-  if (!m) cache.set(key, (m = build(variant)));
+  if (!m) {
+    const built = build(variant);
+    cache.set(key, (m = { ...built, relief: relief(built.parts, CARGO[kind].size, built.tied) }));
+  }
   return m;
 }
 
@@ -45,7 +49,7 @@ function model(kind: CargoKind, seed: number): Model {
 const trimShadow: THREE.Object3D['onBeforeShadow'] = (_r, _o, _c, _s, geometry) => geometry.setDrawRange(0, geometry.userData.shadowCount as number);
 const restore: THREE.Object3D['onAfterShadow'] = (_r, _o, _c, _s, geometry) => geometry.setDrawRange(0, Infinity);
 
-/** `seed` picks colours, labels and wear. Shared geometry and materials: never dispose or mutate them. */
+/** `seed` picks colours, labels and wear. Shared geometry and materials: never dispose or mutate them. `userData.relief` is its shape from above. */
 export function createCargo(kind: CargoKind, seed = 0): THREE.Object3D {
   const m = model(kind, seed);
   const g = new THREE.Group();
@@ -65,6 +69,7 @@ export function createCargo(kind: CargoKind, seed = 0): THREE.Object3D {
     }
     (p.parent ? parts[p.parent] : g).add(mesh);
   }
+  g.userData.relief = m.relief;
   if (m.animate) g.userData.rig = { parts, animate: m.animate, phase: (seed * 0.37) % 1, last: new THREE.Vector3(), moved: false, draught: 0, blown: 0 } satisfies Rig;
   return g;
 }

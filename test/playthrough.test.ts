@@ -77,6 +77,32 @@ const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve()
 
 const idle = { steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false };
 
+describe('ropes', () => {
+  it('hold the load from the supplier to the last door', async () => {
+    const w = await makeWorld();
+    let tied = 0;
+    w.model.lash = (load) => { tied = load.length; };
+    const g = new Game(w);
+    g.toTitle();
+    g.newGame('garantido');
+    await flush();
+    const r = g.runner!, stop = () => g.sim.teleport(r.target!.x, g.groundY(r.target!.x, r.target!.z), r.target!.z, r.target!.heading);
+    const step = () => { g.fixed(idle); g.frame(1 / 60, 1); };
+    step();
+    expect(tied).toBe(0);
+    stop();
+    for (let i = 0; i < 600 && r.phase !== 'run'; i++) step();
+    step();
+    expect(tied).toBe(r.job.load.length);
+    for (let i = 0; i < 3000 && g.runner; i++) {
+      if (r.phase === 'run') stop();
+      step();
+    }
+    expect(g.runner).toBeNull();
+    expect(tied).toBe(0);
+  });
+});
+
 describe('never trapped', () => {
   /** First minute of a new game on a phone, with the first job under way. */
   async function phone() {

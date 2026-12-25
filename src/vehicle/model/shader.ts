@@ -4,8 +4,8 @@
  */
 import * as THREE from 'three';
 import { G } from '../../gfx/globals';
-import { GLARE } from '../../gfx/ink';
-import { GLOW } from './kit';
+import { GLARE, inkShare } from '../../gfx/ink';
+import { D, GLOW } from './kit';
 import { grunge } from './textures';
 
 /** Per-instance uniforms, written by the model every frame. */
@@ -21,6 +21,8 @@ export interface Look {
   /** Pendulum x, pendulum z, flutter phase, flutter strength. */
   uSoft: { value: THREE.Vector4 };
   uBeat: { value: number };
+  /** How far up in the air, in metres, ropes are that have just been thrown over the load. */
+  uThrown: { value: number };
   uAtlas: { value: THREE.Texture | null };
 }
 
@@ -28,7 +30,7 @@ const CHANNELS = Object.keys(GLOW).length;
 
 export const createLook = (): Look => ({
   uDirt: { value: 0 }, uDamage: { value: 0 }, uRust: { value: 0 }, uShine: { value: 0 }, uGlow: { value: new Float32Array(CHANNELS * 3) },
-  uSoft: { value: new THREE.Vector4() }, uBeat: { value: 0 }, uAtlas: { value: null },
+  uSoft: { value: new THREE.Vector4() }, uBeat: { value: 0 }, uThrown: { value: 0 }, uAtlas: { value: null },
 });
 
 const VERT_PARS = /* glsl */ `
@@ -41,6 +43,7 @@ varying vec3 vRestN;
 varying vec2 vMuv;
 uniform vec4 uSoft;
 uniform float uBeat;
+uniform float uThrown;
 uniform float uDamage;
 uniform sampler2D uNoise;
 `;
@@ -50,7 +53,9 @@ vec3 objectNormal = vec3( normal );
 vec3 softMove = vec3( 0.0 );
 {
   float w = aFx.w / 255.0;
-  if ( aFx.z > 4.5 ) {
+  if ( aFx.z > 5.5 ) {
+    softMove = vec3( 0.0, uThrown * w, 0.0 );
+  } else if ( aFx.z > 4.5 ) {
     // Hair: lifts and streams behind with the wind of the ride.
     float gust = min( uSoft.w, 1.1 ), ph = uSoft.z * 0.7 + position.y * 16.0 + position.x * 9.0;
     softMove = vec3( sin( ph ) * 0.05 * gust - uSoft.x * 0.1, ( 0.17 + 0.05 * sin( ph * 0.8 + 1.0 ) ) * gust, -0.26 * gust ) * w;
@@ -112,6 +117,11 @@ const FRAG_COLOR = /* glsl */ `
   vec3 c = diffuseColor.rgb;
   #ifdef MOTO_SOLID
     if ( id == 16 ) c *= textureGrad( uAtlas, vMuv, dFdx( vMuv ), dFdy( vMuv ) ).rgb;
+    else if ( id == ${D.strand} ) {
+      // The shade between two strands, until they are too fine to tell apart.
+      float lay = ( vMuv.x + vMuv.y ) * 3.0;
+      c *= 1.0 - 0.45 * toonStep( 0.17 - abs( fract( lay ) - 0.5 ) ) * clamp( 1.7 - fwidth( lay ) * 2.5, 0.0, 1.0 );
+    }
   #endif
   sMetal = vSurf.y;
   float wear = vSurf.z;
@@ -175,6 +185,7 @@ function patch(m: THREE.MeshStandardMaterial, look: Look, kind: Kind) {
       .replace('#include <common>', `#include <common>\n${FRAG_PARS}`)
       .replace('#include <color_fragment>', FRAG_COLOR)
       .replace('#include <emissivemap_fragment>', 'toonOcclusion = vSurf.w;\nif ( sMetal > 0.5 ) diffuseColor.rgb *= toonMetal( normal );');
+    if (kind === 'solid') s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', inkShare(`vKind.x > ${D.strand}.0 - 0.5 ? 0.4 : 1.0`));
     if (kind === 'glass') {
       s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `
         diffuseColor.a = clamp( opacity + pow( 1.0 - abs( dot( normal, normalize( vViewPosition ) ) ), 3.0 ) * 0.7 + sMud * 0.6 + dot( totalEmissiveRadiance, vec3( 0.2 ) ), 0.0, 1.0 );

@@ -177,6 +177,7 @@ export function ventilador(v: number): Model {
     animate: (rig) => {
       rig.parts.blades.rotation.z = rig.blown * 2.6;
     },
+    tied: 0.05,
   };
 }
 

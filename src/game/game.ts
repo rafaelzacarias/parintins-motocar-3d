@@ -1385,8 +1385,9 @@ export class Game {
     pose.gaze = this.fitting ? clamp(angleDiff(this.sim.heading, headingOf(w.camera.position.x - this.viewPos.x, w.camera.position.z - this.viewPos.z)), -1, 1) * 0.8 : undefined;
     const dirt = this.sim.surface === 'dirt' && this.sim.speed > 3 ? 1 : this.rain > 0.4 ? 0 : -1;
     pose.dirt = clamp(pose.dirt + dirt * dt * (dirt > 0 ? 0.02 : 0.004) - this.rain * dt * 0.03);
-    w.model.update(pose, dt, this.night);
     this.bay.render();
+    w.model.lash(this.bay.tied, dt);
+    w.model.update(pose, dt, this.night);
     // What rolls away takes its sign along.
     for (const i of this.bay.loose) if (this.markers.has(looseId(i))) w.fx.setMarker(looseId(i), this.looseSign(i));
     this.cabin.render();

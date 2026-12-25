@@ -1,7 +1,7 @@
 /** Alegoria "Arara Vermelha": scarlet macaw with spread, beating wings on a jungle float. */
 import { clamp, lerp, smoothstep, TAU } from '../../core/math';
 import { Rng } from '../../core/rng';
-import { blink, floatBase, flower, goldSequins, jewel, leaf, plume } from './festival';
+import { blink, floatBase, flower, FOOT, goldSequins, jewel, leaf, plume } from './festival';
 import { GOLD, wood, type Model, type Rig } from './model';
 import { bone, ellipsoid, hit, smin, type Field } from './sdf';
 import { D, scaled, Sculpt, star, steps, type Skin, type V3 } from './sculpt';
@@ -215,5 +215,6 @@ export function alegoriaArara(): Model {
       { geo: buildLids().build({ ao: 0 }), name: 'lids', pos: [0, EYE[1], EYE[2]] },
     ],
     animate: flap,
+    tied: FOOT,
   };
 }
