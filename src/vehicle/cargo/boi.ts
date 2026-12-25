@@ -5,7 +5,7 @@
 import type { Team } from '../../core/contracts';
 import { clamp } from '../../core/math';
 import { boiBody, boiHead, EYES, HEAD_ON_BODY, type BoiPart, type BoiStuff } from '../../gfx/boi';
-import { blink } from './festival';
+import { blink, FOOT } from './festival';
 import type { Model, Rig } from './model';
 import { Sculpt, type Skin, type V3 } from './sculpt';
 
@@ -34,6 +34,7 @@ function boi(team: Team): Model {
       { geo: cast(frame(pivot), face.filter((p) => p.stuff === 'lid')).build({ ao: 0 }), name: 'lids', pos: pivot, parent: 'head' },
     ],
     animate: sway,
+    tied: FOOT,
   };
 }
 

@@ -79,6 +79,8 @@ export interface MotocarModel {
   /** Empty group in bed space: origin at the centre of the bed floor. Cargo and passengers hang from it. */
   bed: THREE.Group;
   setLoadout(l: Loadout): void;
+  /** Ties down what stands in the bed with whatever the straps upgrade provides, once per frame. Only a change in the load costs anything. */
+  lash(load: readonly Load[], dt: number): void;
   /** Dresses whoever is driving. `name` is written on the back, the driver's nickname unless told otherwise. */
   setDriver(d: DriverLook, name?: string): void;
   update(p: MotocarPose, dt: number, night: number): void;
@@ -90,6 +92,16 @@ export interface MotocarModel {
 }
 
 // ---------------------------------------------------------------- cargo
+
+/** A piece of cargo in the bed, as far as the ropes over it are concerned. */
+export interface Load {
+  kind: CargoKind;
+  /** Its model as `createCargo` makes it, a child of `MotocarModel.bed`. */
+  obj: THREE.Object3D;
+  /** Where it stands in bed space, and at what height once whatever went missing under it has let it down. */
+  home: THREE.Vector3;
+  rest: number;
+}
 
 export type CargoKind =
   | 'botijao' | 'galao' | 'engradado' | 'caixaPeixe' | 'pirarucu' | 'acai' | 'gelo' | 'caixa' | 'farinha' | 'frutas' | 'remedio' | 'mala'

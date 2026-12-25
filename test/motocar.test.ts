@@ -1,11 +1,16 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { ACCESSORIES } from '../src/game/data';
-import type { AccessoryId, Loadout, MotocarPose } from '../src/vehicle/contracts';
+import { MOVES } from '../src/game/moves';
+import { createCargo } from '../src/vehicle/cargo';
+import { CELL, type Relief } from '../src/vehicle/cargo/relief';
+import { CargoBay } from '../src/vehicle/cargobay';
+import type { AccessoryId, CargoKind, Load, Loadout, MotocarPose } from '../src/vehicle/contracts';
 import { defaultLook, type DriverLook, HAIRS, HATS, LOOKS, SEXES, TOPS, BOTTOMS } from '../src/vehicle/look';
 import { createMotocar } from '../src/vehicle/model';
 import { ACCESSORY_PARTS } from '../src/vehicle/model/accessories';
 import { Kit, LAYERS } from '../src/vehicle/model/kit';
+import { lash } from '../src/vehicle/model/lashing';
 import { BODY_PARTS, WHEEL_PARTS } from '../src/vehicle/model/parts';
 import { B, GRIP, REST } from '../src/vehicle/model/rig';
 import { buildDriver, Rider } from '../src/vehicle/model/rider';
@@ -181,4 +186,90 @@ describe('motocar model', () => {
     expect((car.root.userData.headlight as { x: number }).x).toBeGreaterThan(0.03);
     car.dispose();
   });
+});
+
+describe('ropes over the load', () => {
+  /** Stacks these in a bed, the way the game would. */
+  const pack = (bed: THREE.Group, kinds: readonly CargoKind[]): Load[] => {
+    const bay = new CargoBay(null as never, bed, bed, createCargo), load = kinds.map((k, i) => bay.load(k, new THREE.Vector3(), i));
+    for (const { obj, home } of load) obj.position.copy(home);
+    return load;
+  };
+  const still: MotocarPose = {
+    steer: 0, wheels: [{ spin: 0, travel: 0, contact: true }, { spin: 0, travel: 0, contact: true }, { spin: 0, travel: 0, contact: true }],
+    speed: 0, throttle: 0, brake: 0, reverse: false, boost: false, headlight: false, lean: 0, airborne: false, damage: 0, dirt: 0, horn: false, rpm: 0,
+  };
+
+  it('are those of the upgrade, tied again only when the load changes, and back in their place once it is gone', () => {
+    const drawn = new Set<number>();
+    for (const straps of [0, 1, 2, 3]) {
+      const car = createMotocar({ ...STOCK, straps }), load = pack(car.bed, ['botijao', 'caixa', 'mala']), mesh = (n: string) => car.root.getObjectByName(n) as THREE.SkinnedMesh;
+      const frame = (l: readonly Load[]) => {
+        car.lash(l, 1 / 60);
+        car.update(still, 1 / 60, 0);
+        return { ropes: mesh('ropes').visible, gear: mesh('gear').visible };
+      };
+      // The cage is part of the motocar: it stays where it is.
+      const empty = { ropes: false, gear: straps < 3 };
+      expect(frame([])).toEqual(empty);
+      expect(frame(load)).toEqual({ ropes: true, gear: false });
+      const { geometry } = mesh('ropes');
+      drawn.add(geometry.index!.count);
+      frame([...load]);
+      expect(mesh('ropes').geometry).toBe(geometry);
+      frame(load.slice(1));
+      expect(mesh('ropes').geometry).not.toBe(geometry);
+      expect(frame([])).toEqual(empty);
+      car.dispose();
+    }
+    expect(drawn.size).toBe(4);
+  });
+
+  it('move with the piece they lie on and stay hooked to the motocar', () => {
+    const car = createMotocar(STOCK), load = pack(car.bed, ['caixa']), p = new THREE.Vector3();
+    car.root.position.set(40, 3, -7);
+    car.lash(load, 1);
+    const ropes = car.root.getObjectByName('ropes') as THREE.SkinnedMesh, n = ropes.geometry.attributes.position.count;
+    const where = () => {
+      car.root.updateMatrixWorld(true);
+      return Array.from({ length: n }, (_, i) => ropes.getVertexPosition(i, p).toArray());
+    };
+    const before = where();
+    // At rest every bone is where it was when the rope was tied.
+    before.forEach((v, i) => v.forEach((c, k) => expect(c).toBeCloseTo(ropes.geometry.attributes.position.getComponent(i, k), 4)));
+    load[0].obj.position.x += 0.1;
+    const moved = where().map((v, i) => v[0] - before[i][0]);
+    expect(Math.max(...moved)).toBeCloseTo(0.1, 3);
+    expect(Math.min(...moved)).toBeCloseTo(0, 3);
+    car.dispose();
+  });
+
+  it('lie on whatever they cross instead of cutting through it, whatever the load', () => {
+    const loads: CargoKind[][] = [...MOVES.flatMap((m) => m.loads), ['remedio'], ['frutas', 'frutas', 'verdura'], Array<CargoKind>(12).fill('botijao')];
+    // Between the load and the headboard it leans on there is no way down but through the edge, where nobody sees it.
+    const last = M.bed.z - M.bed.l / 2, first = M.bed.z + M.bed.l / 2 - 0.03;
+    for (const kinds of loads) {
+      const load = pack(new THREE.Group(), kinds);
+      for (const straps of [0, 1, 2, 3]) {
+        const k = new Kit(), label = `tier ${straps}: ${kinds.join()}`;
+        lash(k, { ...STOCK, straps, bed: 3 }, load, true);
+        const { solid: c } = k.build();
+        let deep = 0, bad = 0;
+        for (let i = 0; i < c.n; i++) {
+          const [x, y, z] = [0, 1, 2].map((a) => c.pos[i * 3 + a]);
+          if (!Number.isFinite(x + y + z + c.nor[i * 3]) || Math.max(c.si[i * 4], c.si[i * 4 + 1]) > load.length) bad++;
+          if (Math.abs(x) > M.bed.w / 2 - 0.06 || z < last || z > first) continue;
+          for (const { obj, home, rest } of load) {
+            const { nx, nz, top } = obj.userData.relief as Relief, u = Math.floor((x - home.x) / CELL + nx / 2), v = Math.floor((z - M.bed.z - home.z) / CELL + nz / 2);
+            // Well inside its outline only: a rope may cut a corner by as much as a cell.
+            const roof = Math.min(...[-1, 0, 1].flatMap((a) => [-1, 0, 1].map((b) => (u + a < 0 || v + b < 0 || u + a >= nx || v + b >= nz ? 0 : top[(v + b) * nx + u + a]))));
+            if (roof) deep = Math.max(deep, M.bed.floorY + rest + roof - y);
+          }
+        }
+        expect(bad, label).toBe(0);
+        expect(deep, label).toBeLessThan(0.08);
+        expect(c.idx.length / 3, label).toBeLessThan(8000);
+      }
+    }
+  }, 60000);
 });

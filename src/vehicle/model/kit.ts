@@ -8,16 +8,19 @@ import type { Loadout } from '../contracts';
 export type V3 = readonly [number, number, number];
 export type P2 = readonly [number, number];
 
-/** Which merged mesh a primitive lands in. */
-export type Layer = 'solid' | 'paint' | 'glass' | 'roof';
-export const LAYERS: readonly Layer[] = ['solid', 'paint', 'glass', 'roof'];
+/** Which merged mesh a primitive lands in. The roof comes off for tall loads, and the lashing gear leaves its place to go over them. */
+export type Layer = 'solid' | 'paint' | 'glass' | 'roof' | 'gear';
+export const LAYERS: readonly Layer[] = ['solid', 'paint', 'glass', 'roof', 'gear'];
 
-/** What a surface is made of. The shader draws prints from the atlas and lets wood rot instead of rust; UVD marks authored UVs (metres). */
-export const D = { fine: 0, brushed: 1, cast: 2, wood: 3, chequer: 4, weave: 5, leather: 6, rope: 7, atlas: 16 } as const;
+/**
+ * What a surface is made of. The shader draws prints from the atlas, twists strands (see `Kit.laid`) and lets wood rot instead of
+ * rust; UVD marks authored UVs (metres). From `strand` on they are too thin for full outlines, which would leave nothing but ink.
+ */
+export const D = { fine: 0, brushed: 1, cast: 2, wood: 3, chequer: 4, weave: 5, leather: 6, rope: 7, atlas: 16, strand: 17, webbing: 18 } as const;
 export const UVD = 8;
 
 export const GLOW = { none: 0, head: 1, tail: 2, reverse: 3, indL: 4, indR: 5, ledA: 6, ledB: 7, heat: 8, guarana: 9, dial: 10, spot: 11 } as const;
-export const SOFT = { none: 0, hang: 1, flag: 2, cone: 3, curtain: 4, hair: 5 } as const;
+export const SOFT = { none: 0, hang: 1, flag: 2, cone: 3, curtain: 4, hair: 5, thrown: 6 } as const;
 
 export interface Surf {
   /** Roughness, which the flat look ignores, and metalness. */
@@ -49,6 +52,9 @@ export const S = {
   leather: { r: 0.5, m: 0, d: D.leather, c: 0x1c1a1b },
   cloth: { r: 0.9, m: 0, d: D.weave, c: 0xffffff },
   rope: { r: 0.95, m: 0, d: D.rope + UVD, c: 0xc8a86a },
+  sisal: { r: 0.95, m: 0, d: D.strand, c: 0xe2c07c, w: 0.2 },
+  cable: { r: 0.3, m: 1, d: D.strand, c: 0xd4d9de },
+  webbing: { r: 0.9, m: 0, d: D.webbing, c: 0xff8a12 },
   skin: { r: 0.55, m: 0, d: D.fine, c: 0x9a5a34 },
   lens: { r: 0.12, m: 0, d: D.fine, c: 0xffffff },
   decal: { r: 0.5, m: 0, d: D.atlas, c: 0xffffff },
@@ -242,7 +248,7 @@ export function oval(c: V3, a: V3, b: V3, seg = 16, n = 2): THREE.Vector3[] {
 }
 
 export class Kit {
-  private soups: Record<Layer, Soup> = { solid: new Soup(), paint: new Soup(), glass: new Soup(), roof: new Soup() };
+  private soups: Record<Layer, Soup> = { solid: new Soup(), paint: new Soup(), glass: new Soup(), roof: new Soup(), gear: new Soup() };
   private cur = this.soups.solid;
   private m = new THREE.Matrix4();
   private nm = new THREE.Matrix3();
@@ -337,7 +343,7 @@ export class Kit {
   }
 
   build(): Record<Layer, Chunk> {
-    return { solid: this.soups.solid.freeze(), paint: this.soups.paint.freeze(), glass: this.soups.glass.freeze(), roof: this.soups.roof.freeze() };
+    return { solid: this.soups.solid.freeze(), paint: this.soups.paint.freeze(), glass: this.soups.glass.freeze(), roof: this.soups.roof.freeze(), gear: this.soups.gear.freeze() };
   }
 
   // ---------------------------------------------------------------- vertices
@@ -571,6 +577,20 @@ export class Kit {
   /** Bent steel tube: straight runs with rounded corners. */
   pipe(pts: readonly V3[], r: number, o: { bend?: number; sides?: number; loop?: boolean; caps?: boolean } = {}): this {
     return this.path(fillet(pts, o.bend ?? 0.045, o.loop, r < 0.01 ? 0.75 : 0.42), r, o);
+  }
+
+  /** The same, laid out of strands like a rope or a steel cable. */
+  laid(pts: readonly V3[], r: number, o: { bend?: number; sides?: number; caps?: boolean } = {}): this {
+    return this.map((_, u, v) => [u / (r * 6), v / (r * Math.PI * 2)]).pipe(pts, r, o).map(null);
+  }
+
+  /** Flat band `w` wide and `t` thick, bent over corners; `side` is the direction of its width. */
+  band(pts: readonly V3[], side: V3, w: number, t: number, bend = 0.02): this {
+    const way = fillet(pts, bend, false, 0.55), u = vec(side).normalize(), x = w / 2, y = t / 2;
+    return this.sweep([[x, -y], [x, y], [-x, y], [-x, -y]], way.map((c, i) => {
+      const along = way[Math.min(way.length - 1, i + 1)].clone().sub(way[Math.max(0, i - 1)]);
+      return { c, u, v: along.cross(u).normalize() };
+    }), { closed: true, caps: true });
   }
 
   /** Free-flowing tube through control points: cables, hoses, handlebars. */

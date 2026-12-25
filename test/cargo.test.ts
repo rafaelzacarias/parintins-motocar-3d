@@ -7,7 +7,7 @@ import { CARGO, type CargoKind } from '../src/vehicle/contracts';
 import { MotocarSim, type DriveInput } from '../src/vehicle/sim';
 import { MOTOCAR } from '../src/vehicle/spec';
 import { STOCK, tuneFor } from '../src/vehicle/tune';
-import { Layout } from '../src/world/layout';
+import { CURB_H, Layout } from '../src/world/layout';
 import { terrainHeight } from '../src/world/terrain';
 
 const L = new Layout();
@@ -17,9 +17,10 @@ const idle: DriveInput = { steer: 0, throttle: 0, brake: 0, handbrake: false, bo
 beforeAll(async () => {
   phys = await Physics.create();
   phys.addGround(L);
-  // Speed bumps (9 cm) and a kicker ramp on the airstrip.
-  const y = terrainHeight(-150, 690);
+  // Speed bumps (9 cm) and a kicker ramp on the airstrip, and a kerb beside it.
+  const y = terrainHeight(-150, 690), top = y + CURB_H;
   phys.addStatic([{ kind: 'mesh', surface: 'asphalt', verts: new Float32Array([-150, y, 684, -149.2, y + 0.09, 684, -148.4, y, 684, -150, y, 696, -149.2, y + 0.09, 696, -148.4, y, 696]), idx: new Uint32Array([0, 3, 1, 1, 3, 4, 1, 4, 2, 2, 4, 5]) }]);
+  phys.addStatic([{ kind: 'mesh', surface: 'concrete', verts: new Float32Array([-300, y - 0.25, 698, -299.88, top, 698, -292, top, 698, -300, y - 0.25, 704, -299.88, top, 704, -292, top, 704]), idx: new Uint32Array([0, 3, 1, 1, 3, 4, 1, 4, 2, 2, 4, 5]) }]);
 });
 
 function setup(tier: number, load: CargoKind[], speed: number) {
@@ -57,10 +58,10 @@ const gas: CargoKind[] = ['botijao', 'botijao', 'botijao'];
 
 describe('cargo in the bed', () => {
   it.each([
-    ['gentle corner', 9, { steer: 0.35, throttle: 0.4 }, 1.4], ['hard corner', 14, { steer: 1, throttle: 1 }, 1.6], ['drift', 14, { steer: 1, throttle: 1, handbrake: true }, 1.5],
+    ['gentle corner', 9, { steer: 0.35, throttle: 0.4 }, 1.4], ['steady brake', 16, { brake: 0.6 }, 3.5], ['hard corner', 14, { steer: 1, throttle: 1 }, 1.6], ['drift', 14, { steer: 1, throttle: 1, handbrake: true }, 1.5],
     ['long drift', 15, { steer: 1, throttle: 1, handbrake: true }, 3], ['full brake', 16, { brake: 1 }, 2],
   ] as [string, number, Partial<DriveInput>, number][])('%s', (name, v, input, secs) => {
-    const out = [0, 1, 3].map((tier) => {
+    const out = [0, 1, 2, 3].map((tier) => {
       const s = setup(tier, gas, v);
       s.run(secs, input);
       const r = `${s.drops()} drops, ${(s.bay.integrity * 100).toFixed(0)}%`;
@@ -68,16 +69,16 @@ describe('cargo in the bed', () => {
       s.end();
       return { r, n };
     });
-    // Old rope only survives calm driving; a steel cage survives everything.
-    expect(out[0].n > 0, out[0].r).toBe(['hard corner', 'drift', 'long drift'].includes(name));
-    expect(out[1].n).toBeLessThanOrEqual(out[0].n);
-    expect(out[2].n, out[2].r).toBe(0);
+    // Old rope only survives calm driving; a steel cage survives everything. Whatever is in between is no worse than what it replaces.
+    expect(out[0].n > 0, out[0].r).toBe(['hard corner', 'drift', 'long drift', 'full brake'].includes(name));
+    for (const i of [1, 2]) expect(out[i].n).toBeLessThanOrEqual(out[i - 1].n);
+    expect(out[3].n, out[3].r).toBe(0);
   });
 
   it('open bowls slosh in corners that sealed food shrugs off', () => {
     const [bowls, rolls] = (['tacaca', 'caboquinho'] as const).map((kind) => {
-      const s = setup(0, [kind], 13);
-      s.run(1.5, { steer: 1, throttle: 0.6 });
+      const s = setup(0, [kind], 11);
+      s.run(1.5, { steer: 0.7, throttle: 0.5 });
       expect(s.drops()).toBe(0);
       const left = s.bay.integrity;
       s.end();
@@ -96,6 +97,36 @@ describe('cargo in the bed', () => {
     });
     expect(hop[0]).toBeGreaterThan(0.05);
     expect(hop[1]).toBeLessThan(hop[0] * 0.5);
+  });
+});
+
+describe('ropes', () => {
+  it('are a fifth weaker than they were, which is not enough to lose anything over a kerb at walking pace', () => {
+    const s = setup(0, gas, 0), y = terrainHeight(-306, 701);
+    s.sim.teleport(-306, y, 701, Math.PI / 2);
+    for (let t = 0; t < 4; t += STEP) s.run(STEP, { throttle: s.sim.speed < 3 ? 0.6 : 0 });
+    expect(s.sim.pos.y - y).toBeGreaterThan(CURB_H * 0.8);
+    expect(s.drops()).toBe(0);
+    s.end();
+  });
+
+  it('go over a load once the last of it has landed, and let go at once of whatever leaves', () => {
+    const s = setup(3, ['caixa', 'caixa'], 0), { bay } = s, tied = () => bay.tied.map((i) => i.id), [a, b] = bay.items;
+    const [c, d] = [0, 0.3].map((delay, n) => bay.load('mala', s.sim.pos.clone(), n, false, delay));
+    s.run(0.5, {});
+    expect([c.state, d.state]).toEqual(['aboard', 'transit']);
+    expect(tied()).toEqual([a.id, b.id]);
+    s.run(0.5, {});
+    expect(tied()).toEqual([a.id, b.id, c.id, d.id]);
+    a.strain = 5;
+    s.run(STEP * 2, {});
+    expect(a.state).toBe('loose');
+    expect(tied()).toEqual([b.id, c.id, d.id]);
+    // Parked next to it, it is picked up and tied down again.
+    s.run(2, {}, () => a.state === 'aboard');
+    s.run(STEP * 2, {});
+    expect(tied()).toContain(a.id);
+    s.end();
   });
 });
 

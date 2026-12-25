@@ -8,9 +8,19 @@ import { B, steerPt } from './rig';
 
 const SIDES = [1, -1] as const;
 const LEN = ZF - ZR, MID = (ZF + ZR) / 2;
+/** Colours of the lashing gear, stowed or at work (lashing.ts). */
+export const ELASTIC = 0xff7a18, BLACK = 0x23262b;
 
+/** Side plates, spool and handle, on a band that runs along y; x is away from whatever it holds, towards `s`. */
+export function ratchet(k: Kit, s: 1 | -1 = 1) {
+  k.use(S.polished).box(0, 0, 0.029, 0.026, 0.085, 0.004).box(0, 0, -0.029, 0.026, 0.085, 0.004).cyl([0, -0.018, -0.03], [0, -0.018, 0.03], 0.0125, undefined, { seg: 12 });
+  k.use(S.coat, BLACK).box(s * 0.014, 0.03, 0, 0.008, 0.075, 0.05, { b: 0.003, rz: s * -0.12 }).use(S.coat, 0xffc21c).box(s * 0.018, 0.062, 0, 0.012, 0.02, 0.056, { b: 0.004, rz: s * -0.12 });
+  k.use(S.webbing).lathe([0, -0.018, -0.0225], [0, 0, 1], [[0.0125, 0], [0.021, 0.0002], [0.021, 0.0448], [0.0125, 0.045]], { seg: 16 });
+}
+
+/** Lashing gear in its place, ready for a load. All of it but the cage goes away when there is one. */
 function straps(k: Kit, l: Loadout) {
-  k.on(B.body);
+  k.into(l.straps < 3 ? 'gear' : 'solid').on(B.body);
   const xo = W + 0.052;
   if (l.straps === 0) {
     // Coil of tired sisal on the corner post, tail end dangling.
@@ -27,12 +37,11 @@ function straps(k: Kit, l: Loadout) {
   } else if (l.straps === 1) {
     // Bungee net stretched from the headboard down to the rails: two bright triangles beside the load.
     const hi = Y0 + (l.bed === 0 ? 0.44 : 0.49), lo = Y0 + (l.bed === 0 ? 0.3 : 0.37), z1 = ZF - 0.72, x = W + 0.03;
-    const color = 0xff7a18;
     for (const s of SIDES) {
       const top = (t: number): V3 => [s * x, hi + (lo + 0.005 - hi) * t + Math.sin(t * Math.PI) * -0.012, ZF + (z1 - ZF) * t];
       const bot = (t: number): V3 => [s * x, lo, ZF + (z1 - ZF) * t];
-      k.use(S.coat, 0x23262b).tube([top(0), top(0.33), top(0.66), top(1)], 0.0052, { sides: 6, seg: 8 }).tube([bot(0), bot(1)], 0.0052, { sides: 6, seg: 1 });
-      k.use(S.cloth, color);
+      k.use(S.coat, BLACK).tube([top(0), top(0.33), top(0.66), top(1)], 0.0052, { sides: 6, seg: 8 }).tube([bot(0), bot(1)], 0.0052, { sides: 6, seg: 1 });
+      k.use(S.cloth, ELASTIC);
       for (let i = 0; i < 10; i++) {
         const a = i / 10, b = Math.min(1, a + 0.12);
         k.cyl(top(a), bot(b), 0.0032, undefined, { seg: 5, b: 0, open: true }).cyl(bot(a), top(b), 0.0032, undefined, { seg: 5, b: 0, open: true });
@@ -41,8 +50,8 @@ function straps(k: Kit, l: Loadout) {
       for (const p of [top(1), top(0)]) k.pipe([[p[0], p[1], p[2]], [p[0] + s * 0.018, p[1] - 0.004, p[2] - 0.01], [p[0] + s * 0.018, p[1] - 0.035, p[2] - 0.01], [p[0] + s * 0.004, p[1] - 0.038, p[2] - 0.01]], 0.0038, { bend: 0.01, sides: 5 });
     }
     // Spare net rolled along the headboard.
-    k.use(S.cloth, color).tube([[-0.52, hi + 0.018, ZF + 0.034], [-0.2, hi + 0.026, ZF + 0.036], [0.2, hi + 0.022, ZF + 0.034], [0.52, hi + 0.018, ZF + 0.034]], (t) => 0.02 + 0.004 * Math.sin(t * 40), { sides: 8, seg: 26 });
-    k.use(S.coat, 0x23262b);
+    k.use(S.cloth, ELASTIC).tube([[-0.52, hi + 0.018, ZF + 0.034], [-0.2, hi + 0.026, ZF + 0.036], [0.2, hi + 0.022, ZF + 0.034], [0.52, hi + 0.018, ZF + 0.034]], (t) => 0.02 + 0.004 * Math.sin(t * 40), { sides: 8, seg: 26 });
+    k.use(S.coat, BLACK);
     for (const xx of [-0.4, -0.13, 0.15, 0.42]) k.lathe([xx, hi + 0.021, ZF + 0.035], [1, 0, 0], [[0.0235, 0], [0.026, 0.002], [0.026, 0.012], [0.0235, 0.014]], { seg: 10 });
   } else if (l.straps === 2) {
     // Ratchet webbing over the rails, ready to throw across.
@@ -51,11 +60,8 @@ function straps(k: Kit, l: Loadout) {
       k.use(S.cloth, 0xff8a12);
       k.ribbon([[s * (W + 0.002), Y0 + 0.31, z], [s * (W + 0.004), top, z], [s * (W + 0.02), top + 0.012, z], [s * (W + 0.042), top - 0.004, z], [x, Y0 + 0.28, z], [x, Y0 + 0.05, z]], [0, 0, 1], 0.045, { seg: 16 });
       k.use(S.cloth, 0x20242a).ribbon([[x + s * 0.0012, Y0 + 0.31, z], [x + s * 0.0012, Y0 + 0.06, z]], [0, 0, 1], 0.006, { seg: 1 });
-      // Ratchet: side plates, spool and handle.
-      k.push(x + s * 0.016, Y0 + 0.19, z);
-      k.use(S.polished).box(0, 0, 0.029, 0.026, 0.085, 0.004).box(0, 0, -0.029, 0.026, 0.085, 0.004).cyl([0, -0.018, -0.03], [0, -0.018, 0.03], 0.0125, undefined, { seg: 12 });
-      k.use(S.coat, 0x23262b).box(s * 0.014, 0.03, 0, 0.008, 0.075, 0.05, { b: 0.003, rz: s * -0.12 }).use(S.coat, 0xffc21c).box(s * 0.018, 0.062, 0, 0.012, 0.02, 0.056, { b: 0.004, rz: s * -0.12 });
-      k.use(S.cloth, 0xff8a12).lathe([0, -0.018, -0.0225], [0, 0, 1], [[0.0125, 0], [0.021, 0.0002], [0.021, 0.0448], [0.0125, 0.045]], { seg: 16 }).pop();
+      ratchet(k.push(x + s * 0.016, Y0 + 0.19, z), s);
+      k.pop();
       k.soft(SOFT.hang, (p) => Math.max(0, Y0 + 0.16 - p.y)).ribbon([[x + s * 0.026, Y0 + 0.165, z], [x + s * 0.03, Y0 + 0.06, z + 0.006], [x + s * 0.027, Y0 - 0.06, z - 0.004]], [0, 0, 1], 0.045, { seg: 5 }).soft(0);
     }
   } else cage(k, l);

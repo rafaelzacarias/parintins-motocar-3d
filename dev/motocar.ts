@@ -1,14 +1,17 @@
 /**
  * Motocar bench. `__view` draws whatever is parked; `__car(slot, loadout, pose, x)` changes or adds a motocar.
  * `__shot(name, { night, hour })` frames it: see VIEWS for the names. `rear` and `chase` are what the player sees all game.
+ * `__carry(slot, ['cama', 'geladeira'])` loads it and ties the load down, `load` frames a tall one. `[]` takes everything off.
  * `__driver(slot, look)` dresses whoever sits on it, and `__cast(looks, team, pose)` lines up drivers without their motocars:
  * frame them with `__line(view, first, count)`: front, bust, face, back, nape, or side for one at a time.
  */
 import type * as THREE from 'three';
 import '@fontsource/bungee';
 import '@fontsource-variable/baloo-2';
+import { createCargo } from '../src/vehicle/cargo';
+import { CargoBay } from '../src/vehicle/cargobay';
 import { createMotocar } from '../src/vehicle/model';
-import type { Loadout, MotocarModel, MotocarPose } from '../src/vehicle/contracts';
+import type { CargoKind, Loadout, MotocarModel, MotocarPose } from '../src/vehicle/contracts';
 import { defaultLook, type DriverLook } from '../src/vehicle/look';
 import { harness } from './harness';
 
@@ -39,6 +42,22 @@ void harness(async (h) => {
     cars[slot].m.root.position.x = x;
     return { ms: Math.round(performance.now() - t0) };
   };
+  w.__carry = (slot: number, kinds: CargoKind[], { seed = 0, open = false } = {}) => {
+    const { m } = cars[slot];
+    m.bed.clear();
+    m.root.userData.canopy = !open;
+    // Packing is plain arithmetic: nothing here ever steps the physics.
+    const bay = new CargoBay(null as never, m.bed, m.bed, createCargo);
+    const load = kinds.map((k, i) => bay.load(k, m.bed.position, seed + i));
+    for (const { obj, home } of load) obj.position.copy(home);
+    m.root.updateMatrixWorld(true);
+    m.lash([], 1);
+    const t0 = performance.now();
+    m.lash(load, 0);
+    const ms = performance.now() - t0;
+    m.lash(load, 1);
+    return { ms: Math.round(ms * 10) / 10, tris: ((m.root.getObjectByName('ropes') as THREE.Mesh).geometry.index?.count ?? 0) / 3 };
+  };
   w.__driver = (slot: number, look: Partial<DriverLook>, team: Loadout['team'] = 'garantido', name?: string) => {
     const t0 = performance.now();
     cars[slot].m.setDriver({ ...defaultLook(team), ...look }, name);
@@ -68,6 +87,7 @@ void harness(async (h) => {
     rear: [[2.7, 2.5, -4.7], [0, 0.88, -0.25], 30], chase: [[0, 2.6, -5.4], [0, 0.95, 0], 38], front: [[2.6, 1.6, 3.7], [0, 0.86, -0.2], 32], side: [[5.6, 1.2, -0.2], [0, 0.9, -0.2], 32],
     right: [[-5.6, 1.2, -0.2], [0, 0.9, -0.2], 32], engine: [[-1.25, 0.72, 1.1], [0, 0.52, 0.42], 38], engineL: [[1.25, 0.72, 1.1], [0, 0.52, 0.42], 38],
     rider: [[0.95, 1.7, 1.9], [0, 1.28, 0.32], 32], face: [[0.35, 1.6, 1.25], [0, 1.5, 0.3], 24], back: [[0.9, 1.95, -1.5], [0, 1.25, 0.25], 34], low: [[1.7, 0.45, -3.2], [0, 0.5, -0.9], 32], tail: [[0.35, 1.15, -3.7], [0, 0.72, -1.5], 28],
+    load: [[3.0, 2.9, -5.4], [0, 1.25, -0.6], 34], loadR: [[-3.0, 2.9, -5.4], [0, 1.25, -0.6], 34], loadF: [[2.6, 2.6, 3.4], [0, 1.2, -0.8], 36], bed: [[-1.4, 2.6, -2.7], [0, 0.95, -0.7], 32],
     versus: [[0.4, 2.7, -7.2], [0, 0.85, -0.2], 34], versusF: [[0.6, 2.1, 7.0], [0, 0.85, 0], 34], cockpit: [[0.3, 1.95, -0.5], [0, 1.05, 0.8], 50],
   };
   w.__shot = (name: string, q: object = {}) => (w.__view as View)(VIEWS[name][0], VIEWS[name][1], { fov: VIEWS[name][2], shadow: 5, ...q });

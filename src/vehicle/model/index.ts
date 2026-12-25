@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { clamp, damp } from '../../core/math';
 import { G } from '../../gfx/globals';
-import type { Loadout, MotocarModel, MotocarPose } from '../contracts';
+import type { Load, Loadout, MotocarModel, MotocarPose } from '../contracts';
 import { defaultLook, type DriverLook, NICKNAME } from '../look';
 import { MOTOCAR as M } from '../spec';
 import { ATLAS_H, ATLAS_W, drawAtlas } from './atlas';
@@ -11,6 +11,7 @@ import { BENCH } from './canopy';
 import { Painter, withFonts } from './canvas';
 import { OUTLETS } from './engine';
 import { type Chunk, GLOW, Kit, type Layer, LAYERS, type Part } from './kit';
+import { lash } from './lashing';
 import { drawPaint, FINISH, PAINT_H, PAINT_W } from './paint';
 import { BODY_PARTS, WHEEL_PARTS } from './parts';
 import { Rider } from './rider';
@@ -32,6 +33,10 @@ const BEAM_POWER = [0.09, 0.15, 0.19];
 /** Decaying drum hit at beat `at` of the current bar. */
 const drum = (bar: number, at: number, k: number) => (bar >= at ? Math.exp(-(bar - at) * k) : 0);
 
+/** Seconds it takes to throw the ropes over a load and pull them tight, and how high they fly. */
+const THROW = 0.4, ARC = 0.55;
+const IDENTITY = new THREE.Matrix4();
+
 type Seat = ReturnType<MotocarModel['seats']>[number];
 
 /** Benches face inwards; without a canopy one friend perches on the side rail. */
@@ -52,6 +57,10 @@ class Motocar implements MotocarModel {
   private readonly paint = new Painter(PAINT_W, PAINT_H);
   private readonly atlas = new Painter(ATLAS_W, ATLAS_H);
   private readonly meshes: Record<Layer, THREE.SkinnedMesh>;
+  /** The gear while it holds a load, and what it was last pulled over. */
+  private readonly ropes: THREE.SkinnedMesh;
+  private tied: readonly Load[] | null = null;
+  private thrown = 1;
   private readonly beam: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly under: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly lampLocal: THREE.Vector3;
@@ -80,7 +89,12 @@ class Motocar implements MotocarModel {
       paint: skinnedMesh('paint', this.skins.paint, this.rig.skeleton, bounds),
       glass: skinnedMesh('glass', this.skins.glass, this.rig.skeleton, bounds),
       roof: skinnedMesh('roof', this.skins.solid, this.rig.skeleton, bounds),
+      gear: skinnedMesh('gear', this.skins.solid, this.rig.skeleton, bounds),
     };
+    this.ropes = skinnedMesh('ropes', this.skins.solid, new THREE.Skeleton(), new THREE.Sphere(new THREE.Vector3(0, 1.7, M.bed.z), 2));
+    // With the attributes of a real one, or a shader would be compiled for a mesh without any.
+    this.ropes.geometry = toGeometry([]);
+    this.root.add(this.ropes);
     this.meshes.glass.castShadow = false;
     this.meshes.glass.renderOrder = 2;
     for (const n of LAYERS) this.root.add(this.meshes[n]);
@@ -132,6 +146,8 @@ class Motocar implements MotocarModel {
 
   setLoadout(l: Loadout) {
     this.loadout = { ...l };
+    // Whatever is in the bed gets tied down again, with what there is now.
+    this.tied = null;
     this.places = seatPlan(l);
     const dirty = new Set<Layer>();
     const fresh = BODY_PARTS.filter((p) => this.rebuild(p, l, dirty, false));
@@ -147,6 +163,25 @@ class Motocar implements MotocarModel {
     for (const n of wide ? LAYERS : dirty) this.merge(n);
 
     this.dress();
+  }
+
+  lash(load: readonly Load[], dt: number) {
+    this.thrown = Math.min(1, this.thrown + dt / THROW);
+    this.look.uThrown.value = ARC * (1 - this.thrown) ** 2;
+    const { tied, ropes } = this;
+    if (load.length === tied?.length && load.every((i, n) => i === tied[n])) return;
+    this.tied = [...load];
+    this.thrown = 0;
+    this.look.uThrown.value = ARC;
+    ropes.visible = load.length > 0;
+    if (!ropes.visible) return;
+    const kit = new Kit(), { bed } = this;
+    lash(kit, this.loadout!, load, this.root.userData.canopy === false);
+    ropes.geometry.dispose();
+    ropes.geometry = toGeometry([kit.build().solid]);
+    // Anything with a matrix can be a bone: the pieces of the load move the ropes themselves.
+    ropes.skeleton.dispose();
+    ropes.bind(new THREE.Skeleton([this.rig.bone('body'), ...load.map((i) => i.obj)] as THREE.Bone[], [IDENTITY, ...load.map(({ home, rest }) => new THREE.Matrix4().makeTranslation(-bed.position.x - home.x, -bed.position.y - rest, -bed.position.z - home.z))]), IDENTITY);
   }
 
   private rebuild(p: Part, l: Loadout, dirty: Set<Layer>, own: boolean): boolean {
@@ -224,6 +259,7 @@ class Motocar implements MotocarModel {
     this.headlight.z = this.tmp.z;
     this.rider.update(p, dt, steer.matrix, l.sound / 3, this.beat);
     this.meshes.roof.visible = this.meshes.roof.userData.used === true && this.root.userData.canopy !== false;
+    this.meshes.gear.visible = this.meshes.gear.userData.used === true && !this.ropes.visible;
   }
 
   private glow(ch: number, r: number, g = r, b = r) {
@@ -250,7 +286,8 @@ class Motocar implements MotocarModel {
 
   dispose() {
     this.alive = false;
-    for (const n of LAYERS) this.meshes[n].geometry.dispose();
+    for (const m of [...Object.values(this.meshes), this.ropes]) m.geometry.dispose();
+    this.ropes.skeleton.dispose();
     this.beam.geometry.dispose();
     this.beam.material.dispose();
     this.under.geometry.dispose();

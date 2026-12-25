@@ -187,4 +187,7 @@ export function blink(time: number, every = 4.1): number {
   return smoothstep(0, 1, Math.max(lid(0), twice ? lid(0.34) : 0));
 }
 
+/** Ropes go around the foot of a festival piece, just clear of the sides of the bed, and leave alone what everybody came to see. */
+export const FOOT = 0.4;
+
 export const goldSequins = sequins(0xffc030, 0.8);

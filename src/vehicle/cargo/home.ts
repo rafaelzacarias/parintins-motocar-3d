@@ -101,7 +101,7 @@ export function geladeira(v: number): Model {
   s.push(0, 0.002, 0.004, 0, 0.35);
   penguin(s);
   s.pop().pop();
-  return solidOnly(s, { reach: 0.045 });
+  return { ...solidOnly(s, { reach: 0.045 }), tied: top + 0.012 };
 }
 
 // ---------------------------------------------------------------- sofa
@@ -228,7 +228,7 @@ export function tv(v: number): Model {
   }
   s.pop();
   s.push(0.24, y0 + H + 0.002, 0.03, -Math.PI / 2, 0, 0.2).decal('stTucano', 0.075, 0.0865, { alpha: 0, rough: 0.5 }).pop();
-  return solidOnly(s, { reach: 0.035 });
+  return { ...solidOnly(s, { reach: 0.035 }), tied: y0 + H };
 }
 
 // ---------------------------------------------------------------- colchão

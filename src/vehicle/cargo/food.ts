@@ -450,5 +450,5 @@ export function frutas(v: number): Model {
   // A couple of leaves as garnish.
   s.push(-0.21, 0.205, 0.125, 1.1, -0.9).blade(0.12, 0.05, plastic(0x2f8a3a, 0.45), { bend: 0.6 }).pop();
   s.push(0.235, 0.205, 0.0, 1.0, 1.4).blade(0.11, 0.05, plastic(0x46a33f, 0.45), { bend: 0.7 }).pop();
-  return solidOnly(s, { reach: 0.03 });
+  return { ...solidOnly(s, { reach: 0.03 }), tied: 0.3 };
 }
