@@ -166,7 +166,7 @@ export interface FxSystem {
 export type HornType = 'bibi' | 'boi' | 'barco' | 'toada';
 export type MusicTrack = 'none' | 'menu' | 'garage' | 'city' | 'river' | 'festival' | 'race';
 export type SfxName =
-  | 'uiMove' | 'uiSelect' | 'uiBack' | 'uiDeny' | 'cash' | 'levelUp' | 'jobAccept' | 'jobDone' | 'jobFail' | 'starPing'
+  | 'uiMove' | 'uiSelect' | 'uiBack' | 'uiDeny' | 'shutter' | 'cash' | 'levelUp' | 'jobAccept' | 'jobDone' | 'jobFail' | 'starPing'
   | 'load' | 'unload' | 'cargoDrop' | 'cargoCatch' | 'shift' | 'crash' | 'bump' | 'scrape' | 'smash' | 'land' | 'splash' | 'nearMiss'
   | 'combo' | 'boost' | 'refuel' | 'repair' | 'buy' | 'checkpoint' | 'countdown' | 'go' | 'feather' | 'gasleak' | 'explosion'
   | 'firework' | 'crowdCheer' | 'crowdAww' | 'moo' | 'dog' | 'thunder' | 'phone' | 'whistle' | 'shout' | 'boatHorn' | 'bell'

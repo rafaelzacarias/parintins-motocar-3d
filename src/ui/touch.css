@@ -31,7 +31,7 @@
 .rotate { display: none; }
 
 /* HUD makes room for the thumbs */
-.touching .dlg .keycap, .touching .tt-foot, .touching .ph-bar .keycap { display: none; }
+.touching .dlg .keycap, .touching .tt-foot, .touching .cam-x .keycap { display: none; }
 .touching .prompt, .touching .h-br { pointer-events: auto; touch-action: none; } .mpui.touching .prompt.down { transform: scale(.95); background: var(--gold); }
 .touching .h-bl { left: auto; right: var(--sr); bottom: auto; top: calc(var(--st) + 5.9rem); } .touching .mm { width: clamp(7rem, calc(100vh - 21rem), 8.6rem); height: clamp(7rem, calc(100vh - 21rem), 8.6rem); }
 .touching .h-br { right: auto; left: 50%; transform: translateX(-50%); bottom: calc(var(--sb) - .7rem); }

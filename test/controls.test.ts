@@ -240,6 +240,20 @@ describe('keyboard and gamepad', () => {
     expect([input.lookX, input.lookY]).toEqual([x, -y]);
   });
 
+  it('in photo mode still hears the key that leaves it, and turns the view with the right stick', () => {
+    const heard: unknown[] = [];
+    input.onAction = (a, inMenu) => heard.push([a, inMenu]);
+    vi.stubGlobal('navigator', { getGamepads: () => [{ connected: true, buttons: [], axes: [0, 0, 1, 0] }] });
+    input.menu = true;
+    for (const code of ['KeyF', 'KeyC', 'KeyE', 'KeyR']) press(code);
+    expect(heard).toEqual([['photo', true]]);
+    drive();
+    expect(input.lookX).toBe(0);
+    input.framing = true;
+    drive();
+    expect(input.lookX).toBeGreaterThan(0);
+  });
+
   it('forgets the keys whose release the system swallows', () => {
     press('KeyS');
     lift('MetaLeft', { key: 'Meta' });

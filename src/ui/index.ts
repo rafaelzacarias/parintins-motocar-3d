@@ -21,6 +21,7 @@ import { Hud } from './hud';
 import { Overlays } from './overlays';
 import { ControlsScreen, Pause, SettingsScreen } from './pause';
 import { Phone } from './phone';
+import { PhotoMode } from './photo';
 import { Shop } from './shop';
 import { Stage } from './stage';
 import { Ending, Summary } from './summary';
@@ -67,6 +68,7 @@ export function createUi(root: HTMLElement, layout: Layout, cb: UiCallbacks, set
   const loading = new Loading(stage);
   const title = new Title(stage, () => settingsScreen.open(), () => controls.open());
   const pause = new Pause(stage, () => settingsScreen.open(), () => controls.open(), () => hud.last?.fuel ?? 1);
+  const photo = new PhotoMode(stage);
   const phone = new Phone(stage, base, layout, () => hud.last);
   const shop = new Shop(stage);
   const dialogue = new Dialogue(stage);
@@ -111,6 +113,9 @@ export function createUi(root: HTMLElement, layout: Layout, cb: UiCallbacks, set
     get blocking() {
       return stage.blocking;
     },
+    get covered() {
+      return stage.has('album');
+    },
     loading: (p, label) => loading.set(p, label),
     setHud(h: HudState) {
       if (h.visible !== hudOn) {
@@ -132,6 +137,12 @@ export function createUi(root: HTMLElement, layout: Layout, cb: UiCallbacks, set
     setDriver,
     showPause: (s) => pause.show(s),
     hidePause: () => pause.hide(),
+    photoMode(on) {
+      // One always opens before the other closes: in between, the thumbs would get their pedals back.
+      if (on) photo.show();
+      pause.aside(on);
+      if (!on) photo.hide();
+    },
     showPhone: (o) => phone.show(o),
     hidePhone: () => phone.hide(),
     showShop: (s) => shop.show(s),

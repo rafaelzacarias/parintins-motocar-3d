@@ -98,6 +98,9 @@ interface Tier {
   lamps: number;
 }
 
+/** Pixels of a picture for keeps: Full HD, however little the game can afford from one frame to the next. */
+const PICTURE = 1920 * 1080;
+
 export const TIERS: Record<Quality, Tier> = {
   low: { maxRatio: 1, smaa: SMAAPreset.LOW, lamps: 0 },
   medium: { maxRatio: 1.5, smaa: SMAAPreset.LOW, lamps: 2 },
@@ -290,6 +293,21 @@ export class Engine {
     this.grade.uniforms.get('uTimeSeed')!.value = (this.grade.uniforms.get('uTimeSeed')!.value + dt * 7.13) % 10;
     this.draw(dt);
     this.stale = false;
+  }
+
+  /** What is on screen as a JPEG, drawn once more and as sharp as the screen at its best, or sharper. Null if none came out. */
+  snap(): Promise<Blob | null> {
+    const { ratio } = this;
+    this.ratio = Math.max(this.maxRatio, Math.sqrt(PICTURE / (innerWidth * innerHeight)));
+    this.resize();
+    this.draw(0);
+    // The canvas is copied here and now, before it shrinks back; only the packing takes its time.
+    const picture = new Promise<Blob | null>((done) => this.renderer.domElement.toBlob(done, 'image/jpeg', 0.92));
+    this.ratio = ratio;
+    this.resize();
+    // One slow frame says nothing about the machine.
+    this.cool = Math.max(this.cool, 1);
+    return picture;
   }
 
   /** Every target is cleared before it is drawn to, which spares the tile memory of a phone from loading its old content. */

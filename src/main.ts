@@ -120,6 +120,7 @@ async function main() {
     onCloseShop: () => void game?.closeShop(),
     onEndDay: () => void game?.endDay(),
     onPhotoMode: (on) => game?.setPhoto(on),
+    onSnap: () => engine.snap(),
     sfx: (n) => audio.play(n),
     grabs: (x, y, r) => !!game?.grabs((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2, (r / innerHeight) * 2),
   };
@@ -157,6 +158,7 @@ async function main() {
   const simulate = (dt: number) => {
     const hold = g.paused || g.photo || (ui.blocking && g.mode === 'drive');
     input.menu = ui.blocking;
+    input.framing = g.photo;
     input.update(dt);
     if (override) Object.assign(input.drive, override);
     if (!hold) {
@@ -255,7 +257,7 @@ async function main() {
   let frozen = 0, idle = 0;
   const mood = (dt: number): Mood => {
     const hold = g.paused || (ui.blocking && g.mode === 'drive');
-    frozen = hold && !g.photo ? frozen + dt : 0;
+    frozen = hold && (!g.photo || ui.covered) ? frozen + dt : 0;
     if (frozen > SETTLE) return 'still';
     // A view that follows a finger has to keep up with it, wherever that is.
     const looking = input.looking || Math.abs(input.lookX) + Math.abs(input.lookY) > 0.0005;

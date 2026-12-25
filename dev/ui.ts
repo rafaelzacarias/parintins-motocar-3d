@@ -1,6 +1,6 @@
 /**
  * Interface bench with mock data; no WebGL.
- *   /dev/ui.html?screen=hud|title|loading|slots|erase|team|side|look|overwrite|phone|map|see|active|help|pause|settings|controls|photo|shop|paint
+ *   /dev/ui.html?screen=hud|title|loading|slots|erase|team|side|look|overwrite|phone|map|see|active|help|pause|settings|controls|photo|album|shop|paint
  *               |horn|extras|mirror|summary|dialogue|outro|farewell|speech|ending|result|fail|levelup|chapter|feedback|touch|art|cast|wardrobe
  *   screen=farewell &who=0..27 &cross=1; screen=speech &x=0..1 &y=0..1 (where the head is) &name=... &text=... &aboard=1
  *   &lang=pt|en &night=1 &save=0..3 (games saved) &sex=f &part=hair|wear (of the mirror) &static=1 (freeze the fake drive) &job=gas|pax|fish|lanche|flau|race|none &menu=1 (offers from the menu) &combo=3 &warn=fuel &prompt=1
@@ -279,7 +279,10 @@ function scene(search: string) {
   const t0 = Date.now();
   // As seen from the driver's seat: the motocar fills the lower half of the view, also behind the controls.
   const grabs = (_: number, y: number) => y > innerHeight / 2;
-  const cb = new Proxy({ grabs } as Record<string, unknown>, { get: (o, k: string) => o[k] ?? ((...a: unknown[]) => void log.push(k === 'sfx' ? `sfx:${a[0] as SfxName}` : `${k}(${JSON.stringify(a)})`)) });
+  // The game's part in photo mode; the painted street stands in for the 3D view.
+  const onPhotoMode = (on: boolean) => (log.push(`onPhotoMode([${on}])`), ui.photoMode(on));
+  const onSnap = () => new Promise<Blob | null>((r) => cv.toBlob(r, 'image/jpeg', 0.9));
+  const cb = new Proxy({ grabs, onPhotoMode, onSnap } as Record<string, unknown>, { get: (o, k: string) => o[k] ?? ((...a: unknown[]) => void log.push(k === 'sfx' ? `sfx:${a[0] as SfxName}` : `${k}(${JSON.stringify(a)})`)) });
   const ui: GameUi = createUi(document.body, L, cb as never, settings);
   Object.assign(w, { __ui: ui, __hud: hud, __log: log, __shop: shop, __boot: Date.now() - t0 });
 
@@ -312,6 +315,11 @@ function scene(search: string) {
     settings: () => (show.title(), click('[data-a="settings"]')),
     controls: () => (show.title(), click('[data-a="controls"]')),
     photo: () => (show.pause(), click('[data-a="photo"]')),
+    album: () => {
+      show.photo();
+      click('[data-a="snap"]');
+      setTimeout(() => click('[data-a="album"]'), 700);
+    },
     shop: () => {
       ui.showShop(shop);
       const id = q.get('sel');
@@ -393,6 +401,7 @@ async function check(): Promise<string[]> {
   const ui = () => w.__ui as GameUi;
   const log = () => w.__log as string[];
   const at = () => (document.activeElement as HTMLElement | null)?.dataset ?? {};
+  const click = (sel: string) => document.querySelector<HTMLElement>(sel)!.click();
   let leaked = 0;
   const game = () => void leaked++;
   addEventListener('keydown', game);
@@ -475,6 +484,47 @@ async function check(): Promise<string[]> {
   ok('Tab reaches the game so it can toggle the phone', leaked === 1);
   key('Escape');
   ok('Escape closes the phone', log().includes('onPhone([false])') && !ui().blocking);
+
+  scene('screen=photo&static=1');
+  /** Pictures are packed and stored in their own time. */
+  const until = async (f: () => unknown) => {
+    for (let i = 0; i < 200 && !f(); i++) await new Promise((r) => setTimeout(r, 25));
+    return !!f();
+  };
+  const thumb = () => document.querySelector<HTMLImageElement>('.photo:not(.out) .cam-last img');
+  const boxes = ['.cam-x', '.cam-say', '.cam-last', '.cam-shot', '.cam-send'].map((s) => [s, document.querySelector(s)!.getBoundingClientRect()] as const);
+  const lost = boxes.filter(([, a], i) => a.left < 0 || a.top < 0 || a.right > innerWidth || a.bottom > innerHeight || boxes.some(([, b], j) => j !== i && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top)).map(([s]) => s);
+  ok(`photo mode has every button on screen, clear of the others (${lost})`, !lost.length);
+  const kept = () => document.querySelector('.cam-say')?.textContent === 'Guardada neste aparelho';
+  // As after framing the view with the mouse.
+  (document.activeElement as HTMLElement).blur();
+  key('Space');
+  ok('Space takes a picture even when nothing has the focus, and it is stored', await until(kept));
+  key('Escape');
+  ok('leaving leads back to the pause menu', log().includes('onPhotoMode([false])') && document.querySelector('section.pause:not(.out)') && !thumb());
+  key('Escape');
+  scene('screen=photo&static=1');
+  ok('the picture is still there next time', await until(() => thumb()?.naturalWidth === cv.width));
+  // One thumb holds the view, the other one presses: that makes no click.
+  const shutter = document.querySelector('.cam-shot')!, thumbs = [cv, shutter].map((target, identifier) => new Touch({ identifier, target }));
+  shutter.dispatchEvent(new TouchEvent('touchstart', { touches: thumbs, changedTouches: thumbs.slice(1), bubbles: true }));
+  ok('a second thumb can press the shutter', await until(kept));
+  /** "Foto 2 de 3" */
+  const page = () => document.querySelector('.album:not(.out) header b')?.textContent?.match(/\d+/g)?.map(Number) ?? [];
+  const turned = (f: () => void, want: string) => (f(), until(() => String(page()) === want));
+  const erase = (yes: boolean) => (click('.album:not(.out) [data-a="erase"]'), yes ? click('.confirm:not(.out) [data-v="1"]') : key('Enter'));
+  click('.cam-last');
+  await until(() => page().length);
+  const [, n] = page();
+  const older = await turned(() => click('.album [data-a="prev"]'), `${n - 1},${n}`);
+  erase(false);
+  await tick();
+  const spared = String(page()) === `${n - 1},${n}`;
+  ok('the album turns its pages, and deletes only when told twice', n > 1 && older && spared && (await turned(() => erase(true), `${n - 1},${n - 1}`)));
+  for (let i = n - 1; i > 0; i--) await turned(() => erase(true), i > 1 ? `${i - 1},${i - 1}` : '');
+  ok('an empty album closes and hands the focus to the shutter', !page().length && document.querySelector<HTMLButtonElement>('.cam-last')!.disabled && at().a === 'snap');
+  key('Escape');
+  key('Escape');
 
   // The widest line there is, from every direction: nothing may cover the road between the pavements, nor the thumbs.
   const covered = [0, 0.2, 0.45, 0.55, 0.8, 1].filter((x) => {
@@ -604,7 +654,7 @@ async function main() {
   if (!location.search) {
     const bar = document.createElement('div');
     bar.style.cssText = 'position:fixed;z-index:99;right:0;top:0;width:96px;display:grid;gap:2px;padding:4px;background:#000c;font:12px sans-serif';
-    for (const k of 'title loading slots erase team side look overwrite hud touch phone map see active help pause settings controls photo shop paint horn extras mirror dialogue farewell speech chapter result fail levelup feedback count summary ending art cast wardrobe'.split(' ')) {
+    for (const k of 'title loading slots erase team side look overwrite hud touch phone map see active help pause settings controls photo album shop paint horn extras mirror dialogue farewell speech chapter result fail levelup feedback count summary ending art cast wardrobe'.split(' ')) {
       const b = document.createElement('button');
       b.textContent = k;
       b.onclick = () => scene(`screen=${k}`);
