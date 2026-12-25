@@ -157,6 +157,8 @@ export interface FxSystem {
   /** Continuous tyre marks. Call every frame per wheel slot (0..7); alpha 0 lifts the pen. */
   skid(slot: number, pos: THREE.Vector3, normal: THREE.Vector3, width: number, alpha: number): void;
   setMarker(id: string, m: MarkerSpec | null): void;
+  /** Whether rings, floating icons and beams are drawn. Race arches and feathers stand in the street: those always are. */
+  signs: boolean;
   firework(pos: THREE.Vector3, color: number, size?: number): void;
   clear(): void;
 }

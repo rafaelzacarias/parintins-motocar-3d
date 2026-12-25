@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { createPeople } from '../src/actors/people';
 import { createParked } from '../src/actors/traffic';
+import type { FrameCtx } from '../src/core/contracts';
 import { createFx } from '../src/fx';
 import { Batcher } from '../src/gfx/batcher';
 import { flatColor } from '../src/gfx/materials';
@@ -57,16 +58,28 @@ describe('materials', () => {
 });
 
 describe('markers', () => {
+  const still = new THREE.Vector3(), camera = new THREE.PerspectiveCamera();
+  const at = (i: number): FrameCtx => ({ time: i / 60, dt: 1 / 60, camera, player: still, playerVel: still, hour: 12, night: 0, rain: 0, wind: 0, festival: 0, quality: 'low' });
+
   it('the sign over something that rolls keeps up with it instead of popping in again, on level ground too', () => {
-    const fx = createFx('low'), still = new THREE.Vector3(), camera = new THREE.PerspectiveCamera();
+    const fx = createFx('low');
     let x = 0;
     for (let i = 0; i < 90; i++) {
       fx.setMarker('loose', { x: (x += 0.12), y: 5, z: 690, radius: 2.4, color: 0xff5a3c, icon: 'drop' });
-      fx.update({ time: i / 60, dt: 1 / 60, camera, player: still, playerVel: still, hour: 12, night: 0, rain: 0, wind: 0, festival: 0, quality: 'low' });
+      fx.update(at(i));
     }
     const { i0: place, i2: size } = (fx.group.getObjectByName('fx-zones') as THREE.Mesh).geometry.attributes;
     expect(place.getX(0)).toBeCloseTo(x);
     expect(size.getX(0)).toBeCloseTo(1);
+  });
+
+  it('the signs can be put away, but what stands in the street stays there', () => {
+    const fx = createFx('low'), names = ['fx-zones', 'fx-badges', 'fx-gates', 'fx-plumes'];
+    (['gas', 'flag', 'feather'] as const).forEach((icon, i) => fx.setMarker(icon, { x: i * 20, y: 5, z: 690, radius: 4, color: 0xffd23c, icon }));
+    const seen = (signs: boolean) => { fx.signs = signs; fx.update(at(30)); return names.filter((n) => fx.group.getObjectByName(n)!.visible); };
+    expect(seen(true)).toEqual(names);
+    expect(seen(false)).toEqual(['fx-gates', 'fx-plumes']);
+    expect(seen(true)).toEqual(names);
   });
 });
 

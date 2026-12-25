@@ -1391,6 +1391,8 @@ export class Game {
     w.model.update(pose, dt, this.night);
     // What rolls away takes its sign along.
     for (const i of this.bay.loose) if (this.markers.has(looseId(i))) w.fx.setMarker(looseId(i), this.looseSign(i));
+    // They belong to the interface, which stays out of photos.
+    w.fx.signs = !this.photo;
     this.cabin.render();
     this.runner?.rival?.render(dt, this.night);
 

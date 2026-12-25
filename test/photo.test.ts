@@ -16,7 +16,8 @@ describe('photo mode', () => {
     g.toTitle();
     g.newGame('garantido');
     await flush();
-    return { g, buttons, lit: () => { g.frame(1 / 60, 1); return g.sim.pose.headlight; } };
+    const see = () => g.frame(1 / 60, 1);
+    return { g, buttons, lit: () => (see(), g.sim.pose.headlight), signs: () => (see(), w.fx.signs) };
   }
 
   it('shows its buttons whichever way it was opened, and leads back there', async () => {
@@ -30,6 +31,16 @@ describe('photo mode', () => {
     g.setPhoto(true);
     g.action('pause', true);
     expect([g.photo, g.paused, buttons]).toEqual([false, true, [true, false]]);
+  });
+
+  it('puts the signs of the street away, and back again', async () => {
+    const { g, signs } = await street();
+    const seen = [signs()];
+    for (const on of [true, false]) {
+      g.setPhoto(on);
+      seen.push(signs());
+    }
+    expect(seen).toEqual([true, false, true]);
   });
 
   it('stays closed under a menu, and is the only one where the headlight can be switched', async () => {
