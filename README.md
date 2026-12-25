@@ -19,6 +19,24 @@ npm run dev        # http://localhost:5173
 
 Versão final: `npm run build` gera um site estático em `dist/`, que roda em qualquer hospedagem (GitHub Pages, itch.io, Netlify...). `npm run preview` serve essa versão localmente.
 
+### Sem internet / Offline
+
+![Modo avião no Android, com o botão Instalar; os três passos no iPhone; o ícone do jogo; e o jogo aberto sem internet, com o aviso Pronto pra voar](docs/modo-aviao.jpg)
+
+Vai pegar avião, barco ou ramal sem sinal? Abre o jogo antes, com internet, e toca em **Jogar sem internet** na tela inicial. São uns 3 MB.
+
+| Aparelho | Como faz |
+| --- | --- |
+| Android | **Jogar sem internet → Instalar**. O ícone vai pra tela inicial, com os jogos salvos e tudo |
+| iPhone e iPad | **Compartilhar → Adicionar à Tela de Início**. Depois abre pelo ícone novo, **ainda com internet**, e espera aparecer **Pronto pra voar**: o app não aproveita o que o Safari já baixou |
+| Sem instalar | Também dá: é só abrir o mesmo endereço no mesmo navegador. No iPhone não confia nisso, que o Safari joga tudo fora depois de uma semana sem visita |
+
+No iPhone o app tem garagem própria: os jogos salvos no Safari continuam no Safari, e o app começa vazio.
+
+**Versão nova:** o jogo sempre abre a cópia do aparelho e procura novidade por trás. Se ela chega durante o carregamento, entra sozinha. Se chega depois, a tela inicial mostra **Atualizar o jogo**.
+
+*Open the game once while you are online and press **Play offline** on the title screen (about 3 MB). On Android, **Install** does the rest. On an iPhone, use Share → Add to Home Screen, then open the game from its new icon **while still online** until it says **Ready to fly**: the app does not share downloads or saved games with Safari. New versions arrive in the background.*
+
 ## Como funciona / The loop
 
 1. **Pega um frete**: siga a linha amarela do mapa até um marcador, ou abra o *Zap do Frete* no celular.
@@ -134,6 +152,7 @@ TypeScript, [three.js](https://threejs.org), [Rapier](https://rapier.rs) e Vite.
 | `src/vehicle` | Física do motocar (`sim.ts`), ajuste das peças (`tune.ts`), carga solta (`cargobay.ts`), as opções do motorista (`look.ts`) e modelos |
 | `src/actors` | Trânsito, pedestres e torcida |
 | `src/game` | Fretes, cardápio (`goods.ts`), mudanças (`moves.ts`), economia, história, ciclo do dia. Balanceamento em `data.ts` e `tune.ts`. As falas: fregueses (`cast.ts`), despedidas (`farewells.ts`) e rua (`chatter.ts`) |
+| `src/app` | O que liga o jogo ao navegador: montagem da cidade, ajustes e a cópia para jogar sem internet (`offline.ts` na página, `sw.ts` no service worker) |
 | `src/core` | O que todo o resto usa: renderização (`engine.ts`), ritmo dos quadros (`pace.ts`), controles, idioma e matemática |
 | `src/ui`, `src/audio`, `src/fx` | Interface, som sintetizado e efeitos |
 | `dev/` | Bancadas para ver cada módulo isolado, por exemplo `/dev/motocar.html` |
@@ -143,6 +162,21 @@ npm test            # física, fretes e um robô que joga a campanha inteira sem
 npm run typecheck
 node tools/shot.mjs --url /dev/map.html --out mapa.png   # captura de tela sem placa de vídeo
 ```
+
+### Cópia offline / Offline copy
+
+O service worker só existe na versão final: com `npm run dev` tudo vem direto do disco. `npm run build` anota em `dist/sw.js` cada arquivo gerado (`tools/offline.ts`), então código, estilo ou fonte nova entra na cópia sozinho. Só o que está em `public/` fica de fora. Para conferir se o jogo ainda abre sem rede:
+
+```bash
+npm run build && npm run preview                                             # deixa rodando
+node tools/shot.mjs --base http://localhost:4173 --offline --out aviao.png   # em outro terminal
+```
+
+Não tire o `sw.js` do ar sem pôr no lugar um que se desinstale: quem já tem a cópia ficaria preso nela, sem nunca mais ver versão nova. *(Never just delete `sw.js` from the site: players who have the copy would be stuck with it.)*
+
+O ícone é desenhado em `/dev/icon.html` com a arte do logo; o comando que gera os arquivos está no começo de `dev/icon.ts`.
+
+*The service worker only exists in the final build, which lists every generated file in it, so new code and fonts are kept offline by themselves; files in `public/` are not.*
 
 ### Bancada de som / Sound bench
 

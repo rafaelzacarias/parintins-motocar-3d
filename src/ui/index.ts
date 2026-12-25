@@ -18,6 +18,7 @@ import type { GameUi, HudState, UiCallbacks } from './contracts';
 import { chapterCard, Dialogue } from './dialogue';
 import { $, el, html } from './dom';
 import { Hud } from './hud';
+import { OfflineScreen } from './offline';
 import { Overlays } from './overlays';
 import { ControlsScreen, Pause, SettingsScreen } from './pause';
 import { Phone } from './phone';
@@ -57,7 +58,7 @@ export function createUi(root: HTMLElement, layout: Layout, cb: UiCallbacks, set
       hud.relabel();
       touch.relabel();
       // Bottom to top, so the focused surface is mounted last.
-      for (const x of [loading, title, pause, phone, shop, dialogue, summary, ending, controls, settingsScreen]) x.relang();
+      for (const x of [loading, title, pause, phone, shop, dialogue, summary, ending, controls, settingsScreen, offline]) x.relang();
     }
     if (fromUser) cb.onSettings(s);
   };
@@ -66,7 +67,8 @@ export function createUi(root: HTMLElement, layout: Layout, cb: UiCallbacks, set
   const settingsScreen = new SettingsScreen(stage);
   const controls = new ControlsScreen(stage);
   const loading = new Loading(stage);
-  const title = new Title(stage, () => settingsScreen.open(), () => controls.open());
+  const offline = new OfflineScreen(stage);
+  const title = new Title(stage, () => settingsScreen.open(), () => controls.open(), offline);
   const pause = new Pause(stage, () => settingsScreen.open(), () => controls.open(), () => hud.last?.fuel ?? 1);
   const photo = new PhotoMode(stage);
   const phone = new Phone(stage, base, layout, () => hud.last);
@@ -134,6 +136,7 @@ export function createUi(root: HTMLElement, layout: Layout, cb: UiCallbacks, set
       title.show(o);
       loading.hide();
     },
+    setOffline: (o) => offline.set(o),
     setDriver,
     showPause: (s) => pause.show(s),
     hidePause: () => pause.hide(),

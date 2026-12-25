@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildWorld, type Built } from './app/build';
+import { OfflineCopy } from './app/offline';
 import { RideFeedback } from './app/ride';
 import { loadSettings, saveSettings } from './app/settings';
 import { createAudio } from './audio';
@@ -121,11 +122,14 @@ async function main() {
     onEndDay: () => void game?.endDay(),
     onPhotoMode: (on) => game?.setPhoto(on),
     onSnap: () => engine.snap(),
+    onOffline: (what) => void offline?.[what](),
     sfx: (n) => audio.play(n),
     grabs: (x, y, r) => !!game?.grabs((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2, (r / innerHeight) * 2),
   };
   const ui = createUi($('ui'), layout, cb, settings);
   ui.loading(0, '');
+  // Not while developing, where files change all the time, nor inside somebody else's page, which would not open offline.
+  const offline = import.meta.env.PROD && isSecureContext && self === top ? new OfflineCopy((o) => ui.setOffline(o)) : null;
 
   // Every painted sign is drawn to a canvas while the world is built: the lettering must be ready first.
   const glyphs = 'AÁÂÃÇÉÊÍÓÔÕÚaáâãçéêíóôõúñ0123456789';
@@ -214,6 +218,7 @@ async function main() {
   await engine.preload().catch(() => {});
   ui.loading(1, '');
   g.toTitle();
+  offline?.settled();
 
   const unlock = () => void audio.unlock();
   for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, unlock, { passive: true });

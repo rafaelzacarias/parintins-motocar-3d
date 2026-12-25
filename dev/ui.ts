@@ -1,9 +1,10 @@
 /**
  * Interface bench with mock data; no WebGL.
- *   /dev/ui.html?screen=hud|title|loading|slots|erase|team|side|look|overwrite|phone|map|see|active|help|pause|settings|controls|photo|album|shop|paint
+ *   /dev/ui.html?screen=hud|title|offline|loading|slots|erase|team|side|look|overwrite|phone|map|see|active|help|pause|settings|controls|photo|album|shop|paint
  *               |horn|extras|mirror|summary|dialogue|outro|farewell|speech|ending|result|fail|levelup|chapter|feedback|touch|art|cast|wardrobe
  *   screen=farewell &who=0..27 &cross=1; screen=speech &x=0..1 &y=0..1 (where the head is) &name=... &text=... &aboard=1
  *   &lang=pt|en &night=1 &save=0..3 (games saved) &sex=f &part=hair|wear (of the mirror) &static=1 (freeze the fake drive) &job=gas|pax|fish|lanche|flau|race|none &menu=1 (offers from the menu) &combo=3 &warn=fuel &prompt=1
+ *   &offline=get|half|fail|no|ask|menu|iphone|done|app|app-get|app-fail|new (playing without internet; the title mentions it only with this)
  *   window.__go("screen=shop&lang=en", ms) switches scene without reloading and shows it `ms` later.
  *   ?host=1 runs every scene in a disposable frame instead; there &size=844x390 picks the viewport, scaled to fit.
  *   window.__check() drives menus, dialogue, phone, shop and touch with synthetic input and lists what failed.
@@ -19,7 +20,7 @@ import { newSave, SLOTS } from '../src/game/progress';
 import type { JobOffer, LifeStats, Settings, VehicleStats } from '../src/game/types';
 import { createUi } from '../src/ui';
 import { logo, motocarSvg, oxSvg, setDriver } from '../src/ui/art';
-import type { Blip, GameUi, HudState, JobHud, ShopState } from '../src/ui/contracts';
+import type { Blip, GameUi, HudState, JobHud, Offline, ShopState } from '../src/ui/contracts';
 import { bottomSvg, driverFace, topSvg } from '../src/ui/driver';
 import { localPortrait } from '../src/ui/faces';
 import { icon, ICONS } from '../src/ui/icons';
@@ -287,6 +288,13 @@ function scene(search: string) {
   Object.assign(w, { __ui: ui, __hud: hud, __log: log, __shop: shop, __boot: Date.now() - t0 });
 
   ui.setDriver(me3, 'garantido');
+  const trip: Record<string, Partial<Offline>> = {
+    get: { copy: 'loading' }, half: { copy: 'loading', install: 'ask' }, fail: { copy: 'failed', install: 'menu' }, no: { copy: 'no', install: 'iphone' },
+    ask: { install: 'ask' }, menu: { install: 'menu' }, iphone: { install: 'iphone' }, done: { install: 'done' },
+    app: { app: true }, 'app-get': { app: true, copy: 'loading' }, 'app-fail': { app: true, copy: 'failed' }, new: { update: true },
+  };
+  const kept = q.get('offline') ?? (screen === 'offline' ? 'ask' : '');
+  if (kept) ui.setOffline({ copy: 'ready', progress: 0.43, update: false, app: false, install: null, ...trip[kept] });
   const click = (sel: string) => document.querySelector<HTMLElement>(sel)!.click();
   const part = () => { if (q.get('part')) click(`[data-a="part"][data-v="${q.get('part')}"]`); };
   const show: Record<string, () => void> = {
@@ -294,6 +302,7 @@ function scene(search: string) {
       const n = Number(q.get('save') ?? 2);
       ui.showTitle({ slots: Array.from({ length: SLOTS }, (_, i) => (i < n ? saves[i] : null)), last: n ? 0 : -1 });
     },
+    offline: () => (show.title(), click('[data-a="offline"]')),
     slots: () => (show.title(), click('[data-a="slots"]')),
     erase: () => (show.slots(), click('[data-a="erase"][data-n="1"]')),
     loading: () => ui.loading(0.62, pt ? 'Pendurando bandeirinhas' : 'Hanging the bunting'),
@@ -358,7 +367,7 @@ function scene(search: string) {
     ending: () => void ui.ending({ team: (q.get('team') as 'garantido') ?? 'garantido', look: me3, stats, days: 23 }),
   };
 
-  const driving = !['title', 'loading', 'slots', 'erase', 'team', 'side', 'look', 'settings', 'controls'].includes(screen);
+  const driving = !['title', 'offline', 'loading', 'slots', 'erase', 'team', 'side', 'look', 'settings', 'controls'].includes(screen);
   if (driving) ui.setHud(hud);
   show[screen]?.();
   if (!driving) return;
@@ -449,6 +458,23 @@ async function check(): Promise<string[]> {
   ok('deleting asks first, then tells the game which one', log().includes('onErase([2])'));
   document.querySelector<HTMLElement>('[data-a="load"][data-n="1"]')!.click();
   ok('picking a saved game continues it', log().includes('onContinue([1])') && !ui().blocking);
+  scene('screen=title&save=1&offline=half');
+  document.querySelector<HTMLElement>('.fly')!.focus();
+  key('Enter');
+  const card = document.querySelector('.offline');
+  ok('playing offline: the card opens on Install', at().a === 'install');
+  key('ArrowLeft');
+  ui().setOffline({ copy: 'loading', progress: 0.8, update: false, app: false, install: 'ask' });
+  ok('it follows the download without opening again or moving the focus', card === document.querySelector('.offline:not(.out)') && card!.textContent!.includes('80%') && at().a === 'x');
+  ui().setOffline({ copy: 'ready', progress: 1, update: false, app: false, install: 'done' });
+  key('Escape');
+  ok('and leads back to its button', at().a === 'offline' && !document.querySelector('.offline:not(.out)'));
+  ui().setOffline({ copy: 'ready', progress: 1, update: true, app: false, install: null });
+  key('Enter');
+  ok('a new version starts straight from the button', log().includes('onOffline(["update"])') && !document.querySelector('.offline:not(.out)'));
+  // A menu left open would go on catching keys in the scenes to come.
+  click('[data-a="continue"]');
+
   scene('screen=title&save=3');
   document.querySelector<HTMLElement>('[data-a="new"]')!.click();
   ok('with every slot taken a new game leads to the list', document.querySelector('.slots:not(.out)') && !document.querySelector('.team'));
@@ -654,7 +680,7 @@ async function main() {
   if (!location.search) {
     const bar = document.createElement('div');
     bar.style.cssText = 'position:fixed;z-index:99;right:0;top:0;width:96px;display:grid;gap:2px;padding:4px;background:#000c;font:12px sans-serif';
-    for (const k of 'title loading slots erase team side look overwrite hud touch phone map see active help pause settings controls photo album shop paint horn extras mirror dialogue farewell speech chapter result fail levelup feedback count summary ending art cast wardrobe'.split(' ')) {
+    for (const k of 'title offline loading slots erase team side look overwrite hud touch phone map see active help pause settings controls photo album shop paint horn extras mirror dialogue farewell speech chapter result fail levelup feedback count summary ending art cast wardrobe'.split(' ')) {
       const b = document.createElement('button');
       b.textContent = k;
       b.onclick = () => scene(`screen=${k}`);
