@@ -331,7 +331,7 @@ export const CLIPS = {
   holdA: { dur: 2.4, seated: true, pose(p, t) {
     const y = rattle(t);
     p.hips(0.012 * S(t, 2), SEAT_Y + y, 0, -4, 3 * S(t), 3 * S(t, 2, 0.1));
-    // Bent forward, which keeps heads and hats under the canopy.
+    // Bent forward, because the canopy is low. Tall heads and hats still come through it.
     p.spine(22 + 130 * y, -4 * S(t), -4 * S(t, 2, 0.05));
     p.head(-17 - 160 * rattle(t + 0.96), 10 * S(t, 1, 0.3), 4 * S(t, 2, 0.2));
     seatLegs(p, BED, 0.35, 0.14, 8);
