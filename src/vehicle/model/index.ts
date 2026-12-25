@@ -98,7 +98,7 @@ class Motocar implements MotocarModel {
     this.meshes.glass.castShadow = false;
     this.meshes.glass.renderOrder = 2;
     for (const n of LAYERS) this.root.add(this.meshes[n]);
-    this.rider = new Rider(this.rig.bone('body'), this.skins.rider, bounds);
+    this.rider = new Rider(this.rig.bone('body'), this.skins.rider, bounds, this.look);
     this.root.add(this.rider.mesh);
     this.skins.paint.map = this.paint.texture;
     this.look.uAtlas.value = this.atlas.texture;

@@ -1,6 +1,7 @@
 /** Seeded variety: paint jobs, clothes and what everybody is carrying. */
 import { clamp } from '../../core/math';
 import type { Rng } from '../../core/rng';
+import { onModel } from '../../gfx/face';
 import { teamBias } from '../../world/terrain';
 import { BICYCLE, HATCHBACK, MINIBUS, MOTOCAR_NPC, MOTORBIKE, PICKUP, TRICYCLE } from './kinds';
 
@@ -60,7 +61,7 @@ export function makeLook(type: number, x: number, rng: Rng, parked = false): Loo
     shirt: shirt(rng, x, 0.42),
     helmet: rng.pick(HELMETS),
     pants: rng.pick(PANTS),
-    skin: rng.pick(SKINS),
+    skin: onModel(rng.pick(SKINS)),
     shirt2: shirt(rng, x, 0.42),
     mask: 0,
     seed: rng.next(),

@@ -3,6 +3,7 @@
  * vehicle shares one material; rust, scratches and mud are flat patches cut out of a shared noise map.
  */
 import * as THREE from 'three';
+import { faceGlsl } from '../../gfx/face';
 import { G } from '../../gfx/globals';
 import { GLARE, inkShare } from '../../gfx/ink';
 import { D, GLOW } from './kit';
@@ -24,13 +25,17 @@ export interface Look {
   /** How far up in the air, in metres, ropes are that have just been thrown over the load. */
   uThrown: { value: number };
   uAtlas: { value: THREE.Texture | null };
+  /** The driver's eyelids, where the eyes look (x, y) and the mouth, see gfx/face.ts. */
+  uMood: { value: THREE.Vector4 };
+  /** Linear colour of the eyebrows; w = 1 for a woman. */
+  uBrow: { value: THREE.Vector4 };
 }
 
 const CHANNELS = Object.keys(GLOW).length;
 
 export const createLook = (): Look => ({
   uDirt: { value: 0 }, uDamage: { value: 0 }, uRust: { value: 0 }, uShine: { value: 0 }, uGlow: { value: new Float32Array(CHANNELS * 3) },
-  uSoft: { value: new THREE.Vector4() }, uBeat: { value: 0 }, uThrown: { value: 0 }, uAtlas: { value: null },
+  uSoft: { value: new THREE.Vector4() }, uBeat: { value: 0 }, uThrown: { value: 0 }, uAtlas: { value: null }, uMood: { value: new THREE.Vector4(1, 0, 0, 1) }, uBrow: { value: new THREE.Vector4() },
 });
 
 const VERT_PARS = /* glsl */ `
@@ -101,6 +106,11 @@ uniform sampler2D uNoise;
 #ifdef MOTO_SOLID
 uniform sampler2D uAtlas;
 #endif
+#ifdef MOTO_RIDER
+uniform vec4 uMood, uBrow;
+uniform float uNight;
+${faceGlsl}
+#endif
 float sMetal, sMud = 0.0;
 `;
 
@@ -121,6 +131,15 @@ const FRAG_COLOR = /* glsl */ `
       // The shade between two strands, until they are too fine to tell apart.
       float lay = ( vMuv.x + vMuv.y ) * 3.0;
       c *= 1.0 - 0.45 * toonStep( 0.17 - abs( fract( lay ) - 0.5 ) ) * clamp( 1.7 - fwidth( lay ) * 2.5, 0.0, 1.0 );
+    }
+  #endif
+  #ifdef MOTO_RIDER
+    float unit = max( length( dFdx( vMuv ) ), length( dFdy( vMuv ) ) );
+    if ( id == ${D.face} && vRestN.z > 0.0 ) {
+      float light;
+      c = mix( c, vec3( 0.745, 0.136, 0.102 ), 0.35 * uBrow.w * fill( length( vec2( abs( vMuv.x ) - 35.0, vMuv.y + 19.0 ) ) - 7.0, unit ) );
+      c = drawFace( vMuv, unit, c, uBrow.rgb, vec4( uBrow.w, 0.0, 0.0, 1.0 - uBrow.w ), uMood, vec2( 0.6, 0.0 ), light );
+      totalEmissiveRadiance += light * 0.3 * uNight;
     }
   #endif
   sMetal = vSurf.y;
@@ -176,7 +195,7 @@ function patch(m: THREE.MeshStandardMaterial, look: Look, kind: Kind) {
   m.defines = { ...m.defines, MOTO: '', ...(kind === 'paint' ? { MOTO_PAINT: '' } : kind === 'glass' ? { MOTO_GLASS: '' } : { MOTO_SOLID: '' }), ...(kind === 'rider' ? { MOTO_RIDER: '' } : {}) };
   m.customProgramCacheKey = () => `motocar-${kind}`;
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, look, { uNoise: { value: grunge() }, uTime: G.uTime });
+    Object.assign(s.uniforms, look, { uNoise: { value: grunge() }, uTime: G.uTime, uNight: G.uNight });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>\n${VERT_PARS}`)
       .replace('#include <beginnormal_vertex>', VERT_NORMAL)
@@ -184,7 +203,7 @@ function patch(m: THREE.MeshStandardMaterial, look: Look, kind: Kind) {
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAG_PARS}`)
       .replace('#include <color_fragment>', FRAG_COLOR)
-      .replace('#include <emissivemap_fragment>', 'toonOcclusion = vSurf.w;\nif ( sMetal > 0.5 ) diffuseColor.rgb *= toonMetal( normal );');
+      .replace('#include <emissivemap_fragment>', `toonOcclusion = ${kind === 'rider' ? `vKind.x > ${D.face}.0 - 0.5 ? 1.0 : ` : ''}vSurf.w;\nif ( sMetal > 0.5 ) diffuseColor.rgb *= toonMetal( normal );`);
     if (kind === 'solid') s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', inkShare(`vKind.x > ${D.strand}.0 - 0.5 ? 0.4 : 1.0`));
     if (kind === 'glass') {
       s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `

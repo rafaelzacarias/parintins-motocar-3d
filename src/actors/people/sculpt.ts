@@ -127,6 +127,7 @@ export interface GridOpts {
   /** Adds the back side of an open sheet. */
   two?: boolean;
   normal?: Sdf;
+  /** Light that gets there, 0..1. Zero or less is ink, and the further below the wider the line grows into the next row. */
   ao?: (u: number, v: number) => number;
   uv?: (u: number, v: number) => [number, number];
   skin?: SkinFn;
@@ -329,7 +330,7 @@ export class Sculpt {
 /** Coarse body used only to bake ambient occlusion. */
 const proxy: Sdf = (x, y, z) => {
   const ax = Math.abs(x), k = 0.03;
-  let d = ell(x, y, z, 0, RIG.headY, 0, 0.1, 0.135, 0.108);
+  let d = ell(x, y, z, 0, RIG.headY + 0.005, 0, 0.118, 0.14, 0.115);
   d = smin(d, cap(x, y, z, 0, 1.33, -0.012, 0, 1.48, -0.006, 0.048), k);
   d = smin(d, smin(ell(x, y, z, 0, 1.19, -0.005, 0.15, 0.17, 0.1), ell(x, y, z, 0, 0.94, -0.004, 0.148, 0.16, 0.1), 0.08), k);
   d = smin(d, cap(ax, y, z, RIG.shX, RIG.shY, RIG.shZ, 0.64, RIG.shY, RIG.shZ, 0.05, 0.028), k);
@@ -387,7 +388,8 @@ export function buildGeometry(author: (s: Sculpt) => void, q: number, fine: bool
       dFat[i * 4 + j] = fat.pos[k + j] - base.pos[k + j];
     }
     const s = base.skins[i];
-    dFem[i * 4 + 3] = base.ao[i] * occlusion([base.pos[k], base.pos[k + 1], base.pos[k + 2]], [base.nor[k], base.nor[k + 1], base.nor[k + 2]]);
+    // Nothing gets less light than an inked edge: see `ao` in GridOpts.
+    dFem[i * 4 + 3] = base.ao[i] <= 0 ? base.ao[i] : base.ao[i] * occlusion([base.pos[k], base.pos[k + 1], base.pos[k + 2]], [base.nor[k], base.nor[k + 1], base.nor[k + 2]]);
     dFat[i * 4 + 3] = s.spine;
     w.set(s.w, i * 4);
     code.set([base.part[i] + 64 * base.slot[i] + 4096 * s.limb, s.own, base.uv[i * 2], base.uv[i * 2 + 1]], i * 4);

@@ -105,24 +105,19 @@ function shoe(k: Kit, a: V3, skin: Surf | null, c: number) {
   }
 }
 
-function face(k: Kit, h: V3, c: number, skin: Surf) {
-  const [x, y, z] = h;
-  k.use(skin).ball(x, y + 0.012 * c, z, 0.089 * c, 0.108 * c, 0.1 * c, 14);
-  k.ball(x, y - 0.052 * c, z + 0.02 * c, 0.066 * c, 0.058 * c, 0.07 * c, 10);
-  if (!k.near) return;
-  k.ball(x, y - 0.008 * c, z + 0.103 * c, 0.014 * c, 0.02 * c, 0.016 * c, 6);
-  k.sides((s) => {
-    k.use(skin).ball(s * x + 0.088 * c, y - 0.002 * c, z - 0.005 * c, 0.013 * c, 0.026 * c, 0.018 * c, 6);
-    k.use({ color: 0xf4f1ec, rough: 0.3 }).ball(s * x + 0.034 * c, y + 0.022 * c, z + 0.086 * c, 0.016 * c, 0.011 * c, 0.01 * c, 6);
-    k.use({ color: 0x120c0a, rough: 0.2 }).ball(s * x + 0.034 * c, y + 0.022 * c, z + 0.093 * c, 0.008 * c, 0.009 * c, 0.006 * c, 6);
-    k.use(S.hair).box(s * x + 0.035 * c, y + 0.043 * c, z + 0.09 * c, 0.036 * c, 0.008 * c, 0.012 * c, 0.003);
-  });
-  k.use({ color: 0x8a3b34, rough: 0.6 }).box(x, y - 0.052 * c, z + 0.09 * c, 0.042 * c, 0.009 * c, 0.01 * c, 0.003);
+/** Heads as large as everybody else's in town, on the same neck. */
+const BIG = 1.24, LIFT = 0.024;
+/** Metres in a unit of the portraits, and how high the middle of the egg is. */
+const U = 0.00182, EGG = 0.027;
+
+function face(k: Kit, h: V3, c: number, skin: Surf, her: boolean) {
+  const [x, y, z] = h, u = U * c;
+  k.use(skin).face(x, y + EGG * c, z, u, her);
+  if (k.near) for (const s of [1, -1]) k.use(skin).ball(x + s * 50 * u, y + EGG * c - 16 * u, z - 5 * u, 5 * u, 13 * u, 9 * u, 6);
 }
 
 export function head(k: Kit, h: V3, gear: Headgear, o: { shell?: Surf; skin?: Surf; scale?: number } = {}) {
-  const [x, y, z] = h;
-  const c = o.scale ?? 1;
+  const size = o.scale ?? 1, c = size * BIG, [x, , z] = h, y = h[1] + LIFT * size;
   const shell = o.shell ?? S.helmet, skin = o.skin ?? S.skin;
   const dome = (rx: number, ry: number, rz: number, from: number, to: number, a0: number, a1: number, oy = 0) =>
     k.patch((u, v) => {
@@ -144,36 +139,37 @@ export function head(k: Kit, h: V3, gear: Headgear, o: { shell?: Surf; skin?: Su
     }
     return;
   }
-  face(k, h, c, skin);
+  face(k, [x, y, z], c, skin, gear === 'pony');
   k.use(S.hair);
   if (gear === 'open') {
     dome(0.098, 0.115, 0.108, 1.2, 2.2, 1.3, 4.98, 0.0);
     k.use(shell);
-    dome(0.128, 0.14, 0.142, 0, 1.52, 0, Math.PI * 2, 0.012);
-    dome(0.128, 0.14, 0.142, 1.52, 1.95, 1.25, 5.03, 0.012);
+    dome(0.128, 0.14, 0.142, 0, 1.2, 0, Math.PI * 2, 0.012);
+    dome(0.128, 0.14, 0.142, 1.2, 1.95, 1.15, 5.13, 0.012);
     // Peak and rim.
     k.use(S.plastic).patch((u, v) => {
       const a = -1.05 + 2.1 * u;
       const r = 1 + 0.42 * v * Math.cos(a) ** 0.6;
-      return [x + Math.sin(a) * 0.129 * c * (1 + 0.05 * v), y + (0.03 - 0.018 * v) * c, z + Math.cos(a) * 0.143 * c * r];
+      return [x + Math.sin(a) * 0.121 * c * (1 + 0.05 * v), y + (0.063 - 0.018 * v) * c, z + Math.cos(a) * 0.134 * c * r];
     }, 10, 1, { double: true });
     if (k.near) k.use(S.plastic).tube([[x + 0.118 * c, y + 0.0 * c, z + 0.02 * c], [x + 0.085 * c, y - 0.085 * c, z + 0.045 * c], [x, y - 0.118 * c, z + 0.055 * c], [x - 0.085 * c, y - 0.085 * c, z + 0.045 * c], [x - 0.118 * c, y, z + 0.02 * c]], 0.006 * c, { seg: 5, steps: 8 });
   } else if (gear === 'cap') {
     dome(0.095, 0.112, 0.106, 1.1, 2.05, 1.35, 4.93, 0.004);
     k.use(shell);
-    dome(0.097, 0.118, 0.11, 0, 1.42, 0, Math.PI * 2, 0.012);
+    dome(0.1, 0.118, 0.112, 0, 1.24, 0, Math.PI * 2, 0.014);
+    if (k.near) dome(0.1, 0.118, 0.112, 1.24, 1.5, 1.3, 4.98, 0.014);
     k.patch((u, v) => {
       const a = -0.95 + 1.9 * u;
-      return [x + Math.sin(a) * (0.096 + 0.01 * v) * c, y + (0.033 - 0.022 * v) * c, z + (Math.cos(a) * 0.108 + 0.085 * v * Math.cos(a * 0.9)) * c];
+      return [x + Math.sin(a) * (0.094 + 0.012 * v) * c, y + (0.054 - 0.022 * v) * c, z + (Math.cos(a) * 0.106 + 0.078 * v * Math.cos(a * 0.9)) * c];
     }, 8, 2, { double: true });
   } else if (gear === 'straw') {
     dome(0.095, 0.112, 0.106, 1.1, 2.05, 1.35, 4.93, 0.004);
-    k.use({ color: 0xd9b96f, rough: 0.92 }).lathe('y', [x, y + 0.035 * c, z], [[0.2 * c, -0.022 * c], [0.215 * c, -0.012 * c], [0.17 * c, 0.002 * c], [0.108 * c, 0.008 * c], [0.1 * c, 0.055 * c], [0.075 * c, 0.092 * c], [0, 0.1 * c]], 18, { crease: 0.6 });
-    k.lathe('y', [x, y + 0.03 * c, z], [[0.09 * c, 0.004 * c], [0.2 * c, -0.02 * c]].reverse() as [number, number][], 18);
-    k.use(S.shirt).lathe('y', [x, y + 0.045 * c, z], [[0.108 * c, 0], [0.104 * c, 0.022 * c]], 18);
+    k.use({ color: 0xd9b96f, rough: 0.92 }).lathe('y', [x, y + 0.058 * c, z], [[0.172 * c, -0.02 * c], [0.184 * c, -0.011 * c], [0.15 * c, 0.002 * c], [0.104 * c, 0.008 * c], [0.096 * c, 0.055 * c], [0.072 * c, 0.09 * c], [0, 0.097 * c]], 18, { crease: 0.6 });
+    k.lathe('y', [x, y + 0.053 * c, z], [[0.09 * c, 0.004 * c], [0.172 * c, -0.018 * c]].reverse() as [number, number][], 18);
+    k.use(S.shirt).lathe('y', [x, y + 0.067 * c, z], [[0.1055 * c, 0], [0.102 * c, 0.022 * c]], 18);
   } else {
-    dome(0.099, 0.122, 0.112, 0, 0.95, 0, Math.PI * 2, 0.008);
-    dome(0.099, 0.122, 0.112, 0.95, 2.25, 1.15, 5.13, 0.008);
+    dome(0.103, 0.126, 0.112, 0, 0.95, 0, Math.PI * 2, 0.008);
+    dome(0.103, 0.126, 0.112, 0.95, 2.25, 1.2, 5.08, 0.008);
     if (gear === 'pony') k.sweep([[x, y + 0.03 * c, z - 0.1 * c], [x, y - 0.03 * c, z - 0.16 * c], [x, y - 0.16 * c, z - 0.155 * c], [x, y - 0.27 * c, z - 0.13 * c]], [0.025 * c, 0.042 * c, 0.036 * c, 0.012 * c], { seg: 8 });
   }
 }

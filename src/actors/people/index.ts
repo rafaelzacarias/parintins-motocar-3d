@@ -362,8 +362,8 @@ class People implements PeopleStage, Stage {
     f[o + 27] = 0;
     f[o + 28] = d.lo;
     f[o + 29] = hi;
-    f[o + 30] = d.skin;
-    f[o + 31] = d.hair;
+    f[o + 30] = d.skinLit;
+    f[o + 31] = d.hairLit;
     f[o + 32] = d.shirt;
     f[o + 33] = d.lower;
     f[o + 34] = d.accent;

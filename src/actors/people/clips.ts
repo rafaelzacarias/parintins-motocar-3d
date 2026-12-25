@@ -185,7 +185,7 @@ function dance(p: Pose, t: number, style: 0 | 1) {
       p.reach(s, [s * 0.2 + 0.2 * w, 1.24 + 0.24 * lead + 0.04 * C(t, 8), 0.26 - 0.05 * lead], [s * 0.7, -0.8, -0.2], [s * 0.35 + 0.4 * w, 0.75, 0.25], [-0.3 * w, 0.2 * S(t, 4), 1], 14);
     }
   }
-  p.face = [0.35 + 0.3 * hit, 0.9, 0.35, 1];
+  p.face = [1 + 0.25 * hit, 0.9, 0.35, 1];
 }
 
 const SEAT_Y = RIG.seat - RIG.hipY;
@@ -225,7 +225,7 @@ export const CLIPS = {
     stand(p, 0.1, 0.03, 10);
     p.reach(-1, [-0.075, 1.12 + 0.004 * S(t, 5), 0.27], [-0.6, -1, -0.1], [0.35, 0.8, 0.25], [0.1, 0.25, -1], 38);
     p.arm(1, 9, 2, 22, 14);
-    p.face = [0, 0.35 + 0.25 * S(t), 0.1, 0.72];
+    p.face = [0, 0.4 + 0.2 * S(t), 0.1, 0.72];
   } },
   idlePhoto: { dur: 5, pose(p, t) {
     settle(p, t, 0.6);
@@ -235,7 +235,7 @@ export const CLIPS = {
     const y = 0.006 * S(t, 2);
     p.reach(-1, [-0.075, 1.4 + y, 0.33], [-0.8, -0.8, 0], [0.25, 0.9, 0.15], [0.1, 0.05, -1], 34);
     p.reach(1, [0.1, 1.37 + y, 0.31], [0.8, -0.8, 0], [-0.35, 0.85, 0.2], [0, 0.1, -1], 30);
-    p.face = [0.08, 0.7, 0.3, 0.9];
+    p.face = [0.6, 0.7, 0.3, 0.9];
   } },
   photo: { dur: 6.4, pose(p, t) {
     // Leans back to fit it all in, then lowers the phone to see how it came out.
@@ -247,7 +247,7 @@ export const CLIPS = {
     stand(p, 0.12 + 0.04 * k, 0.03 + 0.06 * k, 14);
     p.reach(-1, mix([-0.075, 1.12, 0.27], [-0.13, 1.46, 0.33]), [-0.9, -0.6, 0], mix([0.35, 0.8, 0.25], [0.25, 0.9, 0.15]), mix([0.1, 0.25, -1], [0.1, 0.05, -1]), 36);
     p.reach(1, mix([0.09, 1.07, 0.23], [0.13, 1.43, 0.32]), [0.9, -0.6, 0], mix([-0.6, 0.5, 0.3], [-0.35, 0.85, 0.2]), mix([-0.2, 0.3, -1], [0, 0.1, -1]), 30);
-    p.face = [0.05, 0.6, 0.35 * k, 0.9];
+    p.face = [1 - 0.5 * k, 0.6, 0.35 * k, 0.9];
   } },
   pose: { dur: 6, pose(p, t) {
     // Hip out, hand on it, the other one up for the camera.
@@ -258,7 +258,7 @@ export const CLIPS = {
     stand(p, 0.12, 0.05, 15);
     p.reach(1, [0.205, 0.985 + 0.004 * breathe(t), -0.015], [1, -0.05, -0.55], [-0.25, -0.5, 0.85], [-1, -0.2, -0.15], 20);
     p.reach(-1, [-0.36, 1.43 + up, 0.17], [-0.7, -1, -0.1], [-0.15, 0.95, 0.15], [0.1, 0, 1], 12);
-    p.face = [0.45, 1, 0.5, 1];
+    p.face = [1.1, 1, 0.5, 1];
   } },
   selfie: { dur: 5, pose(p, t) {
     const w = S(t);
@@ -268,7 +268,7 @@ export const CLIPS = {
     stand(p, 0.11, 0.05, 13);
     p.reach(-1, [-0.13, 1.53 + 0.01 * S(t, 2), 0.4], [-0.9, -0.7, 0], [0.25, 0.9, 0.15], [0.1, 0.05, -1], 34);
     p.reach(1, [0.26, 1.4, 0.18], [0.8, -1, -0.1], [-0.1, 0.95, 0.2], [0, 0, 1], 14);
-    p.face = [0.5, 1, 0.45, 1];
+    p.face = [1.15, 1, 0.45, 1];
   } },
   idleOld: { dur: 8, pose(p, t) {
     const w = S(t);
@@ -278,22 +278,24 @@ export const CLIPS = {
     stand(p, 0.11, 0.03, 14);
     p.arm(1, 10, 4, 26, 15);
     p.reach(-1, [-0.25, 0.86, 0.16], [-0.7, -0.2, -0.8], [0.12, -0.08, 1], [0, -1, 0], 70, true);
-    p.face = [0, 0.35, 0.1, 0.85];
+    p.face = [1, 0.5, 0.1, 0.9];
   } },
   walkM: { dur: 1, stride: WALK_M.stride, pose(p, t) {
     gait(p, t, WALK_M);
     swing(p, t, 22, 1, 11, 14, 18, 10, 24, 36);
+    p.face = [0, 0.5, 0.05, 1];
   } },
   walkF: { dur: 1, stride: WALK_F.stride, pose(p, t) {
     gait(p, t, WALK_F);
     swing(p, t, 20, -1, 14, 18, 14, 8, 10, 20);
+    p.face = [0, 0.5, 0.05, 1];
     p.wrist(1, -14);
     p.wrist(-1, -14);
   } },
   walkKid: { dur: 1, stride: WALK_KID.stride, pose(p, t) {
     gait(p, t, WALK_KID);
     swing(p, t, 34, 4, 16, 26, 26, 10, 10, 24);
-    p.face = [0.12, 0.8, 0.2, 1];
+    p.face = [1, 0.8, 0.2, 1];
   } },
   walkOld: { dur: 1, stride: WALK_OLD.stride, pose(p, t) {
     gait(p, t, WALK_OLD);
@@ -302,12 +304,12 @@ export const CLIPS = {
     const z = u < 0.46 ? 0.24 - WALK_OLD.stride * u : lerp(0.24 - WALK_OLD.stride * 0.46, 0.24, ss(0.46, 1, u));
     const y = u < 0.46 ? 0 : 0.045 * Math.sin((Math.PI * (u - 0.46)) / 0.54);
     p.reach(-1, [-0.25, 0.86 + y, z], [-0.7, -0.2, -0.8], [0.1, -0.05, 1], [0, -1, 0.02], 70, true);
-    p.face = [0, 0.3, 0.1, 0.85];
+    p.face = [0, 0.5, 0.1, 0.9];
   } },
   run: { dur: 1, stride: RUN.stride, pose(p, t) {
     gait(p, t, RUN);
     swing(p, t, 40, -2, 15, 82, 22, 22, 0, 62);
-    p.face = [0.25, 0.4, 0.2, 1];
+    p.face = [0.7, 0.4, 0.2, 1];
   } },
   sitA: { dur: 7, seated: true, pose(p, t) {
     p.hips(0, SEAT_Y, 0, -7, 0, 0.8 * S(t));
@@ -324,26 +326,27 @@ export const CLIPS = {
     const k = S(t, 2);
     p.reach(1, [0.22 + 0.05 * k, 1.12 + 0.06 * S(t, 3), 0.25], [0.8, -0.8, -0.2], [0.1, 0.35, 0.9], [-0.5, 0.75, 0.1], 18);
     p.reach(-1, [-0.14, 0.2, 0.24], [-1, -0.2, -0.4], [0.2, -0.25, 1], [0, -1, -0.1], 24, true);
-    p.face = [0.25 * ss(-0.2, 0.7, S(t, 9) * S(t, 2, 0.1)), 0.6, 0.2 + 0.3 * k, 1];
+    p.face = [0.1 + ss(-0.2, 0.7, S(t, 9) * S(t, 2, 0.1)), 0.6, 0.2 + 0.3 * k, 1];
   } },
   holdA: { dur: 2.4, seated: true, pose(p, t) {
     const y = rattle(t);
     p.hips(0.012 * S(t, 2), SEAT_Y + y, 0, -4, 3 * S(t), 3 * S(t, 2, 0.1));
-    p.spine(13 + 130 * y, -4 * S(t), -4 * S(t, 2, 0.05));
-    p.head(-8 - 160 * rattle(t + 0.96), 10 * S(t, 1, 0.3), 4 * S(t, 2, 0.2));
+    // Bent forward, because the canopy is low. Tall heads and hats still come through it.
+    p.spine(22 + 130 * y, -4 * S(t), -4 * S(t, 2, 0.05));
+    p.head(-17 - 160 * rattle(t + 0.96), 10 * S(t, 1, 0.3), 4 * S(t, 2, 0.2));
     seatLegs(p, BED, 0.35, 0.14, 8);
     for (const s of [1, -1] as Side[]) p.reach(s, [s * 0.255, 0.15, 0.09], [s, 0.1, -0.7], [s * 0.15, -0.75, 0.55], [-s * 0.4, -0.55, -0.6], 80, true);
-    p.face = [0.22 + 0.5 * bump(t, 0.66, 0.16), 0.75, 0.3 + 0.6 * bump(t, 0.64, 0.12), 1];
+    p.face = [1 + 0.35 * bump(t, 0.66, 0.16), 0.75, 0.3 + 0.6 * bump(t, 0.64, 0.12), 1];
   } },
   holdB: { dur: 2.8, seated: true, pose(p, t) {
     const y = rattle(t + 0.3);
     p.hips(-0.014 * S(t, 2), SEAT_Y + y, 0, -6, 4 * S(t), -3 * S(t, 2, 0.1));
-    p.spine(10 + 130 * y, 7 * S(t), 5 * S(t, 2, 0.05));
-    p.head(-6 - 130 * rattle(t + 0.26), -12 * S(t, 1, 0.1), -4 * S(t, 2, 0.2));
+    p.spine(20 + 130 * y, 7 * S(t), 5 * S(t, 2, 0.05));
+    p.head(-16 - 130 * rattle(t + 0.26), -12 * S(t, 1, 0.1), -4 * S(t, 2, 0.2));
     seatLegs(p, BED, 0.36, 0.13, 8);
     p.reach(-1, [-0.255, 0.15, 0.07], [-1, 0.1, -0.7], [-0.15, -0.75, 0.55], [0.4, -0.55, -0.6], 80, true);
     p.reach(1, [0.33, 1.52 + 0.03 * S(t, 2), 0.13], [0.9, -0.7, -0.2], [0.15, 0.95, 0.1], [-0.3, 0, 1], 12 + 8 * S(t, 4));
-    p.face = [0.4 + 0.4 * bump(t, 0.36, 0.2), 1, 0.5, 1];
+    p.face = [1.05 + 0.3 * bump(t, 0.36, 0.2), 1, 0.5, 1];
   } },
   ridePanic: { dur: 0.7, seated: true, pose(p, t) {
     p.hips(0.01 * S(t, 2), SEAT_Y + 0.01 * S(t, 3), 0, -12, 3 * S(t), 3 * S(t, 2));
@@ -351,7 +354,7 @@ export const CLIPS = {
     p.head(-6, 10 * S(t, 2, 0.2), 5 * S(t, 3));
     seatLegs(p, BED, 0.38, 0.17, 14);
     handsUp(p, 122, 72, 9 * S(t, 3), 8);
-    p.face = [0.95, -0.55, 1, 1.25];
+    p.face = [1.1, -0.55, 1, 1.15];
   } },
   rideCheer: { dur: 1, seated: true, beat: true, pose(p, t) {
     const y = Math.abs(S(t)) * 0.045;
@@ -360,17 +363,18 @@ export const CLIPS = {
     p.head(-9, -5 * S(t), 5 * S(t));
     seatLegs(p, BED, 0.36, 0.14, 9);
     handsUp(p, 150, 34, 14 * S(t), 18);
-    p.face = [0.9, 1, 0.7, 1];
+    p.face = [1.3, 1, 0.7, 1];
   } },
   waveHigh: { dur: 0.95, pose(p, t) {
     p.hips(0.018, -0.014 + 0.006 * C(t, 2), 0, 0, -4, 3);
     p.spine(0, -3, -6 + 2 * S(t));
     p.head(-4, -3, 5 - 2 * S(t));
     stand(p, 0.12, 0.03, 13);
-    p.arm(-1, 122 + 4 * S(t), 10, 62 + 27 * S(t), -88, 0, 6);
+    // Clear of whatever is on the head.
+    p.arm(-1, 122 + 4 * S(t), 10, 48 + 26 * S(t), -88, 0, 6);
     p.wrist(-1, 0, 16 * S(t, 1, -0.12));
     p.arm(1, 11, -3, 22, 12);
-    p.face = [0.5, 1, 0.75, 1];
+    p.face = [1.1, 1, 0.75, 1];
   } },
   waveHail: { dur: 1.1, pose(p, t) {
     const k = S(t);
@@ -380,7 +384,7 @@ export const CLIPS = {
     stand(p, 0.12, 0.07, 12);
     p.reach(-1, [-0.36, 1.44 + 0.07 * k, 0.33], [-0.4, -1, 0], [-0.35, 0.25 + 0.55 * S(t, 1, -0.12), 0.85], [-0.1, -0.85, 0.5], 8);
     p.arm(1, 12, -4, 24, 12);
-    p.face = [0.35, 0.85, 0.8, 1];
+    p.face = [1, 0.85, 0.8, 1];
   } },
   cheerA: { dur: 0.86, pose(p, t) {
     const y = kf(t, [[0, -0.105], [0.2, -0.012], [0.5, 0.19], [0.8, -0.012]]);
@@ -394,7 +398,7 @@ export const CLIPS = {
     const up = kf(t, [[0, 128], [0.3, 160], [0.62, 162]]);
     p.arm(1, up, 10, 38 - 26 * ss(0, 0.19, air), -75, 0, 28);
     p.arm(-1, up - 4, 12, 44 - 30 * ss(0, 0.19, air), -75, 0, 28);
-    p.face = [0.95, 1, 0.8, 1];
+    p.face = [1.35, 1, 0.8, 1];
   } },
   cheerB: { dur: 0.97, beat: true, pose(p, t) {
     const k = kf(t, [[0, 1], [0.42, -1], [0.6, -1]]);
@@ -405,7 +409,7 @@ export const CLIPS = {
     p.foot(-1, -0.15, RIG.ankleY + 0.02 * Math.max(0, C(t)), -0.03, 12 * Math.max(0, C(t)), 15, 0.25);
     p.reach(-1, [-0.26, 1.56 + 0.17 * k, 0.17 + 0.05 * k], [-0.7, -0.6, 0.4], [-0.02, 0.95, 0.15], [0.35, -0.1, 0.9], 95);
     p.reach(1, [0.31, 1.18 - 0.05 * k, 0.2], [0.8, -0.7, -0.3], [0.05, 0.8, 0.5], [-0.9, 0.1, 0.2], 90);
-    p.face = [0.75 + 0.2 * k, 0.9, 0.5, 1];
+    p.face = [1.2 + 0.15 * k, 0.9, 0.5, 1];
   } },
   cheerC: { dur: 1.94, beat: true, pose(p, t) {
     const k = S(t);
@@ -414,7 +418,7 @@ export const CLIPS = {
     p.head(-7, 0, 5 * k);
     stand(p, 0.15, 0.03, 14);
     for (const s of [1, -1] as Side[]) p.reach(s, [s * 0.17 + 0.17 * k, 1.735 - 0.05 * Math.abs(k) + 0.02 * C(t, 4), 0.1], [s, -0.2, 0.5], [0.3 * k + s * 0.08, 0.95, 0.05], [-s * 0.45, -0.1, 0.9], 40);
-    p.face = [0.7, 1, 0.5, 1];
+    p.face = [1.25, 1, 0.5, 1];
   } },
   danceF: { dur: 3.87, beat: true, pose: (p, t) => dance(p, t, 0) },
   danceM: { dur: 3.87, beat: true, pose: (p, t) => dance(p, t, 1) },
@@ -426,7 +430,7 @@ export const CLIPS = {
     const b2 = kf(t, [[0.05, 0.2], [0.2, 0.9], [0.36, 0.2], [0.6, 0.15], [0.72, 1], [0.86, 0.8]]);
     p.reach(1, [0.21 + 0.09 * a, 1.0 + 0.17 * a, 0.2 + 0.07 * a], [0.8, -0.9, -0.4], [-0.15 + 0.35 * a, 0.15 + 0.35 * a, 0.9], [-0.6, 0.75 * a, 0.15], 22);
     p.reach(-1, [-0.21 - 0.07 * b2, 0.99 + 0.19 * b2, 0.2 + 0.07 * b2], [-0.8, -0.9, -0.4], [0.2 - 0.3 * b2, 0.1 + 0.45 * b2, 0.9], [0.6, 0.6 * b2, 0.15], 22);
-    p.face = [0.5 * ss(-0.35, 0.8, S(t, 13) * (0.55 + 0.45 * S(t, 3))), 0.55, 0.15 + 0.45 * a, 1];
+    p.face = [0.1 + 1.1 * ss(-0.35, 0.8, S(t, 13) * (0.55 + 0.45 * S(t, 3))), 0.55, 0.15 + 0.45 * a, 1];
   } },
   talkB: { dur: 4.6, pose(p, t) {
     settle(p, t);
@@ -435,7 +439,7 @@ export const CLIPS = {
     const a = kf(t, [[0, 0.2], [0.16, 1], [0.28, 0.6], [0.4, 1.05], [0.62, 0.2], [0.78, 0.8]]);
     p.reach(-1, [-0.17 - 0.11 * a, 1.05 + 0.2 * a, 0.23 + 0.05 * a], [-0.7, -1, -0.3], [-0.1 - 0.2 * a, 0.3 + 0.5 * a, 0.8], [0.4, 0.5, -0.5 + a], 20);
     p.reach(1, [0.205, 0.985, -0.015], [1, -0.05, -0.55], [-0.25, -0.5, 0.85], [-1, -0.2, -0.15], 20);
-    p.face = [0.45 * ss(-0.35, 0.8, S(t, 11, 0.1) * (0.6 + 0.4 * S(t, 2))), 0.7, 0.3 * a, 1];
+    p.face = [0.1 + 1.05 * ss(-0.35, 0.8, S(t, 11, 0.1) * (0.6 + 0.4 * S(t, 2))), 0.7, 0.3 * a, 1];
   } },
   talkC: { dur: 5.6, pose(p, t) {
     // The listener: arms crossed, nodding, then a good laugh.
@@ -447,7 +451,7 @@ export const CLIPS = {
     stand(p, 0.12, 0.035, 12);
     p.reach(1, [-0.075, 1.145, 0.175], [0.7, -0.8, 0.1], [-1, 0.22, -0.25], [0, -0.1, -1], 18);
     p.reach(-1, [0.07, 1.105, 0.155], [-0.7, -0.8, 0.1], [1, 0.3, -0.15], [0, -0.1, -1], 30);
-    p.face = [0.75 * laugh, 0.4 + 0.6 * laugh, 0.3 * laugh, 1 - 0.55 * laugh];
+    p.face = [1.3 * laugh, 0.5 + 0.5 * laugh, 0.3 * laugh, 1 - 0.9 * laugh];
   } },
   panicStand: { dur: 0.6, pose(p, t) {
     p.hips(0.012 * S(t, 2), -0.07 + 0.01 * S(t, 3), -0.02, -3, 4 * S(t), 3 * S(t, 2));
@@ -456,13 +460,13 @@ export const CLIPS = {
     p.foot(1, 0.17, RIG.ankleY, 0.03, 0, 18, 0.3);
     p.foot(-1, -0.17, RIG.ankleY, -0.05, 0, 18, 0.3);
     handsUp(p, 120, 74, 9 * S(t, 3), 6);
-    p.face = [0.95, -0.55, 1, 1.25];
+    p.face = [1.1, -0.55, 1, 1.15];
   } },
   panicRun: { dur: 1, stride: RUN.stride * 0.86, pose(p, t) {
     gait(p, t, { ...RUN, stride: RUN.stride * 0.86, lean: 7, turn: 7, lift: 0.2 });
     handsUp(p, 128, 60, 16 * S(t, 2), 6);
     p.head(-6, 8 * S(t, 2, 0.2), 5 * S(t));
-    p.face = [0.95, -0.5, 1, 1.25];
+    p.face = [1.1, -0.5, 1, 1.15];
   } },
   carryStand: { dur: 6, pose(p, t) {
     const w = S(t);
@@ -475,7 +479,7 @@ export const CLIPS = {
   carryWalk: { dur: 1, stride: 1.02, pose(p, t) {
     gait(p, t, { ...WALK_M, stride: 1.02, drop: 0.045, turn: 3, lean: -6, tilt: 3.5, sway: 0.022 });
     boxArms(p);
-    p.face = [0.05, 0.1, -0.1, 0.9];
+    p.face = [0, 0.4, -0.1, 0.9];
   } },
   /** Right arm only, layered over any other clip by people with a flag. */
   flagArm: { dur: 1.94, beat: true, pose(p, t) {

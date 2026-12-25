@@ -18,20 +18,20 @@ export const torso: Sdf = (x, y, z) => {
   d = smin(d, ell(ax, y, z, 0.067, fx(1.228, 1.195), fx(0.05, 0.062), fx(0.076, 0.06), fx(0.058, 0.06), fx(0.049, 0.064)), fx(0.06, 0.034));
   d = smin(d, cap(ax, y, z, 0, 1.338, -0.016, fx(0.13, 0.108), 1.297, -0.013, 0.05, fx(0.054, 0.045)), 0.06);
   d = smin(d, cap(ax, y, z, 0, 1.405, -0.022, 0.1, 1.336, -0.018, 0.034, 0.03), 0.05);
-  return smin(d, cap(ax, y, z, 0, 1.3, -0.014, 0, 1.5, -0.002, fx(0.0485, 0.0375) + ft(0.013)), 0.03);
+  return smin(d, cap(ax, y, z, 0, 1.3, -0.014, 0, 1.5, -0.002, fx(0.0485, 0.043) + ft(0.01)), 0.03);
 };
 
 /** Torso plus the tops of the thighs: what a loose shirt drapes over. */
 const hips: Sdf = (x, y, z) => smin(torso(x, y, z), cap(Math.abs(x), y, z, 0.087, 0.84, -0.005, 0.09, 0.6, 0, fx(0.0805, 0.083) + ft(0.012), 0.075), 0.05);
 /** Rows that roll a hem inwards and give the cloth a visible thickness; the distant model does without. */
 const lip = (s: Sculpt) => (s.fine ? 2 : 0);
-const lipAo = (s: Sculpt, nv: number) => (_u: number, v: number) => (!s.fine ? 1 : v < 0.6 / nv ? 0.3 : v < 1.6 / nv ? 0.6 : 1);
+const lipAo = (s: Sculpt, nv: number) => (_u: number, v: number) => (!s.fine ? 1 : v < 0.6 / nv ? 0.35 : v < 1.6 / nv ? 0.6 : 1);
 const AX = -0.006;
 const bare = (y: number, a: number) => cast(y < 0.98 ? hips : torso, 0, y, AX, Math.sin(a), 0, Math.cos(a));
-/** Slack of a T-shirt over the body at height y and azimuth a (0 = front). */
+/** Slack of a T-shirt over the body at height y and azimuth a (0 = front). It closes around the neck. */
 const slack = (y: number, a: number) => {
   const low = 1 - ss(0.86, 1.08, y);
-  return 0.009 + low * (0.011 + 0.0035 * Math.sin(5 * a + 0.8) + 0.003 * Math.sin(3 * a + y * 31));
+  return 0.009 - 0.005 * ss(1.34, 1.4, y) + low * (0.011 + 0.0035 * Math.sin(5 * a + 0.8) + 0.003 * Math.sin(3 * a + y * 31));
 };
 const shirtR = (y: number, a: number) => {
   let r = bare(y, a);
@@ -39,13 +39,16 @@ const shirtR = (y: number, a: number) => {
   if (y < 1.05) for (const up of [0.06, 0.12, 0.18]) r = Math.max(r, bare(Math.min(y + up, 1.06), a) - up * (fx(0.28, 0.62) - ft(0.24)));
   return r + slack(y, a);
 };
-/** Neck openings dip at the front and climb at the nape. */
-const neckline = (a: number) => -0.018 * (0.5 + 0.5 * Math.cos(a)) + 0.008 * (0.5 - 0.5 * Math.cos(a));
+/** Neck openings sit close, dip at the front and climb at the nape. */
+const NECK = 1.416;
+const neckline = (a: number) => -0.03 * Math.pow(0.5 + 0.5 * Math.cos(a), 1.3) + 0.006 * (0.5 - 0.5 * Math.cos(a));
+/** Clothes are lit as the plain volumes of a drawing: folds show in the outline, not as stains. */
+const plain: Sdf = (x, y, z) => smin(ell(x, y, z, 0, 1.17, -0.006, 0.17, 0.26, 0.098), ell(x, y, z, 0, 0.88, -0.006, 0.175, 0.24, 0.115), 0.12);
 
 function shirt(s: Sculpt) {
   const rows = s.fine
-    ? [0.8, 0.86, 0.93, 1.0, 1.07, 1.14, 1.2, 1.255, 1.3, 1.332, 1.358, 1.38]
-    : [0.8, 0.98, 1.17, 1.29, 1.38];
+    ? [0.8, 0.86, 0.94, 1.02, 1.1, 1.18, 1.25, 1.3, 1.335, 1.362, 1.388, NECK]
+    : [0.8, 0.98, 1.17, 1.32, NECK];
   const hem = fx(0, 0.035);
   const L = lip(s), nv = rows.length - 1 + L;
   s.use(P.torso, S.shirt, SKIN.torso).grid(s.n(18, 8), nv, (u, v) => {
@@ -53,39 +56,36 @@ function shirt(s: Sculpt) {
     const inner = Math.max(0, L - j);
     let y = rows[Math.max(0, j - L)];
     y += hem * (1 - ss(0.8, 0.98, y));
-    y += neckline(a) * ss(1.3, 1.38, y);
+    y += neckline(a) * ss(1.3, NECK, y);
     const r = shirtR(y, a) - [0, 0.01, 0.022][inner];
     return [Math.sin(a) * r, y + [0, 0.002, 0.03][inner], AX + Math.cos(a) * r];
-  }, { wrap: true, ao: lipAo(s, nv) });
+  }, { wrap: true, ao: lipAo(s, nv), normal: plain });
 
-  // Ribbed neck band.
+  // Ribbed neck band, inked where the neck comes out.
   if (s.fine) s.use(P.rib, S.trim, SKIN.torso).grid(s.n(18, 8), 3, (u, v) => {
     const a = u * TAU, j = Math.round(v * 3);
-    const y = 1.38 + neckline(a);
-    const r = shirtR(y, a) + [0.0025, 0.004, -0.002, -0.013][j];
-    return [Math.sin(a) * r, y + [-0.008, 0.006, 0.0105, 0.001][j], AX + Math.cos(a) * r];
-  }, { wrap: true, ao: (_u, v) => (v > 0.9 ? 0.5 : 1) });
+    const y = NECK + neckline(a), r = shirtR(y, a) + [0.004, 0.0075, 0.004, -0.004][j];
+    return [Math.sin(a) * r, y + [-0.016, 0, 0.005, 0.001][j], AX + Math.cos(a) * r];
+  }, { wrap: true, ao: (_u, v) => (v > 0.5 ? 0 : 1) });
 
-  // Turn-down collar: two flaps that part at the front.
-  if (s.fine) s.use(P.collar, S.trim, SKIN.torso).grid(15, 4, (u, v) => {
-    const a = lerp(0.12, TAU - 0.12, u), j = Math.round(v * 4);
-    const y = 1.38 + neckline(a);
-    const r = shirtR(y, a);
-    const front = Math.pow(0.5 + 0.5 * Math.cos(a), 5);
-    const drop = 0.036 + 0.034 * front;
-    const dy = [0, 0.024, 0.027, 0.012, -drop][j] - 0.012 * front;
-    const out = [-0.012, -0.005, 0.003, 0.011, 0.015 + 0.016 * (1 - front)][j];
-    const sp = j === 4 ? Math.sin(a) * front * 0.034 : 0;
-    return [Math.sin(a) * (r + out) + sp, y + dy, AX + Math.cos(a) * (r + out) + front * 0.006];
-  }, { two: true, ao: (_u, v) => (v < 0.2 ? 0.5 : 1) });
+  // Turn-down collar: two flaps that lie on the chest and meet in a V. Azimuth and height of both edges, from the V to the nape.
+  if (s.fine) s.mirror(() => s.use(P.collar, S.trim, SKIN.torso).grid(6, 3, (u, v) => {
+    const i = Math.round(u * 6), j = Math.round(v * 3);
+    const [a0, y0, a1, y1] = COLLAR[i], k = [0, 0.12, 0.8, 1][j], a = lerp(a0, a1, k), y = lerp(y0, y1, k) + (j === 1 ? 0.006 : 0);
+    const r = shirtR(y, a) + [-0.002, 0.01, 0.013, 0.012][j] * (i ? 1 : 0.8);
+    return [Math.sin(a) * r, y, AX + Math.cos(a) * r];
+  }, { two: true, uv: (u, v) => [u, 4 + v], ao: (_u, v) => (v > 0.7 ? -0.8 : 1) }));
 }
+const COLLAR: readonly (readonly [number, number, number, number])[] = [
+  [0.02, 1.366, 0.02, 1.362], [0.34, 1.392, 0.55, 1.34], [0.72, 1.412, 0.82, 1.322], [1.1, 1.424, 1.12, 1.352], [1.57, 1.43, 1.57, 1.38], [2.3, 1.436, 2.3, 1.392], [Math.PI, 1.438, Math.PI, 1.396],
+];
 
 const neck = (s: Sculpt) =>
-  s.use(P.head, S.skin, SKIN.neck).grid(s.n(12, 7), s.n(5, 3), (u, v) => {
-    const a = u * TAU, y = lerp(1.33, 1.485, v);
+  s.use(P.head, S.skin, SKIN.neck).grid(s.n(12, 7), s.n(4, 3), (u, v) => {
+    const a = u * TAU, y = lerp(1.35, 1.485, v);
     const r = Math.min(cast(torso, 0, y, AX, Math.sin(a), 0, Math.cos(a), 0.2), 0.085) - 0.001;
     return [Math.sin(a) * r, y, AX + Math.cos(a) * r];
-  }, { wrap: true, ao: (_u, v) => 1 - 0.35 * ss(0.55, 0.95, v) });
+  }, { wrap: true, uv: (u, v) => [u, 4 + v] });
 
 // ---------------------------------------------------------------- arms
 
@@ -292,7 +292,7 @@ function feet(s: Sculpt) {
     const y = [0.085, 0.15, 0.24, 0.345, 0.35, 0.31][j];
     const r = [0.047, 0.052, 0.063, 0.071, 0.064, 0.058][j] + ft(0.006);
     return [legX(y) + Math.sin(a) * r, y, legZ(y) + Math.cos(a) * r];
-  }, { wrap: true, ao: (_u, v) => (v > 0.9 ? 0.3 : 1) });
+  }, { wrap: true, ao: (_u, v) => (v > 0.9 ? 0.4 : 1) });
 }
 
 export function body(s: Sculpt) {

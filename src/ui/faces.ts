@@ -76,7 +76,8 @@ function cloth(d: Design, team: Team | null): string {
   if (pattern === 6) s += line('M20 210c0-34 22-48 44-54M180 210c0-34-22-48-44-54', c2, 34);
   if (pattern === 3 || pattern === 12) s += [[44, 178], [62, 194], [84, 188], [118, 190], [140, 192], [158, 178]].map(([x, y]) => dot(x, y, pattern === 3 ? 7 : 4, c2) + (pattern === 3 ? dot(x, y, 2.5, GOLD) : '')).join('');
   if (pattern === 8) s += ink('M18 210c0-34 22-50 52-54l16 54zM182 210c0-34-22-50-52-54l-16 54z', 4, '#f06a10') + line('M52 162l12 46M148 162l-12 46', '#f4f0d0', 8);
-  if (pattern === 7) s += line('M58 158l10 50M142 158l-10 50', c2, 12) + ink('M64 192h72v18H64z', 4, c2);
+  // Overalls are of one piece with the trousers.
+  if (pattern === 7) s += line('M58 158l10 50M142 158l-10 50', hex(d.lower), 12) + ink('M64 192h72v18H64z', 4, hex(d.lower));
   if (has(d, 'apron')) s += line('M66 156l8 34M134 156l-8 34', c2, 8) + ink('M66 184h68v26H66z', 4, c2);
   if (pattern === 2 && team) s += crest(team, 100, 188, 1.15);
   if (has(d, 'collar')) s += ink('M80 156l20 24-24 12-12-28zM120 156l-20 24 24 12 12-28z', 4, pattern === 3 ? c : shade(d.shirt, 0.96));

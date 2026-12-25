@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { clamp, damp, smoothstep as ss } from '../../core/math';
 import type { Team } from '../../core/contracts';
 import type { MotocarPose } from '../contracts';
+import { onModel } from '../../gfx/face';
 import { colorsOf, type DriverLook } from '../look';
 import { decalUv } from './atlas';
 import { bakeOcclusion, skinnedMesh, toGeometry } from './assemble';
@@ -10,8 +11,9 @@ import { TEAM_PAINT } from './canvas';
 import { hair, PAD } from './hair';
 import { cap, headband, helmet, straw } from './hats';
 import { Kit, S, type V3, hull, oval } from './kit';
-import { face } from './riderHead';
+import { face, SIZE } from './riderHead';
 import { HAND_DROP, HAND_REACH, J, JOINTS, restState, RiderPose, SHOULDER } from './riderPose';
+import { createLook, type Look } from './shader';
 
 type Sec = readonly [t: number, side: number, out: number];
 
@@ -95,7 +97,7 @@ function torso(k: Kit, { look, R, her, skin: tone, cloth }: Fit, below: Cut) {
   }
   k.skin((p) => [J.chest, J.head, ss(neck.y - 0.02, neck.y + 0.07, p.y)]);
   const nk = (h: number) => neck.clone().addScaledVector(up, h), thin = her ? 0.86 : 1;
-  k.use(S.skin, tone).loft(([[-0.05, 0.062, 0.058], [-0.015, 0.053, 0.053], [0.02, 0.049, 0.052], [0.06, 0.05, 0.055], [0.09, 0.052, 0.058]] as const).map(([h, a, b]) => {
+  k.use(S.skin, tone).loft(([[-0.05, 0.062, 0.058], [-0.015, 0.061, 0.056], [0.02, 0.055, 0.053], [0.06, 0.052, 0.054], [0.09, 0.052, 0.056]] as const).map(([h, a, b]) => {
     const c = nk(h);
     return oval([c.x, c.y, c.z + h * 0.1], [a * (h < -0.02 ? 1 : thin), 0, 0], [0, 0, b * (h < -0.02 ? 1 : thin)], 16);
   }));
@@ -110,6 +112,9 @@ function torso(k: Kit, { look, R, her, skin: tone, cloth }: Fit, below: Cut) {
 function arm(k: Kit, { look, team, R, her, skin: tone, cloth }: Fit, s: 1 | -1) {
   const T = TEAM_PAINT[team], i = s > 0 ? J.armL : J.armR, slim = her ? 0.86 : 1, sleeve = SLEEVE[look.top];
   const S0 = R.pos[i], E = R.pos[i + 1], H = R.pos[i + 2];
+  // Shoulders slope from the neck into the sleeve: the cloth starts a little below the joint.
+  const top = S0.clone();
+  top.y -= 0.013;
   const cut = (sec: readonly Sec[], grow = 0): Sec[] => sec.map(([t, a, b]) => [t, a * slim + grow, b * slim + grow]);
   const ARM: readonly Sec[] = [[0.25, 0.046, 0.047], [0.45, 0.047, 0.049], [0.65, 0.044, 0.046], [0.82, 0.039, 0.041], [0.93, 0.0385, 0.041], [1, 0.039, 0.0425], [1.08, 0.041, 0.042], [1.22, 0.0435, 0.041], [1.4, 0.042, 0.038], [1.62, 0.035, 0.032], [1.82, 0.0295, 0.0245], [1.98, 0.0285, 0.0215], [2.08, 0.0285, 0.02]];
   const joint = jointSkin(S0, E, H, i, i + 1, 0.05);
@@ -119,21 +124,21 @@ function arm(k: Kit, { look, team, R, her, skin: tone, cloth }: Fit, s: 1 | -1) 
   const dir = E.clone().sub(S0).normalize(), v = new THREE.Vector3();
   const socket = (p: THREE.Vector3) => [J.chest, i, ss(-0.055, 0.075, v.subVectors(p, S0).dot(dir))] as const;
   const M = E.clone(), C = E.clone().add(dir), out = E.clone().sub(S0.clone().add(H).multiplyScalar(0.5));
-  const CAP: readonly Sec[] = [[-0.3, 0.026, 0.024], [-0.22, 0.045, 0.042], [-0.1, 0.0575, 0.056], [0.05, 0.0625, 0.0625], [0.2, 0.0615, 0.063], [0.36, 0.0595, 0.0625], [0.5, 0.0605, 0.064]];
+  const CAP: readonly Sec[] = [[-0.3, 0.02, 0.018], [-0.22, 0.036, 0.033], [-0.1, 0.049, 0.046], [0.05, 0.0565, 0.0545], [0.2, 0.058, 0.0585], [0.36, 0.0585, 0.061], [0.5, 0.0605, 0.064]];
   k.skin(socket);
   if (sleeve === 'short') {
     k.use(S.cloth, cloth);
-    limb(k, S0, M, C, cut(CAP), { seg: 14, cap0: true, out });
+    limb(k, top, M, C, cut(CAP), { seg: 14, cap0: true, out });
     k.use(S.cloth, look.top === 'boi' ? 0xffffff : darker(cloth, look.top === 'florida' ? 0.86 : 0.74));
-    limb(k, S0, M, C, cut([[0.5, 0.0608, 0.0643], [0.56, 0.0615, 0.065], [0.572, 0.0585, 0.062], [0.55, 0.0515, 0.0535], [0.42, 0.0485, 0.05]]), { seg: 14, out });
+    limb(k, top, M, C, cut([[0.5, 0.0608, 0.0643], [0.56, 0.0615, 0.065], [0.572, 0.0585, 0.062], [0.55, 0.0515, 0.0535], [0.42, 0.0485, 0.05]]), { seg: 14, out });
   } else if (sleeve === 'long') {
     k.use(S.cloth, darker(cloth, 0.7));
-    limb(k, S0, M, C, cut([...CAP.slice(0, 4), [0.2, 0.0585, 0.0595], [0.36, 0.0535, 0.0555], [0.5, 0.051, 0.0535]]), { seg: 14, cap0: true, out });
+    limb(k, top, M, C, cut([...CAP.slice(0, 4), [0.2, 0.0555, 0.0565], [0.36, 0.0535, 0.0555], [0.5, 0.051, 0.0535]]), { seg: 14, cap0: true, out });
     k.skin(joint).use(S.cloth, cloth);
     limb(k, S0, E, H, cut([[0.4, 0.0475, 0.0495], [0.5, 0.0495, 0.0518], ...ARM.slice(2, 10).map(([t, a, b]): Sec => [t, a + 0.0035, b + 0.0035]), [1.76, 0.0355, 0.0305], [1.8, 0.0365, 0.0315], [1.802, 0.0305, 0.0262], [1.7, 0.0305, 0.0262]]), {});
   } else {
     k.use(S.skin, tone);
-    limb(k, S0, M, C, cut([[-0.3, 0.024, 0.022], [-0.22, 0.041, 0.039], [-0.1, 0.0525, 0.0515], [0.05, 0.0555, 0.0555], [0.2, 0.0525, 0.0535], [0.34, 0.0488, 0.0503], [0.46, 0.0466, 0.0486]]), { seg: 14, cap0: true, out });
+    limb(k, top, M, C, cut([[-0.3, 0.02, 0.018], [-0.22, 0.035, 0.032], [-0.1, 0.047, 0.0445], [0.05, 0.0525, 0.051], [0.2, 0.0515, 0.052], [0.34, 0.0488, 0.0503], [0.46, 0.0466, 0.0486]]), { seg: 14, cap0: true, out });
   }
   k.skin(null).on(i + 1);
   // Bracelets: braided team colours left, a loud gold watch right.
@@ -233,13 +238,11 @@ function leg(k: Kit, { team, R, her, skin: tone }: Fit, below: Cut, s: 1 | -1) {
   k.pop();
 }
 
-function head(k: Kit, { look, team, R, her, skin: tone, hair: strands }: Fit) {
+function head(k: Kit, { look, team, R, skin: tone, hair: strands }: Fit) {
   const T = TEAM_PAINT[team], covered = look.hat === 'capacete';
-  // A slightly generous head keeps the driver readable from the chase camera.
-  const big = her ? 0.97 : 1;
-  const M = R.matrix(J.head).multiply(new THREE.Matrix4().makeScale(1.09 * big, 1.07 * big, 1.09 * big)), inv = M.clone().invert();
+  const big = SIZE[look.sex], M = R.matrix(J.head).multiply(new THREE.Matrix4().makeScale(big, big, big)), inv = M.clone().invert();
   k.skin(null).on(J.head).pushM(M);
-  face(k, look, tone, darker(strands, 0.8), !covered);
+  face(k, look, tone, inv, !covered);
   hair(k, look, strands, T.hex, R.pos[J.head].y, covered ? 'helmet' : look.hat === 'bone' || look.hat === 'palha' ? 'hat' : null);
   switch (look.hat) {
     case 'capacete': helmet(k, inv, T.hex); break;
@@ -253,7 +256,7 @@ function head(k: Kit, { look, team, R, her, skin: tone, hair: strands }: Fit) {
 /** Everything the driver is made of, in the riding pose. */
 export function buildDriver(look: DriverLook, team: Team) {
   const k = new Kit(), her = look.sex === 'f', R = new RiderPose(SHOULDER[look.sex]);
-  const fit: Fit = { look, team, R, her, ...colorsOf(look, team) }, below = cutOf(fit);
+  const { skin, hair: strands, cloth } = colorsOf(look, team), fit: Fit = { look, team, R, her, skin: onModel(skin), hair: onModel(strands), cloth }, below = cutOf(fit);
   torso(k, fit, below);
   for (const s of [1, -1] as const) {
     arm(k, fit, s);
@@ -272,7 +275,7 @@ export class Rider {
   private vel = 0;
   private travel = 0;
 
-  constructor(body: THREE.Object3D, material: THREE.Material, bounds: THREE.Sphere) {
+  constructor(body: THREE.Object3D, material: THREE.Material, bounds: THREE.Sphere, private readonly face: Pick<Look, 'uMood' | 'uBrow'> = createLook()) {
     const inv = this.bones.map((_, i) => this.pose.matrix(i).invert());
     for (const b of this.bones) body.add(b);
     this.mesh = skinnedMesh('rider', material, new THREE.Skeleton(this.bones, inv), bounds);
@@ -280,7 +283,10 @@ export class Rider {
   }
 
   dress(look: DriverLook, team: Team) {
-    const { solid, rest } = buildDriver(look, team);
+    const { solid, rest } = buildDriver(look, team), brow = colorsOf(look, team).hair;
+    // Darker than the hair, unless that is as good as black.
+    const { r, g, b } = new THREE.Color(onModel(brow)).multiplyScalar(brow < 0x303030 ? 1 : 0.45);
+    this.face.uBrow.value.set(r, g, b, look.sex === 'f' ? 1 : 0);
     // Her shoulders are narrower: the skin was cut for another skeleton.
     this.pose.shoulder = rest.shoulder;
     this.mesh.skeleton.boneInverses.forEach((m, i) => rest.matrix(i, m).invert());
@@ -300,7 +306,10 @@ export class Rider {
     s.stand = damp(s.stand, p.airborne ? 1 : 0, p.airborne ? 9 : 6, dt);
     s.back = damp(s.back, p.reverse ? 1 : 0, 5, dt);
     s.brace = damp(s.brace, p.brake * clamp(v / 6), 8, dt);
-    s.look = damp(s.look, p.gaze ?? (1 - s.back) * clamp(p.steer * 0.95 + p.lean * 0.3, -0.85, 0.85), 6, dt);
+    const aim = p.gaze ?? (1 - s.back) * clamp(p.steer * 0.95 + p.lean * 0.3, -0.85, 0.85), lid = (this.t * 0.27) % 1;
+    // The eyes get there before the head does. A blink every few seconds, and a wider grin at speed or in the air.
+    this.face.uMood.value.set(lid < 0.036 ? Math.abs(lid / 0.018 - 1) : 1, clamp((aim - s.look) * 3, -1, 1), 0, 1 + 0.35 * Math.max(s.stand, p.boost ? s.crouch : 0));
+    s.look = damp(s.look, aim, 6, dt);
     s.twist = damp(s.twist, p.throttle, 14, dt);
     s.tap = damp(s.tap, p.horn ? 1 : 0, 18, dt);
     // Seat of the pants: hips lag behind the suspension and settle.

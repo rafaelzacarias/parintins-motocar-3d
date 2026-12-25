@@ -71,21 +71,21 @@ function figure(detail: Detail): THREE.InstancedBufferGeometry {
   if (detail === 'near') {
     for (const s of [1, -1]) rings(Bit.Legs, 4, [[0, 0.052, 0.1, s * 0.088, 0.032], [0.42, 0.06, 0.066, s * 0.09], [0.84, 0.088, 0.108, s * 0.08]], 0.78);
     rings(Bit.Torso, 6, [[0.78, 0.17, 0.116], [1.3, 0.168, 0.108], [1.41, 0.05, 0.05]]);
-    rings(Bit.Head, 6, [[1.38, 0.045, 0.045], [1.45, 0.092, 0.09], [1.555, 0.112, 0.112], [1.68, 0.07, 0.075]]);
-    rings(Bit.Hair, 6, [[1.565, 0.12, 0.122, 0, -0.018], [1.665, 0.104, 0.108, 0, -0.012], [1.735, 0, 0]], 0.2);
+    rings(Bit.Head, 6, [[1.38, 0.045, 0.045], [1.46, 0.084, 0.086], [1.575, 0.129, 0.122], [1.72, 0.105, 0.1]]);
+    rings(Bit.Hair, 6, [[1.59, 0.138, 0.13, 0, -0.03], [1.71, 0.124, 0.122, 0, -0.012], [1.795, 0, 0]], 0.2);
     for (const [id, s] of [[Bit.ArmL, 1], [Bit.ArmR, -1]] as const) rings(id, 4, [[0.77, 0.034, 0.04, s * 0.235], [1.06, 0.042, 0.042, s * 0.215], [1.355, 0.058, 0.055, s * 0.165]], 0.4);
   } else if (detail === 'speck') {
     rings(Bit.Legs, 3, [[0, 0.143, 0.08], [0.84, 0.166, 0.1]]);
     rings(Bit.Torso, 3, [[0.78, 0.2, 0.13], [1.4, 0.13, 0.09]]);
-    rings(Bit.Head, 3, [[1.4, 0.07, 0.07], [1.58, 0.125, 0.12]]);
-    rings(Bit.Hair, 3, [[1.58, 0.13, 0.125], [1.74, 0, 0]]);
+    rings(Bit.Head, 3, [[1.4, 0.07, 0.07], [1.6, 0.14, 0.13]]);
+    rings(Bit.Hair, 3, [[1.6, 0.145, 0.135], [1.79, 0, 0]]);
     blade(Bit.ArmL, 1);
     blade(Bit.ArmR, -1);
   } else {
     for (const s of [1, -1]) rings(Bit.Legs, 3, [[0, 0.055, 0.08, s * 0.088], [0.84, 0.086, 0.1, s * 0.08]]);
     rings(Bit.Torso, 4, [[0.78, 0.2, 0.13], [1.4, 0.13, 0.09]], 0.78);
-    rings(Bit.Head, 4, [[1.4, 0.07, 0.07], [1.58, 0.125, 0.12]], 0.78);
-    rings(Bit.Hair, 4, [[1.58, 0.13, 0.125], [1.74, 0, 0]], 0.78);
+    rings(Bit.Head, 4, [[1.4, 0.07, 0.07], [1.6, 0.14, 0.13]], 0.78);
+    rings(Bit.Hair, 4, [[1.6, 0.145, 0.135], [1.79, 0, 0]], 0.78);
     for (const [id, s] of [[Bit.ArmL, 1], [Bit.ArmR, -1]] as const) rings(id, 3, [[0.77, 0.05, 0.045, s * 0.235], [1.355, 0.055, 0.05, s * 0.165]]);
   }
   quad(Bit.Card, 0.33, 0.27);
@@ -213,14 +213,15 @@ ${sharedGlsl}
 void paintFan(inout vec3 c) {
   // Packed stands get dark towards the floor, a line of people on the sidewalk hardly does.
   c = vCol * (vKind.x > 5.5 ? 1. : mix(mix(.3, .72, uStreet), 1., smoothstep(.1, 1.15, vLoc.y)));
+  float w = fwidth(vLoc.y) / .00265 + .6;
   if (vKind.x > 1.5 && vKind.x < 2.5 && vLoc.z > .03) {
-    vec2 f = vec2(abs(vLoc.x), vLoc.y - 1.565);
-    float w = fwidth(vLoc.y) + .002;
-    float eye = length((f - vec2(.037, .008)) * vec2(1.15, 1.)) - .0125;
-    float mouth = max(length(vec2(f.x, f.y + .03)) - .034, f.y + .042);
-    c = mix(c, vec3(.012), clamp(.5 - eye / w, 0., 1.));
-    c = mix(c, vec3(.75, .7, .66), clamp(.5 - mouth / w, 0., 1.) * .9);
-    c = mix(c, c * .3, clamp(.5 - (abs(f.y - .034 + f.x * .06) - .0035) / w, 0., 1.) * step(abs(f.x - .037), .02));
+    // The face of gfx/face.ts in as few strokes as it takes from here: dots, brows and a grin.
+    vec2 f = vec2(abs(vLoc.x), vLoc.y - 1.592) / .00265;
+    float eye = length((f - vec2(21., 0.)) * vec2(1.1, .9)) - 6.6;
+    float brow = max(abs(f.y - 19. + .02 * (f.x - 21.) * (f.x - 21.)) - 3., abs(f.x - 22.) - 12.);
+    float mouth = max(length(vec2(f.x, f.y + 24.)) - 18., f.y + 33. - .02 * f.x * f.x);
+    c = mix(c, vec3(.012, .007, .005), clamp(.5 - min(min(eye, brow), mouth - 2.) / w, 0., 1.));
+    c = mix(c, vec3(.8, .76, .72), clamp(.5 - (mouth + 1.5) / w, 0., 1.));
   }
 }
 `;

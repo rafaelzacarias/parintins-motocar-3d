@@ -30,7 +30,7 @@ const ctx = new Proxy({} as Record<string, unknown>, {
 Object.assign(globalThis, { document: { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }) } });
 
 /** Most triangles a driver may have, whatever the hair and the hat. */
-const DRIVER_TRIS = 13000;
+const DRIVER_TRIS = 12500;
 const PARTS = [...BODY_PARTS, ...WHEEL_PARTS];
 const build = (l: Loadout, parts = PARTS) => parts.map((p) => {
   const k = new Kit();

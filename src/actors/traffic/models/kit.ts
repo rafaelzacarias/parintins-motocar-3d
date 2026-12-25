@@ -3,11 +3,15 @@
  * fleet of one kind is a single instanced draw call. See ../material.ts for the shader that reads these attributes.
  */
 import * as THREE from 'three';
+import { EGG_Y, egg } from '../../../gfx/face';
 
 export type V3 = [number, number, number];
 
-/** Where the final colour comes from: the vertex colour alone, or multiplied by one of the instance's colours. */
-export const SLOT = { none: 0, paint: 1, paint2: 2, shirt: 3, helmet: 4, pants: 5, skin: 6, shirt2: 7 } as const;
+/**
+ * Where the final colour comes from: the vertex colour alone, or multiplied by one of the instance's colours. A face is skin
+ * with the features of gfx/face.ts painted on it, see `face()`.
+ */
+export const SLOT = { none: 0, paint: 1, paint2: 2, shirt: 3, helmet: 4, pants: 5, skin: 6, shirt2: 7, face: 8 } as const;
 export const GLOW = { none: 0, head: 1, tail: 2, left: 3, right: 4, cabin: 5 } as const;
 /** How a vertex moves. Pivots are given to rig(). */
 export const RIG = {
@@ -400,6 +404,33 @@ export class Kit {
       if (j > 0) this.tri(ids[j][i], ids[j][k], ids[j + 1][k]);
       if (j < rows - 1) this.tri(ids[j][i], ids[j + 1][k], ids[j + 1][i]);
     }
+    return this;
+  }
+
+  /**
+   * The egg of the portraits, `u` metres to a unit, with a face painted on it. `her` gives it lashes. Its colour says where on
+   * the portrait each vertex is, and the tint of the skin goes where other surfaces keep roughness and metal.
+   */
+  face(x: number, y: number, z: number, u: number, her = false): this {
+    const n = this.seg(16), rows = this.near ? 10 : 4, at = (j: number, i: number): V3 => {
+      const a = (i / n) * Math.PI * 2, p = (j / rows) * Math.PI, r = egg(a, p);
+      return [Math.sin(p) * Math.sin(a) * r, Math.cos(p) * r, Math.sin(p) * Math.cos(a) * r];
+    };
+    const { surf, rgb } = this, ids: number[][] = [];
+    this.surf = [rgb[0], rgb[1], SLOT.face / 255, 0];
+    for (let j = 0; j <= rows; j++) ids.push(Array.from({ length: n }, (_, i) => {
+      const q = at(j, i);
+      // The back of the head is off the drawing.
+      this.rgb = [(q[0] / 200 + 0.5 + (her ? 1 : 0)) / 2, q[2] < -1 ? 0 : (q[1] + EGG_Y) / 200 + 0.5, rgb[2]];
+      return this.vert([x + q[0] * u, y + q[1] * u, z + q[2] * u], [q[0] / 49, q[1] / 60, q[2] / 46]);
+    }));
+    for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) {
+      const k = (i + 1) % n;
+      if (j > 0) this.tri(ids[j][i], ids[j + 1][k], ids[j][k]);
+      if (j < rows - 1) this.tri(ids[j][i], ids[j + 1][i], ids[j + 1][k]);
+    }
+    this.surf = surf;
+    this.rgb = rgb;
     return this;
   }
 

@@ -130,7 +130,7 @@ TypeScript, [three.js](https://threejs.org), [Rapier](https://rapier.rs) e Vite.
 | Pasta | Conteúdo |
 | --- | --- |
 | `src/world` | Planta da cidade (`layout.ts`), relevo, ruas, casas, marcos, rio, céu e floresta |
-| `src/gfx` | O visual de gibi: luz chapada (`toon.ts`), contorno a nanquim (`ink.ts`), paleta (`materials.ts`), o construtor de malhas e os dois bois (`boi.ts` em 3D, `boiface.ts` em desenho). O que poupa a placa de vídeo: malhas que só desenham o trecho visível (`slices.ts`) e a sombra da cidade guardada entre um quadro e outro (`shadows.ts`) |
+| `src/gfx` | O visual de gibi: luz chapada (`toon.ts`), contorno a nanquim (`ink.ts`), paleta (`materials.ts`), o construtor de malhas, os dois bois (`boi.ts` em 3D, `boiface.ts` em desenho) e o rosto de todo mundo (`face.ts`), com as medidas dos retratos. O que poupa a placa de vídeo: malhas que só desenham o trecho visível (`slices.ts`) e a sombra da cidade guardada entre um quadro e outro (`shadows.ts`) |
 | `src/vehicle` | Física do motocar (`sim.ts`), ajuste das peças (`tune.ts`), carga solta (`cargobay.ts`), as opções do motorista (`look.ts`) e modelos |
 | `src/actors` | Trânsito, pedestres e torcida |
 | `src/game` | Fretes, cardápio (`goods.ts`), mudanças (`moves.ts`), economia, história, ciclo do dia. Balanceamento em `data.ts` e `tune.ts`. As falas: fregueses (`cast.ts`), despedidas (`farewells.ts`) e rua (`chatter.ts`) |
@@ -171,7 +171,7 @@ Toda fala tem português e inglês, e nada disso vai para o save. *(Every line c
 | `farewells.ts` | A última palavra por tipo de frete, destino e situação | até 130 letras |
 | `CLIENTS` e `TOURISTS`, em `cast.ts` | Freguês novo: nome, tipo, `seed` do rosto e a despedida só dele | até 130 letras |
 
-O mesmo `seed` desenha a pessoa na porta e o retrato na conversa. Para escolher um rosto, abra `/dev/ui.html?screen=cast`. `npm test` confere os tamanhos.
+O mesmo `seed` desenha a pessoa na porta e o retrato na conversa. Para escolher um rosto, abra `/dev/ui.html?screen=cast`; para ver cada um debaixo do próprio retrato, `/dev/likeness.html` (`__locals(5)` no console mostra os cinco seguintes). `npm test` confere os tamanhos.
 
 ### Enfeite novo / Adding an accessory
 
@@ -185,7 +185,7 @@ Só mexa em `KEY` ou no `v` do save (`src/game/progress.ts`) com uma migração:
 
 1. **Opção**: uma entrada em `src/vehicle/look.ts` com nome, cor (se for cor) e a chance de sair no sorteio. Cores não precisam de mais nada.
 2. **Modelo**: cabelo em `hair.ts`, chapéu em `hats.ts`, estampa em `wardrobe.ts` e corte em `rider.ts`, todos em `src/vehicle/model`. Todo cabelo precisa funcionar solto, debaixo de chapéu e no que sobra do capacete.
-3. **Desenho**: o mesmo em `src/ui/driver.ts`, para os retratos e o motocar dos menus.
+3. **Desenho**: o mesmo em `src/ui/driver.ts`, para os retratos e o motocar dos menus. As medidas são as mesmas do modelo, em `src/gfx/face.ts`: compare os dois em `/dev/likeness.html`, com `__drivers([{ hair: 'liso', hat: 'nada' }])`.
 4. Confira em `/dev/motocar.html` (`__cast([{ hair: 'liso' }, …])` e `__line('bust', 0, 4)` no console) e em `/dev/ui.html?screen=wardrobe`. O `npm test` reclama de opção que não aparece no modelo e de motorista com triângulos demais.
 
 ### Texto que fala com quem dirige / Lines about the driver

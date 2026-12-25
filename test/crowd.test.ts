@@ -3,8 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { createPeople } from '../src/actors/people';
 import { LIMITS } from '../src/actors/people/closeups';
 import { BAND, type Crowd, STRIDE } from '../src/actors/people/crowd';
-import type { CrowdPoint, FrameCtx } from '../src/core/contracts';
+import { design, has } from '../src/actors/people/looks';
+import { P, type PartName } from '../src/actors/people/parts';
+import type { CrowdPoint, FrameCtx, PersonKind } from '../src/core/contracts';
 import { hash } from '../src/core/rng';
+import { CLIENTS, TOURISTS } from '../src/game/cast';
+import { onModel } from '../src/gfx/face';
 
 /** What the tests read from the renderer: the crowd's instance data and the rows of full characters. */
 interface Insides {
@@ -63,6 +67,36 @@ function census(crowd: Crowd, inside: Insides) {
   }
   return matched;
 }
+
+describe('people', () => {
+  /** Triangles of each body part of a model. */
+  const parts = (name: string) => {
+    const g = (createPeople('high').group.getObjectByName(name) as THREE.Mesh).geometry, code = g.getAttribute('aCode'), idx = g.index!;
+    const n = new Array<number>(48).fill(0);
+    for (let i = 0; i < idx.count; i += 3) n[code.getX(idx.getX(i)) % 64]++;
+    return n;
+  };
+
+  // What they cost when their faces were still sculpted instead of painted.
+  it('are cheap to draw, whatever they wear', () => {
+    const kinds: PersonKind[] = ['man', 'woman', 'kid', 'elder', 'tourist', 'fan', 'worker', 'vendor'];
+    const all = kinds.flatMap((kind) => Array.from({ length: 200 }, (_, i) => design({ seed: i * 13 + 13, kind, team: kind === 'fan' ? (i % 2 ? 'garantido' : 'caprichoso') : null })));
+    for (const [name, mean, most] of [['people-near', 4304, 5694], ['people-far', 892, 1236]] as const) {
+      const n = parts(name), worn = all.map((d) => (Object.keys(P) as PartName[]).reduce((s, p) => s + (has(d, p) ? n[P[p]] : 0), 0));
+      expect(worn.reduce((a, b) => a + b) / worn.length, name).toBeLessThan(mean);
+      expect(Math.max(...worn), name).toBeLessThan(most);
+    }
+  });
+
+  it('get a colour that keeps every skin apart, in order, and black hair black', () => {
+    const luma = (c: number) => ((c >> 16) & 255) * 0.3 + ((c >> 8) & 255) * 0.59 + (c & 255) * 0.11;
+    const skins = [...new Set([...CLIENTS, ...TOURISTS].map((l) => design(l.look).skin))].sort((a, b) => luma(a) - luma(b)), lit = skins.map((c) => luma(onModel(c)));
+    expect(skins.length).toBeGreaterThan(5);
+    for (let i = 1; i < lit.length; i++) expect(lit[i] - lit[i - 1]).toBeGreaterThan((luma(skins[i]) - luma(skins[i - 1])) * 0.4);
+    expect(Math.abs(luma(onModel(0x120c09)) - luma(0x120c09))).toBeLessThan(3);
+    for (const c of [0, 0xffffff]) expect(onModel(c)).toBeLessThanOrEqual(0xffffff);
+  });
+});
 
 describe('crowd close-ups', () => {
   it('drives along a parade without gaps, doubles or a change of clothes', () => {
