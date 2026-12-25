@@ -15,10 +15,10 @@ const on = (y: number, a: number, off: number): V3 => {
 const palm = (s: number): V3 => [s * (RIG.shX + 0.475 + 0.062), RIG.shY - 0.03, RIG.shZ];
 
 export function props(s: Sculpt) {
-  // Bead necklace resting on the collarbones.
+  // A string of beads around the neck, with room to hang in front.
   if (s.fine) s.use(P.necklace, S.beads, SKIN.torso).grid(s.n(24, 10), 3, (u, v) => {
     const a = u * TAU, b = v * TAU;
-    const c = on(1.362 - 0.036 * Math.pow(0.5 + 0.5 * Math.cos(a), 2) + 0.012 * (0.5 - 0.5 * Math.cos(a)), a, 0.0165);
+    const c = on(1.396 - 0.05 * Math.pow(0.5 + 0.5 * Math.cos(a), 1.5) + 0.006 * (0.5 - 0.5 * Math.cos(a)), a, 0.0165);
     return [c[0] + Math.sin(a) * Math.cos(b) * 0.0062, c[1] + Math.sin(b) * 0.0062, c[2] + Math.cos(a) * Math.cos(b) * 0.0062];
   }, { wrap: true });
 

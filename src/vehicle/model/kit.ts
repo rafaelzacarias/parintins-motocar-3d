@@ -14,9 +14,9 @@ export const LAYERS: readonly Layer[] = ['solid', 'paint', 'glass', 'roof', 'gea
 
 /**
  * What a surface is made of. The shader draws prints from the atlas, twists strands (see `Kit.laid`) and lets wood rot instead of
- * rust; UVD marks authored UVs (metres). From `strand` on they are too thin for full outlines, which would leave nothing but ink.
+ * rust; UVD marks authored UVs (metres). `face` paints the features of the portrait. `strand` and `webbing` are too thin for full outlines, which would leave nothing but ink.
  */
-export const D = { fine: 0, brushed: 1, cast: 2, wood: 3, chequer: 4, weave: 5, leather: 6, rope: 7, atlas: 16, strand: 17, webbing: 18 } as const;
+export const D = { fine: 0, brushed: 1, cast: 2, wood: 3, chequer: 4, weave: 5, leather: 6, rope: 7, atlas: 16, strand: 17, webbing: 18, face: 20 } as const;
 export const UVD = 8;
 
 export const GLOW = { none: 0, head: 1, tail: 2, reverse: 3, indL: 4, indR: 5, ledA: 6, ledB: 7, heat: 8, guarana: 9, dial: 10, spot: 11 } as const;
@@ -56,6 +56,7 @@ export const S = {
   cable: { r: 0.3, m: 1, d: D.strand, c: 0xd4d9de },
   webbing: { r: 0.9, m: 0, d: D.webbing, c: 0xff8a12 },
   skin: { r: 0.55, m: 0, d: D.fine, c: 0x9a5a34 },
+  face: { r: 0.55, m: 0, d: D.face, c: 0x9a5a34 },
   lens: { r: 0.12, m: 0, d: D.fine, c: 0xffffff },
   decal: { r: 0.5, m: 0, d: D.atlas, c: 0xffffff },
 } as const satisfies Record<string, Surf>;

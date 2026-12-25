@@ -1,5 +1,6 @@
 /** Paints the driver's shirts. Front and back are two panels of the atlas; sleeves, collar and legs are plain cloth (rider.ts). */
 import type { Team } from '../../core/contracts';
+import { onModel } from '../../gfx/face';
 import { colorsOf, type DriverLook, pale } from '../look';
 import { type Ctx, emblem, HEAD_FONT, star, TEAM_PAINT, text } from './canvas';
 
@@ -188,7 +189,7 @@ const PRINTS: Record<DriverLook['top'], Print> = {
   /** Armholes and neckline are skin; the cloth is what is left. */
   regata(c, w, h, { look, team }, back, cloth) {
     const ink = pale(cloth) ? TEAM_PAINT[team].main : '#fff6e2', trim = pale(cloth) ? mul(cloth, 0.72) : '#fff6e2', scoop = back ? 0.13 : 0.26;
-    c.fillStyle = css(colorsOf(look, team).skin);
+    c.fillStyle = css(onModel(colorsOf(look, team).skin));
     c.fillRect(0, 0, w, h);
     c.beginPath();
     c.moveTo(0, h);

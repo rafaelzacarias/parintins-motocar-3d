@@ -2,6 +2,7 @@
 import type { PersonKind, PersonLook, Team } from '../../core/contracts';
 import { clamp } from '../../core/math';
 import { Rng } from '../../core/rng';
+import { onModel } from '../../gfx/face';
 import type { ClipName } from './clips';
 import { P, type PartName } from './parts';
 
@@ -16,13 +17,16 @@ export interface Design {
   shoulder: number;
   lo: number;
   hi: number;
+  /** As in the portrait, and what the model gets to look like it in the sun. */
   skin: number;
   hair: number;
+  skinLit: number;
+  hairLit: number;
   shirt: number;
   lower: number;
   accent: number;
   shoe: number;
-  /** Packed 4-bit digits: femininity / make-up, age, beard, face paint, eye size, brow weight. */
+  /** Packed 4-bit digits: make-up (9 and up: a woman), age, beard, face paint, eye size (10 and up: a child), bare forehead. */
   face: number;
   /** Packed: shirt pattern (5 bits), trouser or skirt pattern (4), team (2), socks (1), cap worn backwards (1). */
   cloth: number;
@@ -353,10 +357,11 @@ export function design(look: PersonLook): Design {
 
   const { lo, hi } = mask(parts);
   const cane = parts.has('cane');
-  const brow = r.int(female ? 3 : 7, female ? 9 : 15);
+  // Once the weight of the brows. The roll stays, or everybody would sit and hold on differently.
+  r.next();
   return {
-    kind, scale, fem, fat, legs, arms, head, shoulder, lo, hi, skin, hair, shirt, lower, accent, shoe,
-    face: makeup + 16 * age + 256 * beard + 4096 * paint + 65536 * eyes + 1048576 * brow,
+    kind, scale, fem, fat, legs, arms, head, shoulder, lo, hi, skin, hair, skinLit: onModel(skin), hairLit: onModel(hair), shirt, lower, accent, shoe,
+    face: makeup + 16 * age + 256 * beard + 4096 * paint + 65536 * eyes + 1048576 * +(!hat && !parts.has('hairSleek')),
     cloth: pattern + 32 * lowerPattern + 512 * (team === 'garantido' ? 1 : team === 'caprichoso' ? 2 : 0) + 2048 * +socks + 4096 * +(hat === 'capBack'),
     idle: cane ? ['idleOld'] : kind === 'tourist' ? ['idlePhoto', 'idleA', 'idleB', 'idlePhoto'] : kind === 'kid' ? ['idleA', 'idleB'] : female ? ['idleA', 'idleB', 'idlePhone', 'idleA'] : ['idleA', 'idleC', 'idlePhone', 'idleB'],
     walk: cane ? 'walkOld' : kind === 'kid' ? 'walkKid' : fem > 0.5 ? 'walkF' : 'walkM',
@@ -403,12 +408,12 @@ export function spectator(seed: number, team: Team | null, kid: boolean): Design
  */
 export function sketch(d: Design): [skin: number, shirt: number, lower: number, hair: number] {
   const pattern = d.cloth & 31;
-  const shirt = pattern === 10 ? d.skin : d.shirt;
+  const shirt = pattern === 10 ? d.skinLit : d.shirt;
   const bald = !(d.lo & HAIR.lo) && !(d.hi & HAIR.hi);
   return [
-    d.flag ? -d.skin : d.skin,
+    d.flag ? -d.skinLit : d.skinLit,
     pattern === 9 || pattern === 10 ? -shirt : shirt,
     has(d, 'shorts') || has(d, 'skirt') ? -d.lower : d.lower,
-    has(d, 'cap') ? d.accent : bald ? d.skin : d.hair,
+    has(d, 'cap') ? d.accent : bald ? d.skinLit : d.hairLit,
   ];
 }

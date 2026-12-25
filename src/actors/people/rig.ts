@@ -71,13 +71,13 @@ export class Pose {
   /** Joint rotations, indexed by the rows of `J` below `root`. */
   readonly q = Array.from({ length: 17 }, () => new THREE.Quaternion());
   readonly root = new THREE.Vector3();
-  /** Mouth opening, smile (-1..1), brow raise (-1..1), eye opening. */
-  face: [number, number, number, number] = [0, 0.3, 0, 1];
+  /** Mouth (0 closed lips, 1 the grin of the portraits), smile (-1..1), brow raise (-1..1), eye opening. */
+  face: [number, number, number, number] = [1, 0.5, 0.05, 1];
 
   reset() {
     for (const j of this.q) j.identity();
     this.root.set(0, 0, 0);
-    this.face = [0, 0.5, 0.05, 1];
+    this.face = [1, 0.5, 0.05, 1];
   }
 
   /** Pelvis offset and tilt in degrees: + pitches forward, turns left, leans right. */

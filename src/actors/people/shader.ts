@@ -1,5 +1,7 @@
 /** GLSL for the people: skeletal vertex stage and procedurally drawn skin, faces, hair and clothes in flat colours. */
+import { faceGlsl, onModel } from '../../gfx/face';
 import { CLIP_LIST, FRAMES } from './clips';
+import { UNIT } from './head';
 import { P, S } from './parts';
 import { J, RIG, ROWS } from './rig';
 
@@ -99,6 +101,8 @@ bool people() {
   vec3 p = position + aFem.xyz * iShape.x + aFat.xyz * iShape.y;
   vec3 n = normalize(mix(normal, pplOct(aNor), iShape.x));
   float legL = iShape.z, armL = iShape.w;
+  // Inside a sleeve the arm is thinner, or it would come through the cloth when it goes up.
+  if (part == ${f(P.arms)} && abs(position.x) < .3 && (uint(iMask.x) & ${(1 << P.sleeve) | (1 << P.longSleeve)}u) != 0u) p -= n * .016;
 #ifdef PEOPLE_DEPTH
   // The caster is the coarse model: slimmed so it never pokes through the detailed one.
   p -= n * .008;
@@ -193,151 +197,76 @@ float pPx;
 
 ${sharedGlsl}
 float hash2(vec2 p) { return fract(sin(dot(p, vec2(41.317, 289.13))) * 43758.5453); }
-float fill(float d, float w) { return clamp(.5 - d / max(w, 1e-5), 0., 1.); }
 float gauss2(vec2 p, vec2 s) { p /= s; return exp(-dot(p, p)); }
-float seg(vec2 p, vec2 a, vec2 b) { p -= a; b -= a; return length(p - b * clamp(dot(p, b) / dot(b, b), 0., 1.)); }
+${faceGlsl}
 ${crestGlsl}
 float digit(float v, float b) { return mod(floor(v / b), 16.); }
 // 0 none, 1 Garantido, 2 Caprichoso
 float iTeam() { return mod(floor(vF1.w / 512.), 4.); }
 
-vec3 paintFace(vec3 f, vec3 skin, vec3 hair, vec3 team) {
-  vec3 c = skin;
-  float px = pPx, ax = abs(f.x), sd = f.x < 0. ? -1. : 1.;
-  float D = vF1.z;
-  float fem = digit(D, 1.) / 15., age = digit(D, 16.) / 15., beard = digit(D, 256.), paint = digit(D, 4096.), es = .84 + digit(D, 65536.) * .03;
-  float open = vF0.x, mouth = vF0.w, smile = vF1.x, brow = vF1.y;
-  float front = smoothstep(.0, .03, f.z);
+// Portrait units in a metre of the head.
+const float UNITS = ${f(1 / UNIT)};
+const vec3 GOLD = vec3(1., .54, .012), WHITE = vec3(.92, .88, .8), SHADE = vec3(.61, .51, .42);
 
-  // Rosy cheeks, sunburnt on some.
-  float cheek = fill(length(vec2(ax - .055, f.y + .04 - smile * .006) / vec2(.02, .015)) - 1., .12);
-  c = mix(c, c * vec3(1.1, .68, .62), front * cheek * (paint == 5. ? .95 : .34 + .14 * fem));
-  if (paint == 5.) c = mix(c, c * vec3(1.08, .7, .66), .6 * front * fill(length(vec2(f.x, f.y + .037) / vec2(.017, .014)) - 1., .12));
-  if (front <= 0.) return c;
+/** What sets one face apart from the next, in the words of ui/faces.ts. The features themselves are in gfx/face.ts. */
+vec3 paintFace(vec3 f, vec3 skin, vec3 hair, vec3 team) {
+  if (f.z < 0.) return skin;
+  vec3 c = skin;
+  float px = pPx * UNITS, D = vF1.z;
+  vec2 q = f.xy * UNITS, m = vec2(abs(q.x), q.y);
+  float makeup = digit(D, 1.), age = digit(D, 16.), beard = digit(D, 256.), paint = digit(D, 4096.);
+  float her = step(9., makeup), child = step(10., digit(D, 65536.));
+
+  // Rosy cheeks. On tourists it was the sun, and it got the nose too.
+  if (paint == 5.) {
+    float k = min((length((m - vec2(33., -17.)) / vec2(m.x > 33. ? 7. : 11., 8.)) - 1.) * 8., (length((q + vec2(3., 13.)) / vec2(9., 6.)) - 1.) * 6.);
+    c = mix(c, vec3(.785, .063, .042), .4 * fill(k, px));
+  } else if (makeup > 3.) c = mix(c, vec3(.745, .136, .102), .3 * fill(length((m - vec2(34., -18.)) * vec2(m.x > 34. ? 1.5 : 1., 1.)) - 8., px));
 
   // Years of sun and laughter.
-  if (age > .35) {
-    float l = 0.;
-    for (float i = 0.; i < 3.; i++) l = max(l, fill(abs(f.y - .058 - i * .0125 + ax * ax * 1.8) - .0004, .0016) * smoothstep(.052, .03, ax));
-    l = max(l, fill(seg(vec2(ax, f.y), vec2(.0225, -.045), vec2(.0375, -.074)) - .0005, .002));
-    for (float i = -1.; i < 2.; i++) l = max(l, .8 * fill(seg(vec2(ax, f.y), vec2(.0715, -.001 + i * .004), vec2(.0835, -.001 + i * .0115)) - .0003, .0013));
-    l = max(l, .7 * fill(abs(length(vec2((ax - .043) * .8, f.y + .0085)) - .0165) - .0004, .0018) * step(f.y, -.014));
-    c *= 1. - .34 * age * l;
+  if (age > 5.) {
+    float l = min(seg(m, vec2(40., 4.), vec2(45., 7.)), seg(m, vec2(40., -3.), vec2(45., -5.)));
+    l = min(l, seg(m, vec2(32., -15.), vec2(30., -29.)));
+    if (digit(D, 1048576.) > 0.) l = min(l, length(vec2(max(m.x - 18., 0.), q.y - 31. + .005 * q.x * q.x)));
+    c = mix(c, skin * SHADE, fill(l - 1.75, px));
   }
 
   // Beard: 1-4 stubble, 5-9 goatee, 10+ full.
-  vec2 m = vec2(f.x, f.y + .0795);
-  if (beard > 0.) {
-    float lipHole = length(vec2(f.x / .0275, (m.y + .001) / .0115)) - 1.;
-    float edge = -.0575 + smoothstep(.026, .09, ax) * .068;
-    float d = max(f.y - edge, -lipHole * .012);
-    d = max(d, .0095 - length(vec2(f.x * .55, f.y + .0495)));
-    if (beard > 4. && beard < 10.) d = max(d, ax - .034 + smoothstep(-.09, -.06, f.y) * .004);
-    c = mix(c, hair, fill(d, max(px, .002)) * (beard < 5. ? .16 + beard * .045 : .95));
+  if (beard > 4. && beard < 10.) {
+    float d = max(q.y + 50.2 - .016 * q.x * q.x, length(vec2(q.x, q.y + 45.)) - 18.);
+    c = mix(c, hair, fill(min(d, length(vec2(max(m.x - 18., 0.), q.y + 16.7 + .013 * q.x * q.x)) - 2.5), px));
+  } else if (beard > 0.) {
+    float x = m.x / 28., d = q.y + 20.2 - (x < 1. ? 6.6 * (1. - x * x) : 8. * pow2(max(0., x * 2.5 - 3.2)));
+    c = mix(c, hair, fill(d, px) * (beard < 5. ? .3 : 1.));
+    if (beard > 9.) c = mix(c, FACE_INK, fill(abs(d) - 2., px));
   }
 
   // Festival face paint.
   if (paint > 0. && paint < 5.) {
-    vec3 white = vec3(.86, .84, .8);
-    float a1 = 0., a2 = 0.;
+    float a = 1e3, b = 1e3;
     if (paint == 1.) {
-      a1 = fill(seg(vec2(ax, f.y), vec2(.037, -.026), vec2(.08, -.012)) - .0042, px);
-      a2 = fill(seg(vec2(ax, f.y), vec2(.039, -.0385), vec2(.082, -.0255)) - .0042, px);
+      a = seg(m, vec2(42., -15.), vec2(24., -19.)) - 3.;
+      b = seg(m, vec2(41., -24.), vec2(25., -28.)) - 2.5;
     } else if (paint == 2.) {
-      float k = crest(vec2(ax - .06, f.y + .04) * vec2(1.25, 1.), .0135, iTeam());
-      a2 = fill(k - .0028, px);
-      a1 = fill(k, px);
+      a = crest((m - vec2(34., -22.)) * vec2(1.1, 1.), 8.5, iTeam());
+      c = mix(c, WHITE, fill(a - 2., px));
     } else if (paint == 3.) {
-      a1 = fill(abs(f.y + .002 - ax * .06) - .0165, px) * smoothstep(.098, .09, ax);
-      float dots = length(vec2(mod(ax, .0115) - .00575, f.y + .0225 - ax * .06)) - .0026;
-      a2 = fill(dots, px) * step(.012, ax) * step(ax, .08);
+      a = abs(q.y - 4.5 + .002 * q.x * q.x) - 9.;
+      b = length(vec2(abs(m.x - 32.) - 8. * step(4., abs(m.x - 32.)), q.y + 17.)) - 2.6;
     } else {
-      a1 = fill(abs(f.y - .058 + ax * ax * 2.) - .0055, px);
-      a2 = max(fill(abs(f.y - .0665 + ax * ax * 2.) - .0016, px), fill(seg(vec2(ax, f.y), vec2(.04, -.055), vec2(.085, -.034)) - .0017, px));
-      a2 = max(a2, fill(seg(vec2(ax, f.y), vec2(.041, -.063), vec2(.085, -.043)) - .0017, px));
-      a1 = max(a1, fill(abs(f.x) - .0045, px) * step(f.y, -.092));
+      a = seg(m, vec2(42., -21.), vec2(24., -16.)) - 3.;
+      b = seg(m, vec2(40., -30.), vec2(24., -25.)) - 2.;
     }
-    c = mix(c, team, a1);
-    c = mix(c, white, a2);
+    c = mix(mix(c, team, .92 * fill(a, px)), WHITE, fill(b, px));
   }
 
-  // Eyebrows.
-  float bt = digit(D, 1048576.) / 15.;
-  vec2 b = vec2(ax - .0445, f.y - .0345 - brow * .0085 - (es - 1.) * .012);
-  float t = clamp(b.x / .0265, -1., 1.);
-  float by = .0042 * (1. - t * t) - .0018 * t - brow * .0022 * t;
-  float bh = mix(.0050, .0031, fem) * (.75 + .6 * bt) * mix(1., .35, smoothstep(.0, 1., t)) * mix(.72, 1., smoothstep(-1., -.6, t));
-  float bd = max(abs(b.y - by) - bh, abs(b.x) - .0265);
-  c = mix(c, hair * .85, fill(bd, max(px, .0016)) * (.93 - .15 * age));
-
-  // Mouth. The lips part along yT / yB.
-  float mw = mix(.0265, .0238, fem) * (1. + .16 * max(smile, 0.) + .1 * mouth);
-  float mt = min(ax / mw, 1.), arch = 1. - mt * mt;
-  float ys = smile * .0105 * (mt * mt - .38) - (smile < 0. ? .003 : 0.);
-  float yT = ys + .0012 * arch * mouth, yB = yT - mouth * .0275 * sqrt(max(arch, 0.));
-  float full = mix(.86, 1.12, fem);
-  float bow = 1. - .3 * exp(-pow2(f.x / .0048)) + .12 * exp(-pow2((ax - .0085) / .005));
-  float upper = max(yT - m.y, m.y - yT - .0062 * full * arch * bow);
-  float lower = max(m.y - yB, yB - .0085 * full * arch - m.y);
-  float side = ax - mw;
-  float polish = fem * digit(D, 1.) > 9. ? step(.5, hash2(vec2(floor(D * .37), 3.1))) : 0.;
-  vec3 lip = mix(skin * vec3(.86, .5, .46), mix(vec3(.5, .035, .05), team, .25), polish * .8);
-  c = mix(c, lip * .84, fill(max(upper, side), max(px, .0012)) * .9);
-  c = mix(c, lip * 1.12 + .012, fill(max(lower, side), max(px, .0012)) * .9);
-  float gap = max(max(m.y - yT, yB - m.y), side);
-  if (mouth > .015) {
-    vec3 inner = vec3(.075, .012, .014);
-    inner = mix(inner, vec3(.55, .13, .12), fill(length(vec2(f.x / .0135, (m.y - yB) / (.004 + .009 * mouth))) - 1., .25));
-    float teeth = max(yT - min(.0066, .2 * (yT - yB) + .0035) - m.y, ax - mw * .86);
-    inner = mix(inner, vec3(.84, .82, .77) * (1. - .22 * smoothstep(.55, 1., mt)), fill(teeth, px));
-    c = mix(c, inner, fill(gap, px));
-  }
-  float seam = abs(m.y - (mouth > .015 ? yT : ys)) - .00085 * (1. - .4 * mt);
-  c = mix(c, skin * vec3(.26, .11, .1), fill(max(seam, ax - mw * 1.03), max(px, .001)) * (mouth > .015 ? .5 : .85));
-  // Corner dimples deepen with a smile.
-  c *= 1. - .3 * max(smile, 0.) * gauss2(vec2(ax - mw * 1.09, m.y - smile * .0068), vec2(.0032, .0042));
-  c *= 1. - .16 * gauss2(vec2(f.x, m.y - yB + .0125), vec2(.014, .0032));
-
-  // Nostrils.
-  c = mix(c, skin * vec3(.3, .16, .14), .75 * gauss2(vec2(ax - .0078, f.y + .0478), vec2(.0034, .0021)));
-
-  // Eyes: almond opening between two parabolas; e.x grows towards the temple.
-  vec2 e = vec2(ax - .0438, f.y + .0012);
-  e.y -= e.x * .13;
-  vec2 r = vec2(.0232, .0178) * vec2(mix(1., es, .6), es);
-  float x = e.x / r.x, x2 = x * x, lid = 1. - x2 * (.72 + .28 * x2);
-  float lowY = -.70 * r.y * lid, topY = r.y * lid, dy = r.y / r.x * (1.44 * x + 1.12 * x2 * x);
-  float o1 = clamp(open * .86, 0., 1.15);
-  float upY = mix(lowY, topY, o1);
-  float kU = sqrt(1. + dy * dy * o1 * o1), kL = sqrt(1. + dy * dy * .5);
-  float dU = (e.y - upY) / kU, dL = (lowY - e.y) / kL;
-  float eye = max(dU, dL);
-  // Skin of the lids, crease, and the shadow it casts.
-  float inOpen = fill(max((e.y - topY) / kL, dL), .0012);
-  c = mix(c, skin * mix(vec3(.80, .70, .68), team * .8 + skin * .25, fem > .6 ? polish * .55 : 0.), inOpen * .9);
-  c = mix(c, skin * .52, .55 * fill(abs((e.y - topY - .0046 * es) / kL) - .0006, .0014) * smoothstep(1.02, .8, abs(x)));
-  vec2 g = vec2(sd * e.x, e.y);
-  float rI = .0124 * es;
-  vec2 ic = vec2(vF0.y * .0062, vF0.z * .0038 + .0012);
-  float di = length(g - ic);
-  vec3 white = vec3(.83, .80, .76) * mix(.55, 1., smoothstep(0., .0062, -dU)) * mix(vec3(1.), vec3(.93, .72, .66), smoothstep(.62, 1., abs(x)));
-  vec3 irisC = mix(vec3(.115, .043, .014), vec3(.21, .1, .032), step(.8, hash2(vec2(D, 7.7))));
-  float glowI = smoothstep(.2, 1.1, (ic.y - g.y) / rI + .35);
-  vec3 iris = irisC * (.42 + 1.9 * glowI);
-  iris *= mix(.35, 1., fill(di - rI * .84, .0018));
-  vec3 ball = mix(white, iris * mix(.45, 1., smoothstep(0., .005, -dU)), fill(di - rI, max(px, .0009)));
-  ball = mix(ball, vec3(.006), fill(di - rI * .47, max(px, .0007)));
-  float inEye = fill(eye, px);
-  // Catch lights are drawn, not reflected: they have to survive any lighting.
-  float hi = fill(length(g - ic - vec2(.0036, .0044) * es) - .0031 * es, px) + .55 * fill(length(g - ic + vec2(.0037, .0040) * es) - .0015 * es, px);
-  c = mix(c, ball, inEye);
-  pGlow += vec3(1., .97, .92) * hi * inEye * mix(.55, .2, uNight);
-  // Lash line, thicker and winged on women.
-  float lash = mix(.0015, .0025, fem) * es * smoothstep(-1.1, -.3, x);
-  float wing = fem > .5 ? fill(seg(e, vec2(r.x * .8, r.y * .30 * o1), vec2(r.x * 1.22, r.y * (.42 * o1 + .02))) - .0011, px) : 0.;
-  float line = max(fill(max(abs(dU - lash * .3) - lash, abs(e.x) - r.x * 1.03), max(px, .0008)), wing);
-  c = mix(c, vec3(.012, .007, .006), line * .95);
-  c = mix(c, skin * .4, .5 * fill(max(abs(dL) - .0006, abs(e.x) - r.x * .96), max(px, .001)));
+  // Old men smile with their lips closed until something is really funny. Brows only follow hair that is lighter than ink.
+  vec4 mood = vF0;
+  if (age > 5. && her < .5) mood.w = max(0., mood.w * 2. - 2.);
+  float light;
+  c = drawFace(q, px, c, vPk.y > ${f(onModel(0x707070))} ? hair : FACE_INK, vec4(her, child, step(10., beard), 0.), mood, vF1.xy, light);
+  // The light in the eyes is drawn, not reflected: it has to survive the night.
+  pGlow += light * .3 * uNight;
   return c;
 }
 
@@ -462,7 +391,7 @@ void paintPeople(inout vec3 col) {
   if (${slot('face')}) {
     c = paintFace(p, c1, c2, c3);
   } else if (${slot('skin')}) {
-    if (vSt.y >= 4.) c *= vec3(1., .82, .78);
+    if (vSt.y >= 4.) c *= mix(vec3(1.), SHADE, .6);
     else if (vSt.y >= 2.) {
       float nail = max(abs(vSt.x - .25) - .115, .82 - (vSt.y - 2.));
       c = mix(c * vec3(1., .93, .9), mix(c * 1.1 + vec3(.1, .06, .05), c2, step(12., digit(vF1.z, 1.))), fill(nail, .06));
@@ -478,17 +407,15 @@ void paintPeople(inout vec3 col) {
       }
     }
   } else if (${slot('hair')}) {
-    // One flat tone with a jagged gleam across the crown; curls stay matt.
-    bool curls = vSt.y > 5.;
-    float v = curls ? vSt.y - 10. : vSt.y;
-    float gleam = abs(v - .3 - .05 * abs(fract(vSt.x * 9.) * 2. - 1.)) - .035;
-    if (!curls) c = mix(c1, c1 * 1.7 + .025, fill(gleam, .012));
-    c = mix(c, c * .6 + c3 * .22, .55 * step(.95, v) * step(v, 1.));
+    // One flat tone with a single gleam over the forehead; curls stay matt.
+    float a = vSt.x > 180. ? vSt.x - 360. : vSt.x;
+    float gleam = length(vec2(max(abs(a + 6.) - 34., 0.) * .46, (vSt.y - .47 - .00007 * a * a) * 60.)) - 2.4;
+    c = mix(c1, c1 * 1.5 + .03, fill(gleam, pPx * UNITS));
   } else if (${slot('shirt')} || ${slot('sleeve')}) {
     c = paintShirt(p, c1, c2, c3, ${slot('sleeve')});
   } else if (${slot('trim')}) {
     float pat = mod(vF1.w, 32.);
-    c = pat == 2. || pat == 4. || pat == 6. ? c2 : pat == 9. || pat == 10. || pat > 11. ? c3 : c1 * .84;
+    c = pat == 2. || pat == 4. || pat == 6. ? c2 : pat == 9. || pat == 10. || pat > 11. ? c3 : c1 * mix(vec3(1.), SHADE, vSt.y > 3. ? .25 : .8);
   } else if (${slot('lower')} || ${slot('skirt')}) {
     c = paintLower(p, c1, c2, ${slot('skirt')});
   } else if (${slot('shoe')}) {
@@ -498,18 +425,20 @@ void paintPeople(inout vec3 col) {
   } else if (${slot('sole')}) {
     c *= p.y < .003 ? .5 : 1.;
   } else if (${slot('straw')}) {
-    float r = vSt.y > 2.5 ? vSt.y - 3. : vSt.y;
-    c = vec3(.72, .5, .22) * (1. - .16 * fill(abs(fract(r * 5.) - .5) - .07, .05));
-    float rib = fill(abs(p.y - .073) - .0135, pPx) * step(r, 1.05) * step(vSt.y, 2.5);
-    c = mix(c, c1, rib);
+    float px = pPx * UNITS, r = vSt.x, band = max(abs(p.y * UNITS - 45.) - 7.5, r - 51.5);
+    c = mix(vec3(.79, .527, .195), vec3(.888, .665, .305), step(51.5, r));
+    c = mix(c, vec3(.584, .328, .077), max(fill(abs(r - 71.) - 1.3, px) * step(vSt.y, .5), .55 * step(2.5, vSt.y)));
+    c = mix(mix(c, vec3(.479, .03, .012), fill(band, px)), FACE_INK, fill(abs(band) - 1., px));
   } else if (${slot('feather')}) {
-    bool odd = vSt.x > 2.;
-    float x = odd ? vSt.x - 4. : vSt.x, v = vSt.y;
-    c = odd ? vec3(.86, .82, .74) : c1;
-    c = mix(c, odd ? c1 : vec3(.95, .55, .05), smoothstep(.70, .74, v + abs(x) * .06));
-    c = mix(c, vec3(.9, .85, .7), fill(abs(x) - .09 * (1. - v), .08));
+    // Five of them: team, white, gold, white, team.
+    float i = floor(vSt.x * .25 + .5), x = abs(vSt.x - i * 4.);
+    c = i == 2. ? GOLD : i == 1. || i == 3. ? WHITE : c1;
+    c = mix(c, FACE_INK, step(.84, x) + step(.965, vSt.y));
+  } else if (${slot('cloth')}) {
+    // Zigzag of a head band.
+    if (vSt.y > 19.) c = mix(c, WHITE, fill(abs((vSt.y - 20.5) * 48. - abs(fract(vSt.x) * 2. - 1.) * 6. + 3.) * .8 - 1.7, pPx * UNITS));
   } else if (${slot('dark')}) { c = vec3(.018, .018, .021); }
-  else if (${slot('glass')}) { c = vec3(.012, .016, .024) + .05 * smoothstep(.2, 1., p.y * 12.); }
+  else if (${slot('glass')}) { c = mix(vec3(.012, .017, .021), vec3(.45), step(seg(vSt, vec2(-.6, .3), vec2(-.15, .48)), .1)); }
   else if (${slot('screen')}) {
     vec2 q = vec2(p.x * 40., p.z * 60.);
     vec3 s = mix(vec3(.2, .5, .9), vec3(.95, .8, .5), step(.5, hash2(floor(q))));
@@ -534,26 +463,30 @@ void paintPeople(inout vec3 col) {
     float i = mod(vSt.x, 4.);
     c = i < .9 ? vec3(.85, .3, .03) : i < 1.9 ? vec3(.8, .56, .04) : i < 2.9 ? vec3(.22, .4, .05) : vec3(.62, .07, .04);
   } else if (${slot('cap')}) {
-    if (vSt.y < 1.5) {
-      float k = abs(fract(vSt.x * 6. + .5) - .5) / 6. * .6;
-      c *= 1. - .35 * fill(k - .0008, pPx);
-      float team = iTeam();
+    float px = pPx * UNITS;
+    vec2 q = p.xy * UNITS;
+    if (vSt.y >= 2.) c *= SHADE;
+    else if (p.z > 0.) {
       if (mod(floor(vF1.w / 4096.), 2.) > .5) {
-        // Worn backwards: the strap and the half-moon gap show at the front.
-        float gap = max(length(vec2(p.x, p.y - .072)) - .027, .076 - p.y);
-        if (p.z > 0.) c = mix(mix(c, c * .55, fill(gap - .003, pPx)), c3 * .8, fill(gap, pPx));
-      } else if (p.z > 0.) {
-        float d = team > 0. ? crest(vec2(p.x, p.y - .089), .0175, team) : max(abs(p.x) - .026, abs(p.y - .088) - .011);
-        c = mix(c, vec3(.9, .87, .8), fill(d, pPx));
+        // Worn backwards: the strap, and the hair in the half-moon above it.
+        float gap = max((length((q - vec2(0., 29.)) / vec2(19., 13.)) - 1.) * 13., 29. - q.y);
+        c = mix(c * mix(vec3(1.), SHADE, fill(q.y - 30., px)), c3, fill(gap, px));
+        c = mix(c, FACE_INK, fill(abs(gap) - 1.6, px));
+      } else {
+        float d = length(q - vec2(0., 53.)) - 10.;
+        c = mix(c, WHITE, fill(d, px));
+        if (iTeam() > 0.) c = mix(c, c1, fill(crest(q - vec2(0., 53.), 7., iTeam()), px));
+        c = mix(c, FACE_INK, fill(abs(d) - 1.8, px));
       }
-    } else c *= 1. - .25 * fill(abs(mod(vSt.y * 5., 1.) - .5) - .06, .12);
+    }
   } else if (${slot('beads')}) {
-    float i = floor(vSt.x * 40.);
-    float h = mod(i, 5.);
-    c = h < 1. ? vec3(.8, .06, .03) : h < 2. ? vec3(.9, .85, .75) : h < 3. ? c1 : h < 4. ? vec3(.02) : vec3(.9, .6, .06);
-    c *= .6 + .4 * step(.12, .5 - abs(fract(vSt.x * 40.) - .5));
-  } else if (${slot('petal')}) { c = mix(c1 * vec3(.6, .35, .45), c1 * 1.1 + .04, step(.28, vSt.y)); }
-  else if (${slot('plastic')}) { c = vec3(.88, .5, .02); }
+    // A string of gold with one red stone.
+    c = mix(GOLD, vec3(.745, .014, .02), step(min(vSt.x, 1. - vSt.x), .018));
+  } else if (${slot('petal')}) { c = mix(vec3(1., .114, .275), FACE_INK, step(.9, vSt.y)); }
+  else if (${slot('plastic')}) {
+    // Gold: ties, earrings, and the hard hat with its two ribs.
+    c = vSt.y >= 4. ? vec3(1., .32, .006) : mix(GOLD, vec3(.745, .254, 0.), vSt.y >= 1. ? fill(abs(abs(p.x * UNITS) - 13.) - 3., pPx * UNITS) : 0.);
+  }
   else if (${slot('pack')}) {
     if (vSt.x < 2.) {
       float k = max(abs(p.x) - .085, abs(p.y - 1.1) - .06);
@@ -561,6 +494,7 @@ void paintPeople(inout vec3 col) {
       c = mix(c, vec3(.05), .8 * fill(abs(p.y - 1.215 + p.x * p.x * 1.5) - .004, pPx));
     } else c *= .55;
   }
-  col = c;
+  // Open edges of hair, hats and collars are inked, as in the portraits: whoever sculpted them left no light there.
+  col = mix(c, FACE_INK, step(vRest.w, .085));
 }
 `;

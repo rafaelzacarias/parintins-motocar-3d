@@ -3,9 +3,11 @@
  * the rig (which wheel / fork / leg a vertex belongs to); per-instance attributes carry colours and motion:
  *   iPalA  packed sRGB: paint, second paint, shirt, helmet
  *   iPalB  packed sRGB: trousers, skin, second shirt; w = mask of the optional parts shown
+ * On a face, aCol is the place on the portrait and aMat the tint of the skin, see Kit.face().
  *   iState wheel roll, steering angle, light flags + seed, speed
  */
 import * as THREE from 'three';
+import { faceGlsl } from '../../gfx/face';
 import { G } from '../../gfx/globals';
 
 export interface RigParams {
@@ -95,7 +97,7 @@ varying vec3 vTint;
 varying vec3 vTint2;
 varying vec3 vGlow;
 varying vec3 vObj;
-varying vec2 vSurf; // metal, occlusion
+varying vec2 vSurf; // metal (-1 on a face, where vTint2 is the place on it), occlusion
 vec3 unpackColor(float f) {
   vec3 c = vec3(floor(f / 65536.0), floor(mod(f, 65536.0) / 256.0), mod(f, 256.0)) / 255.0;
   return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878);
@@ -116,6 +118,11 @@ void dress(int kind, vec3 p) {
   vObj = p;
   float seed = seedOf(iState.z);
   vSurf = vec2(aMat.y, aCol.a);
+  if (slot == 8) {
+    vTint = unpackColor(iPalB.y) * vec3(aMat.xy, aCol.b);
+    vTint2 = vec3((vec2(fract(aCol.r * 2.0), aCol.g) - 0.5) * 200.0, floor(aCol.r * 2.0));
+    vSurf.x = -1.0;
+  }
   int glow = int(aMat.w * 255.0 + 0.5);
   int flags = int(floor(iState.z));
   float on = float(flags & 1), brake = float((flags >> 1) & 1);
@@ -136,11 +143,17 @@ varying vec3 vTint2;
 varying vec3 vGlow;
 varying vec3 vObj;
 varying vec2 vSurf;
+${faceGlsl}
 `;
 
 const FRAG_COLOR = /* glsl */ `
-  float bandAt = vObj.y * uBand.x + vObj.z * uBand.y;
-  diffuseColor.rgb = mix(vTint, vTint2, toonStep(bandAt - uBand.z) * toonStep(uBand.w - bandAt));
+  float bandAt = vObj.y * uBand.x + vObj.z * uBand.y, band = toonStep(bandAt - uBand.z) * toonStep(uBand.w - bandAt);
+  float unit = max(length(dFdx(vTint2.xy)), length(dFdy(vTint2.xy)));
+  if (vSurf.x < -0.5) {
+    // Somebody on their way to somewhere: eyes open, a calm smile.
+    float light;
+    diffuseColor.rgb = drawFace(vTint2.xy, unit, vTint, FACE_INK, vec4(step(0.5, vTint2.z), 0.0, 0.0, 0.0), vec4(1.0, 0.0, 0.0, 0.0), vec2(0.5, 0.0), light);
+  } else diffuseColor.rgb = mix(vTint, vTint2, band);
 `;
 
 type Patchable = THREE.Material & { onBeforeCompile: THREE.Material['onBeforeCompile'] };

@@ -28,7 +28,7 @@ const ONE = new THREE.Vector3(1, 1, 1);
 
 const block = (halfW: number, y0: number, y1: number, z0: number, z1: number) => new THREE.Box3(new THREE.Vector3(-halfW, y0, z0), new THREE.Vector3(halfW, y1, z1));
 /** What there is to see of the motocar, roughly and in its own space. */
-const BED = block(0.75, 0.35, 1.15, -1.75, -0.02), DRIVER = block(0.45, 0.3, 1.7, -0.02, 0.7), HANDLEBAR = block(0.5, 0, 1.15, 0.55, 0.85);
+const BED = block(0.75, 0.35, 1.15, -1.75, -0.02), DRIVER = block(0.45, 0.3, 1.78, -0.02, 0.7), HANDLEBAR = block(0.5, 0, 1.15, 0.55, 0.85);
 /** A fingertip is tried in its middle and around its rim. */
 const PROBES = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 
