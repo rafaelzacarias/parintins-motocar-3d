@@ -1,4 +1,4 @@
-/** What a hand-over leaves behind: the customer and the goods at their feet, until the motocar is too far away to notice. */
+/** What a hand-over leaves behind: the customer and the goods, until the motocar is too far away to notice. */
 import * as THREE from 'three';
 import type { PeopleSystem, PersonHandle } from '../core/contracts';
 import { clamp, dist2 } from '../core/math';
@@ -10,14 +10,16 @@ const WAVE = 6;
 
 export class Doorsteps {
   private people: { h: PersonHandle; t: number }[] = [];
-  private goods: { obj: THREE.Object3D; from: THREE.Vector3; to: THREE.Vector3; t: number }[] = [];
+  private goods: { obj: THREE.Object3D; from: THREE.Vector3; to: THREE.Vector3; at: THREE.Vector3; t: number }[] = [];
 
   constructor(private system: PeopleSystem, private parent: THREE.Object3D) {}
 
-  /** An item hops off the bed and lands at the customer's feet; `wait` sends them one by one. */
-  drop(obj: THREE.Object3D, from: THREE.Vector3, to: THREE.Vector3, wait: number) {
+  /** `wait` sends items one by one. Sweep a held stack at its owner's feet, not at the tips of their fingers. */
+  drop(obj: THREE.Object3D, from: THREE.Vector3, to: THREE.Vector3, wait: number, at = to) {
     this.parent.add(obj);
-    this.goods.push({ obj, from, to, t: -wait });
+    obj.position.copy(from);
+    obj.visible = wait === 0;
+    this.goods.push({ obj, from, to, at, t: -wait });
   }
 
   /** Somebody the job is done with stays where they are and waves the motocar off. */
@@ -53,6 +55,6 @@ export class Doorsteps {
 
   private sweep(out: (at: THREE.Vector3) => boolean) {
     this.people = this.people.filter((p) => !out(p.h.pos) || void this.system.remove(p.h));
-    this.goods = this.goods.filter((g) => !out(g.to) || void g.obj.removeFromParent());
+    this.goods = this.goods.filter((g) => !out(g.at) || void g.obj.removeFromParent());
   }
 }

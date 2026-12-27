@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { clamp, lerp, smoothstep as ss } from '../../core/math';
-import { J, Pose, RIG, ROWS, type Side, type V3 } from './rig';
+import { J, Pose, RECEIVE, RIG, ROWS, type Side, type V3 } from './rig';
 
 export const FRAMES = 96;
 const TAU = Math.PI * 2;
@@ -467,6 +467,17 @@ export const CLIPS = {
     handsUp(p, 128, 60, 16 * S(t, 2), 6);
     p.head(-6, 8 * S(t, 2, 0.2), 5 * S(t));
     p.face = [1.1, -0.5, 1, 1.15];
+  } },
+  receive: { dur: 4.8, pose(p, t) {
+    // Brace the load with both palms level, even while nodding and chatting.
+    p.hips(0, -0.02, 0);
+    p.spine(-6 + breathe(t));
+    p.head(5 + 5 * bump(t, 0.32, 0.08), 6 * S(t), 3 * S(t, 2));
+    stand(p, 0.14, 0.045, 12);
+    for (const s of [1, -1] as Side[]) {
+      p.reach(s, [s * 0.145, RECEIVE.y, RECEIVE.z], [s * 0.7, -1, -0.4], [-s * 0.4, 0, 1], [0, 1, 0], 4, true);
+    }
+    p.face = [0.2 + 0.9 * ss(-0.3, 0.8, S(t, 9)) * ss(-0.8, 0, S(t, 2)), 0.8, 0.35, 1];
   } },
   carryStand: { dur: 6, pose(p, t) {
     const w = S(t);

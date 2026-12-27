@@ -21,7 +21,7 @@ import { peopleMaterials } from './material';
 import { P, type PartName } from './parts';
 import { Person } from './person';
 import { props } from './props';
-import { RIG } from './rig';
+import { RECEIVE, RIG } from './rig';
 import { buildGeometry, type Sculpt, subset } from './sculpt';
 
 const FLOATS = 40;
@@ -45,6 +45,7 @@ const FLAG_ARM = CLIP_ID.flagArm;
 const HANDS = new Map<number, [hide: number, show: number]>();
 for (const [n, hide, show] of [
   ['idlePhone', PROPS, PHONE], ['idlePhoto', PROPS, PHONE], ['photo', PROPS, PHONE], ['selfie', PROPS, PHONE], ['pose', hiBit(P.cane), 0], ['carryStand', PROPS, BOX], ['carryWalk', PROPS, BOX],
+  ['receive', PROPS, 0],
   ['sitA', PROPS, 0], ['sitB', PROPS, 0], ['holdA', PROPS, 0], ['holdB', PROPS, 0], ['ridePanic', PROPS, 0], ['panicStand', PROPS, 0], ['panicRun', PROPS, 0],
   ['talkC', hiBit(P.flag) | hiBit(P.pompoms), 0], ['idleC', hiBit(P.flag) | hiBit(P.pompoms), 0],
 ] as [ClipName, number, number][]) HANDS.set(CLIP_ID[n], [hide, show]);
@@ -159,6 +160,16 @@ class People implements PeopleStage, Stage {
     return p;
   }
 
+  receive(h: PersonHandle) {
+    const p = h as Person;
+    p.receiving = true;
+    const { scale, legs, arms } = p.d;
+    // Match the shader's leg and arm scaling about the hip and shoulder.
+    const y = RECEIVE.y + RECEIVE.up + (legs - 1) * RIG.hipY + (arms - 1) * (RECEIVE.y - RIG.shY);
+    const z = (RECEIVE.z + RECEIVE.forward) * arms;
+    return new THREE.Vector3(Math.sin(p.heading) * z, y, Math.cos(p.heading) * z).multiplyScalar(scale).add(p.pos);
+  }
+
   remove(h: PersonHandle) {
     const p = h as Person;
     if (this.list[p.slot] !== p) return;
@@ -197,6 +208,7 @@ class People implements PeopleStage, Stage {
   }
 
   private clip(p: Person, time: number): number {
+    if (p.receiving) return CLIP_ID.receive;
     const d = p.d;
     const pick = (l: readonly ClipName[], every: number) => l[Math.floor(hash(p.r1, Math.floor(time / every + p.r2 * 9)) * l.length)];
     if (p.matrix) {

@@ -12,6 +12,7 @@ import { makeJob, type Job } from '../src/game/jobs';
 import { MOVES } from '../src/game/moves';
 import type { JobKind } from '../src/game/types';
 import { STEP } from '../src/physics/physics';
+import { CARGO } from '../src/vehicle/contracts';
 import { Layout } from '../src/world/layout';
 import { heard, LAST_WORDS } from './lines';
 import { makeWorld } from './stubs';
@@ -102,6 +103,39 @@ describe('the last word', () => {
       }
       expect([g.mode, g.sim.locked]).toEqual(['drive', false]);
     }
+  });
+
+  it.each(['lanche', 'acai'] as const)("leaves the whole %s order stacked in the customer's hands", async (kind) => {
+    const { g, w, take, work, run } = await driver();
+    const cargo = kind === 'lanche' ? 'piracui' : 'acai';
+    await take(kind, 1, (j) => j.load[0] === cargo && j.load.length === 4);
+    await work(() => g.runner!.phase === 'run');
+    const host = g.runner!.host!;
+    if (kind === 'acai') g.bay.items[1].state = 'gone';
+    const delivered = g.bay.aboard.map((i) => i.obj);
+    // A toothpick above the fritters shouldn't prop up the next tray.
+    if (kind === 'lanche') for (const obj of delivered) {
+      const top = new Float32Array(100).fill(0.2);
+      top[0] = 0.26;
+      obj.userData.relief = { nx: 10, nz: 10, top };
+    }
+    await work();
+    await run(4);
+    expect(delivered).toHaveLength(kind === 'acai' ? 3 : 4);
+    const base = delivered.sort((a, b) => a.position.y - b.position.y)[0].position;
+    expect(base.y - host.pos.y).toBeCloseTo(1);
+    expect(base.x - host.pos.x).toBeCloseTo(0.4 * Math.sin(host.heading));
+    expect(base.z - host.pos.z).toBeCloseTo(0.4 * Math.cos(host.heading));
+    delivered.forEach((obj, i) => {
+      expect(obj.parent).toBe(w.dynamic);
+      expect(obj.visible).toBe(true);
+      expect(obj.position.x).toBeCloseTo(base.x);
+      expect(obj.position.z).toBeCloseTo(base.z);
+      expect(obj.position.y - base.y).toBeCloseTo(i * (kind === 'lanche' ? 0.2 : CARGO[cargo].size[1]));
+    });
+    // A new stop just behind the customer clears the arms and the customer together.
+    g.doorsteps.makeRoom(host.pos.x - 2.9 * Math.sin(host.heading), host.pos.z - 2.9 * Math.cos(host.heading));
+    expect(delivered.every((o) => !o.parent)).toBe(true);
   });
 
   it('is said by the neighbour at whose door it ends when nothing is left for the others', async () => {

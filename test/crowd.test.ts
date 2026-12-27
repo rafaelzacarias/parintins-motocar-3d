@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { createPeople } from '../src/actors/people';
+import { CLIP_ID } from '../src/actors/people/clips';
 import { LIMITS } from '../src/actors/people/closeups';
 import { BAND, type Crowd, STRIDE } from '../src/actors/people/crowd';
 import { design, has } from '../src/actors/people/looks';
@@ -69,6 +70,24 @@ function census(crowd: Crowd, inside: Insides) {
 }
 
 describe('people', () => {
+  it('keeps both hands under the delivery through the farewell, but not on the next job', () => {
+    const people = createPeople('high'), { data } = people as unknown as Insides;
+    const elder = people.spawn({ kind: 'elder', seed: 22 });
+    look(0, 1, 4, 0, 1, 0);
+    people.receive(elder);
+    for (const anim of ['cheer', 'talk', 'wave', 'idle'] as const) {
+      elder.anim = anim;
+      for (let i = 0; i < 35; i++) people.update(ctx);
+      expect(Math.floor(data[12])).toBe(CLIP_ID.receive);
+      for (const prop of [P.box, P.cane]) expect(data[29] & (1 << (prop - 24))).toBe(0);
+    }
+    people.remove(elder);
+    people.spawn({ kind: 'worker', seed: 13 }).anim = 'carry';
+    people.update(ctx);
+    expect(Math.floor(data[12])).toBe(CLIP_ID.carryStand);
+    expect(data[29] & (1 << (P.box - 24))).not.toBe(0);
+  });
+
   /** Triangles of each body part of a model. */
   const parts = (name: string) => {
     const g = (createPeople('high').group.getObjectByName(name) as THREE.Mesh).geometry, code = g.getAttribute('aCode'), idx = g.index!;

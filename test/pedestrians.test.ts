@@ -21,6 +21,7 @@ function fakePeople() {
       alive.add(h);
       return h;
     },
+    receive: () => { throw new Error('Unexpected delivery to a pedestrian'); },
     remove: (h) => void alive.delete(h),
     addCrowd: () => ({ excitement: 0, density: 0, visible: true }),
     update() {},

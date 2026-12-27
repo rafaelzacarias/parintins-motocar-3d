@@ -31,6 +31,9 @@ export const RIG = {
   bench: 0.44,
 } as const;
 
+/** Ground-space wrist targets for a delivery, and the offset from wrist to supporting palm. */
+export const RECEIVE = { y: 1.045, z: 0.33, up: 0.022, forward: 0.087 } as const;
+
 /** Texture rows of one clip. */
 export const J = { pelvis: 0, spine: 1, head: 2, armL: 3, armR: 7, legL: 11, legR: 14, root: 17, face: 18 } as const;
 export const ROWS = 19;

@@ -11,6 +11,7 @@ export class Person implements PersonHandle {
   anim: PersonAnim = 'idle';
   speed = 0;
   visible = true;
+  receiving = false;
   matrix: THREE.Matrix4 | null = null;
   d!: Design;
   slot = 0;
@@ -39,6 +40,7 @@ export class Person implements PersonHandle {
     this.r2 = hash(seed, 47.9);
     this.heading = this.speed = this.k = this.yaw = this.pitch = this.gaze = 0;
     this.anim = 'idle';
+    this.receiving = false;
     this.matrix = null;
     this.a = -1;
     this.near = false;

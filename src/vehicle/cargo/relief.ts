@@ -13,6 +13,12 @@ export interface Relief {
   top: Float32Array;
 }
 
+/** Rest the next tray on the food, not on the few cells occupied by a handle or a garnish. */
+export function stackHeight(relief: Relief | undefined, fallback: number): number {
+  const heights = relief?.top.filter((y) => y > 0).sort();
+  return heights?.length ? heights[Math.floor(heights.length * 0.95)] : fallback;
+}
+
 /** `size` is the room it takes up; what sticks out of that, or up above `tied`, does not count. */
 export function relief(parts: readonly Part[], [w, , d]: readonly [number, number, number], tied = Infinity): Relief {
   const nx = Math.ceil(w / CELL) + 4, nz = Math.ceil(d / CELL) + 4, top = new Float32Array(nx * nz), pivots: Record<string, V3> = {};

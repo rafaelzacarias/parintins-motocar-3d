@@ -4,6 +4,7 @@ import type { PersonHandle } from '../core/contracts';
 import { tr, type Txt } from '../core/lang';
 import { clamp, dist2, headingOf } from '../core/math';
 import type { JobHud, JobResult } from '../ui/contracts';
+import { stackHeight } from '../vehicle/cargo/relief';
 import { CARGO } from '../vehicle/contracts';
 import { ALARM, voiceOf, type Voice } from './banter';
 import { AWAITED, BAIL, CHANTS, DELIVERY, HAIL, LOADING, PAX, remarks, REQUESTS, RIVAL_LINES, SERVED, SNAP, type Wait } from './chatter';
@@ -369,7 +370,18 @@ export class Runner {
       return new THREE.Vector3(x, g.groundY(x, z), z);
     };
     let edge = 0.5;
-    if (this.job.kind === 'move') {
+    if (this.client && items.length && ['lanche', 'acai', 'feira', 'fish'].includes(this.job.kind)) {
+      // Turn a little sideways so the driver can see around even the tallest order.
+      const client = this.client;
+      client.heading = h - way * 0.65;
+      const top = g.w.people.receive(client);
+      items.forEach((it, i) => {
+        const [w, height, depth] = CARGO[it.kind].size;
+        it.obj.rotation.set(0, client.heading + (depth > w ? Math.PI / 2 : 0), 0);
+        g.doorsteps.drop(it.obj, it.from.clone(), top.clone(), i * 0.3, client.pos);
+        top.y += stackHeight(it.obj.userData.relief, height);
+      });
+    } else if (this.job.kind === 'move') {
       // A house comes down as it was stacked, from the bottom up.
       items.sort((a, b) => a.rest - b.rest);
       const near = Math.min(...items.map((it) => it.home.z - CARGO[it.kind].size[2] / 2)), y = spot(edge + 0.8, 0).y;

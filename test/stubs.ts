@@ -43,6 +43,7 @@ export async function makeWorld(log: string[] = []): Promise<World> {
   const people: PeopleSystem = {
     group: new THREE.Group(),
     spawn: (look) => ({ id: pid++, look, pos: new THREE.Vector3(), heading: 0, anim: 'idle', speed: 0, visible: true, matrix: null }) as PersonHandle,
+    receive: (h) => h.pos.clone().add(new THREE.Vector3(Math.sin(h.heading) * 0.4, 1, Math.cos(h.heading) * 0.4)),
     remove() {}, addCrowd: () => ({ excitement: 0, density: 1, visible: true }), update() {},
   };
   const o = layout.place('oficina');

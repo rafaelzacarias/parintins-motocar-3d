@@ -112,6 +112,8 @@ export interface CrowdHandle {
 export interface PeopleSystem {
   group: THREE.Group;
   spawn(look: PersonLook): PersonHandle;
+  /** Hold both hands out for a delivery until despawned. Returns the resting point on the palms in world space. */
+  receive(h: PersonHandle): THREE.Vector3;
   remove(h: PersonHandle): void;
   /** Thousands of static spectators animated purely on the GPU. */
   addCrowd(points: CrowdPoint[], opts?: { seated?: boolean }): CrowdHandle;
