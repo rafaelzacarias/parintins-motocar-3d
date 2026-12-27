@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import type { AudioSystem, FxSystem, PeopleSystem, PersonHandle } from '../src/core/contracts';
 import { tr } from '../src/core/lang';
-import { SPEAKERS } from '../src/game/data';
+import { PROLOGUE, SPEAKERS } from '../src/game/data';
+import type { Game } from '../src/game/game';
 import type { World } from '../src/game/ports';
-import type { Store } from '../src/game/progress';
+import { newSave, type Store } from '../src/game/progress';
 import { Physics } from '../src/physics/physics';
 import type { GameUi } from '../src/ui/contracts';
 import type { MotocarModel } from '../src/vehicle/contracts';
@@ -22,6 +23,13 @@ export class MemoryStore implements Store {
   getItem(k: string) { return this.data.get(k) ?? null; }
   setItem(k: string, v: string) { this.data.set(k, v); }
   removeItem(k: string) { this.data.delete(k); }
+}
+
+/** Begin at the first gas run for tests that require the motor, workshop or passenger seats. */
+export function startMotocar(g: Game) {
+  g.progress.start({ ...newSave('garantido'), pedalDone: PROLOGUE.length }, 0);
+  g.progress.save();
+  void g.startDay();
 }
 
 export function stubMotocar(): MotocarModel {

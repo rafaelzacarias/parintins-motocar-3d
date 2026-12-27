@@ -78,7 +78,7 @@ export interface MotocarModel {
   root: THREE.Group;
   /** Empty group in bed space: origin at the centre of the bed floor. Cargo and passengers hang from it. */
   bed: THREE.Group;
-  setLoadout(l: Loadout): void;
+  setLoadout(l: Loadout, pedaling?: boolean): void;
   /** Ties down what stands in the bed with whatever the straps upgrade provides, once per frame. Only a change in the load costs anything. */
   lash(load: readonly Load[], dt: number): void;
   /** Dresses whoever is driving. `name` is written on the back, the driver's nickname unless told otherwise. */

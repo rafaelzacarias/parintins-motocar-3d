@@ -30,11 +30,13 @@ export const MIRROR = [0.262, 0.342, 0.004] as const;
 /** Where the rider's hands close, and the direction of the left grip (steering frame). */
 export const GRIP = [0.357, 0.3245, -0.0484] as const;
 export const GRIP_DIR = [0.868, -0.105, -0.484] as const;
+export const CRANK = { y: 0.31, z: 0.25, radius: 0.155, stance: 0.17 } as const;
 
 export const B = {
   body: 0, exhaust: 1, steer: 2, fork: 3, guard: 4, wheelF: 5, boot: 6, mirrorL: 7, mirrorR: 8,
   axle: 9, wheelL: 10, wheelR: 11, shockLU: 12, shockLD: 13, springL: 14, shockRU: 15, shockRD: 16, springR: 17,
   shaft: 18, plate: 19, cover: 20, roof: 21,
+  crank: 22, pedalL: 23, pedalR: 24,
 } as const;
 
 type BoneName = keyof typeof B;
@@ -81,6 +83,9 @@ const DEF: Record<BoneName, Def> = {
   plate: { parent: 'body', p: PLATE_PIN },
   cover: { parent: 'body', p: COVER_PIN },
   roof: { parent: 'body', p: [0, 1.02, M.bed.z] },
+  crank: { parent: 'body', p: [0, CRANK.y, CRANK.z] },
+  pedalL: { parent: 'crank', p: [CRANK.stance, 0, CRANK.radius] },
+  pedalR: { parent: 'crank', p: [-CRANK.stance, 0, -CRANK.radius] },
 };
 
 /** Rest matrices in model space, indexed by bone. */
@@ -140,13 +145,17 @@ export class Rig {
     return this.bones[B[n]];
   }
 
-  update(p: MotocarPose, dt: number, wind: number) {
+  update(p: MotocarPose, dt: number, wind: number, crank?: number) {
     const f = p.wheels[0], l = p.wheels[1], r = p.wheels[2];
     this.t += dt;
     const t = this.t;
 
     // Engine shiver: a slow lumpy idle that tightens with revs.
-    const amp = 0.0011 + p.rpm * 0.0009, w = 58 + p.rpm * 150;
+    const amp = crank === undefined ? 0.0011 + p.rpm * 0.0009 : 0, w = 58 + p.rpm * 150;
+    if (crank !== undefined) {
+      this.bone('crank').rotation.x = crank;
+      this.bone('pedalL').rotation.x = this.bone('pedalR').rotation.x = -crank;
+    }
     const body = this.bone('body');
     body.position.set(Math.sin(t * w) * amp * 0.7, Math.sin(t * w * 1.31 + 1) * amp, 0);
     body.rotation.set(0, 0, Math.sin(t * w * 0.5) * amp * 0.9);

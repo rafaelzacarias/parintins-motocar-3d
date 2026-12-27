@@ -1,6 +1,7 @@
 /** Static game design data: jobs, upgrades, levels, story. Balance lives here. */
 import type { PersonLook } from '../core/contracts';
 import type { Txt } from '../core/lang';
+import type { CargoKind } from '../vehicle/contracts';
 import type { AccessoryDef, HornDef, JobKind, JobKindDef, PaintDef, UpgradeDef } from './types';
 
 const T = (pt: string, en: string): Txt => ({ pt, en });
@@ -149,8 +150,9 @@ export const MAX_LEVEL = LEVELS.length;
 /** The tow truck brings petrol, for a price, when the tank (0..1) is below this. Otherwise it only pulls the motocar out. */
 export const RESCUE = { below: 0.06, price: 25 };
 
-export type Speaker = 'zeca' | 'socorro' | 'nazare' | 'rival' | 'pajé' | 'capitao' | 'mano' | 'radio' | 'boi';
+export type Speaker = 'avo' | 'zeca' | 'socorro' | 'nazare' | 'rival' | 'pajé' | 'capitao' | 'mano' | 'radio' | 'boi';
 export const SPEAKERS: Record<Speaker, { name: Txt; color: string; face: string }> = {
+  avo: { name: T('Vovô', 'Grandpa'), color: '#7bd5b0', face: '👴🏽' },
   zeca: { name: T('Seu Zeca', 'Seu Zeca'), color: '#ffb52e', face: '👨🏽‍🔧' },
   socorro: { name: T('Dona Socorro', 'Dona Socorro'), color: '#35c3d6', face: '👩🏽‍🍳' },
   nazare: { name: T('Tia Nazaré', 'Tia Nazaré'), color: '#ff8a5c', face: '👵🏽' },
@@ -186,7 +188,35 @@ export interface StoryMission {
   outro: Line[];
   pay: number;
   fame: number;
+  /** One item per door; the last stop leads straight into the next errand. */
+  pedal?: { from: string; to: string[]; cargo: CargoKind };
 }
+
+/** Before the fame ladder. The original story indices remain valid in existing saves. */
+export const PROLOGUE: StoryMission[] = [
+  { id: 'pedal1', kind: 'express', level: 1, title: T('A primeira pedalada', 'The first ride'), pay: 10, fame: 4,
+    pedal: { from: 'catedral', to: ['mercado'], cargo: 'caixa' },
+    brief: [
+      { who: 'avo', text: T('{Curumim|Cunhantã}, esse triciclo é teu. Foi nele que eu fiz meu primeiro frete aqui em Parintins.', 'This tricycle is yours, kid. I rode it on my very first delivery in Parintins.') },
+      { who: 'avo', text: T('Três fretes no pedal e te dou a chave do meu motocar. Combinado?', 'Finish three jobs on the tricycle and I’ll give you the keys to my motocar. Deal?') },
+      { who: 'avo', text: T('Pega as bandeirinhas na praça da Catedral e leva pro Mercado. Segue o mapa e para nos círculos.', 'Pick up the bunting at Cathedral Square and take it to the Market. Follow the map and stop inside each circle.') },
+    ],
+    outro: [{ who: 'avo', text: T('Um frete! Já tão pendurando as bandeirinhas. E tu nem precisou descer pra empurrar!', 'One down! They’re already hanging the bunting. And you didn’t even have to get off and push!') }] },
+  { id: 'pedal2', kind: 'feira', level: 1, title: T('Duas caixas, duas paradas', 'Two crates, two stops'), pay: 16, fame: 6,
+    pedal: { from: 'mercado', to: ['peixaria', 'cafe'], cargo: 'frutas' },
+    brief: [
+      { who: 'socorro', text: T('Já que tá no Mercado, pega duas caixas de fruta. Uma pra minha peixaria, a outra pro café.', 'While you’re at the Market, grab two fruit crates. One for my fish restaurant, one for the café.') },
+      { who: 'avo', text: T('Freia antes da curva. Goiaba que chega amassada vira suco de graça!', 'Brake before the turn. Bruise those guavas and you’ll be giving away free juice!') },
+    ],
+    outro: [{ who: 'avo', text: T('Dois fretes! Tô aqui na oficina com o Zeca. Escuta só o ronco desse motor...', 'Two down! I’m at the workshop with Zeca. You should hear this engine purr…') }] },
+  { id: 'pedal3', kind: 'lanche', level: 1, title: T('Café pra oficina', 'Breakfast for the workshop'), pay: 14, fame: 5,
+    pedal: { from: 'cafe', to: ['oficina'], cargo: 'caboquinho' },
+    brief: [
+      { who: 'zeca', text: T('Esse ronco é da barriga do teu avô! Traz uma bandeja de x-caboquinho do café pra oficina.', 'That rumble is your grandpa’s stomach! Bring a tray of x-caboquinho sandwiches from the café to the workshop.') },
+      { who: 'avo', text: T('Vem com calma que a chave tá guardada. O sanduíche é que tá esfriando!', 'Take it easy, the keys aren’t going anywhere. Those sandwiches are getting cold, though!') },
+    ],
+    outro: [{ who: 'avo', text: T('Três fretes, promessa cumprida. Toma a chave. Agora o motocar é teu!', 'Three jobs, just like we agreed. Here are the keys. The motocar is yours now!') }] },
+];
 
 /**
  * One mission per level; `{boi}` is the player's ox, `{cor}` its colour, `{casa}` where it rehearses, `{banda}` who drums

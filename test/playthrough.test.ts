@@ -2,14 +2,14 @@ import { PerspectiveCamera } from 'three';
 import { describe, expect, it } from 'vitest';
 import { RideFeedback } from '../src/app/ride';
 import { RouteBot } from '../src/game/bot';
-import { STORY } from '../src/game/data';
+import { PROLOGUE, STORY } from '../src/game/data';
 import { Game } from '../src/game/game';
 import { makeJob } from '../src/game/jobs';
 import type { UpgradeId } from '../src/game/types';
 import type { MarkerSpec } from '../src/core/contracts';
 import { STEP } from '../src/physics/physics';
 import type { HudState } from '../src/ui/contracts';
-import { makeWorld } from './stubs';
+import { makeWorld, startMotocar } from './stubs';
 
 /** Plays like a sensible human: takes the suggested job, refuels, buys what the story needs. */
 class Player {
@@ -77,6 +77,73 @@ const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve()
 
 const idle = { steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false };
 
+describe('Grandpa’s tricycle', () => {
+  it('keeps the keys through a failed job, saves each errand, and unlocks the motor only after three', async () => {
+    const log: string[] = [], w = await makeWorld(log), g = new Game(w);
+    const run = async (seconds: number) => {
+      for (let i = 0; i < seconds / STEP; i++) g.fixed(idle);
+      await flush();
+    };
+    const stop = async () => {
+      const target = g.runner!.target!;
+      g.sim.teleport(target.x, g.groundY(target.x, target.z), target.z, target.heading);
+      for (let i = 0; i < 60 && g.runner?.target === target; i++) await run(0.1);
+      expect(g.runner?.target).not.toBe(target);
+    };
+    g.toTitle();
+    g.newGame('caprichoso');
+    await flush();
+    const fuel = g.progress.s.fuel, motor = g.progress.tune.topSpeed;
+    expect(g.sim.tune.topSpeed).toBeLessThan(motor);
+    for (let i = 0; i < 90; i++) g.fixed({ ...idle, throttle: 1, boost: true });
+    expect(g.sim.speed).toBeGreaterThan(1);
+    expect(g.sim.boosting).toBe(false);
+    expect(g.progress.s.fuel).toBe(fuel);
+    expect(g.runner?.job.storyId).toBe('pedal1');
+    g.abandonJob();
+    await g.openShop();
+    await g.accept(makeJob(g['jobContext'](), 'gas'));
+    expect(g.mode).toBe('drive');
+    expect(g.runner).toBeNull();
+    expect(g.progress.s.pedalDone).toBe(0);
+    await g.accept(g.story!);
+    for (let i = 0; i < 3; i++) {
+      const r = g.runner!;
+      expect(r.job.storyId).toBe(PROLOGUE[i].id);
+      expect(g.pedaling).toBe(true);
+      expect(g.board.offers).toHaveLength(0);
+      await stop();
+      if (i === 1) {
+        await stop();
+        expect(g.progress.s.pedalDone).toBe(1);
+        g.bay.aboard[0].state = 'gone';
+        await run(0.1);
+        expect(g.runner).toBeNull();
+        expect(g.progress.s.pedalDone).toBe(1);
+        await g.accept(g.story!);
+        await stop();
+      }
+      for (const _ of r.job.plan) await stop();
+      expect(g.progress.s.pedalDone).toBe(i + 1);
+      if (i === 0) {
+        g.toTitle();
+        g.continueGame();
+        await flush();
+      } else await run(4);
+    }
+    expect(g.pedaling).toBe(false);
+    expect(g.sim.tune.topSpeed).toBe(motor);
+    expect(g.board.offers.length).toBeGreaterThan(0);
+    expect(g.runner?.job.storyId).toBe('s1');
+    expect(g.progress.s.storyDone).toBe(0);
+    g.toTitle();
+    g.continueGame();
+    await flush();
+    expect(g.pedaling).toBe(false);
+    expect(g.runner?.job.storyId).toBe('s1');
+  });
+});
+
 describe('ropes', () => {
   it('hold the load from the supplier to the last door', async () => {
     const w = await makeWorld();
@@ -84,7 +151,7 @@ describe('ropes', () => {
     w.model.lash = (load) => { tied = load.length; };
     const g = new Game(w);
     g.toTitle();
-    g.newGame('garantido');
+    startMotocar(g);
     await flush();
     const r = g.runner!, stop = () => g.sim.teleport(r.target!.x, g.groundY(r.target!.x, r.target!.z), r.target!.z, r.target!.heading);
     const step = () => { g.fixed(idle); g.frame(1 / 60, 1); };
@@ -178,7 +245,7 @@ describe('guidance', () => {
     w.fx.setMarker = (id, m) => { if (m) signs.set(id, m); };
     const g = new Game(w);
     g.toTitle();
-    g.newGame('garantido');
+    startMotocar(g);
     await flush();
     const leads = (to: { x: number; z: number }) => {
       g.frame(1 / 60, 1);

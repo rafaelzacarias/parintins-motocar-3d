@@ -11,7 +11,7 @@ export const STR = {
   settings: T('Ajustes', 'Settings'),
   controls: T('Controles', 'Controls'),
   saveSub: T('Dia {d} · Nível {l}', 'Day {d} · Level {l}'),
-  newSub: T('Escolhe teu boi e pega a chave', 'Pick your ox and grab the keys'),
+  newSub: T('Escolhe teu boi e começa no pedal', 'Pick your ox and start pedaling'),
   newIn: T('Tem lugar na vaga {n}', 'Slot {n} is free'),
   newFull: T('Tudo ocupado: abre uma vaga antes', 'All taken: free a slot first'),
   saves: T('Jogos salvos', 'Saved games'),
@@ -293,7 +293,8 @@ export const STR = {
   endMade: T('Feito com carinho, tucupi e muito guaraná', 'Made with love, tucupi and far too much guaraná'),
   endNote: T('Todo personagem daqui é inventado. O Festival é de verdade: vai lá em junho.', 'Every character here is made up. The Festival is real: go see it in June.'),
   endBack: T('Voltar pra ilha', 'Back to the island'),
-  roleYou: T('na direção, do primeiro gás à arena', 'at the handlebar, from the first gas run to the arena'),
+  roleYou: T('no guidão, do triciclo à arena', 'at the handlebar, from the tricycle to the arena'),
+  roleAvo: T('primeiro professor e dono das chaves', 'first teacher and keeper of the keys'),
   roleZeca: T('mecânico, filósofo, avô postiço', 'mechanic, philosopher, spare grandpa'),
   roleSocorro: T('rainha da caldeirada', 'queen of the fish stew'),
   roleNazare: T('dona do melhor tacacá', 'keeper of the finest tacacá'),
@@ -326,7 +327,7 @@ export const t = (k: StrKey, vars?: Record<string, string | number>) => tr(STR[k
 
 /** Key bindings as shown on the Controls page; mirrors src/core/input.ts */
 export const CONTROLS: { label: Txt; keys: string[]; pad: string[] }[] = [
-  { label: T('Acelerar', 'Accelerate'), keys: ['W', '↑'], pad: ['RT'] },
+  { label: T('Pedalar / acelerar', 'Pedal / accelerate'), keys: ['W', '↑'], pad: ['RT'] },
   { label: T('Frear e dar ré', 'Brake and reverse'), keys: ['S', '↓'], pad: ['LT'] },
   { label: T('Travar o acelerador', 'Lock the gas'), keys: ['Q'], pad: ['D→'] },
   { label: T('Virar', 'Steer'), keys: ['A', 'D', '←', '→'], pad: ['LS'] },

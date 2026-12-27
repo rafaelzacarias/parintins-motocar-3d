@@ -296,7 +296,7 @@ export class Rider {
   }
 
   /** `steer` is the steering bone in the body frame; `groove` 0..1 lets him nod along to the speakers. */
-  update(p: MotocarPose, dt: number, steer: THREE.Matrix4, groove: number, beat: number) {
+  update(p: MotocarPose, dt: number, steer: THREE.Matrix4, groove: number, beat: number, crank?: number) {
     const s = this.state, h = Math.min(dt, 1 / 30);
     this.t += dt;
     const v = Math.abs(p.speed), fast = clamp(v / 24), idle = 1 - clamp(v / 4);
@@ -310,7 +310,7 @@ export class Rider {
     // The eyes get there before the head does. A blink every few seconds, and a wider grin at speed or in the air.
     this.face.uMood.value.set(lid < 0.036 ? Math.abs(lid / 0.018 - 1) : 1, clamp((aim - s.look) * 3, -1, 1), 0, 1 + 0.35 * Math.max(s.stand, p.boost ? s.crouch : 0));
     s.look = damp(s.look, aim, 6, dt);
-    s.twist = damp(s.twist, p.throttle, 14, dt);
+    s.twist = damp(s.twist, crank === undefined ? p.throttle : 0, 14, dt);
     s.tap = damp(s.tap, p.horn ? 1 : 0, 18, dt);
     // Seat of the pants: hips lag behind the suspension and settle.
     const tr = (p.wheels[0].travel + p.wheels[1].travel + p.wheels[2].travel) / 3;
@@ -320,7 +320,7 @@ export class Rider {
     s.bounce = clamp(s.bounce + this.vel * h, -0.035, 0.06);
     s.breath = Math.sin(this.t * 1.9) * (0.5 + idle * 0.5);
     s.nod = idle * groove * beat * 0.09 + s.tap * 0.07 + Math.sin(this.t * 0.7) * idle * 0.03;
-    this.pose.solve(s, steer);
+    this.pose.solve(s, steer, crank);
     for (let i = 0; i < JOINTS; i++) {
       this.bones[i].position.copy(this.pose.pos[i]);
       this.bones[i].quaternion.copy(this.pose.rot[i]);

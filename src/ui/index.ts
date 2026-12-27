@@ -120,6 +120,7 @@ export function createUi(root: HTMLElement, layout: Layout, cb: UiCallbacks, set
     },
     loading: (p, label) => loading.set(p, label),
     setHud(h: HudState) {
+      host.classList.toggle('pedaling', !!h.pedaling);
       if (h.visible !== hudOn) {
         hudOn = h.visible;
         if (hudOn) loading.hide();
@@ -155,7 +156,10 @@ export function createUi(root: HTMLElement, layout: Layout, cb: UiCallbacks, set
       phone.hide();
       return dialogue.play(lines, vars);
     },
-    chapter: (k, t, s) => chapterCard(host, k, t, s),
+    chapter: (k, t, s) => {
+      overlays.clear();
+      return chapterCard(host, k, t, s);
+    },
     jobResult: (r) => void overlays.result(r),
     levelUp: (o) => void overlays.levelUp(o),
     summary: (s) => summary.show(s),

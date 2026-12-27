@@ -6,7 +6,7 @@ import { CARGO, type CargoKind } from '../vehicle/contracts';
 import type { Tune } from '../vehicle/tune';
 import type { Layout, Lot, P2, Stop } from '../world/layout';
 import { CLIENTS, STARS, TOURISTS, type Local } from './cast';
-import { JOBS, UPGRADES, type StoryMission } from './data';
+import { JOBS, SPEAKERS, UPGRADES, type StoryMission } from './data';
 import { GOODS, isBuilding, type Good } from './goods';
 import { MOVES, slotsOf, type Move } from './moves';
 import type { JobKind, JobKindDef, JobOffer, Keep, UpgradeId } from './types';
@@ -237,6 +237,21 @@ export function rollGood(c: JobContext, g: Good, source?: string): Job {
 const ROUNDS: Partial<Record<JobKind, number>> = { gas: 0.65, express: 0.6 };
 
 function rollJob(c: JobContext, kind: JobKind, story: StoryMission | null, source?: string): Job {
+  if (story?.pedal) {
+    const { from, to, cargo } = story.pedal;
+    const breakfast = cargo === 'caboquinho';
+    const job = finish(c, kind, {
+      title: '', client: {
+        name: tr(from === 'mercado' ? SPEAKERS.socorro.name : SPEAKERS.avo.name),
+        look: breakfast ? { kind: 'elder', seed: 78 } : { kind: 'vendor', seed: from === 'mercado' ? 74 : 58 },
+      },
+      pickup: placeStop(c.layout, from), plan: to.map((id) => placeStop(c.layout, id, 1)), load: to.map(() => cargo),
+      tags: to.length > 1 ? [TAG.multi] : [], payMul: 1, fameMul: 1, timeMul: 2.2,
+      ...(breakfast ? { icon: 'caboquinho', keep: 'hot', decay: 0.003 } : {}),
+    }, story);
+    if (to[0] === 'peixaria') job.plan[0].who = { name: tr(SPEAKERS.socorro.name), look: STARS.socorro, bye: [] };
+    return job;
+  }
   if (!story && !c.rng.chance(ROUNDS[kind] ?? 0)) {
     const goods = menu(kind, c.level).filter((g) => inTown(g).length);
     if (goods.length) {

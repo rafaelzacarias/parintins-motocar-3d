@@ -21,7 +21,8 @@ interface Hint {
 const T = (pt: string, en: string): Txt => ({ pt, en });
 
 const HINTS: Hint[] = [
-  { id: 'go', key: { keys: 'W', pad: 'RT', touch: '▲' }, text: T('Acelera! Siga a linha do mapa', 'Accelerate! Follow the line on the map'), when: () => true, done: (g) => g.sim.speed > 6, max: 60 },
+  { id: 'pedal', key: { keys: 'W', pad: 'RT', touch: '▲' }, text: T('Segura pra pedalar. Segue a linha do mapa!', 'Hold to pedal. Follow the line on the map!'), when: (g) => g.pedaling, done: (g) => g.sim.speed > 3, max: 60 },
+  { id: 'go', key: { keys: 'W', pad: 'RT', touch: '▲' }, text: T('Acelera! Siga a linha do mapa', 'Accelerate! Follow the line on the map'), when: (g) => !g.pedaling, done: (g) => g.sim.speed > 6, max: 60 },
   { id: 'steer', key: { keys: 'A D', pad: 'L', touch: '◀ ▶' }, text: T('Vira o guidão', 'Steer'), when: (g) => g.sim.speed > 4, done: (g) => Math.abs(g.sim.pose.steer) > 0.12, max: 10 },
   { id: 'load', key: { keys: 'S', pad: 'LT', touch: '▼' }, text: T('Pare dentro do círculo pra carregar', 'Stop inside the circle to load up'), when: (g) => g.runner?.phase === 'go' && g.nearTarget(45), done: (g) => !!g.runner && g.runner.phase !== 'go', max: 40 },
   { id: 'fragile', key: { keys: '!', pad: '!', touch: '!' }, text: T('Corda velha cede: pega leve no freio, na lombada e na curva', 'Old rope gives way: easy on the brakes, bumps and corners'), when: (g) => g.runner?.phase === 'run' && g.bay.aboard.length > 0 && g.progress.s.loadout.straps === 0, done: () => false, max: 6.5 },
@@ -58,7 +59,7 @@ export class Tutorial {
     }
     this.rest -= dt;
     if (this.rest > 0) return;
-    this.current = HINTS.find((h) => !seen.includes(h.id) && h.when(this.g)) ?? null;
+    this.current = HINTS.find((h) => !seen.includes(h.id) && (!this.g.pedaling || ['pedal', 'steer', 'load', 'fragile'].includes(h.id)) && h.when(this.g)) ?? null;
     this.t = 0;
   }
 

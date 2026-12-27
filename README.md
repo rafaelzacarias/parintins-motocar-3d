@@ -1,8 +1,8 @@
 # Motocar Parintins
 
-Um jogo de direção 3D arcade na ilha que se divide em duas todo mês de junho. Tu herdaste o motocar do teu avô: entrega gás de cozinha, leva a galera pro Bumbódromo, monta a tua máquina e vira o motocarreiro que carrega o Boi pra arena na noite do Festival.
+Um jogo de direção 3D arcade na ilha que se divide em duas todo mês de junho. Teu avô te dá um triciclo: faz três fretes no pedal pra ganhar a chave do motocar. Depois, entrega gás de cozinha, leva a galera pro Bumbódromo, monta a tua máquina e vira o motocarreiro que carrega o Boi pra arena na noite do Festival.
 
-*A 3D arcade driving game set in a stylised Parintins, the Amazon island that splits into red and blue every June. Inherit your grandpa's motocar, deliver propane, drive fans to the Bumbódromo, upgrade your machine and become the driver who carries the Ox into the arena on Festival night. Fully playable in English and Portuguese.*
+*A 3D arcade driving game set in a stylised Parintins, the Amazon island that splits into red and blue every June. Complete three jobs on Grandpa's pedal tricycle to earn the keys to his motocar. Deliver propane, drive fans to the Bumbódromo, upgrade your machine and become the driver who carries the Ox into the arena on Festival night. Fully playable in English and Portuguese.*
 
 ![Desfile do Festival à noite, passageiros a caminho do Bumbódromo, drift na pista do aeroporto, tela inicial, arquibancada vermelha e trapiche da Francesa](docs/telas.jpg)
 
@@ -213,7 +213,7 @@ O mesmo `seed` desenha a pessoa na porta e o retrato na conversa. Para escolher 
 2. O modelo em `src/vehicle/model/accessories.ts`. Veja em `/dev/motocar.html`, por exemplo com `__car(0, 'MID', { accessories: ['arara'] }); __shot('rear')` no console.
 3. `npm test` confere se ele aparece, se sai e se não invade o espaço da carga com nenhuma carroceria, cobertura ou caixa de som.
 
-Só mexa em `KEY` ou no `v` do save (`src/game/progress.ts`) com uma migração: `ownedPaints`, `ownedHorns`, `ownedAccessories`, `look` e `storyDone` ficam gravados, então pinturas, buzinas, enfeites e opções do motorista não podem mudar de `id`, e missões novas entram no fim de `STORY`. A vaga 1 usa a `KEY` de quando só existia uma; as outras acrescentam `-2` e `-3`.
+Só mexa em `KEY` ou no `v` do save (`src/game/progress.ts`) com uma migração: `ownedPaints`, `ownedHorns`, `ownedAccessories`, `look` e `storyDone` ficam gravados, então pinturas, buzinas, enfeites e opções do motorista não podem mudar de `id`, e missões novas entram no fim de `STORY`. O prólogo (`PROLOGUE`) usa `pedalDone` separado: quem já tinha um save sem esse campo mantém o motocar. A vaga 1 usa a `KEY` de quando só existia uma; as outras acrescentam `-2` e `-3`.
 
 ### Cabelo ou roupa nova / Adding looks
 

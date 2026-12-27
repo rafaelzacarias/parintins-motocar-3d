@@ -11,7 +11,7 @@ import { CargoBay, type BayItem } from '../vehicle/cargobay';
 import { CARGO, type AccessoryId } from '../vehicle/contracts';
 import { defaultLook, type DriverLook } from '../vehicle/look';
 import { MotocarSim } from '../vehicle/sim';
-import { STOCK } from '../vehicle/tune';
+import { PEDAL_TUNE, STOCK } from '../vehicle/tune';
 import type { Place } from '../world/layout';
 import { BOUNDS } from '../world/layout';
 import { WATER_Y } from '../world/terrain';
@@ -20,7 +20,7 @@ import { Cabin } from './cabin';
 import { CameraRig } from './camera';
 import { tint } from './cast';
 import { NEWS, PAX, RADIO } from './chatter';
-import { JOBS, RESCUE, SPEAKERS, STORY, TEAM_INFO, type Line, type StoryMission } from './data';
+import { JOBS, PROLOGUE, RESCUE, SPEAKERS, STORY, TEAM_INFO, type Line, type StoryMission } from './data';
 import { Deck } from './deck';
 import { Doorsteps } from './doorsteps';
 import { lastWords } from './farewells';
@@ -67,7 +67,9 @@ const TX = {
   lost: T('Essa já era...', "That one's gone..."),
   combo: T('Show de rua! +{p}', 'Street show! +{p}'),
   comboLost: T('Perdeu o combo!', 'Combo lost!'),
-  headline1: T('{CURUMIM|CUNHANTÃ} HERDA MOTOCAR DO AVÔ', "KID INHERITS GRANDPA'S MOTOCAR"),
+  headline1: T('VOVÔ ENTREGA O PRIMEIRO TRICICLO', 'GRANDPA HANDS OVER THE TRICYCLE'),
+  pedal: T('Triciclo · {n}/{m}', 'Tricycle · {n}/{m}'),
+  keys: T('Motocar liberado!', 'Motocar unlocked!'),
   finaleKick: T('Noite do Festival', 'Festival night'),
   finaleT: T('{boi} na arena', '{boi} in the arena'),
   finaleS: T('O sonho do teu avô', "Your grandpa's dream"),
@@ -105,6 +107,7 @@ export class Game {
   mode: Mode = 'title';
   runner: Runner | null = null;
   story: Job | null = null;
+  pedaling = false;
   goals = new DayGoals();
   raceLosses = 0;
   nearMisses = 0;
@@ -204,7 +207,7 @@ export class Game {
   }
 
   canUpgrade() {
-    return UPGRADES.some((u) => {
+    return !this.pedaling && UPGRADES.some((u) => {
       const c = this.progress.nextCost(u.id);
       return c !== null && c <= this.progress.s.money - 20;
     });
@@ -247,7 +250,7 @@ export class Game {
       this.stunts.crash(s);
       if (s > 2.6) {
         this.stats.crashes++;
-        this.progress.s.health = clamp(this.progress.s.health - (s - 2.6) * 0.0105);
+        if (!this.pedaling) this.progress.s.health = clamp(this.progress.s.health - (s - 2.6) * 0.0105);
         if (e.tag === 'rival') this.runner?.bump(s);
       }
     });
@@ -480,10 +483,11 @@ export class Game {
 
   private applyLoadout() {
     const { loadout, look, team } = this.progress.s;
-    this.w.model.setLoadout(loadout);
+    this.pedaling = !!this.mission?.pedal;
+    this.w.model.setLoadout(loadout, this.pedaling);
     this.w.model.setDriver(look);
     this.w.ui.setDriver(look, team);
-    this.sim.tune = this.progress.tune;
+    this.sim.tune = this.pedaling ? { ...this.progress.tune, ...PEDAL_TUNE } : this.progress.tune;
     this.cabin.comfort = this.progress.tune.comfort;
   }
 
@@ -509,7 +513,7 @@ export class Game {
       }
       return;
     }
-    if (this.mode === 'title') this.w.model.setLoadout({ ...STOCK, team });
+    if (this.mode === 'title') this.w.model.setLoadout({ ...STOCK, team }, true);
     this.w.model.setDriver(look);
     if (this.fitting) return;
     this.fitting = true;
@@ -551,8 +555,13 @@ export class Game {
   });
 
   get mission(): StoryMission | null {
-    const m = STORY[this.progress.s.storyDone];
+    const { pedalDone, storyDone } = this.progress.s;
+    const m = PROLOGUE[pedalDone] ?? STORY[storyDone];
     return m && m.level <= this.progress.s.level ? m : null;
+  }
+
+  private get pedalTitle() {
+    return tr(TX.pedal, { n: Math.min(this.progress.s.pedalDone + 1, PROLOGUE.length), m: PROLOGUE.length });
   }
 
   /** (Re)creates the open story offer after level-ups, purchases and new days. */
@@ -583,7 +592,7 @@ export class Game {
     this.goals.roll(s, this.rng);
     for (const f of this.feathers) f.taken = s.feathers.includes(f.id);
     this.board.clear();
-    this.board.refill(this.jobContext());
+    if (!this.pedaling) this.board.refill(this.jobContext());
     this.refreshStory();
     this.w.props?.reset();
     this.parkAtGarage();
@@ -591,11 +600,12 @@ export class Game {
     this.tuneRadio(0.25);
     ui.cinema(true);
     void ui.fade(0, 0.8);
-    const first = s.day === 1 && s.storyDone === 0;
-    await ui.chapter(tr(TX.day, { n: s.day }), tr(first ? TX.headline1 : this.rng.pick(NEWS.ok)), tr(this.progress.title));
+    const first = this.pedaling && s.pedalDone === 0;
+    const headline = first ? TX.headline1 : this.pedaling ? this.mission!.title : this.rng.pick(NEWS.ok);
+    await ui.chapter(tr(TX.day, { n: s.day }), tr(headline), this.pedaling ? this.pedalTitle : tr(this.progress.title));
     this.busy = false;
-    if (first && this.story) {
-      await this.talk(STORY[0].brief);
+    if ((this.pedaling || (s.day === 1 && s.storyDone === 0)) && this.story) {
+      await this.talk(this.mission!.brief);
       this.enterDrive();
       this.accept(this.story, true);
       return;
@@ -668,6 +678,7 @@ export class Game {
 
   async accept(job: Job, briefed = false) {
     if (this.runner || this.busy) return;
+    if ((this.pedaling || job.story) && job.storyId !== this.mission?.id) return;
     if (job.locked) {
       this.w.ui.toast(`${tr(TX.needPart)}: ${job.locked}`, 'wrench');
       this.w.audio.play('uiDeny');
@@ -675,7 +686,7 @@ export class Game {
     }
     if (job.story && !briefed) {
       this.busy = true;
-      await this.talk(STORY[this.progress.s.storyDone].brief);
+      await this.talk(this.mission!.brief);
       this.busy = false;
     }
     if (job.story) this.story = null;
@@ -764,26 +775,61 @@ export class Game {
       audio.play('jobDone');
       audio.play('cash');
       fx.emit('confetti', new THREE.Vector3(this.sim.pos.x, this.sim.pos.y + 2.2, this.sim.pos.z), { n: 20 + res.stars * 14, team: this.team });
-      if (job.story) s.storyDone++;
+      const mission = job.story ? this.mission : null;
+      if (mission?.pedal) s.pedalDone++;
+      else if (job.story) s.storyDone++;
       if (job.kind === 'boi') return void this.finale(res);
       const ups = this.progress.addFame(res.fame);
       const announce = (wait: number) => ups.forEach((level) => this.after(wait, () => this.announceLevel(level)));
       if (ups.length) this.tutorial.hush(3);
-      if (job.story) {
+      if (mission) {
+        if (mission.pedal) {
+          this.busy = this.sim.locked = true;
+          this.w.input.cruise = false;
+          this.mode = 'cut';
+        }
         announce(2.6);
-        const m = STORY[s.storyDone - 1];
-        this.after(ups.length ? 6.4 : 3.2, () => void this.talk(m.outro).then(() => this.afterStory()));
+        this.after(ups.length ? 6.4 : 3.2, () => {
+          if (mission.pedal) void this.nextErrand(mission);
+          else void this.talk(mission.outro).then(() => this.afterStory());
+        });
       } else this.farewell(r, res, host, () => announce(0.5));
     } else {
       audio.play('jobFail');
       if (job.story) this.refreshStory();
     }
     ui.jobResult(res);
-    this.board.refill(this.jobContext());
+    if (!this.pedaling) this.board.refill(this.jobContext());
     this.refreshStory();
     this.syncMarkers();
     this.refreshRoute(true);
     this.progress.save();
+  }
+
+  private async nextErrand(done: StoryMission) {
+    const { ui, audio, fx } = this.w;
+    await this.talk(done.outro);
+    const next = this.mission!;
+    if (!next.pedal) {
+      this.mode = 'cut';
+      this.sim.locked = true;
+      await ui.fade(1, 0.35);
+      this.parkAtGarage();
+      this.applyLoadout();
+      this.board.refill(this.jobContext());
+      this.stunts.boost = 0.5;
+      this.tutorial.hush(1);
+      this.rig.play(this.dayShot());
+      void ui.fade(0, 0.6);
+      audio.play('levelUp');
+      fx.emit('confetti', this.sim.pos.clone().setY(this.sim.pos.y + 2), { n: 65, team: this.team });
+      await ui.chapter(tr(SPEAKERS.avo.name), tr(TX.keys), tr(next.title));
+      this.rig.play(null);
+    }
+    await this.talk(next.brief);
+    this.busy = false;
+    this.enterDrive();
+    if (this.story) void this.accept(this.story, true);
   }
 
   private afterStory() {
@@ -804,7 +850,7 @@ export class Game {
     ui.levelUp({ level, title: tr(this.progress.title), unlocks });
     audio.play('levelUp');
     this.w.fx.emit('stars', new THREE.Vector3(this.sim.pos.x, this.sim.pos.y + 1.6, this.sim.pos.z), { n: 40 });
-    this.board.refill(this.jobContext());
+    if (!this.pedaling) this.board.refill(this.jobContext());
     this.refreshStory();
     this.syncMarkers();
     this.refreshRoute(true);
@@ -857,7 +903,7 @@ export class Game {
   // ------------------------------------------------------------ shop and days
 
   async openShop() {
-    if (this.busy || this.runner) return;
+    if (this.pedaling || this.busy || this.runner) return;
     this.busy = true;
     const { ui, audio, garage } = this.w;
     await ui.fade(1, 0.3);
@@ -996,7 +1042,7 @@ export class Game {
         this.w.ui.toast(tr(TX.river), 'drop');
         this.bay.shock(5, this.sim);
         this.cabin.crash(6);
-        s.health = clamp(s.health - 0.05);
+        if (!this.pedaling) s.health = clamp(s.health - 0.05);
       }
       this.busy = false;
       this.refreshRoute(true);
@@ -1164,10 +1210,10 @@ export class Game {
     const put = (id: string, x: number, z: number, icon: MarkerSpec['icon'], color: number, o: Partial<MarkerSpec> = {}) => want.set(id, { x, y: this.groundY(x, z), z, radius: 4.6, icon, color, ...o });
     if (this.mode === 'drive' || this.mode === 'cut') {
       const r = this.runner;
-      for (const p of this.fuelStops) put(p.id, p.stop.x, p.stop.z, 'fuel', 0x5fe08a, { radius: 4.2 });
+      if (!this.pedaling) for (const p of this.fuelStops) put(p.id, p.stop.x, p.stop.z, 'fuel', 0x5fe08a, { radius: 4.2 });
       if (!r) {
         const g = this.w.layout.place('oficina');
-        put('garage', g.stop.x, g.stop.z, 'garage', 0xffb52e);
+        if (!this.pedaling) put('garage', g.stop.x, g.stop.z, 'garage', 0xffb52e);
         for (const o of this.board.offers) put(o.id, o.x, o.z, o.icon, o.locked ? 0x8a8f98 : JOBS[o.kind].color);
         if (this.story) put(this.story.id, this.story.x, this.story.z, 'star', 0xffd23c, { beam: true, radius: 5 });
       } else if (r.phase === 'race' || r.phase === 'countdown') {
@@ -1200,7 +1246,7 @@ export class Game {
     BOOST.throttle = drive.throttle;
     BOOST.brake = drive.brake;
     BOOST.handbrake = drive.handbrake;
-    BOOST.boost = drive.boost && this.stunts.boost > 0.02;
+    BOOST.boost = !this.pedaling && drive.boost && this.stunts.boost > 0.02;
     if (BOOST.boost && !this.sim.boosting && this.mode === 'drive') w.audio.play('boost');
     this.sim.wet = this.wetness;
     this.sim.step(BOOST);
@@ -1249,7 +1295,7 @@ export class Game {
     if (d < 3) s.stats.distance += d;
     s.stats.topSpeed = Math.max(s.stats.topSpeed, this.sim.speed * 3.6);
     s.stats.playSeconds += dt;
-    const litres = (0.002 + input.throttle * 0.0145 + (this.sim.boosting ? 0.012 : 0)) * dt;
+    const litres = this.pedaling ? 0 : (0.002 + input.throttle * 0.0145 + (this.sim.boosting ? 0.012 : 0)) * dt;
     s.fuel = Math.max(0, s.fuel - litres / this.sim.tune.fuelLitres);
     if (s.fuel < 0.16 && !this.lowFuelWarned) {
       this.lowFuelWarned = true;
@@ -1270,7 +1316,7 @@ export class Game {
     if (this.routeT <= 0) {
       this.routeT = 0.5;
       this.refreshRoute();
-      if (this.board.update(0.5, this.jobContext)) this.syncMarkers();
+      if (!this.pedaling && this.board.update(0.5, this.jobContext)) this.syncMarkers();
     }
     const reward = this.goals.claim();
     if (reward) {
@@ -1286,12 +1332,12 @@ export class Game {
     if (this.busy) return;
     const p = this.sim.pos;
     const near = (x: number, z: number, r = 5.4) => dist2(p.x, p.z, x, z) < r;
-    for (const f of this.fuelStops) if (near(f.stop.x, f.stop.z, 6) && this.progress.s.fuel < 0.985) { this.zone = { kind: 'fuel', place: f }; return; }
+    if (!this.pedaling) for (const f of this.fuelStops) if (near(f.stop.x, f.stop.z, 6) && this.progress.s.fuel < 0.985) { this.zone = { kind: 'fuel', place: f }; return; }
     if (this.runner) return;
     const list = this.story ? [this.story, ...this.board.offers] : this.board.offers;
     for (const o of list) if (near(o.x, o.z)) { this.zone = { kind: 'offer', job: o }; return; }
     const g = this.w.layout.place('oficina').stop;
-    if (near(g.x, g.z)) this.zone = { kind: 'garage' };
+    if (!this.pedaling && near(g.x, g.z)) this.zone = { kind: 'garage' };
   }
 
   private refuel(dt: number) {
@@ -1472,7 +1518,8 @@ export class Game {
     h.visible = this.mode === 'drive' && !this.photo;
     h.money = Math.floor(s.money);
     h.level = s.level;
-    h.title = tr(this.progress.title);
+    h.pedaling = this.pedaling;
+    h.title = this.pedaling ? this.pedalTitle : tr(this.progress.title);
     h.fame = s.fame;
     h.fameFrom = this.progress.fameFrom;
     h.fameTo = this.progress.fameTo;
@@ -1514,7 +1561,7 @@ export class Game {
 
   private fillBlips(out: HudState['map']['blips']) {
     out.length = 0;
-    for (const p of this.fuelStops) out.push({ x: p.stop.x, z: p.stop.z, icon: 'fuel', color: 0x5fe08a });
+    if (!this.pedaling) for (const p of this.fuelStops) out.push({ x: p.stop.x, z: p.stop.z, icon: 'fuel', color: 0x5fe08a });
     const r = this.runner;
     if (r) {
       const g = r.goal;
@@ -1522,7 +1569,7 @@ export class Game {
       if (r.rival) out.push({ x: r.rival.pos.x, z: r.rival.pos.z, icon: 'race', color: 0xffffff });
     } else {
       const g = this.w.layout.place('oficina').stop;
-      out.push({ x: g.x, z: g.z, icon: 'garage', color: 0xffb52e, major: true });
+      if (!this.pedaling) out.push({ x: g.x, z: g.z, icon: 'garage', color: 0xffb52e, major: true });
       for (const o of this.board.offers) out.push({ x: o.x, z: o.z, icon: o.icon, color: o.locked ? 0x8a8f98 : JOBS[o.kind].color });
       if (this.story) out.push({ x: this.story.x, z: this.story.z, icon: 'star', color: 0xffd23c, major: true });
     }

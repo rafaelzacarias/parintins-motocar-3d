@@ -35,6 +35,8 @@ describe('an old save meets the new menu', () => {
   it('keeps every bit of progress', () => {
     const old = JSON.parse(OLD_SAVE) as SaveData, { stats, ...rest } = old;
     expect(game.g.progress.s).toMatchObject(rest);
+    expect(game.g.pedaling).toBe(false);
+    expect(game.g.mission?.id).toBe('s4');
     expect(game.g.progress.s.stats).toMatchObject({ ...stats, playSeconds: expect.any(Number) });
     expect(game.g.mode).toBe('drive');
   });

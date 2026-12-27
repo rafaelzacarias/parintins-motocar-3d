@@ -141,6 +141,34 @@ describe('motocar model', () => {
     }
   });
 
+  it('keeps both feet on opposite moving pedals until the motocar takes over', () => {
+    const car = createMotocar(STOCK), rider = car.root.getObjectByName('rider') as THREE.SkinnedMesh;
+    const solid = car.root.getObjectByName('solid') as THREE.SkinnedMesh;
+    const motor = solid.geometry.index!.count;
+    car.setLoadout(STOCK, true);
+    expect(solid.geometry.index!.count).toBeLessThan(motor);
+    const wheel = { spin: 0, travel: 0, contact: true };
+    const pose: MotocarPose = {
+      steer: 0.2, wheels: [wheel, wheel, wheel], speed: 6, throttle: 1, brake: 0, reverse: false,
+      boost: false, headlight: false, lean: 0.2, airborne: false, damage: 0, dirt: 0, horn: false, rpm: 0,
+    };
+    const heights: number[] = [];
+    for (let i = 0; i < 50; i++) {
+      car.update(pose, 1 / 60, 0);
+      car.root.updateMatrixWorld(true);
+      for (const [name, j] of [['pedalL', J.footL], ['pedalR', J.footR]] as const) {
+        const pedal = car.root.getObjectByName(name)!.getWorldPosition(new THREE.Vector3());
+        const foot = rider.skeleton.bones[j].getWorldPosition(new THREE.Vector3());
+        if (j === J.footL) heights.push(foot.y);
+        expect(foot.distanceTo(pedal)).toBeLessThan(0.12);
+      }
+    }
+    expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(0.29);
+    car.setLoadout(STOCK);
+    expect(solid.geometry.index!.count).toBe(motor);
+    car.dispose();
+  });
+
   it('rebuilds only what a loadout change touches and frees what it replaces', () => {
     const car = createMotocar(STOCK), geo = (n: string) => (car.root.getObjectByName(n) as THREE.SkinnedMesh).geometry;
     const solid = geo('solid'), paint = geo('paint'), rider = geo('rider');

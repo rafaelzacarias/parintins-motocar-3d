@@ -5,7 +5,7 @@ import { Game } from '../src/game/game';
 import { makeJob } from '../src/game/jobs';
 import { STEP } from '../src/physics/physics';
 import { MotocarSim } from '../src/vehicle/sim';
-import { makeWorld, stubMotocar } from './stubs';
+import { makeWorld, startMotocar, stubMotocar } from './stubs';
 
 describe('passengers', () => {
   it('count one crash once, however many bounces it takes, and never quit over a single hit', async () => {
@@ -35,7 +35,7 @@ describe('passengers', () => {
     const g = new Game(w);
     const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
     g.toTitle();
-    g.newGame('garantido');
+    startMotocar(g);
     await flush();
     for (const [kind, calm] of [['tourist', true], ['pax', false]] as const) {
       g.abandonJob();

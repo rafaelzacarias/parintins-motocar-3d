@@ -135,6 +135,7 @@ export interface SaveData {
   fame: number;
   level: number;
   storyDone: number;
+  pedalDone: number;
   loadout: Loadout;
   ownedPaints: PaintId[];
   ownedHorns: HornType[];

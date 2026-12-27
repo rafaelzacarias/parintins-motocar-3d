@@ -63,10 +63,10 @@ export class RideFeedback {
 
     // Exhaust: boost flames, tired-engine cough, damage smoke.
     this.puff -= dt;
-    if (active && s.boosting) {
+    if (active && !g.pedaling && s.boosting) {
       g.w.model.exhaustPos(v);
       fx.emit('boost', v, { vel: vel.copy(s.vel).multiplyScalar(0.35).addScaledVector(fwd, -5), dir: fwd, n: 2 });
-    } else if (active && this.puff <= 0) {
+    } else if (active && !g.pedaling && this.puff <= 0) {
       const l = g.progress.s.loadout;
       this.puff = (l.engine === 0 ? 0.13 : 0.3) / (0.5 + s.pose.throttle);
       if (s.pose.throttle > 0.2 || Math.random() < 0.5) {
@@ -80,14 +80,14 @@ export class RideFeedback {
     camera.getWorldDirection(vel);
     audio.listener(camera.position, vel);
     const p = s.pose;
-    const running = active || g.mode === 'cut';
+    const running = !g.pedaling && (active || g.mode === 'cut');
     this.cut = Math.max(0, this.cut - dt);
-    if (active && this.gear && this.gear !== s.gear && speed > 3 && !p.reverse) {
+    if (active && running && this.gear && this.gear !== s.gear && speed > 3 && !p.reverse) {
       const up = s.gear > this.gear;
       if (up) this.cut = 0.13;
       audio.play('shift', { pos: g.viewPos, rate: up ? 1 : 0.84, gain: up ? 1 : 0.7 });
     }
-    this.gear = active ? s.gear : 0;
+    this.gear = active && running ? s.gear : 0;
     // The motor already fires at idle when fed zero. Unload it briefly as the next gear engages.
     const rpm = clamp((p.rpm - IDLE_RPM) / (1 - IDLE_RPM));
     const load = p.reverse ? g.w.input.drive.brake : p.throttle * (1 - smoothstep(0, 0.08, this.cut));
@@ -96,7 +96,8 @@ export class RideFeedback {
     const honk = g.w.input.horn && g.mode === 'drive' && active;
     if (honk !== this.horn) {
       this.horn = honk;
-      audio.horn(honk, g.progress.s.loadout.horn);
+      if (honk && g.pedaling) audio.play('cycleBell', { pos: g.viewPos });
+      else audio.horn(honk, g.progress.s.loadout.horn);
     }
     if (g.w.input.cruise !== this.cruise) {
       this.cruise = !this.cruise;

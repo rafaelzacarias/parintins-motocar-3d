@@ -40,6 +40,16 @@ export function face(f: Face): string {
 export const brows = (c: string, w = 6, dy = 0) => `<path d="M67 ${81 + dy}c6-6 15-7 22-3M133 ${81 + dy}c-6-6-15-7-22-3" fill="none" stroke="${c}" stroke-width="${w}"/>`;
 
 const FACES: Record<Exclude<Speaker, 'radio' | 'boi'>, Face> = {
+  avo: {
+    skin: '#b87848', dark: '#935932', shirt: '#236f5c', brow: brows('#fff1de', 6, -2),
+    cloth: `<path d="M64 163l24 40m48-40-24 40" fill="none" stroke="#ffe7a1" stroke-width="7"/>`,
+    over: `<path d="M48 94Q32 44 72 36h55q38 7 25 58l-13-25H61z" fill="#ede2ce" stroke="${K}" stroke-width="4"/>
+      <path d="M45 58L61 23Q100 6 139 23l16 35" fill="#ecc379" stroke="${K}" stroke-width="5"/>
+      <path d="M53 43Q100 32 147 43l5 13H48z" fill="#285842"/>
+      <ellipse cx="100" cy="57" rx="80" ry="11" fill="#ffda8a" stroke="${K}" stroke-width="5"/>
+      <g stroke="${K}" stroke-width="3" fill="none"><circle cx="79" cy="99" r="16"/><circle cx="121" cy="99" r="16"/><path d="M95 98q5-4 10 0M62 97l-12-4m88 4 12-4"/></g>
+      <path d="M100 114q-17-6-30 12 15 4 30-3 15 7 30 3-13-18-30-12" fill="#fff1de" stroke="${K}" stroke-width="3"/>`,
+  },
   zeca: {
     skin: '#b9794a', dark: '#96592f', shirt: '#2f6c8f', brow: brows('#e8e2d4', 8),
     mouth: `<path d="M68 119c8-13 25-13 32-4 7-9 24-9 32 4 3 6-3 11-10 8-8-4-15-3-22 1-7-4-14-5-22-1-7 3-13-2-10-8z" fill="#f2ecdf" stroke="${K}" stroke-width="4"/><path d="M91 134c6 4 12 4 18 0" fill="none" stroke="${K}" stroke-width="4"/>`,

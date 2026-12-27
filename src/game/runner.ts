@@ -49,6 +49,7 @@ const TX = {
   late1: T('Tá atrasad{o|a}! Corre!', "You're late! Hurry!"),
   cancel: T('O cliente desistiu', 'The client gave up'),
   allLost: T('A carga foi toda embora', 'All the cargo is gone'),
+  missing: T('Faltou uma entrega. Tenta de novo!', 'A delivery is missing. Try again!'),
   ruined: T('A carga não aguentou', 'The cargo did not survive'),
   mood: T('Os passageiros desistiram da corrida', 'The passengers bailed out'),
   abandoned: T('Frete abandonado', 'Job abandoned'),
@@ -190,6 +191,7 @@ export class Runner {
         if (this.late > GRACE && !j.story) return this.fail(tr(TX.cancel), ZAP.late);
       }
       if (j.load.length) {
+        if (g.pedaling && g.bay.items.some((i) => i.state === 'gone')) return this.fail(tr(TX.missing));
         if (!g.bay.items.some((i) => i.state !== 'gone') && this.delivered === 0) return this.fail(tr(TX.allLost), ZAP.lost);
         if (g.bay.items.every((i) => i.fixed) && g.bay.items.length && g.bay.integrity < 0.12) return this.fail(tr(TX.ruined), ZAP.lost);
       }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { tr } from '../src/core/lang';
 import { Rng } from '../src/core/rng';
-import { JOBS, STORY } from '../src/game/data';
+import { JOBS, PROLOGUE, STORY } from '../src/game/data';
 import { GOODS } from '../src/game/goods';
 import { JobBoard, jobFrom, makeJob, menu, OUTPOSTS, rollGood, ROSTER, type JobContext } from '../src/game/jobs';
 import { MOVES, slotsOf } from '../src/game/moves';
@@ -74,7 +74,7 @@ describe('job generation', () => {
   });
 
   it('every story mission can be generated', () => {
-    for (const s of STORY) {
+    for (const s of [...PROLOGUE, ...STORY]) {
       const j = makeJob(ctx(s.level), s.kind, s);
       expect(j.pay).toBe(s.pay);
       expect(j.storyId).toBe(s.id);
@@ -170,7 +170,7 @@ describe('missions beyond the busy streets', () => {
   });
 
   it('leaves the story in town', () => {
-    for (const s of STORY) for (let seed = 0; seed < 20; seed++) {
+    for (const s of [...PROLOGUE, ...STORY]) for (let seed = 0; seed < 20; seed++) {
       const j = makeJob(ctx(s.level, seed), s.kind, s);
       expect([j.pickup, ...j.plan].filter((p) => country.includes(p.place!))).toEqual([]);
       expect(j.gates.every((g) => g.z < 600)).toBe(true);

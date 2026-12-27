@@ -3,7 +3,7 @@ import { getLang, setLang, setSex, tr, type Txt } from '../src/core/lang';
 import { Rng } from '../src/core/rng';
 import * as chatter from '../src/game/chatter';
 import { CLIENTS, TOURISTS } from '../src/game/cast';
-import { LEVELS, STORY } from '../src/game/data';
+import { LEVELS, PROLOGUE, STORY } from '../src/game/data';
 import * as farewells from '../src/game/farewells';
 import { Game } from '../src/game/game';
 import { GOODS } from '../src/game/goods';
@@ -12,7 +12,7 @@ import type { SaveData } from '../src/game/types';
 import { STR } from '../src/ui/i18n';
 import type { SavedGames } from '../src/ui/contracts';
 import { CLOTHS, defaultLook, type DriverLook, DYES, fixLook, LOOKS, randomLook, sameLook } from '../src/vehicle/look';
-import { makeWorld } from './stubs';
+import { makeWorld, startMotocar } from './stubs';
 
 const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
 const lang = getLang();
@@ -62,7 +62,7 @@ describe('what people call the driver', () => {
   ];
   const goodsAddresses = texts(GOODS).filter((t) => !t.pt.startsWith('Espia a fila que já formou:'));
   /** Speech addressed to or about the driver; other collections can quote or describe other people. */
-  const said = [LEVELS, STORY, chatter.PAX, chatter.NEWS, chatter.RIVAL_LINES, chatter.REQUESTS, chatter.remarks(HER), STR.noJobs, STR.statsTitle, STR.photoCap, STR.thanks].flatMap(texts);
+  const said = [LEVELS, PROLOGUE, STORY, chatter.PAX, chatter.NEWS, chatter.RIVAL_LINES, chatter.REQUESTS, chatter.remarks(HER), STR.noJobs, STR.statsTitle, STR.photoCap, STR.thanks].flatMap(texts);
   const addedSpeech = [chatterGenderForms, CLIENTS, goodsAddresses, farewellAddresses, farewells.ZAP].flatMap(texts);
   const allSpeech = [chatter, CLIENTS, TOURISTS, GOODS, farewells.ENDINGS, farewells.MEDICINE, farewells.ARRIVALS, farewells.REMARKS, farewells.ZAP].flatMap(texts);
 
@@ -213,7 +213,7 @@ describe('three saved games', () => {
 
   it("the workshop's mirror changes the driver for good, but not the motocar", async () => {
     const { g, seen, saved, play } = await start();
-    await play(() => g.newGame('garantido'));
+    await play(() => startMotocar(g));
     g.abandonJob();
     await play(() => void g.openShop());
     const { loadout, money } = g.progress.s;
@@ -228,7 +228,7 @@ describe('three saved games', () => {
 
   it('somebody sits at the mirror even when the camera rides in the driver’s head', async () => {
     const { g, seen, play } = await start();
-    await play(() => g.newGame('garantido'));
+    await play(() => startMotocar(g));
     g.abandonJob();
     const look = () => { g.frame(1 / 60, 1); return seen.rider; };
     expect(look()).toBe(true);

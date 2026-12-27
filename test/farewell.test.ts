@@ -15,7 +15,7 @@ import { STEP } from '../src/physics/physics';
 import { CARGO } from '../src/vehicle/contracts';
 import { Layout } from '../src/world/layout';
 import { heard, LAST_WORDS } from './lines';
-import { makeWorld } from './stubs';
+import { makeWorld, startMotocar } from './stubs';
 
 const KINDS = (Object.keys(JOBS) as JobKind[]).filter((k) => k !== 'boi');
 const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
@@ -29,7 +29,7 @@ async function driver(level = 8) {
   w.ui.dialogue = (lines, vars) => (said.push(...lines), dialogue(lines, vars));
   const g = new Game(w);
   g.toTitle();
-  g.newGame('garantido');
+  startMotocar(g);
   await flush();
   Object.assign(g.progress.s, { level, fame: [0, 45, 120, 220, 350, 510, 700, 920][level - 1], storyDone: STORY.length });
   g.abandonJob();

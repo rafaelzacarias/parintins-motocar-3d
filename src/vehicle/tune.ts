@@ -40,6 +40,8 @@ export interface Tune {
 
 const pick = <T>(arr: readonly T[], i: number) => arr[Math.max(0, Math.min(arr.length - 1, i))];
 
+export const PEDAL_TUNE = { topSpeed: 7.5, accel: 3.2, slots: 2 } as const;
+
 export function tuneFor(l: Loadout): Tune {
   return {
     topSpeed: pick([17.6, 19.8, 22, 24.4, 27.3], l.engine),

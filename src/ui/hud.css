@@ -161,6 +161,7 @@
 .bottle.full .halo { opacity: 1; animation: pulse 1s infinite; }
 .bottle.full svg { animation: wob 1.6s infinite; transform-origin: 50% 90%; }
 .boosting .bottle .halo { opacity: 1; }
+.mpui.pedaling :is(.bottle, .tb.boost, .dial .rpm, .dial .gt, .dial .gv, .gi.f, .gi.h, .goals) { display: none; }
 .boosting .bottle svg { animation: wob .18s infinite; transform-origin: 50% 90%; }
 @keyframes wob { 0%, 100% { transform: rotate(-2.500deg); } 50% { transform: rotate(2.500deg); } }
 

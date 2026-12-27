@@ -62,7 +62,7 @@ export class Summary {
   }
 }
 
-const CAST: [Speaker, StrKey][] = [['zeca', 'roleZeca'], ['socorro', 'roleSocorro'], ['nazare', 'roleNazare'], ['rival', 'roleRival'], ['pajé', 'rolePaje'], ['capitao', 'roleCapitao'], ['mano', 'roleMano'], ['radio', 'roleRadio']];
+const CAST: [Speaker, StrKey][] = [['avo', 'roleAvo'], ['zeca', 'roleZeca'], ['socorro', 'roleSocorro'], ['nazare', 'roleNazare'], ['rival', 'roleRival'], ['pajé', 'rolePaje'], ['capitao', 'roleCapitao'], ['mano', 'roleMano'], ['radio', 'roleRadio']];
 
 type Finale = { team: Team; look: DriverLook; stats: LifeStats; days: number };
 

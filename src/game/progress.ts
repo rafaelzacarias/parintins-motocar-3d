@@ -4,7 +4,7 @@ import { setSex } from '../core/lang';
 import { defaultLook, type DriverLook, fixLook } from '../vehicle/look';
 import { STOCK, statsFor, tuneFor, type Tune } from '../vehicle/tune';
 import type { AccessoryId, PaintId } from '../vehicle/contracts';
-import { ACCESSORIES, HORNS, LEVELS, MAX_LEVEL, PAINTS, TEAM_INFO, UPGRADES } from './data';
+import { ACCESSORIES, HORNS, LEVELS, MAX_LEVEL, PAINTS, PROLOGUE, TEAM_INFO, UPGRADES } from './data';
 import type { LifeStats, SaveData, UpgradeId, VehicleStats } from './types';
 
 /** How many games fit on one device. */
@@ -25,7 +25,7 @@ const freshStats = (): LifeStats => ({ jobs: 0, perfect: 0, earned: 0, distance:
 
 export function newSave(team: Team, look: DriverLook = defaultLook(team)): SaveData {
   return {
-    v: 1, team, look, day: 1, money: 40, fame: 0, level: 1, storyDone: 0, loadout: { ...STOCK, team }, ownedPaints: ['ferrugem'], ownedHorns: ['bibi'], ownedAccessories: [],
+    v: 1, team, look, day: 1, money: 40, fame: 0, level: 1, storyDone: 0, pedalDone: 0, loadout: { ...STOCK, team }, ownedPaints: ['ferrugem'], ownedHorns: ['bibi'], ownedAccessories: [],
     fuel: 0.85, health: 1, feathers: [], stats: freshStats(), finished: false, hints: [],
   };
 }
@@ -33,6 +33,8 @@ export function newSave(team: Team, look: DriverLook = defaultLook(team)): SaveD
 /** Fills in what a save written by an older build does not know about. */
 const revive = (d: SaveData): SaveData => ({
   ...newSave(d.team), ...d, look: fixLook(d.look, d.team), loadout: { ...STOCK, ...d.loadout, team: d.team }, stats: { ...freshStats(), ...d.stats },
+  // Every slot created before the prologue already owns the motocar, even before the first gas run.
+  pedalDone: d.pedalDone ?? PROLOGUE.length,
 });
 
 export class Progress {

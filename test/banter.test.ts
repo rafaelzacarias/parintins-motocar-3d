@@ -13,7 +13,7 @@ import type { PedsPort } from '../src/game/ports';
 import { STEP } from '../src/physics/physics';
 import { berth } from '../src/ui/balloon';
 import { heard, LAST_WORDS, STREET_LINES } from './lines';
-import { makeWorld } from './stubs';
+import { makeWorld, startMotocar } from './stubs';
 
 const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
 
@@ -74,7 +74,7 @@ async function town() {
   w.peds = street;
   const g = new Game(w);
   g.toTitle();
-  g.newGame('garantido');
+  startMotocar(g);
   await flush();
   Object.assign(g.progress.s, { level: 8, storyDone: 99 });
   g.abandonJob();

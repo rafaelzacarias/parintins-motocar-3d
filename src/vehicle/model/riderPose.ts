@@ -1,6 +1,6 @@
 /** Procedural riding pose: joints solved in the body frame, hands and feet pinned by two-bone IK. */
 import * as THREE from 'three';
-import { GRIP, GRIP_DIR, REST, B } from './rig';
+import { CRANK, GRIP, GRIP_DIR, REST, B } from './rig';
 
 export const J = {
   pelvis: 0, chest: 1, head: 2, armL: 3, foreL: 4, handL: 5, armR: 6, foreR: 7, handR: 8,
@@ -82,7 +82,7 @@ export class RiderPose {
     this.basis(i + 1, this.a.subVectors(target, e), this.t);
   }
 
-  solve(o: RideState, steer: THREE.Matrix4) {
+  solve(o: RideState, steer: THREE.Matrix4, crank?: number) {
     const P = this.pos;
     const pitch = 0.13 + o.crouch * 0.46 + o.stand * 0.24 - o.brace * 0.1 - o.back * 0.06, roll = o.lean * 0.21;
     const yaw = o.steer * 0.32 + o.back * 0.62;
@@ -120,7 +120,12 @@ export class RiderPose {
 
       const leg = s > 0 ? J.thighL : J.thighR, foot = leg + 2;
       P[leg].copy(P[J.pelvis]).add(this.a.set(s * 0.09, -0.02, 0.012));
-      P[foot].set(s * 0.213, 0.4115, 0.262);
+      if (crank === undefined) P[foot].set(s * 0.213, 0.4115, 0.262);
+      else {
+        // Ankle above the sole, with the ball of the foot over the spindle.
+        const r = s * CRANK.radius;
+        P[foot].set(s * CRANK.stance, CRANK.y + 0.087 - r * Math.sin(crank), CRANK.z - 0.07 + r * Math.cos(crank));
+      }
       this.a.set(s * 0.14, 0, 1);
       this.basis(foot, this.a, this.b.set(0, 1, 0));
       this.pole.set(s * 0.26, 0.55, 0.8);

@@ -17,6 +17,7 @@ import { BODY_PARTS, WHEEL_PARTS } from './parts';
 import { Rider } from './rider';
 import { B, REST, Rig } from './rig';
 import { BEAM, createBeamMaterial, createLook, createSkins, createUnderglowMaterial } from './shader';
+import { TRICYCLE } from './tricycle';
 
 interface Built {
   key: string;
@@ -75,6 +76,8 @@ class Motocar implements MotocarModel {
   private alive = true;
   private puff = 0;
   private heat = 0;
+  private pedaling = false;
+  private crank = 0;
   private beat = 0;
   private t = 0;
 
@@ -144,23 +147,26 @@ class Motocar implements MotocarModel {
     [this.worn, this.printed, this.lettered] = [worn, printed, lettered];
   }
 
-  setLoadout(l: Loadout) {
+  setLoadout(l: Loadout, pedaling = false) {
+    const switched = pedaling !== this.pedaling;
+    this.pedaling = pedaling;
     this.loadout = { ...l };
     // Whatever is in the bed gets tied down again, with what there is now.
     this.tied = null;
-    this.places = seatPlan(l);
+    this.places = pedaling ? [] : seatPlan(l);
     const dirty = new Set<Layer>();
-    const fresh = BODY_PARTS.filter((p) => this.rebuild(p, l, dirty, false));
+    const body = pedaling ? [TRICYCLE] : BODY_PARTS;
+    const fresh = body.filter((p) => this.rebuild(p, l, dirty, false));
     // Big silhouettes shade the whole vehicle; a small bolt-on only needs its own shading refreshed.
     const wide = fresh.some((p) => p.id === 'bed' || p.id === 'canopy');
     if (fresh.length) {
-      const all = BODY_PARTS.map((p) => this.built.get(p.id)!.chunks);
+      const all = body.map((p) => this.built.get(p.id)!.chunks);
       const targets = wide ? all : fresh.map((p) => this.built.get(p.id)!.chunks);
       bakeOcclusion(targets.flatMap((c) => LAYERS.map((n) => c[n])), all.flatMap((c) => [c.solid, c.paint, c.roof]), true);
     }
     // Wheels spin, so they only occlude themselves.
-    for (const p of WHEEL_PARTS) this.rebuild(p, l, dirty, true);
-    for (const n of wide ? LAYERS : dirty) this.merge(n);
+    if (!pedaling) for (const p of WHEEL_PARTS) this.rebuild(p, l, dirty, true);
+    for (const n of switched || wide ? LAYERS : dirty) this.merge(n);
 
     this.dress();
   }
@@ -199,7 +205,7 @@ class Motocar implements MotocarModel {
   private merge(n: Layer) {
     // Shadow casters first, so the shadow pass can stop before the small stuff.
     const m = this.meshes[n], big: Chunk[] = [], small: Chunk[] = [];
-    for (const p of [...BODY_PARTS, ...WHEEL_PARTS]) {
+    for (const p of this.pedaling ? [TRICYCLE] : [...BODY_PARTS, ...WHEEL_PARTS]) {
       const c = this.built.get(p.id)!.chunks[n];
       if (c.n) (p.noShadow ? small : big).push(c);
     }
@@ -213,7 +219,9 @@ class Motocar implements MotocarModel {
   update(p: MotocarPose, dt: number, night: number) {
     const l = this.loadout!, look = this.look;
     this.t += dt;
-    this.rig.update(p, dt, G.uWind.value);
+    if (this.pedaling && (p.throttle > 0.01 || p.reverse)) this.crank = (this.crank + dt * clamp(p.speed * 1.4, -6, 11)) % (2 * Math.PI);
+    const crank = this.pedaling ? this.crank : undefined;
+    this.rig.update(p, dt, G.uWind.value, crank);
     look.uDirt.value = clamp(p.dirt);
     look.uDamage.value = clamp(p.damage);
     look.uSoft.value.copy(this.rig.soft);
@@ -257,7 +265,7 @@ class Motocar implements MotocarModel {
     this.headlight.x = this.tmp.x;
     this.headlight.y = this.tmp.y;
     this.headlight.z = this.tmp.z;
-    this.rider.update(p, dt, steer.matrix, l.sound / 3, this.beat);
+    this.rider.update(p, dt, steer.matrix, l.sound / 3, this.beat, crank);
     this.meshes.roof.visible = this.meshes.roof.userData.used === true && this.root.userData.canopy !== false;
     this.meshes.gear.visible = this.meshes.gear.userData.used === true && !this.ropes.visible;
   }
