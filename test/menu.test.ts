@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { tr } from '../src/core/lang';
 import { Rng } from '../src/core/rng';
+import { NEWS } from '../src/game/chatter';
 import { JOBS } from '../src/game/data';
 import { Game } from '../src/game/game';
 import { GOODS } from '../src/game/goods';
@@ -67,6 +68,40 @@ describe('an old save meets the new menu', () => {
     expect(Object.keys(s).sort()).toEqual(Object.keys(blank).sort());
     expect(Object.keys(s.stats).sort()).toEqual(Object.keys(blank.stats).sort());
     expect(JSON.stringify(s)).not.toContain(`"${id}"`);
+  });
+});
+
+describe('the island paper', () => {
+  it('shares one rotation between morning cards and papers on consecutive ordinary days', async () => {
+    const { g } = await resume(OLD_SAVE);
+    const seen: string[] = [], papers: string[] = [];
+    g.w.ui.chapter = async (_, title) => { seen.push(title); };
+    g.w.ui.summary = async ({ headline }) => { seen.push(headline); papers.push(headline); };
+    const n = NEWS.ok.length;
+    for (let day = 0; day < n; day++) await g.endDay();
+    expect(new Set(seen.slice(0, n)).size).toBe(n);
+    expect(seen.slice(n)).toEqual(seen.slice(0, n));
+    expect(papers.sort()).toEqual(NEWS.ok.map((t) => tr(t)).sort());
+  });
+
+  it('keeps each group’s place through a change of fortune and a reload', async () => {
+    const { g } = await resume(OLD_SAVE);
+    const papers: string[] = [], mornings: string[] = [];
+    g.w.ui.chapter = async (_, title) => { mornings.push(title); };
+    g.w.ui.summary = async ({ headline }) => { papers.push(headline); };
+    const finish = async (stars: number) => {
+      Object.assign(g['stats'], { jobs: 1, stars });
+      await g.endDay();
+    };
+    await finish(5);
+    await finish(1);
+    g.toTitle();
+    g.continueGame();
+    await flush();
+    await finish(1);
+    await finish(5);
+    expect(papers).toEqual([NEWS.great[0], NEWS.bad[0], NEWS.bad[1], NEWS.great[1]].map((t) => tr(t)));
+    expect(mornings).toEqual(NEWS.ok.slice(1, 6).map((t) => tr(t)));
   });
 });
 

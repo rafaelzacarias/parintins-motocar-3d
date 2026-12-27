@@ -22,17 +22,19 @@ export interface Store {
 }
 
 const freshStats = (): LifeStats => ({ jobs: 0, perfect: 0, earned: 0, distance: 0, bestCombo: 0, bestAir: 0, topSpeed: 0, smashed: 0, gas: 0, pax: 0, playSeconds: 0 });
+const freshNews = () => ({ great: 0, ok: 0, bad: 0 });
 
 export function newSave(team: Team, look: DriverLook = defaultLook(team)): SaveData {
   return {
     v: 1, team, look, day: 1, money: 40, fame: 0, level: 1, storyDone: 0, pedalDone: 0, loadout: { ...STOCK, team }, ownedPaints: ['ferrugem'], ownedHorns: ['bibi'], ownedAccessories: [],
-    fuel: 0.85, health: 1, feathers: [], stats: freshStats(), finished: false, hints: [],
+    fuel: 0.85, health: 1, feathers: [], stats: freshStats(), newsRead: freshNews(), finished: false, hints: [],
   };
 }
 
 /** Fills in what a save written by an older build does not know about. */
 const revive = (d: SaveData): SaveData => ({
   ...newSave(d.team), ...d, look: fixLook(d.look, d.team), loadout: { ...STOCK, ...d.loadout, team: d.team }, stats: { ...freshStats(), ...d.stats },
+  newsRead: { ...freshNews(), ...d.newsRead },
   // Every slot created before the prologue already owns the motocar, even before the first gas run.
   pedalDone: d.pedalDone ?? PROLOGUE.length,
 });

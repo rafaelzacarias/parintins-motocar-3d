@@ -131,6 +131,7 @@ export interface SaveData {
   team: Team;
   look: DriverLook;
   day: number;
+  newsRead: { great: number; ok: number; bad: number };
   money: number;
   fame: number;
   level: number;

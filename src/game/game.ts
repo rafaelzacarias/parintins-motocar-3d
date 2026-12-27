@@ -570,6 +570,12 @@ export class Game {
     this.story = m ? makeJob(this.jobContext(), m.kind, m) : null;
   }
 
+  private nextHeadline(group: keyof typeof NEWS) {
+    const lines = NEWS[group];
+    const index = this.progress.s.newsRead[group]++;
+    return lines[index % lines.length];
+  }
+
   async startDay() {
     if (this.busy) return;
     this.busy = true;
@@ -601,7 +607,8 @@ export class Game {
     ui.cinema(true);
     void ui.fade(0, 0.8);
     const first = this.pedaling && s.pedalDone === 0;
-    const headline = first ? TX.headline1 : this.pedaling ? this.mission!.title : this.rng.pick(NEWS.ok);
+    const headline = first ? TX.headline1 : this.pedaling ? this.mission!.title : this.nextHeadline('ok');
+    if (!this.pedaling) this.progress.save();
     await ui.chapter(tr(TX.day, { n: s.day }), tr(headline), this.pedaling ? this.pedalTitle : tr(this.progress.title));
     this.busy = false;
     if ((this.pedaling || (s.day === 1 && s.storyDone === 0)) && this.story) {
@@ -1004,11 +1011,11 @@ export class Game {
     const upkeep = Math.min(s.money, 6 + s.level * 4);
     s.money -= upkeep;
     const avg = this.stats.jobs ? this.stats.stars / this.stats.jobs : 0;
-    const news = avg >= 4.2 ? NEWS.great : this.stats.crashes > 9 || (this.stats.jobs && avg < 2.8) ? NEWS.bad : NEWS.ok;
+    const news = avg >= 4.2 ? 'great' : this.stats.crashes > 9 || (this.stats.jobs && avg < 2.8) ? 'bad' : 'ok';
     const sum: DaySummary = {
       day: s.day, jobs: this.stats.jobs, avgStars: avg, earned: this.stats.earned, tips: this.stats.tips, fuelCost: Math.round(this.stats.fuel), repairCost: this.stats.repair, upkeep,
       goals: this.goals.list(), net: Math.round(this.stats.earned - this.stats.fuel - this.stats.repair - upkeep), money: s.money, bestCombo: this.stats.combo, fameGained: this.stats.fame,
-      headline: tr(this.rng.pick(news)),
+      headline: tr(this.nextHeadline(news)),
     };
     s.day++;
     s.fuel = Math.max(s.fuel, 0.3);
