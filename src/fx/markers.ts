@@ -1,12 +1,11 @@
 /**
- * World markers: ground ring + light wall + beam (one draw call), floating badge (one), collectible feather (one), race gate (one).
+ * World markers: road paint + distant beacon (one draw call), floating badge (one), collectible feather (one), race gate (one).
  * All of them share a single instance buffer that is rewritten every frame; the shaders do the rest.
  */
 import * as THREE from 'three';
 import type { MarkerSpec } from '../core/contracts';
 import { clamp, damp } from '../core/math';
 import { terrainHeight } from '../world/terrain';
-import { TILE } from './atlas';
 import { Gates } from './gate';
 import { ICONS, createIconAtlas } from './icons';
 import { type FxUniforms, fxMaterial, fxMesh } from './shared';
@@ -61,7 +60,7 @@ export class Markers {
   /** Geometries reading the shared instance buffer. */
   private shared: THREE.InstancedBufferGeometry[] = [];
 
-  constructor(u: FxUniforms, atlas: THREE.DataArrayTexture, cell: number) {
+  constructor(u: FxUniforms, cell: number) {
     const icons = createIconAtlas(cell);
     this.zone = fxMesh('fx-zones', this.instanced(zoneGeometry()), fxMaterial({ name: 'fx-zones', uniforms: { ...u }, vertex: ZONE_VERTEX, fragment: ZONE_FRAGMENT }), 4);
     const badge = fxMaterial({
@@ -76,13 +75,11 @@ export class Markers {
     badge.transparent = false;
     badge.depthWrite = true;
     this.badge = fxMesh('fx-badges', this.instanced(badgeGeometry()), badge, 0);
-    this.plume = fxMesh('fx-plumes', this.instanced(plumeGeometry()), fxMaterial({
-      name: 'fx-plumes',
-      uniforms: { ...u, uAtlas: { value: atlas } },
-      vertex: PLUME_VERTEX,
-      fragment: PLUME_FRAGMENT,
-      defines: { FEATHER_LAYER: TILE.feather.toFixed(1), FLARE_LAYER: TILE.flare.toFixed(1) },
-    }), 6);
+    const plume = fxMaterial({ name: 'fx-plumes', uniforms: { ...u }, lights: true, vertex: PLUME_VERTEX, fragment: PLUME_FRAGMENT });
+    // Like the motocar's ornaments, the folded vanes get their outline from the scene depth.
+    plume.transparent = false;
+    plume.depthWrite = true;
+    this.plume = fxMesh('fx-plumes', this.instanced(plumeGeometry()), plume, 0);
     this.gates = new Gates(u, icons);
     this.meshes = [this.zone, this.badge, this.plume, this.gates.mesh];
   }
@@ -209,24 +206,13 @@ function build(verts: number[], parts: number[], index: number[], normals?: numb
   return g;
 }
 
-/** Disc quad (part 0), badge halo quad (1), beam quad (2), wall cylinder (3). */
+/** The ground card doubles as the shadow under a feather. The upright card is only visible at a distance. */
 function zoneGeometry(): THREE.InstancedBufferGeometry {
-  const v: number[] = [], p: number[] = [], idx: number[] = [];
-  for (let part = 0; part < 3; part++) {
-    const b = v.length / 3;
-    if (part === 0) v.push(-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1);
-    else v.push(-1, part === 1 ? -1 : 0, 0, 1, part === 1 ? -1 : 0, 0, 1, 1, 0, -1, 1, 0);
-    p.push(part, part, part, part);
-    idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
-  }
-  const N = 48, b = v.length / 3;
-  for (let i = 0; i <= N; i++) {
-    const a = (i / N) * Math.PI * 2;
-    v.push(Math.sin(a), 0, Math.cos(a), Math.sin(a), 1, Math.cos(a));
-    p.push(3, 3);
-    if (i < N) idx.push(b + i * 2, b + i * 2 + 2, b + i * 2 + 3, b + i * 2, b + i * 2 + 3, b + i * 2 + 1);
-  }
-  return build(v, p, idx);
+  return build(
+    [-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1, -1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0],
+    [0, 0, 0, 0, 1, 1, 1, 1],
+    [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7],
+  );
 }
 
 /** Chunky coin with a raised lip and a map-pin point. Parts: 0 face, 1 lip, 2 body, 3 point. */
@@ -274,24 +260,27 @@ function badgeGeometry(): THREE.InstancedBufferGeometry {
   return build(v, p, idx, n);
 }
 
-/** Halo quad (part 0), bowed feather blade (1), sparkle quads (2 and up). */
+/** Two folded vanes sharing a raised quill. The uneven cuts run up and out along the barbs. */
 function plumeGeometry(): THREE.InstancedBufferGeometry {
   const v: number[] = [], p: number[] = [], idx: number[] = [];
-  const card = (part: number) => {
-    const b = v.length / 3;
-    v.push(-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0);
-    p.push(part, part, part, part);
-    idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
-  };
-  card(0);
-  const rows = 10;
-  for (let i = 0; i <= rows; i++) {
-    const b = v.length / 3, y = (i / rows) * 2 - 1;
-    v.push(-1, y, 0, 1, y, 0);
-    p.push(1, 1);
-    if (i < rows) idx.push(b, b + 1, b + 3, b, b + 3, b + 2);
+  for (const [y, left, right] of [
+    [-1, 0.018, 0.018], [-0.68, 0.025, 0.025], [-0.56, 0.13, 0.16],
+    [-0.4, 0.21, 0.25], [-0.36, 0.22, 0.11], [-0.34, 0.23, 0.26],
+    [-0.14, 0.26, 0.32], [-0.1, 0.12, 0.33], [-0.07, 0.27, 0.33],
+    [0.12, 0.27, 0.34], [0.17, 0.26, 0.14], [0.19, 0.26, 0.33],
+    [0.38, 0.23, 0.3], [0.42, 0.15, 0.29], [0.44, 0.22, 0.28],
+    [0.62, 0.17, 0.22], [0.8, 0.1, 0.14], [0.93, 0.05, 0.06], [1, 0, 0],
+  ]) {
+    const b = p.length;
+    for (const x of [-left, 0, right]) {
+      v.push(x + 0.18 * y * y, y + Math.abs(x) * 0.62, -0.16 * y * y - Math.abs(x) * 0.34);
+      p.push(x);
+    }
+    if (b) for (const i of [b - 3, b - 2]) {
+      idx.push(i, i + 1, i + 3);
+      if (y < 1) idx.push(i + 1, i + 4, i + 3);
+    }
   }
-  for (let i = 0; i < 7; i++) card(2 + i);
   return build(v, p, idx);
 }
 
@@ -315,138 +304,93 @@ vec3 badgeCentre(float size) {
 
 const ZONE_VERTEX = /* glsl */ `
 ${INSTANCE}
-out vec3 vAt;             // disc: metres from the centre; wall: direction and height; quads: corner
+out vec2 vAt;
 out float vDist, vFade;
-flat out vec4 vColor;     // rgb, radius
-flat out vec2 vState;     // part, progress
+flat out vec4 vColor;
+flat out vec3 vState;     // part (-1 shadow, 0 paint, 1 beacon), progress, objective
 
 void main() {
-  float kind = i3.z;
-  bool badge = kind < 0.5, feather = kind > 1.5;
-  float s = i2.x, R = i0.w * s;
+  bool feather = i3.z > 1.5;
+  float s = i2.x;
   float away = distance(cameraPosition, i0.xyz);
   vec3 p = i0.xyz;
   float strength = min(s, 1.0), bias = 0.0;
   gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  if (s < 0.001) return;
 
   if (aPart < 0.5) {
-    if (feather) return;
-    vec2 q = position.xz * (R + 1.0);
-    p += vec3(q.x, 0.1 + dot(i3.xy, q), q.y);
-    vAt = vec3(q, 0.0);
-    bias = 0.16 + away * 0.022;
+    vAt = feather ? position.xz : position.xz * (i0.w + 0.35);
+    vec2 q = vAt * s * (feather ? 0.55 : 1.0);
+    p += vec3(q.x, 0.055 + dot(i3.xy, q), q.y);
+    bias = 0.12 + away * 0.018;
     strength *= 1.0 - smoothstep(110.0, 190.0, away);
-  } else if (aPart < 1.5) {
-    if (!badge) return;
-    float size = badgeSize(away) * s;
-    vec3 c = badgeCentre(size), f = normalize(cameraPosition - c);
-    vec3 r = normalize(cross(vec3(0.0, 1.0, 0.0), f));
-    p = c + (r * position.x + cross(f, r) * position.y) * size * 2.1 - f * size * 0.4;
-    vAt = position;
-  } else if (aPart < 2.5) {
-    if (i2.z < 0.01) return;
+  } else {
+    if (feather || i2.z < 0.01 || away < 32.0) return;
     vec3 f = cameraPosition - p;
     vec3 r = normalize(vec3(f.z, 0.0, -f.x));
-    p += r * position.x * max(1.5, away * 0.014) + vec3(0.0, position.y * 150.0, 0.0);
-    vAt = position;
-    strength *= i2.z * smoothstep(16.0, 60.0, away);
-  } else {
-    if (feather) return;
-    float tall = (badge ? 1.15 : 0.5) + 0.12 * i0.w;
-    vec2 q = position.xz * R;
-    p += vec3(q.x, 0.06 + dot(i3.xy, q) + position.y * tall * s, q.y);
-    vAt = position;
-    strength *= 1.0 - smoothstep(110.0, 190.0, away);
+    p += r * position.x * max(1.0, away * 0.012) + vec3(0.0, position.y * 150.0, 0.0);
+    vAt = position.xy;
+    strength *= i2.z * smoothstep(32.0, 78.0, away);
   }
   vDist = distance(cameraPosition, p);
-  if (aPart > 2.5) {
-    // Near the lens and at its silhouette, where it would stack into a hard line, the wall thins out.
-    float facing = abs(dot(position.xz, normalize(cameraPosition.xz - p.xz)));
-    strength *= smoothstep(0.8, 3.5, vDist) * smoothstep(0.0, 0.6, facing);
-  }
   vFade = strength;
-  vColor = vec4(i1.rgb, R);
-  vState = vec2(aPart, i2.y);
+  vColor = vec4(i1.rgb, i0.w);
+  vState = vec3(feather ? -1.0 : aPart, i2.y, i2.z);
   gl_Position = fxProject(p, bias);
 }
 `;
 
 const ZONE_FRAGMENT = /* glsl */ `
-in vec3 vAt;
+in vec2 vAt;
 in float vDist, vFade;
 flat in vec4 vColor;
-flat in vec2 vState;
+flat in vec3 vState;
 
 const float TAU = 6.2831853;
 
 void main() {
   vec3 tint = vColor.rgb;
-  vec3 hot = mix(tint, vec3(1.0), 0.06);
-  float part = vState.x, progress = vState.y;
-  vec3 color;
-  float cover, add;
-
-  if (part < 0.5) {
-    float R = vColor.w, r = length(vAt.xy);
-    float aa = max(fwidth(r), 0.004) * 1.2;
-    float turn = atan(vAt.x, vAt.y) / TAU + 0.5;
-    float inside = fxBelow(r, R, aa);
-
-    float line = fxBelow(abs(r - R + 0.05), 0.075, aa) * min(1.0, 0.06 / aa + 0.4);
-    // The card ends one metre outside the ring: be fully dark before that.
-    float haze = exp(-abs(r - R) * 3.4) * 0.34 * (1.0 - smoothstep(0.35, 0.95, r - R));
-    float floor_ = inside * (0.05 + 0.2 * pow(r / max(R, 0.1), 5.0));
-
-    // Dashes turning just inside the line, rounded ends.
-    float lane = R - 0.42;
-    float dashes = max(5.0, floor(TAU * lane / 1.25));
-    float cell = (fract((turn + uClock * 0.021) * dashes) - 0.5) * TAU * lane / dashes;
-    float dash = length(vec2(max(abs(cell) - 0.27, 0.0), r - lane)) - 0.055;
-    dash = fxBelow(dash, 0.0, aa) * (1.0 - smoothstep(0.0, 0.12, progress));
-
-    // Ripples running inwards say "stop here".
-    float wave = (fract(r / max(R, 0.1) + uClock * 0.42) - 0.5) * 7.0;
-    float ripple = inside * exp(-wave * wave) * 0.17 * smoothstep(0.15, 0.8, r / max(R, 0.1));
-
-    // Loading: a thick arc over a faint track.
-    float busy = smoothstep(0.0, 0.04, progress);
-    float band = fxBelow(abs(r - lane), 0.15, aa);
-    float edge = (progress * 1.004 - turn) * TAU * lane;
-    float filled = smoothstep(-aa, aa, edge) * band * busy;
-    float headGlow = exp(-(edge * edge + (r - lane) * (r - lane)) * 7.0) * busy * step(progress, 0.995);
-
-    float glow = haze + floor_ + ripple + band * busy * 0.2;
-    float solid = max(max(line, dash * 0.85), filled);
-    color = mix(tint * 1.1, hot * 1.35 * FX_POWER, solid) + vec3(1.0, 0.96, 0.85) * (headGlow * 0.9 + line * 0.08);
-    cover = max(glow, solid * 0.95) + headGlow * 0.6;
-    add = mix(0.4, 0.0, solid) * mix(0.6, 1.0, uNight);
-  } else if (part < 1.5) {
-    float r = length(vAt.xy);
-    float g = max(0.0, 1.0 - r);
-    color = tint * mix(1.0, 1.2, uNight);
-    cover = g * g * g * mix(0.5, 0.9, uNight);
-    add = mix(0.25, 1.0, uNight);
-  } else if (part < 2.5) {
-    float x = vAt.x * vAt.x, h = vAt.y;
-    float core = exp(-x * 26.0), soft = exp(-x * 5.0) * (1.0 - x);
-    float flow = 0.86 + 0.14 * sin(h * 90.0 - uClock * 3.0) * sin(h * 37.0 - uClock * 1.7);
-    float fall = pow(fxSat(1.0 - h), 1.5) * smoothstep(0.0, 0.012, h);
-    color = tint * mix(1.1, 1.4 * FX_POWER, core);
-    cover = (core * 0.55 + soft * 0.34) * fall * flow;
-    add = mix(0.12, 0.7, uNight);
-  } else {
-    float h = vAt.y;
-    float turn = atan(vAt.x, vAt.z) / TAU + 0.5;
-    float lit = fxBelow(turn, progress, 0.03) * smoothstep(0.0, 0.04, turn) * smoothstep(0.0, 0.04, progress);
-    float streaks = 0.7 + 0.3 * fxNoise(vec2(turn * 46.0, uClock * 0.7)) + 0.25 * fxNoise(vec2(turn * 110.0 + 9.0, h * 2.0 - uClock * 1.4));
-    float fall = pow(fxSat(1.0 - h), 2.3);
-    color = mix(tint * 1.1, hot * 1.35 * FX_POWER, fall * 0.3 + lit * 0.4);
-    cover = fall * streaks * (0.4 + 0.25 * lit);
-    add = mix(0.2, 0.85, uNight);
+  if (vState.x < -0.5) {
+    float shadow = fxBelow(length(vAt), 0.55, 0.35);
+    gl_FragColor = fxOut(vec3(0.008, 0.006, 0.012), shadow * 0.36 * vFade, 0.0, vDist);
+    return;
   }
-  cover *= vFade;
+  if (vState.x > 0.5) {
+    float x = vAt.x * vAt.x, h = vAt.y;
+    float fall = pow(fxSat(1.0 - h), 1.5) * smoothstep(0.0, 0.012, h);
+    gl_FragColor = fxOut(tint, exp(-x * 6.0) * fall * vFade * 0.64, 0.0, vDist);
+    return;
+  }
+
+  // Two passes of paint like the street roundels. Leave the middle open to the road and its shadows.
+  float r = length(vAt), d = vColor.w - r;
+  float aa = max(fwidth(r) * 0.62, 0.004);
+  float scale = clamp(vColor.w / 4.5, 0.6, 1.0) * mix(0.7, 1.0, vState.z);
+  if (d < -0.1 - aa || d > 1.1 * scale + aa) discard;
+  float turn = atan(vAt.x, vAt.y) / TAU + 0.5;
+  float grain = mix(fxNoise(vAt * 17.0), 0.5, smoothstep(0.02, 0.1, aa));
+  d += (grain - 0.5) * 0.035;
+  float progress = vState.y, busy = smoothstep(0.0, 0.045, progress);
+  // Eight inward pennants, cut out of the inner edge of the same painted band.
+  float arc = abs(fract(turn * 8.0 + 0.5) - 0.5) * (TAU / 8.0) * vColor.w;
+  float point = max(0.0, 0.48 * scale - arc * 0.78) * vState.z;
+  float width = (0.32 + 0.16 * busy) * scale + point;
+  float edge = max(-d, d - width);
+  float cover = fxBelow(edge, 0.045 * scale, aa);
   if (cover < 0.003) discard;
-  gl_FragColor = fxOut(color, cover, add, vDist);
+  vec3 ink = vec3(0.019, 0.012, 0.026);
+  vec3 cream = vec3(1.0, 0.88, 0.62);
+  float paint = fxBelow(edge, 0.0, aa);
+  float trim = fxBelow(abs(d - width + 0.058 * scale), 0.044 * scale, aa);
+  float tip = fxBelow(abs(d - width + 0.16 * scale), 0.07 * scale, aa) * smoothstep(0.0, 0.22 * scale, point);
+  // The track fills inside the job color instead of bleaching out the whole border.
+  float track = fxBelow(abs(d - 0.32 * scale), 0.12 * scale, aa) * busy;
+  float filled = smoothstep(-aa, aa, (progress - turn) * TAU * vColor.w);
+  vec3 band = mix(tint, cream, max(trim, tip));
+  band = mix(band, mix(ink, cream, filled), track);
+  vec3 color = mix(ink, band, paint);
+  float opacity = mix(0.76, 0.96, vState.z) * (0.7 + 0.3 * grain);
+  gl_FragColor = fxOut(color * mix(1.0, 0.38, uNight), cover * opacity * vFade, 0.0, vDist);
 }
 `;
 
@@ -526,87 +470,59 @@ void main() {
 
 const PLUME_VERTEX = /* glsl */ `
 ${INSTANCE}
-out vec2 vUv;
-out float vDist;
+out vec2 vVane;
+out vec3 vView;
 flat out vec3 vColor;
-flat out float vPart, vPower;
-out vec3 vNormalV;
 
 void main() {
   gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-  if (i3.z < 1.5) return;
+  if (i3.z < 1.5 || i2.x < 0.001) return;
   float away = distance(cameraPosition, i0.xyz);
-  float s = i2.x * clamp(away * 0.04, 0.85, 3.0);
-  vec3 c = i0.xyz + vec3(0.0, 0.62 + s * (0.85 + 0.1 * sin(uClock * 1.9 + i2.w)), 0.0);
+  float s = i2.x * clamp(away * 0.052, 0.9, 3.8);
+  float sway = sin(uClock * 1.85 + i2.w);
+  vec3 c = i0.xyz + vec3(0.0, 0.55 + s * (0.86 + 0.09 * sway), 0.0);
   vec3 f = normalize(cameraPosition - c);
-  vec3 r = normalize(cross(vec3(0.0, 1.0, 0.0), f)), u = cross(f, r);
-  vec3 p;
-  vPower = 1.0;
-  vNormalV = f;
-  if (aPart < 0.5) {
-    p = c + (r * position.x + u * position.y) * s * 1.7 - f * 0.25 * s;
-    vPower = 0.85 + 0.15 * sin(uClock * 3.1 + i2.w);
-  } else if (aPart < 1.5) {
-    float a = uClock * 1.25 + i2.w;
-    vec3 side = vec3(cos(a), 0.0, -sin(a)), front = vec3(sin(a), 0.0, cos(a));
-    float bow = position.y * position.y * 0.2;
-    vec3 blade = side * position.x + vec3(0.0, position.y, 0.0) - front * bow;
-    // Leans a little so it reads as a feather, not a post.
-    blade += side * position.y * 0.22;
-    p = c + blade * s * 0.78;
-    vNormalV = normalize(front + vec3(0.0, position.y * 0.4, 0.0) + side * position.x * 0.35);
-  } else {
-    float k = aPart - 2.0, t = fract(uClock * 0.36 + k * 0.381 + i2.w);
-    float a = k * 2.4 + uClock * 0.9;
-    vec3 orbit = vec3(cos(a), 0.0, sin(a)) * (0.35 + 0.35 * fract(k * 0.618)) + vec3(0.0, t * 1.9 - 0.95, 0.0);
-    vPower = sin(t * 3.14159) * (0.6 + 0.4 * sin(uClock * 11.0 + k * 9.0));
-    p = c + orbit * s + (r * position.x + u * position.y) * s * 0.16;
-  }
-  vUv = position.xy;
-  vDist = distance(cameraPosition, p);
+  vec3 r = normalize(vec3(f.z, 0.0, -f.x) + vec3(0.00001, 0.0, 0.0)), u = cross(f, r);
+  // Turn in the breeze without ever vanishing edge-on to the rider.
+  float twist = 0.55 * sin(uClock * 1.35 + i2.w);
+  float hand = i1.r > i1.b ? 1.0 : -1.0;
+  float lean = hand * (0.36 + 0.12 * sway + 0.065 * cos(i2.w));
+  vec3 side = r * cos(lean) - u * sin(lean);
+  vec3 stem = r * sin(lean) + u * cos(lean);
+  vec3 p = c + s * 0.8 * (stem * position.y
+    + side * (hand * position.x * cos(twist) + position.z * sin(twist))
+    + f * (position.z * cos(twist) - hand * position.x * sin(twist)));
+  p += uWindVec * (s * 0.035 * (position.y + 1.0) * sway);
+  vVane = vec2(aPart, position.y - abs(aPart) * 0.62);
   vColor = i1.rgb;
-  vPart = aPart;
-  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+  vView = (viewMatrix * vec4(p, 1.0)).xyz;
+  gl_Position = projectionMatrix * vec4(vView, 1.0);
 }
 `;
 
 const PLUME_FRAGMENT = /* glsl */ `
-uniform mediump sampler2DArray uAtlas;
-in vec2 vUv;
-in float vDist;
-in vec3 vNormalV;
+in vec2 vVane;
+in vec3 vView;
 flat in vec3 vColor;
-flat in float vPart, vPower;
 
 void main() {
-  vec3 color;
-  float cover, add;
-  if (vPart < 0.5) {
-    float r = length(vUv), g = max(0.0, 1.0 - r);
-    // Slow sunburst behind the feather.
-    float rays = 0.5 + 0.5 * sin(atan(vUv.x, vUv.y) * 10.0 + uClock * 0.6);
-    color = mix(vColor, vec3(1.0, 0.72, 0.2), 0.6 - 0.4 * r) * 1.2 * mix(1.0, FX_POWER, 0.5);
-    cover = (g * g * 0.75 + g * rays * 0.22) * vPower;
-    add = mix(0.35, 1.0, uNight);
-  } else if (vPart < 1.5) {
-    vec4 tx = texture(uAtlas, vec3(vUv * 0.5 + 0.5, FEATHER_LAYER));
-    float w = max(fwidth(tx.a) * 0.8, 0.004);
-    cover = smoothstep(0.5 - w, 0.5 + w, tx.a);
-    vec3 gold = vec3(1.0, 0.66, 0.1);
-    float barb = 0.88 + 0.12 * sin((vUv.y - abs(vUv.x) * 0.85) * 120.0);
-    float up = 0.5 + 0.5 * normalize(vNormalV).y;
-    float relief = 0.8 + 0.5 * (tx.r - 0.5) + 0.3 * up;
-    color = mix(gold, vColor, tx.b) * barb * relief * mix(1.5, 1.35, uNight);
-    // Backlit outline.
-    color += mix(gold, vec3(1.0), 0.4) * fxBelow(tx.a, 0.58, 0.08) * 0.9;
-    add = 0.0;
-  } else {
-    vec4 tx = texture(uAtlas, vec3(vUv * 0.5 + 0.5, FLARE_LAYER));
-    color = mix(vec3(1.0, 0.7, 0.2), vec3(1.6, 1.5, 1.2), tx.b) * 1.3 * FX_POWER;
-    cover = tx.a * vPower;
-    add = 0.7;
-  }
-  if (cover < 0.004) discard;
-  gl_FragColor = fxOut(color, cover, add, vDist);
+  // The same bands of team paint, cream and gold as the plumes on the handlebars.
+  vec3 cream = vec3(1.0, 0.88, 0.62), gold = vec3(1.0, 0.49, 0.035);
+  float y = vVane.y, aa = max(fwidth(y) * 0.6, 0.002);
+  vec3 dye = mix(vColor * 0.46, vColor, fxBelow(y, 0.58, aa));
+  dye = mix(dye, gold, fxBelow(y, -0.38, aa));
+  dye = mix(dye, cream, fxBelow(abs(y - 0.46), 0.075, aa));
+  float barb = fract(y * 6.0 + 0.3);
+  float detail = 1.0 - smoothstep(0.012, 0.04, aa);
+  dye *= 1.0 - 0.15 * fxBelow(barb, 0.2, 0.08) * detail;
+  dye *= vVane.x < 0.0 ? 1.0 : 0.62;
+  float rib = fxBelow(abs(vVane.x), 0.019 - 0.014 * y, max(fwidth(vVane.x) * 0.65, 0.002));
+  vec3 albedo = mix(dye, mix(gold, cream, 0.58), rib);
+  vec3 n = normalize(cross(dFdx(vView), dFdy(vView)));
+  FxLamp sun = fxSun();
+  float wrap = smoothstep(-0.45, 0.65, dot(n, sun.direction));
+  vec3 light = (fxSky(n) + sun.color * (0.2 + 0.55 * wrap)) * 0.3183;
+  vec3 color = albedo * clamp(light + 0.36, 0.56, 1.0);
+  gl_FragColor = fxOut(color, 1.0, 0.0, length(vView));
 }
 `;

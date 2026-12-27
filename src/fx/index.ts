@@ -55,7 +55,7 @@ export function createFx(quality: Quality): FxSystem {
   const atlas = createAtlas(budget.sprite);
   const particles = new Particles(budget.particles, atlas, u);
   const skids = new Skids(budget.skids, u);
-  const markers = new Markers(u, atlas, budget.icon);
+  const markers = new Markers(u, budget.icon);
   const fireworks = new Fireworks(budget.stars, budget.starSegments, u);
   const eye = new THREE.Vector3();
   const rider = new THREE.Vector3();
