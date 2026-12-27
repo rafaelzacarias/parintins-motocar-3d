@@ -482,9 +482,9 @@ export class Game {
   }
 
   private applyLoadout() {
-    const { loadout, look, team } = this.progress.s;
+    const { loadout, look, team, day } = this.progress.s;
     this.pedaling = !!this.mission?.pedal;
-    this.w.model.setLoadout(loadout, this.pedaling);
+    this.w.model.setLoadout(loadout, this.pedaling, day);
     this.w.model.setDriver(look);
     this.w.ui.setDriver(look, team);
     this.sim.tune = this.pedaling ? { ...this.progress.tune, ...PEDAL_TUNE } : this.progress.tune;

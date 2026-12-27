@@ -11,6 +11,7 @@ import { createMotocar } from '../src/vehicle/model';
 import { ACCESSORY_PARTS } from '../src/vehicle/model/accessories';
 import { Kit, LAYERS } from '../src/vehicle/model/kit';
 import { lash } from '../src/vehicle/model/lashing';
+import { tailgateSlogan } from '../src/vehicle/model/paint';
 import { BODY_PARTS, WHEEL_PARTS } from '../src/vehicle/model/parts';
 import { B, GRIP, REST } from '../src/vehicle/model/rig';
 import { buildDriver, Rider } from '../src/vehicle/model/rider';
@@ -50,6 +51,32 @@ const dressed: Loadout[] = [];
 for (const bed of [0, 1, 2, 3]) for (const canopy of [0, 1, 2, 3]) for (const straps of [0, 3]) for (const sound of [0, 3]) dressed.push({ ...STOCK, bed, canopy, straps, sound, accessories: ALL });
 
 describe('motocar model', () => {
+  it('uses every tailgate phrase once per bed before starting over', () => {
+    for (const [bed, count] of [7, 8, 8, 8].entries()) {
+      const cycle = Array.from({ length: count }, (_, i) => tailgateSlogan(bed, i + 1));
+      expect(new Set(cycle).size).toBe(count);
+      expect(tailgateSlogan(bed, count + 1)).toBe(cycle[0]);
+    }
+  });
+
+  it('repaints the tailgate on a new day and keeps the phrase through a color change', () => {
+    const car = createMotocar(STOCK), words: string[] = [];
+    ctx.fillText = (s: string) => words.push(s);
+    try {
+      car.setLoadout(STOCK, false, 2);
+      expect(words).toContain('Comecei no pedal');
+      words.length = 0;
+      car.setLoadout({ ...STOCK, paint: 'azul' }, false, 2);
+      expect(words).toContain('Comecei no pedal');
+      words.length = 0;
+      car.setLoadout({ ...STOCK, bed: 3 }, false, 8);
+      expect(words).toContain('Acabou o carnê!');
+    } finally {
+      delete ctx.fillText;
+      car.dispose();
+    }
+  });
+
   it('builds finite, well-formed geometry and keeps the cargo box clear at every tier', () => {
     const e = 0.004, half = M.bed.w / 2 - 0.13, back = M.bed.z - M.bed.l / 2 + e, front = M.bed.z + M.bed.l / 2 - e;
     for (const [l, parts] of [...variants.map((v) => [v, PARTS] as const), ...dressed.map((v) => [v, ACCESSORY_PARTS] as const)]) for (const p of build(l, [...parts])) for (const c of p.chunks) {

@@ -1,4 +1,4 @@
-/** Liveries. One atlas per motocar with every painted panel, redrawn when the paint, team, bed or driver's sex changes. */
+/** Liveries. One atlas per motocar, including the daily tailgate lettering. */
 import { type Sex, tr } from '../../core/lang';
 import { Rng } from '../../core/rng';
 import type { Loadout, PaintId } from '../contracts';
@@ -44,8 +44,18 @@ export const FINISH: Record<PaintId, Finish> = {
   ouro: { metal: 1, rust: 0, ink: ['#7a1410', '#fff0b8', 'rgba(70,30,0,.45)'] },
 };
 
-const SLOGANS = ['Foi Deus que me deu', 'Devagar é pressa', 'Levo até saudade', 'Só alegria'];
+const SLOGANS = [
+  ['Foi Deus que me deu', 'Comecei no pedal', 'A bênção, vô!', 'Se couber, eu levo', 'Devagar, mas chego', 'Deus guia, eu acelero', 'Pequeno, mas tá pago'],
+  ['Já tô chegando', 'Se cair, me avisa', 'Fiado só amanhã', 'Chapa dura, coração mole', 'Mais fé do que freio', 'Na descida eu voo', 'O lucro foi pro posto', 'Tô pagando ainda'],
+  ['Levo até saudade', 'Se amarrar, cabe', 'Só não levo desaforo', 'Cabe mais um!', 'Cuidado com o fio', 'A laje vai depois', 'Segura aí, parente!', 'Até o vento vai preso'],
+  ['Só alegria', 'Do pedal à arena', 'Vô, olha eu aqui!', 'O contrário que lute', 'Respeita minha história', 'Meu motor bate toada', 'Da ilha pro mundo', 'Acabou o carnê!'],
+] as const;
 const SIDES = ['FRETE & MUDANÇA', 'CARGA PESADA', '{REI|RAINHA} DA RAMPA', 'FESTA NO GALPÃO'];
+
+export function tailgateSlogan(bed: number, day: number): string {
+  const lines = SLOGANS[bed] ?? SLOGANS[0];
+  return lines[(day - 1) % lines.length] ?? lines[0];
+}
 
 type Region = keyof typeof REG;
 /** Pattern family of a region. */
@@ -461,7 +471,7 @@ const PATTERN: Record<PaintId, (c: Ctx, w: number, h: number, part: Part, id: Pa
   boto, onca, arara, festival, ouro,
 };
 
-export function drawPaint(p: Painter, { paint: id, team, bed, accessories }: Pick<Loadout, 'paint' | 'team' | 'bed' | 'accessories'>, sex: Sex) {
+export function drawPaint(p: Painter, { paint: id, team, bed, accessories }: Pick<Loadout, 'paint' | 'team' | 'bed' | 'accessories'>, sex: Sex, slogan = tailgateSlogan(bed, 1)) {
   const trim = accessories.includes('grafismo');
   const [fill, line, shade] = FINISH[id].ink;
   const T = TEAM_PAINT[team];
@@ -487,8 +497,7 @@ export function drawPaint(p: Painter, { paint: id, team, bed, accessories }: Pic
       c.roundRect(w * 0.12, h * 0.2, w * 0.76, h * 0.6, h * 0.3);
       c.fill();
     }
-    const s = SLOGANS[bed] ?? SLOGANS[0];
-    const tw = text(c, s, w / 2, h * 0.52, h * 0.5, w * 0.66, { ...ink, lw: 7, slant: 0.16, drop: 0.09, weight: 800 });
+    const tw = text(c, slogan, w / 2, h * 0.52, h * 0.5, w * 0.66, { ...ink, lw: 7, slant: 0.16, drop: 0.09, weight: 800 });
     for (const d of [-1, 1] as const) {
       emblem(c, team, w / 2 + d * w * 0.42, h * 0.5, h * 0.15, T.main, '#fff8ea', 5);
       if (!busy) flourish(c, w / 2 + d * (tw / 2 + 12), h * 0.78, h * 0.13, d, fill, 4);

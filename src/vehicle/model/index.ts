@@ -12,7 +12,7 @@ import { Painter, withFonts } from './canvas';
 import { OUTLETS } from './engine';
 import { type Chunk, GLOW, Kit, type Layer, LAYERS, type Part } from './kit';
 import { lash } from './lashing';
-import { drawPaint, FINISH, PAINT_H, PAINT_W } from './paint';
+import { drawPaint, FINISH, PAINT_H, PAINT_W, tailgateSlogan } from './paint';
 import { BODY_PARTS, WHEEL_PARTS } from './parts';
 import { Rider } from './rider';
 import { B, REST, Rig } from './rig';
@@ -72,6 +72,7 @@ class Motocar implements MotocarModel {
   private worn = '';
   private printed = '';
   private lettered = '';
+  private slogan = '';
   private places: Seat[] = [];
   private alive = true;
   private puff = 0;
@@ -135,11 +136,11 @@ class Motocar implements MotocarModel {
   private dress() {
     const { team, paint, bed, accessories } = this.loadout!, { sex, top, cloth, skin } = this.driver;
     const worn = [team, ...Object.values(this.driver)].join(), name = this.name ?? NICKNAME[sex];
-    const printed = [team, name, sex, top, cloth, top === 'regata' ? skin : ''].join(), lettered = [team, paint, bed, sex, accessories.includes('grafismo')].join();
+    const printed = [team, name, sex, top, cloth, top === 'regata' ? skin : ''].join(), lettered = [team, paint, bed, sex, accessories.includes('grafismo'), this.slogan].join();
     if (worn !== this.worn) this.rider.dress(this.driver, team);
     if (printed !== this.printed) withFonts(() => drawAtlas(this.atlas, { look: this.driver, team: this.loadout!.team, name: this.name ?? NICKNAME[this.driver.sex] }), () => this.alive);
     if (lettered !== this.lettered) {
-      withFonts(() => drawPaint(this.paint, this.loadout!, this.driver.sex), () => this.alive);
+      withFonts(() => drawPaint(this.paint, this.loadout!, this.driver.sex, this.slogan), () => this.alive);
       const f = FINISH[paint];
       this.look.uShine.value = f.metal;
       this.look.uRust.value = f.rust;
@@ -147,7 +148,8 @@ class Motocar implements MotocarModel {
     [this.worn, this.printed, this.lettered] = [worn, printed, lettered];
   }
 
-  setLoadout(l: Loadout, pedaling = false) {
+  setLoadout(l: Loadout, pedaling = false, day = 1) {
+    this.slogan = tailgateSlogan(l.bed, day);
     const switched = pedaling !== this.pedaling;
     this.pedaling = pedaling;
     this.loadout = { ...l };
