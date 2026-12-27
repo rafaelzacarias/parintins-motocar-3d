@@ -1,4 +1,5 @@
 /** Every sign, mural and label of the city landmarks, painted into one atlas. */
+import { FUEL_PRICE } from '../../../core/fuel';
 import {
   type C, HEAD, TEXT, border, disc, feathers, fillBg, fish, heart, line, menu, planks, poly, rays, star, txt, weave, wear,
 } from './paint';
@@ -24,12 +25,15 @@ const station = (name: string, a: string, b: string, ink: string, seed: number):
   },
 });
 
-const totem = (name: string, tag: string, a: string, b: string, seed: number, prices: [string, string][]): SignDef => ({
+const decimal = (value: number) => value.toFixed(2).replace('.', ',');
+
+const totem = (name: string, tag: string, a: string, b: string, seed: number, extras: [string, string][]): SignDef => ({
   w: 176, h: 320,
   draw(c, w, h) {
     fillBg(c, w, h, a, b);
     txt(c, 'POSTO', w / 2, 26, 22, { color: '#fff' });
     txt(c, name, w / 2, 56, 34, { color: GOLD, shadow: 'rgba(0,0,0,.5)', depth: 3, max: w * 0.9 });
+    const prices = [['GASOLINA', decimal(FUEL_PRICE)], ...extras];
     prices.forEach(([k, v], i) => {
       const y = 84 + i * 56;
       c.fillStyle = '#0c0f12';
@@ -328,9 +332,9 @@ const defs = {
   'posto.tucunare': station('POSTO TUCUNARÉ', '#1fa85a', '#0f7a3e', '#fff6c8', 5),
   'posto.boiuna': station('POSTO BOIÚNA', '#2b1b4d', '#140b2b', '#a6ff5a', 6),
   'posto.jaraqui': station('POSTO JARAQUI', '#ff7a1a', '#d94a06', '#ffffff', 7),
-  'preco.tucunare': totem('TUCUNARÉ', 'abasteceu, mordeu!', '#1fa85a', '#0b5c2f', 15, [['GASOLINA', '6,49'], ['ETANOL', '4,99'], ['DIESEL', '6,19'], ['ÓLEO 2T', '9,90']]),
-  'preco.boiuna': totem('BOIÚNA', 'a cobra que não cobra caro', '#3a2468', '#140b2b', 16, [['GASOLINA', '6,47'], ['ETANOL', '4,97'], ['DIESEL', '6,15'], ['RABETA', '6,66']]),
-  'preco.jaraqui': totem('JARAQUI', 'abastece e não sai mais daqui', '#ff7a1a', '#a83404', 17, [['GASOLINA', '6,51'], ['ETANOL', '5,01'], ['DIESEL', '6,20'], ['GUARANÁ', '5,00']]),
+  'preco.tucunare': totem('TUCUNARÉ', 'abasteceu, mordeu!', '#1fa85a', '#0b5c2f', 15, [['ETANOL', '4,99'], ['DIESEL', '6,19'], ['ÓLEO 2T', '9,90']]),
+  'preco.boiuna': totem('BOIÚNA', 'a cobra que não cobra caro', '#3a2468', '#140b2b', 16, [['ETANOL', '4,97'], ['DIESEL', '6,15'], ['RABETA', '6,66']]),
+  'preco.jaraqui': totem('JARAQUI', 'abastece e não sai mais daqui', '#ff7a1a', '#a83404', 17, [['ETANOL', '5,01'], ['DIESEL', '6,20'], ['GUARANÁ', '5,00']]),
   'posto.bomba': {
     w: 112, h: 176,
     draw(c, w, h) {
@@ -339,8 +343,9 @@ const defs = {
       c.beginPath();
       c.roundRect(10, 12, w - 20, 58, 6);
       c.fill();
-      txt(c, '0042,00', w - 18, 28, 19, { color: '#9dffa8', align: 'right' });
-      txt(c, '06,47 L', w - 18, 50, 17, { color: '#9dffa8', align: 'right' });
+      const litres = 6.47;
+      txt(c, decimal(litres * FUEL_PRICE).padStart(7, '0'), w - 18, 28, 19, { color: '#9dffa8', align: 'right' });
+      txt(c, `${decimal(litres).padStart(5, '0')} L`, w - 18, 50, 17, { color: '#9dffa8', align: 'right' });
       for (let i = 0; i < 3; i++) {
         c.fillStyle = [FOREST, GOLD, RED][i];
         c.beginPath();

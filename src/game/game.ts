@@ -1,6 +1,7 @@
 /** The game: modes, day cycle, open-world zones, story and the glue between simulation, UI, audio and effects. */
 import * as THREE from 'three';
 import type { MarkerSpec, PersonHandle, Team } from '../core/contracts';
+import { FUEL_PRICE } from '../core/fuel';
 import { tr, type Txt } from '../core/lang';
 import { angleDiff, clamp, damp, dist2, headingOf, smoothstep } from '../core/math';
 import { Rng } from '../core/rng';
@@ -81,7 +82,6 @@ const TX = {
 const HOUR_S = 29;
 const DAY_START = 6.4;
 const DAY_END = 23.6;
-const FUEL_PRICE = 3;
 /** Seconds of holding a pedal in vain before a way out is offered, and how long the offer stands. */
 const STUCK_AFTER = 2.2;
 const STUCK_OFFER = 5;
