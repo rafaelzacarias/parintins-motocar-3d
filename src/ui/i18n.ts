@@ -17,6 +17,8 @@ export const STR = {
   saves: T('Jogos salvos', 'Saved games'),
   savesSub: T('{n} de {m} vagas ocupadas', '{n} of {m} slots in use'),
   tagline: T('Frete, festival e emoção no meio do Amazonas', 'Freight, festival and thrills in the middle of the Amazon'),
+  alsoPlay: T('Jogue também', 'Also play'),
+  bumbaRushLink: T('Jogue também Bumbá Rush (abre em outra aba)', 'Also play Bumbá Rush (opens in a new tab)'),
   pressHint: T('Escolher', 'Choose'),
   back: T('Voltar', 'Back'),
   language: T('Idioma', 'Language'),

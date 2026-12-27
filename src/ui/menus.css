@@ -43,7 +43,7 @@
 
 /* ---------------------------------------------------------------- title */
 .title { background: linear-gradient(90deg, #06140df5 0, #06140ddd 25%, #06140d88 41%, transparent 58%), linear-gradient(0deg, #06140dcc, transparent 20%); }
-.tt-col { position: absolute; left: max(3.4rem, env(safe-area-inset-left)); top: 3rem; bottom: 3.6rem; width: 35rem; display: flex; flex-direction: column; justify-content: space-between; }
+.tt-col { position: absolute; left: max(3.4rem, env(safe-area-inset-left)); top: 3rem; bottom: 3.6rem; width: min(35rem, 100vw - 22rem); display: flex; flex-direction: column; justify-content: space-between; }
 .tt-logo { width: 100%; animation: in-pop .8s var(--spring) backwards; transform-origin: 50% 70%; }
 .logo { display: block; width: 100%; height: auto; overflow: visible; }
 .tt-tag { font-size: 1.18rem; font-weight: 700; text-align: center; color: #ffe7ae; margin: -.4rem 0 .6rem; text-shadow: 0 .1rem .2rem #000; }
@@ -59,6 +59,18 @@
 .mpui .fly:hover { transform: translateY(-.12rem); } .fly .ic { font-size: 1.35rem; }
 .tt-foot { position: absolute; left: max(4.4rem, env(safe-area-inset-left)); bottom: 1.3rem; font-size: .95rem; opacity: .85; }
 .tt-foot span { display: flex; align-items: center; gap: .45rem; }
+.sister-game {
+  position: fixed; right: var(--sr); top: calc(var(--st) + 4.8rem); rotate: 3deg;
+  display: grid; gap: .15rem; padding: .58rem 1.75rem .58rem 4.6rem; white-space: nowrap;
+  color: var(--gold); text-decoration: none; line-height: 1; transition: scale .16s var(--spring);
+}
+.sister-game span { color: #ffe7ae; font-size: .9rem; font-weight: 700; }
+.sister-game b { font: 400 1.2rem/1 var(--disp); text-shadow: 0 .12rem var(--ink); }
+.sister-game .ox { position: absolute; width: 3.6rem; left: -.95rem; bottom: .35rem; rotate: -14deg; }
+.sister-game .ox + .ox { left: .95rem; bottom: -.32rem; rotate: 8deg; }
+.sister-game .external { position: absolute; top: .55rem; right: .55rem; width: .85rem; }
+@media (hover: hover) { .sister-game:hover { scale: 1.05; } }
+.sister-game:active { scale: .96; }
 
 /* ---------------------------------------------------------------- saved games: three bays of one garage */
 .slots { display: grid; place-items: center; align-content: center; gap: 1.6rem; background: linear-gradient(180deg, #06120ce0, #06120cb8); animation: in-fade .2s; }
@@ -207,7 +219,8 @@
 /* ---------------------------------------------------------------- small and tall screens */
 @media (max-height: 520px) {
   .title .bunting, .team .bunting { height: 3.6rem; }
-  .tt-col { top: 1.4rem; bottom: 1rem; width: 46%; left: max(1.8rem, env(safe-area-inset-left)); }
+  .sister-game { top: calc(var(--st) + 2.5rem); }
+  .tt-col { top: 1.4rem; bottom: 1rem; width: min(46%, 100vw - 20rem); left: max(1.8rem, env(safe-area-inset-left)); }
   .tt-logo .logo { max-height: 40vh; }
   .tt-tag, .tt-foot { display: none; }
   .menu { gap: .32rem; }
@@ -239,7 +252,8 @@
   .tt-col { left: 1.4rem; right: 1.4rem; width: auto; top: 2.6rem; bottom: calc(var(--sb) + 3.8rem); align-items: center; }
   .tt-logo { max-width: 30rem; }
   .tt-tag { order: 3; margin: .6rem 0 0; }
-  .tt-col .menu { margin: auto 0 0; justify-items: center; }
+  .tt-col .menu { order: 2; margin: auto 0 0; justify-items: center; }
+  .sister-game { position: relative; inset: auto; align-self: flex-end; margin: 1rem .25rem .75rem; }
   .tt-foot { display: none; }
   .mpui .mbtn { width: min(24rem, 84vw); }
   .tt-end { left: 1.4rem; bottom: var(--sb); flex-wrap: nowrap; justify-content: space-between; max-width: none; } .langs { margin-left: auto; }
