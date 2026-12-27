@@ -1,14 +1,15 @@
 import { PerspectiveCamera } from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { RideFeedback } from '../src/app/ride';
 import { RouteBot } from '../src/game/bot';
-import { PROLOGUE, STORY } from '../src/game/data';
+import { PROLOGUE, STORY, TEAM_INFO } from '../src/game/data';
 import { Game } from '../src/game/game';
 import { makeJob } from '../src/game/jobs';
 import type { UpgradeId } from '../src/game/types';
 import type { MarkerSpec } from '../src/core/contracts';
 import { STEP } from '../src/physics/physics';
 import type { HudState } from '../src/ui/contracts';
+import { portrait } from '../src/ui/portraits';
 import { makeWorld, startMotocar } from './stubs';
 
 /** Plays like a sensible human: takes the suggested job, refuels, buys what the story needs. */
@@ -237,6 +238,31 @@ describe('never trapped', () => {
 });
 
 describe('guidance', () => {
+  it.each([
+    ['garantido', 'caprichoso', 'azul'],
+    ['caprichoso', 'garantido', 'vermelho'],
+  ] as const)('puts Tonho on the opposite side from %s on the street, map and in dialogue', async (player, other, paint) => {
+    const w = await makeWorld(), make = vi.fn(w.makeMotocar);
+    w.makeMotocar = make;
+    let hud: HudState;
+    w.ui.setHud = (h) => { hud = h; };
+    const g = new Game(w);
+    g.toTitle();
+    startMotocar(g, player);
+    await flush();
+    g.abandonJob();
+    const race = makeJob(g['jobContext'](), 'race'), start = race.gates[0];
+    await g.accept(race);
+    g.sim.teleport(start.x, g.groundY(start.x, start.z), start.z, start.heading);
+    for (let t = 0; t < 3 && !g.runner?.rival; t += STEP) g.fixed(idle);
+    g.frame(STEP, 1);
+    expect(make.mock.calls[0][0]).toMatchObject({ team: other, paint });
+    const color = TEAM_INFO[other].color;
+    expect(hud!.map.blips.find((b) => b.icon === 'race')?.color).toBe(parseInt(color.slice(1), 16));
+    expect(portrait('rival', g.vars().team).s).toContain(color);
+    expect(portrait('boi', g.vars().team).s).toContain(TEAM_INFO[player].color);
+  });
+
   it('leads the way on the map, and through arches that face the race', async () => {
     const w = await makeWorld();
     const signs = new Map<string, MarkerSpec>();

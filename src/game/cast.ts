@@ -4,7 +4,7 @@
  *
  * The driver is a kid ("curumim" or "cunhantã"): people feed, bless and tease them, nothing else.
  */
-import type { PersonKind, PersonLook } from '../core/contracts';
+import type { PersonKind, PersonLook, Team } from '../core/contracts';
 import type { Txt } from '../core/lang';
 
 const T = (pt: string, en: string): Txt => ({ pt, en });
@@ -62,5 +62,6 @@ export const STARS: Record<'socorro' | 'nazare' | 'uira', PersonLook> = {
 };
 
 const TINTS = ['#ffb52e', '#35c3d6', '#ff8a5c', '#7be07b', '#8fc7ff', '#c79bf0', '#ff8fc0', '#ffd23c'];
+export const teamTint = (team: Team) => team === 'garantido' ? '#ff7a6b' : '#7db4ff';
 /** Colour of somebody's name tag: their ox's when they wear it, otherwise always the same one. */
-export const tint = (l: PersonLook) => (l.team && l.kind === 'fan' ? (l.team === 'garantido' ? '#ff7a6b' : '#7db4ff') : TINTS[l.seed % TINTS.length]);
+export const tint = (l: PersonLook) => (l.team && l.kind === 'fan' ? teamTint(l.team) : TINTS[l.seed % TINTS.length]);

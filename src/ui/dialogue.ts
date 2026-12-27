@@ -1,6 +1,8 @@
 /** Conversation panel with typewriter text, and the chapter title card. */
 import { tr } from '../core/lang';
-import { SPEAKERS, type Line } from '../game/data';
+import { teamTint } from '../game/cast';
+import { oppositeTeam, SPEAKERS, type Line } from '../game/data';
+import type { DialogueVars } from './contracts';
 import { $, anim, el, html, reducedMotion, wait } from './dom';
 import { t } from './i18n';
 import { localPortrait } from './faces';
@@ -13,7 +15,7 @@ const CPS = 52;
 export class Dialogue {
   private node: HTMLElement | null = null;
   private lines: Line[] = [];
-  private vars: Record<string, string> = {};
+  private vars: DialogueVars = { team: 'garantido' };
   private i = 0;
   private typed = 0;
   private full = '';
@@ -23,7 +25,7 @@ export class Dialogue {
 
   constructor(private stage: Stage) {}
 
-  play(lines: Line[], vars: Record<string, string>): Promise<void> {
+  play(lines: Line[], vars: DialogueVars): Promise<void> {
     this.finish();
     if (!lines.length) return Promise.resolve();
     this.lines = lines;
@@ -63,11 +65,11 @@ export class Dialogue {
     const n = this.node!, l = this.lines[this.i], sp = typeof l.who === 'string' ? SPEAKERS[l.who] : l.who;
     this.full = tr(l.text, this.vars);
     this.typed = 0;
-    n.style.setProperty('--sc', sp.color);
+    n.style.setProperty('--sc', l.who === 'rival' ? teamTint(oppositeTeam(this.vars.team)) : sp.color);
     if (l.who !== this.who) {
       this.who = l.who;
       const f = $(n, '.dlg-face');
-      f.replaceChildren(el<SVGElement>(typeof l.who === 'string' ? portrait(l.who, this.vars.boi ?? '') : localPortrait(l.who.look, l.who.color, l.who.cross)));
+      f.replaceChildren(el<SVGElement>(typeof l.who === 'string' ? portrait(l.who, this.vars.team) : localPortrait(l.who.look, l.who.color, l.who.cross)));
       anim(f, [{ transform: 'translateY(2rem) rotate(-14deg) scale(.7)', opacity: 0 }, { transform: 'none', opacity: 1 }], 420, 'cubic-bezier(.2,1.5,.4,1)');
       const name = $(n, '.dlg-name');
       name.textContent = tr(sp.name);

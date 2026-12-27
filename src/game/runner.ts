@@ -7,8 +7,9 @@ import type { JobHud, JobResult } from '../ui/contracts';
 import { stackHeight } from '../vehicle/cargo/relief';
 import { CARGO } from '../vehicle/contracts';
 import { ALARM, voiceOf, type Voice } from './banter';
+import { teamTint } from './cast';
 import { AWAITED, BAIL, CHANTS, DELIVERY, HAIL, LOADING, PAX, remarks, REQUESTS, RIVAL_LINES, SERVED, SNAP, type Wait } from './chatter';
-import { JOBS, SPEAKERS, TEAM_INFO } from './data';
+import { JOBS, TEAM_INFO } from './data';
 import { ZAP } from './farewells';
 import type { Game } from './game';
 import type { Job, StopPlan } from './jobs';
@@ -442,7 +443,8 @@ export class Runner {
   }
 
   private taunt(lines: readonly Txt[]) {
-    this.g.banter.say({ name: this.job.client, at: this.rival!.pos, up: 2, color: SPEAKERS.rival.color }, lines);
+    const rival = this.rival!;
+    this.g.banter.say({ name: this.job.client, at: rival.pos, up: 2, color: teamTint(rival.team) }, lines);
   }
 
   /** The player ran into the opponent. */

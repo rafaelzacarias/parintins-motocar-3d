@@ -182,7 +182,7 @@ function artSheet() {
   document.body.style.cssText = 'margin:0;background:#2c5a44;color:#fff3dc;font:600 11px "Baloo 2 Variable";overflow:auto';
   document.body.innerHTML = `<style>.ic{width:40px;height:40px}.i{display:inline-block;width:62px;text-align:center;margin:3px}.face{width:150px;border-radius:50%;border:5px solid #fff3dc}.logo{width:640px}.ox{width:250px}.crest{width:330px}.mc{width:320px}</style>
   <div style="display:flex">${logo()}<div>${motocarSvg('mc')}<br>${oxSvg('garantido')}${oxSvg('caprichoso')}</div></div>
-  <div>${(Object.keys(SPEAKERS) as Speaker[]).map((s) => portrait(s, 'Caprichoso')).join('')}</div>
+  <div>${(Object.keys(SPEAKERS) as Speaker[]).map((s) => portrait(s, 'caprichoso')).join('')}</div>
   <div>${oxSvg('garantido', 'crest')}${oxSvg('caprichoso', 'crest')}</div>
   <div style="background:#10201a;padding:6px">${Object.keys(ICONS).map((k) => `<span class="i">${icon(k)}<br>${k}</span>`).join('')}</div>`;
 }
@@ -199,6 +199,8 @@ function castSheet() {
 function scene(search: string) {
   const q = new URLSearchParams(search);
   const screen = q.get('screen') ?? 'title';
+  const boi = q.get('boi') ?? (screen === 'outro' ? 'Caprichoso' : 'Garantido');
+  const team = boi.toLowerCase() === 'caprichoso' ? 'caprichoso' : 'garantido';
   if (screen === 'art') return artSheet();
   if (screen === 'cast') return castSheet();
   if (screen === 'wardrobe') return wardrobeSheet();
@@ -338,11 +340,11 @@ function scene(search: string) {
     horn: () => (show.shop(), click('[data-t="horn"]')),
     extras: () => (show.shop(), click('[data-t="extras"]')),
     mirror: () => (show.shop(), click('[data-t="look"]'), part()),
-    dialogue: () => void ui.dialogue(STORY[Number(q.get('s') ?? 0)].brief, { boi: q.get('boi') ?? 'Garantido', cor: 'vermelho' }),
-    outro: () => void ui.dialogue(STORY[Number(q.get('s') ?? 0)].outro, { boi: 'Caprichoso', cor: 'azul' }),
+    dialogue: () => void ui.dialogue(STORY[Number(q.get('s') ?? 0)].brief, { team, boi, cor: team === 'garantido' ? 'vermelho' : 'azul' }),
+    outro: () => void ui.dialogue(STORY[Number(q.get('s') ?? 0)].outro, { team, boi, cor: team === 'garantido' ? 'vermelho' : 'azul' }),
     farewell: () => {
       const l = LOCALS[Number(q.get('who') ?? 0)];
-      void ui.dialogue([{ who: { name: l.name, look: l.look, color: tint(l.look), cross: q.get('cross') === '1' }, text: l.bye[0] }], { boi: 'Garantido' });
+      void ui.dialogue([{ who: { name: l.name, look: l.look, color: tint(l.look), cross: q.get('cross') === '1' }, text: l.bye[0] }], { team, boi });
     },
     speech: () => {
       hud.speech = {
@@ -485,7 +487,7 @@ async function check(): Promise<string[]> {
   const hit = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
   ok('HUD lets the pointer through to the view', hit === cv);
   let done = false;
-  void ui().dialogue(STORY[0].brief.slice(0, 2), { boi: '<b>Garantido</b>' }).then(() => (done = true));
+  void ui().dialogue(STORY[0].brief.slice(0, 2), { team: 'garantido', boi: '<b>Garantido</b>' }).then(() => (done = true));
   ok('dialogue blocks', ui().blocking);
   key('Enter');
   ok('first press completes the line', document.querySelector('.dlg.ready'));

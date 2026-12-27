@@ -5,6 +5,8 @@ import type { DayGoal, JobKind, JobOffer, Keep, LifeStats, SaveData, Settings, U
 import type { AccessoryId, Loadout, PaintId } from '../vehicle/contracts';
 import type { DriverLook } from '../vehicle/look';
 
+export type DialogueVars = Record<string, string> & { team: Team };
+
 export interface Blip {
   x: number;
   z: number;
@@ -225,7 +227,7 @@ export interface GameUi {
   showShop(s: ShopState): void;
   hideShop(): void;
   /** Resolves when the player advances past the last line. */
-  dialogue(lines: Line[], vars: Record<string, string>): Promise<void>;
+  dialogue(lines: Line[], vars: DialogueVars): Promise<void>;
   /** Cinematic title card; resolves when it has faded. */
   chapter(kicker: string, title: string, sub?: string): Promise<void>;
   /** Non-blocking result card. */

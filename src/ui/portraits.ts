@@ -1,7 +1,9 @@
 /** Dialogue portraits: flat poster faces built from one skeleton plus per-character layers. Ordinary people: faces.ts. */
-import { SPEAKERS, type Speaker } from '../game/data';
+import type { Team } from '../core/contracts';
+import { oppositeTeam, SPEAKERS, TEAM_INFO, type Speaker } from '../game/data';
 import { boiFaceSvg } from '../gfx/boiface';
 import { raw, type Raw } from './dom';
+import { HEART, starPath } from './icons';
 
 export const K = '#1d130e';
 
@@ -67,10 +69,10 @@ const FACES: Record<Exclude<Speaker, 'radio' | 'boi'>, Face> = {
     over: `<path d="M46 86c-8-40 18-58 54-58s62 18 54 58c-6-20-18-32-32-36-14 12-46 14-60 6-8 6-13 16-16 30z" fill="#efe8dc" stroke="${K}" stroke-width="5"/><g fill="#fff" fill-opacity=".28" stroke="${K}" stroke-width="5"><circle cx="78" cy="96" r="17"/><circle cx="122" cy="96" r="17"/></g><path d="M95 95c3-3 7-3 10 0" fill="none" stroke="${K}" stroke-width="5"/><path d="M60 122c4 3 6 7 6 12M140 122c-4 3-6 7-6 12" stroke="#92552f" stroke-width="4" fill="none"/><path d="M60 162c22 18 58 18 80 0" fill="none" stroke="#fff3dc" stroke-width="7" stroke-dasharray="1 11"/><circle cx="50" cy="118" r="5" fill="#ffc21c" stroke="${K}" stroke-width="3"/><circle cx="150" cy="118" r="5" fill="#ffc21c" stroke="${K}" stroke-width="3"/><path d="M132 40c10-12 24-10 28 2-8 8-20 8-28-2z" fill="#e01f26" stroke="${K}" stroke-width="4"/>`,
   },
   rival: {
-    skin: '#c08a5c', dark: '#9a6438', shirt: '#2a3038', brow: brows('#16110e', 7, -2),
+    skin: '#c08a5c', dark: '#9a6438', shirt: 'currentColor', brow: brows('#16110e', 7, -2),
     eyes: '',
     mouth: `<path d="M84 128c10 5 22 4 34-6" fill="none" stroke="${K}" stroke-width="5"/><path d="M90 141h20l-10 12z" fill="#16110e"/>`,
-    over: `<path d="M46 82c-10-30 0-58 34-68 40-10 84 8 78 40 0 12-4 20-6 28-6-14-12-22-22-26-18 8-50 4-62-4-10 6-18 16-22 30z" fill="#16110e" stroke="${K}" stroke-width="5"/><path d="M76 26c18-8 44-6 58 6" stroke="#4b4038" stroke-width="6" fill="none"/><path d="M58 88h84l-3 15c-3 10-10 14-19 14-10 0-15-7-17-17h-6c-2 10-7 17-17 17-9 0-16-4-19-14z" fill="#c9d2da" stroke="${K}" stroke-width="5"/><path d="M66 94l16 0-12 16zM112 94h16l-13 17z" fill="#fff"/><path d="M50 114l-7 12h6l-4 12" fill="none" stroke="#ffc21c" stroke-width="5"/><path d="M62 160l38 24 38-24 14 44H48z" fill="#c0c7d0" stroke="${K}" stroke-width="5"/><path d="M100 184v20" stroke="${K}" stroke-width="5"/>`,
+    over: `<path d="M46 82c-10-30 0-58 34-68 40-10 84 8 78 40 0 12-4 20-6 28-6-14-12-22-22-26-18 8-50 4-62-4-10 6-18 16-22 30z" fill="#16110e" stroke="${K}" stroke-width="5"/><path d="M76 26c18-8 44-6 58 6" stroke="#4b4038" stroke-width="6" fill="none"/><path d="M58 88h84l-3 15c-3 10-10 14-19 14-10 0-15-7-17-17h-6c-2 10-7 17-17 17-9 0-16-4-19-14z" fill="currentColor" stroke="${K}" stroke-width="5"/><path d="M66 94l16 0-12 16zM112 94h16l-13 17z" fill="#fff"/><path d="M50 114l-7 12h6l-4 12" fill="none" stroke="#ffc21c" stroke-width="5"/><path d="M72 158q28 26 56 0" stroke="#fff3dc" stroke-width="6" fill="none"/>`,
   },
   'pajé': {
     skin: '#a8693e', dark: '#824826', shirt: '#824826', brow: brows('#16110e', 5),
@@ -106,9 +108,12 @@ export function poster(bg: string, art: string): Raw {
   return raw(`<svg class="face" viewBox="0 0 200 200" aria-hidden="true"><rect width="200" height="200" fill="${bg}"/><g fill="#fff" opacity=".2">${burst}</g><g stroke-linecap="round" stroke-linejoin="round">${art}</g></svg>`);
 }
 
-/** `ox` tells which bull speaks when `who` is 'boi'. */
-export function portrait(who: Speaker, ox = ''): Raw {
-  const blue = /capri/i.test(ox);
-  const art = who === 'radio' ? radio : who === 'boi' ? `<g transform="translate(10 4) scale(.45)">${boiFaceSvg(blue ? 'caprichoso' : 'garantido')}</g>` : face(FACES[who]);
-  return poster(who === 'boi' ? (blue ? '#1463d8' : '#e01f26') : SPEAKERS[who].color, art);
+export function portrait(who: Speaker, player: Team): Raw {
+  if (who === 'boi') return poster(TEAM_INFO[player].color, `<g transform="translate(10 4) scale(.45)">${boiFaceSvg(player)}</g>`);
+  if (who === 'rival') {
+    const team = oppositeTeam(player), { color, dark } = TEAM_INFO[team];
+    const mark = team === 'garantido' ? HEART : starPath(16, 17, 14, 6.3);
+    return poster(dark, `<g color="${color}">${face(FACES.rival)}<path transform="translate(84 169)" d="${mark}" fill="#fff3dc"/></g>`);
+  }
+  return poster(SPEAKERS[who].color, who === 'radio' ? radio : face(FACES[who]));
 }

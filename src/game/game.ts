@@ -216,7 +216,7 @@ export class Game {
   /** Placeholders of everything that is said. */
   vars() {
     const { home, band, movers } = TEAM_INFO[this.team];
-    return { boi: tr(this.boiName), cor: this.team === 'garantido' ? tr(T('vermelho', 'red')) : tr(T('azul', 'blue')), casa: tr(home), banda: tr(band), turma: tr(movers) };
+    return { team: this.team, boi: tr(this.boiName), cor: this.team === 'garantido' ? tr(T('vermelho', 'red')) : tr(T('azul', 'blue')), casa: tr(home), banda: tr(band), turma: tr(movers) };
   }
 
   private after(seconds: number, fn: () => void) {
@@ -1566,7 +1566,7 @@ export class Game {
     if (r) {
       const g = r.goal;
       if (g) out.push({ x: g.x, z: g.z, icon: this.bay.loose.length ? 'drop' : r.phase === 'race' ? 'flag' : r.phase === 'go' ? r.icon : 'drop', color: this.bay.loose.length ? 0xff5a3c : r.color, major: true });
-      if (r.rival) out.push({ x: r.rival.pos.x, z: r.rival.pos.z, icon: 'race', color: 0xffffff });
+      if (r.rival) out.push({ x: r.rival.pos.x, z: r.rival.pos.z, icon: 'race', color: r.rival.mapColor });
     } else {
       const g = this.w.layout.place('oficina').stop;
       if (!this.pedaling) out.push({ x: g.x, z: g.z, icon: 'garage', color: 0xffb52e, major: true });

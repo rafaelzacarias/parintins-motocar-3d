@@ -91,7 +91,7 @@ export class Ending {
       <div class="en-roll scroll" tabindex="0"><div class="en-in">
         <div class="en-hero">${oxSvg(o.team)}<h2 class="paint">${t('thanks')}</h2><p>${t('endLead')}</p><p class="en-days">${t('endDays', { n: o.days })}</p></div>
         <h3>${t('statsTitle')}</h3><dl>${lifeRows(o.stats).map(([ic, l, v]) => html`<div>${icon(ic)}<dd>${v}</dd><dt>${l}</dt></div>`)}</dl>
-        <h3>${t('endCredits')}</h3><ul class="en-cast"><li>${driverFace(o.look, o.team)}<b>${t('you')}</b><span>${t('roleYou')}</span></li>${CAST.map(([w, k]) => html`<li>${portrait(w)}<b>${tr(SPEAKERS[w].name)}</b><span>${t(k)}</span></li>`)}<li>${portrait('boi', o.team)}<b>${tr(TEAM_INFO[o.team].name)}</b><span>${tr(TEAM_INFO[o.team].motto)}</span></li></ul>
+        <h3>${t('endCredits')}</h3><ul class="en-cast"><li>${driverFace(o.look, o.team)}<b>${t('you')}</b><span>${t('roleYou')}</span></li>${CAST.map(([w, k]) => html`<li>${portrait(w, o.team)}<b>${tr(SPEAKERS[w].name)}</b><span>${t(k)}</span></li>`)}<li>${portrait('boi', o.team)}<b>${tr(TEAM_INFO[o.team].name)}</b><span>${tr(TEAM_INFO[o.team].motto)}</span></li></ul>
         <div class="en-logo">${logo()}</div><p>${t('endMade')}</p><p class="en-note">${t('endNote')}</p></div></div>
       <button class="btn en-back" data-a="end">${icon('arrow')}${t('endBack')}</button></section>`);
     const end = () => {

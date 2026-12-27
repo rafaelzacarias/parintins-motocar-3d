@@ -9,6 +9,7 @@ import { MOTOCAR, WHEELS } from '../vehicle/spec';
 import { STOCK } from '../vehicle/tune';
 import type { Layout } from '../world/layout';
 import { terrainNormal } from '../world/terrain';
+import { oppositeTeam, TEAM_INFO } from './data';
 import type { Gate } from './jobs';
 import type { World } from './ports';
 
@@ -27,6 +28,8 @@ export class Rival {
   finished = false;
   started = false;
   readonly model: MotocarModel;
+  readonly team: Team;
+  readonly mapColor: number;
   private body: RAPIER.RigidBody;
   private path: { x: number; z: number; s: number }[] = [];
   private s = 0;
@@ -42,9 +45,10 @@ export class Rival {
 
   constructor(private physics: Physics, private layout: Layout, private gates: Gate[], make: World['makeMotocar'], team: Team, level: number, losses: number, private parent: THREE.Object3D) {
     this.pace = (0.77 + Math.min(level, 8) * 0.008) * Math.max(0.72, 1 - losses * 0.07);
-    const other: Team = team === 'garantido' ? 'caprichoso' : 'garantido';
+    this.team = oppositeTeam(team);
+    this.mapColor = parseInt(TEAM_INFO[this.team].color.slice(1), 16);
     const t = clamp(Math.floor(level / 2), 1, 3);
-    this.model = make({ ...STOCK, team: other, engine: t, tires: t, suspension: t, brakes: t, bed: 1, guarana: 2, sound: 1, lights: 1, paint: other === 'garantido' ? 'vermelho' : 'azul' }, TONHO, 'TROVÃO');
+    this.model = make({ ...STOCK, team: this.team, engine: t, tires: t, suspension: t, brakes: t, bed: 1, guarana: 2, sound: 1, lights: 1, paint: this.team === 'garantido' ? 'vermelho' : 'azul' }, TONHO, 'TROVÃO');
     parent.add(this.model.root);
     // Densify through every gate so corners are taken on the road.
     let acc = 0;

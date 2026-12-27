@@ -1,10 +1,12 @@
 /** Static game design data: jobs, upgrades, levels, story. Balance lives here. */
-import type { PersonLook } from '../core/contracts';
+import type { PersonLook, Team } from '../core/contracts';
 import type { Txt } from '../core/lang';
 import type { CargoKind } from '../vehicle/contracts';
 import type { AccessoryDef, HornDef, JobKind, JobKindDef, PaintDef, UpgradeDef } from './types';
 
 const T = (pt: string, en: string): Txt => ({ pt, en });
+
+export const oppositeTeam = (team: Team): Team => team === 'garantido' ? 'caprichoso' : 'garantido';
 
 export const TEAM_INFO = {
   garantido: { name: T('Garantido', 'Garantido'), color: '#e01f26', dark: '#8f0d14', side: T('o lado vermelho', 'the red side'), motto: T('Boi do povão, coração na testa', "The people's ox, heart on its brow"), home: T('na Cidade Garantido', 'at Cidade Garantido'), band: T('a Batucada', 'the Batucada'), movers: T('os Kaçauerés', 'the Kaçauerés') },

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { AudioSystem, FxSystem, PeopleSystem, PersonHandle } from '../src/core/contracts';
+import type { AudioSystem, FxSystem, PeopleSystem, PersonHandle, Team } from '../src/core/contracts';
 import { tr } from '../src/core/lang';
 import { PROLOGUE, SPEAKERS } from '../src/game/data';
 import type { Game } from '../src/game/game';
@@ -26,8 +26,8 @@ export class MemoryStore implements Store {
 }
 
 /** Begin at the first gas run for tests that require the motor, workshop or passenger seats. */
-export function startMotocar(g: Game) {
-  g.progress.start({ ...newSave('garantido'), pedalDone: PROLOGUE.length }, 0);
+export function startMotocar(g: Game, team: Team = 'garantido') {
+  g.progress.start({ ...newSave(team), pedalDone: PROLOGUE.length }, 0);
   g.progress.save();
   void g.startDay();
 }
