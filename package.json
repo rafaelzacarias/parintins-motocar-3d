@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:fps": "node tools/benchmark.mjs",
     "shot": "node tools/shot.mjs"
   },
   "engines": {

@@ -1,7 +1,6 @@
 import { PerspectiveCamera } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { RideFeedback } from '../src/app/ride';
-import { RouteBot } from '../src/game/bot';
 import { PROLOGUE, STORY, TEAM_INFO } from '../src/game/data';
 import { Game } from '../src/game/game';
 import { makeJob } from '../src/game/jobs';
@@ -11,25 +10,15 @@ import type { MarkerSpec } from '../src/core/contracts';
 import { STEP } from '../src/physics/physics';
 import type { HudState } from '../src/ui/contracts';
 import { portrait } from '../src/ui/portraits';
-import { makeWorld, riverWorld, startMotocar } from './stubs';
+import { makeWorld, riverWorld, routeDriver, startMotocar } from './stubs';
 
 /** Plays like a sensible human: takes the suggested job, refuels, buys what the story needs. */
 class Player {
-  private bot: RouteBot | null = null;
-  private goal = { x: 1e9, z: 1e9 };
+  private driveTo: ReturnType<typeof routeDriver>;
   private hold = 0;
   private refuel = false;
-  constructor(private g: Game) {}
-
-  private driveTo(x: number, z: number, stop = 2) {
-    if (!this.bot || Math.hypot(this.goal.x - x, this.goal.z - z) > 2) {
-      this.goal = { x, z };
-      const s = this.g.sim.pos;
-      const route = this.g.w.layout.route(s.x, s.z, x, z);
-      route.points.push({ x, z });
-      this.bot = new RouteBot(route, { cruise: Math.min(19, this.g.sim.tune.topSpeed * 0.86), stopRadius: stop, lane: 1.4 });
-    }
-    return this.bot.drive(this.g.sim, STEP);
+  constructor(private g: Game) {
+    this.driveTo = routeDriver(g);
   }
 
   input() {

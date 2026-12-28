@@ -173,8 +173,11 @@ TypeScript, [three.js](https://threejs.org), [Rapier](https://rapier.rs) e Vite.
 ```bash
 npm test            # física, fretes e um robô que joga a campanha inteira sem abrir o navegador
 npm run typecheck
+npm run test:fps -- ../versao-anterior/dist  # depois de npm run build nas duas versões
 node tools/shot.mjs --url /dev/map.html --out mapa.png   # captura de tela sem placa de vídeo
 ```
+
+O Pages só publica se passarem os testes e a comparação de FPS com a última versão publicada da `main`. O Chrome percorre a orla do Mercado de dia e a rua do Zeca Xibelão à noite, com trânsito e pedestres, em qualidade baixa a 640 × 360. Cada trecho usa a mediana de três medições. Se cair mais de 15%, a ordem das versões é invertida e a média das duas rodadas decide. O CI usa WebGL por software, não mede o FPS de um iPhone. Para rodar localmente, use o Chrome instalado ou defina `CHROME_PATH`.
 
 ### Métricas de uso / Usage analytics
 

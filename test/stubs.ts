@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import type { AudioSystem, ColliderSpec, FxSystem, PeopleSystem, PersonHandle, Team } from '../src/core/contracts';
 import { tr } from '../src/core/lang';
+import { RouteBot } from '../src/game/bot';
 import { PROLOGUE, SPEAKERS } from '../src/game/data';
 import type { Game } from '../src/game/game';
 import type { World } from '../src/game/ports';
 import { newSave, type Store } from '../src/game/progress';
-import { Physics } from '../src/physics/physics';
+import { Physics, STEP } from '../src/physics/physics';
 import type { GameUi } from '../src/ui/contracts';
 import type { MotocarModel } from '../src/vehicle/contracts';
 import { MOTOCAR } from '../src/vehicle/spec';
@@ -25,6 +26,22 @@ export class MemoryStore implements Store {
   getItem(k: string) { return this.data.get(k) ?? null; }
   setItem(k: string, v: string) { this.data.set(k, v); }
   removeItem(k: string) { this.data.delete(k); }
+}
+
+/** Keep steering along the current route until the job starts pointing at a new stop. */
+export function routeDriver(g: Game, cruise = 19) {
+  let bot: RouteBot | undefined;
+  let goal = { x: Infinity, z: Infinity };
+  return (x: number, z: number, stop = 2) => {
+    if (!bot || Math.hypot(goal.x - x, goal.z - z) > 2) {
+      goal = { x, z };
+      const s = g.sim.pos;
+      const route = g.w.layout.route(s.x, s.z, x, z);
+      route.points.push({ x, z });
+      bot = new RouteBot(route, { cruise: Math.min(cruise, g.sim.tune.topSpeed * 0.86), stopRadius: stop, lane: 1.4 });
+    }
+    return bot.drive(g.sim, STEP);
+  };
 }
 
 /** Begin at the first gas run for tests that require the motor, workshop or passenger seats. */
