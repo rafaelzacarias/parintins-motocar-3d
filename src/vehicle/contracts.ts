@@ -106,7 +106,7 @@ export interface Load {
 
 export type CargoKind =
   | 'botijao' | 'galao' | 'engradado' | 'caixaPeixe' | 'pirarucu' | 'acai' | 'gelo' | 'caixa' | 'farinha' | 'frutas' | 'remedio' | 'mala'
-  | 'pacova' | 'tacaca' | 'piracui' | 'bodo' | 'flau' | 'caboquinho' | 'verdura' | 'castanha'
+  | 'pacova' | 'tacaca' | 'piracui' | 'bodo' | 'flau' | 'caboquinho' | 'verdura' | 'castanha' | 'mel'
   | 'geladeira' | 'sofa' | 'tv' | 'colchao' | 'fogao' | 'cama' | 'arCondicionado' | 'ventilador' | 'rede' | 'tamborBatucada' | 'tamborMarujada' | 'caixaSom'
   | 'alegoriaOnca' | 'alegoriaArara' | 'alegoriaCobra' | 'boiGarantido' | 'boiCaprichoso';
 
@@ -145,6 +145,7 @@ export const CARGO: Record<CargoKind, CargoSpec> = {
   acai: { size: [0.44, 0.44, 0.44], mass: 18, shape: 'cyl', slots: 1, fragile: 1, spills: true, burst: JUICE },
   gelo: { size: [0.5, 0.3, 0.36], mass: 20, shape: 'box', slots: 1, fragile: 0.9, burst: CHIPS },
   caixa: { size: [0.46, 0.4, 0.46], mass: 10, shape: 'box', slots: 1 },
+  mel: { size: [0.5, 0.26, 0.36], mass: 9, shape: 'box', slots: 1, fragile: 0.85 },
   farinha: { size: [0.42, 0.62, 0.36], mass: 30, shape: 'box', slots: 1, fragile: 0.45 },
   frutas: { size: [0.56, 0.36, 0.4], mass: 16, shape: 'box', slots: 1 },
   remedio: { size: [0.42, 0.32, 0.32], mass: 5, shape: 'box', slots: 1, fragile: 0.8 },

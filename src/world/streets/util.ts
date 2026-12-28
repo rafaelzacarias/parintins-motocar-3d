@@ -1,6 +1,6 @@
 /** Small helpers shared by the street builders: polylines, noise, occupancy, sidewalk frontage queries. */
 import { hash } from '../../core/rng';
-import { type Layout, type P2, type Place, type RoadEdge, type RoadNode, SIDEWALK_W, alongPoly } from '../layout';
+import { CORNER_R, type Layout, type P2, type Place, type RoadEdge, type RoadNode, SIDEWALK_W, alongPoly, parkingWidth } from '../layout';
 
 /** Smooth 1D value noise in [0, 1]. */
 export function wob(seed: number, s: number): number {
@@ -82,6 +82,16 @@ export function junctionInset(layout: Layout, edge: RoadEdge, node: RoadNode, fi
   let w = 0;
   for (const id of node.edges) if (id !== edge.id && filter(layout.edges[id]) && !sameLine(edge, layout.edges[id], node)) w = Math.max(w, layout.edges[id].width / 2);
   return w;
+}
+
+/** Road paint and parked cars share the same bay boundaries between crossings. */
+export function laneMarks(layout: Layout, e: RoadEdge) {
+  const s0 = junctionInset(layout, e, layout.nodes[e.a]) + CORNER_R + 5.5;
+  const s1 = e.length - junctionInset(layout, e, layout.nodes[e.b]) - CORNER_R - 5.5;
+  const ticks: number[] = [];
+  const parking = parkingWidth(e);
+  if (parking) for (let s = s0 + 3; s < s1 - 3; s += 5.6) ticks.push(s);
+  return { s0, s1, parking, ticks };
 }
 
 /** True when two edges continue each other through a node instead of crossing. */

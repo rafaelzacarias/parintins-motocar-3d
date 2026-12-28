@@ -1,8 +1,33 @@
-/** Produce of the farming communities outside Parintins: bunches of cheiro-verde and tins of Brazil nuts. */
+/** Produce of the farming communities outside Parintins. */
 import { lerp, smoothstep, TAU } from '../../core/math';
 import { Rng } from '../../core/rng';
 import { plastic, rope, solidOnly, wood, type Model } from './model';
 import { D, noise, Sculpt, steps, type Skin, type V3 } from './sculpt';
+
+/** A slatted crate of six amber jars from the Macurany meliponaries. */
+export function mel(v: number): Model {
+  const s = new Sculpt(), pine = wood(0xe3aa5a), rim = wood(0x985226);
+  const lid = plastic(v ? 0x168675 : 0xd44321, 0.32);
+  s.rbox(0, 0, 0, 0.5, 0.018, 0.36, 0.004, rim);
+  for (const side of [-1, 1]) {
+    for (const z of [-0.16, 0.16]) s.rbox(side * 0.23, 0, z, 0.033, 0.258, 0.033, 0.004, rim);
+    for (const y of [0.016, 0.095]) {
+      s.rbox(0, y, side * 0.171, 0.5, 0.046, 0.018, 0.003, pine);
+      s.rbox(side * 0.24, y, 0, 0.018, 0.046, 0.32, 0.003, pine);
+    }
+    s.rbox(side * 0.232, 0.212, 0, 0.024, 0.047, 0.35, 0.005, pine);
+  }
+  for (const x of [-0.144, 0, 0.144]) for (const z of [-0.077, 0.077]) {
+    s.push(x, 0.018, z);
+    s.lathe([[0.06, 0], [0.067, 0.009], [0.067, 0.161], [0.052, 0.178], [0.052, 0.199]], 14,
+      { color: v ? 0xee900e : 0xc56709, rough: 0.13, sheen: 0.52, tint: 0xffed92 });
+    s.lathe([[0.068, 0.06], [0.068, 0.12]], 14, { color: 0xfff2bc, rough: 0.7 });
+    s.lathe([[0.056, 0.189], [0.06, 0.192], [0.06, 0.215], [0.054, 0.22], [0, 0.22]], 14, lid);
+    s.lathe([[0.036, 0.221], [0, 0.221]], 6, { color: 0xffcf42, rough: 0.52 });
+    s.pop();
+  }
+  return solidOnly(s, { reach: 0.025 });
+}
 
 // ---------------------------------------------------------------- cheiro-verde
 

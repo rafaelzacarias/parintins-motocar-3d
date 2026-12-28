@@ -8,8 +8,9 @@
 import type { Surface, Team } from '../core/contracts';
 import { clamp, headingOf, smoothstep } from '../core/math';
 import { hash, Rng } from '../core/rng';
+import { driveIns, type DriveIn } from './driveins';
 import { SHOPS } from './shops';
-import { bankZ, deckHeight, isWater, orlaZ, teamBias, terrainHeight } from './terrain';
+import { bankZ, deckHeight, DOCK, gangwayY, isWater, MARKET_FLOOR, orlaZ, QUAY, teamBias, terrainHeight, WATER_Y } from './terrain';
 
 export type P2 = [number, number];
 
@@ -101,6 +102,8 @@ export interface Place {
   heading: number;
   y: number;
   stop: Stop;
+  /** Mission parking inside the site. The street stop stays available for races and traffic. */
+  driveIn?: DriveIn;
 }
 
 /** A named shop in an ordinary building (see shops.ts). */
@@ -149,11 +152,13 @@ export const CURB_H = 0.14;
 /** Planted median of Av. Amazonas; it stops MEDIAN_GAP metres short of each junction. */
 export const MEDIAN_W = 2.4;
 export const MEDIAN_GAP = 12;
+/** Width reserved along each curb for marked parallel parking. */
+export const parkingWidth = (e: RoadEdge) => e.city && e.surface === 'asphalt' && !e.median && e.width >= 11 ? 2.2 : 0;
 export const BOUNDS = { minX: -575, maxX: 545, minZ: -62, maxZ: 830 };
 const LOMBADA = { rise: 0.09, length: 2.4 };
 const VALETA = { rise: -0.11, length: 2.4 };
 /** Kerbs turn a corner on this radius. */
-const CORNER_R = 5;
+export const CORNER_R = 5;
 
 const CX = [-440, -350, -262, -175, -88, 0, 88, 175, 262, 350, 440];
 const RZ = [24, 104, 182, 260, 338, 416, 494, 572];
@@ -363,6 +368,8 @@ const REMOVED = new Set(['v 5 1', 'v 5 5', 'v 5 6', 'h 4 6', 'h 5 6', 'v 1 3', '
 export interface RoutePoint {
   x: number;
   z: number;
+  /** Off the public road; no lane offset in an aisle or on a narrow gangway. */
+  driveIn?: boolean;
 }
 
 export interface Route {
@@ -383,6 +390,7 @@ export class Layout {
   hails: (Stop & { px: number; pz: number })[] = [];
   bumps: Bump[] = [];
   private placeMap = new Map<string, Place>();
+  private drives: DriveIn[];
   private edgeGrid = new Map<number, number[]>();
   private blockGrid = new Map<number, number[]>();
   private bumpGrid = new Map<number, Bump[]>();
@@ -392,11 +400,13 @@ export class Layout {
     this.buildRoads();
     this.indexEdges();
     this.buildBlocks();
-    this.buildPlaces();
+    this.buildPlaces(PLACE_SEEDS);
     this.buildLots();
-    this.nameShops();
     this.buildStreetSlots();
+    this.addParish();
+    this.nameShops();
     this.buildBumps();
+    this.drives = driveIns(this);
   }
 
   place(id: string): Place {
@@ -637,8 +647,8 @@ export class Layout {
 
   // ---- places and lots
 
-  private buildPlaces() {
-    for (const s of PLACE_SEEDS) {
+  private buildPlaces(seeds: PlaceSeed[]) {
+    for (const s of seeds) {
       const p: Place = { ...s, y: 0, stop: s.stop ?? { x: 0, z: 0, heading: 0 } };
       // Ordinary street-front places slide so the facade sits exactly on the building line.
       if (!s.stop) {
@@ -661,6 +671,16 @@ export class Layout {
       this.places.push(p);
       this.placeMap.set(p.id, p);
     }
+  }
+
+  /** Redevelop only this frontage, without rerolling the seeded lots and street furniture beyond it. */
+  private addParish() {
+    this.buildPlaces([{ id: 'sao_jose', name: 'Igreja de São José Operário', kind: 'cathedral', x: -309, z: 398, w: 21, d: 20, heading: 0 }]);
+    const p = this.place('sao_jose');
+    const site = lotCorners({ x: p.x, z: p.z + p.d / 2, heading: p.heading, width: p.w, depth: p.d }, 0.6);
+    this.lots = this.lots.filter((l) => !convexOverlap(lotCorners(l), site));
+    this.trees = this.trees.filter((t) => !pointInPoly(t.x, t.z, site) && Math.hypot(t.x - p.stop.x, t.z - p.stop.z) >= 13);
+    this.hails = this.hails.filter((h) => Math.hypot(h.px - p.stop.x, h.pz - p.stop.z) >= 16);
   }
 
   /** Parking spot by the curb on the side of the road nearest to (px, pz), respecting right-hand traffic. */
@@ -910,8 +930,21 @@ export class Layout {
     return null;
   }
 
-  /** Ground height and surface, including sidewalks. Ignores bridges, docks and other structures. */
+  /** Walking surface, including the structures used for mission stops. */
   groundAt(x: number, z: number): GroundHit {
+    if (z < -25) {
+      const p = this.place('porto'), dx = x - p.x;
+      if (dx >= DOCK.x0 && dx <= DOCK.x1 && z >= DOCK.z0 && z <= DOCK.z1) {
+        return { y: WATER_Y + DOCK.top, surface: 'wood', zone: 'road' };
+      }
+      if (Math.abs(dx) <= DOCK.halfRamp && z > DOCK.z1 && z <= bankZ(p.x) - QUAY + 0.5) {
+        const base = p.y + CURB_H;
+        return { y: base + gangwayY(z, bankZ(p.x) - QUAY, WATER_Y - base), surface: 'wood', zone: 'road' };
+      }
+    }
+    if (z >= -7 && z <= 18.4 && Math.abs(x - this.place('mercado').x) < 30) {
+      return { y: this.place('mercado').y + CURB_H + MARKET_FLOOR, surface: 'concrete', zone: 'yard' };
+    }
     const h = terrainHeight(x, z);
     const b = this.blockAt(x, z);
     if (b) {
@@ -926,7 +959,9 @@ export class Layout {
       const s = this.edges[n.edge].surface;
       return { y: s === 'wood' ? deckHeight(x, z) : h, surface: s, zone: 'road' };
     }
-    if (z < orlaZ(x) && z > bankZ(x) && x > CX[0] - 20 && x < CX[10] + 20) return { y: h + CURB_H, surface: 'concrete', zone: 'sidewalk' };
+    if (z < orlaZ(x) && z > bankZ(x) - QUAY && x > CX[0] - 20 && x < CX[10] + 20) {
+      return { y: terrainHeight(x, Math.max(z, bankZ(x) + 0.05)) + CURB_H, surface: 'concrete', zone: 'sidewalk' };
+    }
     return { y: h, surface: h < -0.1 ? 'water' : h < 1.6 ? 'sand' : 'grass', zone: 'wild' };
   }
 
@@ -939,7 +974,7 @@ export class Layout {
 
   /** Distance from the centre line to the middle of the right-hand lane. */
   laneOffset(e: RoadEdge): number {
-    return e.median ? e.width / 4 + MEDIAN_W / 4 : e.width / 4;
+    return e.median ? e.width / 4 + MEDIAN_W / 4 : (e.width / 2 - parkingWidth(e)) / 2;
   }
 
   streetName(x: number, z: number): string {
@@ -952,8 +987,43 @@ export class Layout {
     return this.shops.find((s) => s.lot === l)?.name ?? `${this.edges[l.edge].name}, ${l.number}`;
   }
 
-  /** Shortest drivable route between two world positions (A* over the road graph). */
+  /** Connect an interior position to the street through its own entrance, never through a side wall. */
+  private approach(x: number, z: number) {
+    for (const { path } of this.drives) {
+      const entry = path[0];
+      if (Math.hypot(x - entry.x, z - entry.z) < 8) continue;
+      let best = 6, segment = 0;
+      for (let i = 1; i < path.length; i++) {
+        const a = path[i - 1], b = path[i];
+        const dx = b.x - a.x, dz = b.z - a.z;
+        const t = clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz));
+        const d = Math.hypot(a.x + t * dx - x, a.z + t * dz - z);
+        if (d < best) { best = d; segment = i; }
+      }
+      if (segment) return { path, i: segment };
+    }
+  }
+
+  /** Private driveways extend the GPS line in both directions but never become through streets. */
   route(ax: number, az: number, bx: number, bz: number): Route {
+    const from = this.approach(ax, az), to = this.approach(bx, bz);
+    if (!from && !to) return this.streetRoute(ax, az, bx, bz);
+    const start = { x: ax, z: az, driveIn: true }, end = { x: bx, z: bz, driveIn: true };
+    let points: RoutePoint[];
+    if (from && to && from.path === to.path) {
+      const turns = from.path.slice(Math.min(from.i, to.i), Math.max(from.i, to.i));
+      points = [start, ...(from.i > to.i ? turns.reverse() : turns), end];
+    } else {
+      const a = from?.path[0] ?? start, b = to?.path[0] ?? end;
+      points = this.streetRoute(a.x, a.z, b.x, b.z).points;
+      if (from) points.unshift(start, ...from.path.slice(1, from.i).reverse());
+      if (to) points.push(...to.path.slice(1, to.i), end);
+    }
+    return this.measured(points);
+  }
+
+  /** A* over the public road graph. */
+  private streetRoute(ax: number, az: number, bx: number, bz: number): Route {
     const A = this.nearestEdge(ax, az);
     const B = this.nearestEdge(bx, bz);
     const pts: RoutePoint[] = [{ x: A.x, z: A.z }];
@@ -1015,6 +1085,10 @@ export class Layout {
       }
     }
     pts.push({ x: B.x, z: B.z });
+    return this.measured(pts);
+  }
+
+  private measured(pts: RoutePoint[]): Route {
     let length = 0;
     for (let i = 1; i < pts.length; i++) length += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
     return { points: pts, length };

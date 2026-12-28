@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { V3 } from '../../gfx/batcher';
 import { BOI } from '../../gfx/boiface';
-import { type ArtName, artUv } from './art';
+import { ARENA_ADS, artUv } from './art';
 import { bandUv, doorway, LIVERY, type Parts } from './bowl';
 import { face, glyph, HUE, mix, PAT, Sculpt, teamShape } from './kit';
 import { oxBust } from './ox';
@@ -248,10 +248,12 @@ function shoulder(p: Parts, side: Side) {
   const first = pt(side, arc[0], 0.35, 0);
   face(b, 'plaster', [[first[0], 0, first[2]], [first[0], 0, BACK], [first[0], 2.62, BACK], [first[0], 2.62, first[2]]], [-side, 0, 0], { color: c.main });
   p.led.line([...arc.map((s) => pt(side, s, 0.5, 2.66))], 0.06, { c: c.hot, glow: 1 });
-  for (const t of [0.2, 0.62]) {
+  const { garantido: red, caprichoso: blue } = ARENA_ADS;
+  const ads = c.team === 'garantido' ? [red.tacaca, red.kikao] : [blue.cafe, blue.agua];
+  for (const [i, t] of [0.2, 0.62].entries()) {
     const a = northArc(1.5 + (LOWER.thN - 1.5) * t, 1.5 + (LOWER.thN - 1.5) * t, 1)[0];
     const q = pt(side, a, 0.44, 1.52);
-    p.sign.push(q[0], q[1], q[2], Math.atan2(-side * a.nx, -a.nz)).poster(3.4, 0.85, artUv((side < 0 ? ['tacaca', 'kikao'] : ['cafe', 'agua'])[t < 0.5 ? 0 : 1] as ArtName), { c: 0xffffff, glow: 0.7 }).pop();
+    p.sign.push(q[0], q[1], q[2], Math.atan2(-side * a.nx, -a.nz)).poster(3.4, 0.85, artUv(ads[i]), { c: 0xffffff, glow: 0.7 }).pop();
   }
   const A: V3 = [side * HALF, 0, -59.4], B: V3 = [end[0], 0, end[2]];
   face(b, 'plaster', [A, B, [B[0], 9, B[2]], [A[0], 9, A[2]]], [0, 0, -1], { color: c.main });

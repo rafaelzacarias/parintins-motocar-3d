@@ -1,8 +1,8 @@
-import { Raycaster, Vector3 } from 'three';
+import { Quaternion, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createParked, Traffic } from '../src/actors/traffic';
 import { RouteBot } from '../src/game/bot';
-import { STEP } from '../src/physics/physics';
+import { GROUP, groups, RAPIER, STEP } from '../src/physics/physics';
 import { MotocarSim, type DriveInput } from '../src/vehicle/sim';
 import { MOTOCAR } from '../src/vehicle/spec';
 import { STOCK, tuneFor } from '../src/vehicle/tune';
@@ -32,7 +32,7 @@ async function city() {
   const w = await makeWorld();
   const { layout, physics } = w;
   const streets = createStreets(layout, 'low');
-  const mods = [streets, createBuildings(layout, 'low'), createArena(layout, 'low'), createCurrais(layout, 'low'), createRiverLandmarks(layout, 'low'), createCityLandmarks(layout, 'low'), createVegetation(layout, 'low'), createParked(layout)];
+  const mods = [streets, createBuildings(layout, 'low'), createArena(layout, 'low'), createCurrais(layout, 'low'), createRiverLandmarks(layout, 'low'), createCityLandmarks(layout, 'low'), createVegetation(layout, 'low'), createParked(layout, streets.props)];
   for (const m of mods) physics.addStatic(m.colliders);
   const props = new PropSystem(physics, streets.props ?? []);
   const traffic = new Traffic(layout, physics, 'low');
@@ -40,6 +40,43 @@ async function city() {
 }
 
 describe('the assembled city', () => {
+  it('leads the motocar through each landmark entrance to a clear bay and back out', async () => {
+    const { layout, physics } = await city();
+    physics.step();
+    const home = layout.place('oficina').stop;
+    const body = new RAPIER.Cuboid(MOTOCAR.halfW + 0.12, 0.62, MOTOCAR.halfL);
+    const up = new Vector3(0, 1, 0);
+    const obstructions: string[] = [];
+    for (const p of layout.places) {
+      const stop = p.driveIn;
+      if (!stop) continue;
+      const { path, x, z, px, pz } = stop;
+      expect(Math.hypot(x - p.stop.x, z - p.stop.z), p.id).toBeGreaterThan(10);
+      expect(layout.route(home.x, home.z, x, z).points.slice(1 - path.length)).toEqual(path.slice(1));
+      expect(layout.route(x, z, home.x, home.z).points.slice(0, path.length - 1)).toEqual(path.slice(1).reverse());
+      const check = (x: number, z: number, heading: number, who: string) => {
+        const y = layout.groundAt(x, z).y;
+        const hit = physics.raycast(x, y + 1.3, z, 0, -1, 0, 2);
+        const rot = new Quaternion().setFromAxisAngle(up, heading);
+        if (hit && who === 'driver') rot.premultiply(new Quaternion().setFromUnitVectors(up, new Vector3(hit.nx, hit.ny, hit.nz)));
+        const shape = who === 'driver' ? body : new RAPIER.Cylinder(0.7, 0.28);
+        const obstacle = physics.world.intersectionWithShape({ x, y: y + 1, z }, rot, shape, undefined, groups(0xffff, GROUP.STATIC));
+        if (!hit || Math.abs(hit.y - y) > 0.25 || obstacle) {
+          obstructions.push(`${p.id} ${who} ${x.toFixed(1)},${z.toFixed(1)}: ${obstacle ? physics.infoOf(obstacle).tag : `ground ${y} vs ${hit?.y}`}`);
+          return false;
+        }
+        return true;
+      };
+      for (let i = 1; i < path.length; i++) {
+        const a = path[i - 1], dx = path[i].x - a.x, dz = path[i].z - a.z;
+        const n = Math.ceil(Math.hypot(dx, dz) / 0.4);
+        for (let k = 0; k <= n; k++) if (!check(a.x + dx * k / n, a.z + dz * k / n, Math.atan2(dx, dz), 'driver')) break;
+      }
+      check(px, pz, 0, 'client');
+    }
+    expect(obstructions).toEqual([]);
+  }, 60_000);
+
   it('keeps every house inside its block', () => {
     const L = new Layout();
     const outside = L.lots.filter((l) => !pointInPoly(l.x - Math.sin(l.heading) * 2, l.z - Math.cos(l.heading) * 2, L.blocks[l.blockId].inner));

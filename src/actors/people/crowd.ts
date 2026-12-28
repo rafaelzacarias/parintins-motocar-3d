@@ -12,6 +12,7 @@ import { clamp } from '../../core/math';
 import { hash } from '../../core/rng';
 import { G } from '../../gfx/globals';
 import { inkShare } from '../../gfx/ink';
+import type { danceStep } from './clips';
 import { type Design, sketch, spectator, TEAM_COLOR } from './looks';
 import { crestGlsl, sharedGlsl } from './shader';
 
@@ -103,7 +104,8 @@ attribute float aPart;
 // Position and heading; metres along the stand, metres up the slope, four 6-bit random numbers, team * 4 + size;
 // packed colours, see sketch() in looks.ts.
 attribute vec4 iPos, iFan, iLook;
-uniform float uTime, uNight, uFestival, uHype, uSeated, uSpan, uTall, uStreet, uSwap;
+uniform float uTime, uNight, uFestival, uHype, uSeated, uSpan, uTall, uStreet, uSwap, uMusicBeat;
+uniform vec4 uStep; // Left and right ankle x, hip x, signed foot lift.
 uniform vec3 uEye;
 varying vec3 vLoc;
 flat varying vec3 vCol, vKind;
@@ -119,7 +121,7 @@ void fan() {
   float dist = distance(iPos.xyz + vec3(0., .9, 0.), uEye);
   float gone = clamp((uSwap - dist) / ${BAND_GLSL}, 0., 1.);
   float along = iFan.x + uSpan * .5;
-  float beat = uTime * 2.067;
+  float beat = uMusicBeat;
   // The wave runs down the stand, then takes a breather.
   float ola = exp(-pow2((along - mod(uTime * 15., uSpan * 1.25 + 70.) + 15.) / 3.8)) * smoothstep(.2, .45, uHype);
   // Everyone has a threshold; past it they are on their feet with their arms up, never half-way.
@@ -127,13 +129,20 @@ void fan() {
   // Card choreography: ten seconds out of thirty, flipping from one end to the other.
   float cyc = mod(uTime, 30.) - along * .025;
   float show = smoothstep(12., 12.5, cyc) * (1. - smoothstep(22., 22.5, cyc)) * step(.3, uHype) * step(.5, team) * step(8., uTall);
-  float hop = wild * abs(sin(3.14159 * (beat * .5 + step(.5, b) * .5 + c * .06))) * .17 * (1. - show);
+  // The same fans dance here and in closeups.ts. Take smaller steps in the packed stands.
+  float activeFan = wild * (1. - show);
+  float dance = activeFan * (1. - step(.28, c));
+  float travel = dance * mix(.4, 1., uStreet);
+  float hop = (activeFan - dance) * abs(sin(3.14159 * (beat * .5 + step(.5, b) * .5 + c * .06))) * .17;
+  float dip = dance * (.05 + .03 * pow2(cos(beat * 3.14159)));
   float up = max(max(ola, show), wild * step(.28, c) * (.86 + .14 * sin(beat * 3.14159 + a * 6.28)));
   float stand = uSeated > .5 ? clamp(max(ola, max(show, wild * 1.4 - .1)), 0., 1.) : 1.;
   float sit = 1. - stand;
-  float sway = sin(beat * 1.5708 + along * .12) * .055 * (.25 + uHype) * (1. - show);
+  float sway = sin(beat * 1.5708 + along * .12) * .055 * (.25 + uHype) * (1. - show - dance);
   vec3 p = position, n = normal;
-  float raise = mix(.1 + .1 * sin(uTime * .8 + a * 9.), 2.62 + .24 * sin(beat * 3.14159 + c * 6.28) * (1. - show), smoothstep(.3, .62, up));
+  float arm = aPart == 4. || aPart == 7. ? 1. : -1.;
+  float rest = mix(.1 + .1 * sin(uTime * .8 + a * 9.), .96 + .59 * arm * cos(beat * 3.14159), dance);
+  float raise = mix(rest, 2.62 + .24 * sin(beat * 3.14159 + c * 6.28) * (1. - show), smoothstep(.3, .62, up));
   vec3 hand = vec3(.165 + .59 * sin(raise + .12), 1.355 - .59 * cos(raise + .12), .1 * up);
   float glow = 0.;
   vec3 skin = hexc(abs(iLook.x)), shirt = hexc(abs(iLook.y));
@@ -145,8 +154,11 @@ void fan() {
     float k = p.y / .84;
     p.y *= 1. - .47 * sit;
     p.z += sit * .42 * sin(3.14159 * min(k * .75 + .1, 1.));
-    // Stamping on the beat, one foot after the other.
-    p.y += wild * (1. - show) * .08 * (1. - k) * max(0., sin(beat * 3.14159) * sign(position.x));
+    float side = sign(position.x);
+    float foot = side > 0. ? uStep.x : uStep.y;
+    p.x += travel * (1. - k) * (foot - side * .088 - uStep.z);
+    float stamp = (activeFan - dance) * max(0., sin(beat * 3.14159) * side);
+    p.y += (1. - k) * (dip + .08 * (stamp + dance * max(0., uStep.w * side)));
   } else {
     // Children have large heads.
     if (size < .8 && aPart > 1.5 && aPart < 3.5) p = vec3(0., 1.38, 0.) + (p - vec3(0., 1.38, 0.)) * 1.32;
@@ -190,8 +202,8 @@ void fan() {
       glow = 2.6 * on * (.75 + .25 * sin(uTime * 7. + c * 50.));
     }
   }
-  p.x += sway * p.y * .6;
-  p.y += hop;
+  p.x += sway * p.y * .6 + travel * uStep.z;
+  p.y += hop - dip;
   p *= size;
   p.xz = turn(-iPos.w) * p.xz;
   n.xz = turn(-iPos.w) * n.xz;
@@ -289,6 +301,8 @@ export class Crowd implements CrowdHandle {
   private far: Layer;
   private speck: Layer;
   private hype = { value: 0.5 };
+  private beat = { value: 0 };
+  private step = { value: new THREE.Vector4() };
   private eye = new THREE.Vector3(1e9, 0, 0);
   private dir = new THREE.Vector3();
   private fov = 0;
@@ -311,6 +325,7 @@ export class Crowd implements CrowdHandle {
     const mat = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide });
     mat.name = 'crowd';
     const uniforms = {
+      uMusicBeat: this.beat, uStep: this.step,
       uTime: G.uTime, uNight: G.uNight, uFestival: G.uFestival, uHype: this.hype, uSeated: { value: seated ? 1 : 0 }, uSpan: { value: span }, uTall: { value: tall },
       uStreet: { value: swap ? 1 : 0 }, uSwap: swap?.radius ?? { value: -10 }, uEye: swap?.eye ?? { value: new THREE.Vector3() },
     };
@@ -340,11 +355,13 @@ export class Crowd implements CrowdHandle {
     return this.group.visible ? this.shown : 0;
   }
 
-  update(ctx: FrameCtx) {
+  update(ctx: FrameCtx, beat: number, step: ReturnType<typeof danceStep>) {
     const n = Math.round(this.count * clamp(this.density));
     this.group.visible = this.visible && n > 0;
     if (!this.group.visible) return;
     this.hype.value = clamp(this.excitement);
+    this.beat.value = beat;
+    this.step.value.set(step.L, step.R, step.x, step.left - step.right);
     const c = ctx.camera.position;
     const { fov, aspect } = ctx.camera;
     ctx.camera.getWorldDirection(look);

@@ -16,14 +16,14 @@ import type { Model, Rig } from './model';
 import { arCondicionado, cama, rede, ventilador } from './mudanca';
 import { bodo, caboquinho, flau, pacova, piracui, tacaca } from './quitutes';
 import { relief, type Relief } from './relief';
-import { castanha, verdura } from './roca';
+import { castanha, mel, verdura } from './roca';
 
 /** [number of distinct variants, builder] */
 const BUILDERS: Record<CargoKind, [number, (variant: number) => Model]> = {
   botijao: [8, botijao], galao: [1, galao], engradado: [2, engradado], caixa: [3, caixa], farinha: [2, farinha], remedio: [1, remedio], mala: [4, mala],
   caixaPeixe: [2, caixaPeixe], pirarucu: [1, pirarucu], acai: [2, acai], gelo: [2, gelo], frutas: [2, frutas],
   pacova: [2, pacova], tacaca: [2, tacaca], piracui: [2, piracui], bodo: [2, bodo], flau: [2, flau], caboquinho: [2, caboquinho],
-  verdura: [2, verdura], castanha: [2, castanha],
+  verdura: [2, verdura], castanha: [2, castanha], mel: [2, mel],
   geladeira: [4, geladeira], sofa: [3, sofa], tv: [2, tv], colchao: [2, colchao], fogao: [3, fogao],
   cama: [4, cama], arCondicionado: [2, arCondicionado], ventilador: [3, ventilador], rede: [3, rede],
   tamborBatucada: [1, () => tambor('garantido')], tamborMarujada: [1, () => tambor('caprichoso')], caixaSom: [2, caixaSom],

@@ -149,6 +149,12 @@ export const LEVELS: { fame: number; title: Txt }[] = [
 ];
 export const MAX_LEVEL = LEVELS.length;
 
+/** Multipliers except for grace, the seconds allowed after a deadline. */
+export const DIFFICULTY = {
+  normal: { time: 1, grace: 35, damage: 1, shock: 1, discomfort: 1, decay: 1, rival: 1 },
+  hard: { time: 0.82, grace: 20, damage: 1.6, shock: 1.25, discomfort: 1.25, decay: 1.15, rival: 1.06 },
+} as const;
+
 /** The tow truck brings petrol, for a price, when the tank (0..1) is below this. Otherwise it only pulls the motocar out. */
 export const RESCUE = { below: 0.06, price: 25 };
 
@@ -192,6 +198,7 @@ export interface StoryMission {
   fame: number;
   /** One item per door; the last stop leads straight into the next errand. */
   pedal?: { from: string; to: string[]; cargo: CargoKind };
+  epilogue?: 'arara' | 'mel' | 'carreata' | 'agua' | 'bingao';
 }
 
 /** Before the fame ladder. The original story indices remain valid in existing saves. */
@@ -201,7 +208,7 @@ export const PROLOGUE: StoryMission[] = [
     brief: [
       { who: 'avo', text: T('{Curumim|Cunhantã}, esse triciclo é teu. Foi nele que eu fiz meu primeiro frete aqui em Parintins.', 'This tricycle is yours, kid. I rode it on my very first delivery in Parintins.') },
       { who: 'avo', text: T('Três fretes no pedal e te dou a chave do meu motocar. Combinado?', 'Finish three jobs on the tricycle and I’ll give you the keys to my motocar. Deal?') },
-      { who: 'avo', text: T('Pega as bandeirinhas na praça da Catedral e leva pro Mercado. Segue o mapa e para nos círculos.', 'Pick up the bunting at Cathedral Square and take it to the Market. Follow the map and stop inside each circle.') },
+      { who: 'avo', text: T('Pega as bandeirinhas na praça da Catedral e entra pelo portão do meio do Mercado. Segue o mapa e para nos círculos.', 'Pick up the bunting at Cathedral Square and ride through the Market’s middle gate. Follow the map and stop in each circle.') },
     ],
     outro: [{ who: 'avo', text: T('Um frete! Já tão pendurando as bandeirinhas. E tu nem precisou descer pra empurrar!', 'One down! They’re already hanging the bunting. And you didn’t even have to get off and push!') }] },
   { id: 'pedal2', kind: 'feira', level: 1, title: T('Duas caixas, duas paradas', 'Two crates, two stops'), pay: 16, fame: 6,
@@ -221,7 +228,7 @@ export const PROLOGUE: StoryMission[] = [
 ];
 
 /**
- * One mission per level; `{boi}` is the player's ox, `{cor}` its colour, `{casa}` where it rehearses, `{banda}` who drums
+ * One mission per level until the Festival, then the epilogue. `{boi}` is the player's ox, `{cor}` its colour, `{casa}` where it rehearses, `{banda}` who drums
  * for it and `{turma}` who pushes its floats. Whoever speaks to the driver, or about the driver, needs both forms,
  * such as "{meu filho|minha filha}" (see core/lang.ts).
  */
@@ -230,12 +237,12 @@ export const STORY: StoryMission[] = [
     brief: [
       { who: 'zeca', text: T('{Curumim|Cunhantã}, esse motocar era do teu avô. Tá velho, mas tem alma.', "Kid, this motocar was your grandpa's. She's old, but she's got soul.") },
       { who: 'zeca', text: T('O Festival tá chegando. Quem tiver fama leva o {boi} pra arena. Quem não tem, assiste.', 'The Festival is coming. Whoever earns the fame carries {boi} into the arena. Everyone else watches.') },
-      { who: 'zeca', text: T('Começa pelo gás: pega os botijões no depósito e entrega. Devagar nas lombadas!', 'Start with gas: load canisters at the depot and deliver them. Easy on the speed bumps!') },
+      { who: 'zeca', text: T('Entra no pátio do depósito e pega os botijões na plataforma. Devagar nas lombadas!', 'Drive into the depot yard and pick up the canisters at the loading bay. Easy on the speed bumps!') },
     ],
     outro: [{ who: 'zeca', text: T('Égua, chegou inteiro! Toma tua parte. Junta grana e melhora essa máquina na oficina.', 'Égua, it arrived in one piece! Here is your cut. Save up and upgrade this machine at the shop.') }] },
   { id: 's2', kind: 'fish', level: 2, title: T('Pirarucu do almoço', 'Lunchtime pirarucu'), pay: 110, fame: 40,
     brief: [
-      { who: 'socorro', text: T('{Meu filho|Minha filha}, tem um pirarucu do teu tamanho me esperando no Mercado.', 'Honey, there is a pirarucu your size waiting for me at the Market.') },
+      { who: 'socorro', text: T('{Meu filho|Minha filha}, desce a rampa do porto. Tem um pirarucu do teu tamanho lá no flutuante!', 'Honey, head down the port ramp. There’s a pirarucu your size waiting on the floating dock!') },
       { who: 'socorro', text: T('O restaurante enche meio-dia. Peixe parado estraga, então voa!', 'We fill up at noon. Fish that sits goes bad, so fly!') },
     ],
     outro: [{ who: 'socorro', text: T('Olha o brilho desse bicho! Senta aí que tem caldeirada até o tucupi.', 'Look at that shine! Sit down, there is stew up to your eyeballs.') }] },
@@ -253,7 +260,7 @@ export const STORY: StoryMission[] = [
     outro: [{ who: 'rival', text: T('Tá, tá... corre muito. Mas na arena quem ganha é o meu boi!', "Fine, fine... you're quick. But in the arena, my ox wins!") }] },
   { id: 's5', kind: 'tourist', level: 5, title: T('Chegou o recreio', 'The riverboat is in'), pay: 230, fame: 60,
     brief: [
-      { who: 'capitao', text: T('Dezoito horas de rio! Meus passageiros querem ver a cidade antes do Festival.', 'Eighteen hours on the river! My passengers want to see the town before the Festival.') },
+      { who: 'capitao', text: T('Dezoito horas de rio! Desce a rampa do porto e vira à esquerda. A turma tá do lado do barco.', 'Eighteen hours on the river! Drive down the port ramp and turn left. My passengers are beside the boat.') },
       { who: 'capitao', text: T('Três paradas, muita foto. Se alguém derrubar o tacacá, não tem gorjeta.', 'Three stops, lots of photos. If anyone spills their tacacá, no tip.') },
     ],
     outro: [{ who: 'capitao', text: T('Tão encantados! Vão falar de ti lá em Manaus.', 'They are in love! They will talk about you all the way to Manaus.') }] },
@@ -277,5 +284,51 @@ export const STORY: StoryMission[] = [
     outro: [
       { who: 'radio', text: T('O {boi} ENTROU NA ARENA! E quem trouxe foi {ele: o motocar mais famoso|ela: a motocarreira mais famosa} da ilha!', '{boi} IS IN THE ARENA! And look who brought him: the most famous motocar on the island!') },
       { who: 'zeca', text: T('Agora sim. Descansa, {curumim|cunhantã}. Amanhã tem gás pra entregar.', 'There it is. Rest up, kid. Tomorrow there is gas to deliver.') },
+    ] },
+  { id: 's9', kind: 'float', epilogue: 'arara', level: 8, title: T('A segunda vida da arara', 'The macaw’s second act'), pay: 480, fame: 85,
+    brief: [
+      { who: 'pajé', text: T('Tu achou que o trabalho acabava quando o boi saía? Agora a gente desmonta um mundo inteiro!', 'Thought we were done when the ox left? Now we take a whole world apart!') },
+      { who: 'pajé', text: T('Busca a arara no Bumbódromo. Faz uma parada na Praça dos Bois pra criançada ver e leva ela inteira pro galpão do {boi}.', 'Pick up the macaw at the Bumbódromo. Stop at Praça dos Bois for the kids to see her, then take her intact to the {boi} workshop.') },
+      { who: 'avo', text: T('Guarda bem essas penas. O que sobrou da arena vai virar brinquedo na oficina de artesanato.', 'Mind those feathers. The craft workshop is turning leftovers from the arena into toys.') },
+    ],
+    outro: [
+      { who: 'pajé', text: T('De uma arara desse tamanho saem cem ararinhas. A primeira é tua, pra enfeitar o retrovisor!', 'One giant macaw makes a hundred little ones. The first one’s yours for the rear-view mirror!') },
+    ] },
+  { id: 's10', kind: 'feira', epilogue: 'mel', level: 8, title: T('Ouro do Macurany', 'Macurany gold'), pay: 560, fame: 90,
+    brief: [
+      { who: 'socorro', text: T('Na estrada do Macurany tem abelha jupará e jandaíra. Sem ferrão, mas espia o preço do mel pra ver se não dói!', 'They keep stingless jupará and jandaíra bees on the Macurany road. The bees don’t sting, but the price of that honey might!') },
+      { who: 'socorro', text: T('Busca três caixas de mel na comunidade. Uma pro Café Tucumã Acordado, duas pro Mercado. Não perde nenhum pote no barro!', 'Get three boxes of honey from the community. One for Café Tucumã Acordado, two for the Market. Don’t lose a jar on the dirt road!') },
+    ],
+    outro: [
+      { who: 'socorro', text: T('Veio tudo! Separei um vidro pro teu avô. Ele diz que é pra garganta. E a tapioca dele tem garganta, é?', 'All here! I set aside a jar for Grandpa. He says it’s for his throat. Does his tapioca have a throat too?') },
+    ] },
+  { id: 's11', kind: 'express', epilogue: 'carreata', level: 8, title: T('Abre alas pro Carmo', 'Lead the Carmo motorcade'), pay: 650, fame: 110,
+    brief: [
+      { who: 'capitao', text: T('Seis de julho! O Círio Fluvial vem chegando. No porto, a imagem de Nossa Senhora do Carmo passa do barco pro carro da festa.', 'July 6! The river procession is coming in. At the port, the image of Our Lady of Mount Carmel moves from the boat to the festival truck.') },
+      { who: 'rival', text: T('Hoje eu faço questão de ir atrás de ti. Pega a caixa de som no flutuante e puxa a carreata até São José Operário.', 'Today I want you out in front. Get the loudspeaker on the floating dock and lead the motorcade to São José Operário Church.') },
+      { who: 'avo', text: T('Passa pelos arcos sem parar. Vai no passo da fila, que lá na Nações Unidas a gente espera todo mundo chegar.', 'Drive through the arches without stopping. Keep the convoy together. We’ll wait for everyone at the church on Nações Unidas.') },
+    ],
+    outro: [
+      { who: 'rival', text: T('Chegou até o último da fila! E olha que pela primeira vez tu não precisou disputar a frente comigo.', 'Even the last one made it! And for once you didn’t have to fight me for the lead.') },
+      { who: 'avo', text: T('Daqui até a Catedral, o Círio segue a pé pela Avenida da Fé. E quem caminha vai precisar de água.', 'From here the Círio goes on foot along Avenida da Fé to the cathedral. The walkers are going to need water.') },
+    ] },
+  { id: 's12', kind: 'bebida', epilogue: 'agua', level: 8, title: T('Água pros romeiros', 'Water for the pilgrims'), pay: 520, fame: 95,
+    brief: [
+      { who: 'nazare', text: T('A carreata acabou. Antes do Círio, vamos abastecer as duas pontas do caminho. Os voluntários já tão com os copos!', 'The motorcade’s over. Before the Círio, let’s stock both ends of the walk. The volunteers have the cups ready!') },
+      { who: 'nazare', text: T('Pega quatro garrafões na Goela Seca. Deixa dois em São José e dois na Catedral. Amarra bem que eles adoram passear sozinhos.', 'Pick up four water jugs at Goela Seca. Two for São José and two for the cathedral. Strap them in. They love rolling off on their own.') },
+    ],
+    outro: [
+      { who: 'nazare', text: T('Tinha uma fila pro vermelho e outra pro azul. Aí chegou a sede e virou uma fila só.', 'There was a red queue and a blue one. Then everyone got thirsty and it became a single line.') },
+    ] },
+  { id: 's13', kind: 'tourist', epilogue: 'bingao', level: 8, title: T('A cartela do Vovô', 'Grandpa’s bingo card'), pay: 800, fame: 120,
+    brief: [
+      { who: 'avo', text: T('Hoje eu e a Nazaré vamos de passageiros. Busca a gente na barraca do tacacá. Tenho uma cartela pro bingão do arraial!', 'Nazaré and I are your passengers tonight. Pick us up at the tacacá stand. I’ve got a bingo card for the church fair!') },
+      { who: 'nazare', text: T('Antes da praça da Catedral, duas fotos: no Bumbódromo, onde tu levou o {boi}, e no Mercado, onde tu chegou de triciclo.', 'Before Cathedral Square, two photos: the Bumbódromo, where you took {boi}, and the Market, where you arrived on a tricycle.') },
+      { who: 'avo', text: T('Vai macio, que eu quero sair na foto com a dentadura no lugar.', 'Easy on those turns. I want my teeth in place for the photos.') },
+    ],
+    outro: [
+      { who: 'radio', text: T('Atenção, arraial do Carmo! Na pedra treze... tem gente gritando bingo na primeira fila!', 'Attention, Carmo fair! Number thirteen… somebody in the front row is shouting bingo!') },
+      { who: 'nazare', text: T('Foi teu avô. Nem marcou a cartela. Virou ela pra colar as duas fotos no verso!', 'It was Grandpa. He didn’t even mark his card. He was sticking both photos on the back!') },
+      { who: 'avo', text: T('Foi aqui nessa praça que te dei o triciclo. Hoje tu me trouxe de volta. Já ganhei meu prêmio, {meu filho|minha filha}.', 'This is the square where I gave you that tricycle. Today you brought me back. I’ve already won my prize, kid.') },
     ] },
 ];

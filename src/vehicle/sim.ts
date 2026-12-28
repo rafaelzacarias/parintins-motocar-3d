@@ -113,6 +113,8 @@ export class MotocarSim {
   jam = 0;
 
   private physics: Physics;
+  private readonly group: number;
+  private readonly offContact: () => void;
   private steer = 0;
   private cargoMass = 0;
   private cargoY = 0.9;
@@ -133,8 +135,9 @@ export class MotocarSim {
   /** Metres reversed since the driver last went forward. */
   private backed = 0;
 
-  constructor(physics: Physics, tune: Tune) {
+  constructor(physics: Physics, tune: Tune, role: 'player' | 'rival' = 'player') {
     this.physics = physics;
+    this.group = role === 'player' ? GROUP.PLAYER : GROUP.RIVAL;
     this.tune = tune;
     this.body = physics.world.createRigidBody(
       RAPIER.RigidBodyDesc.dynamic().setCanSleep(false).setCcdEnabled(true).setLinearDamping(0).setAngularDamping(0.6),
@@ -147,21 +150,26 @@ export class MotocarSim {
     ];
     for (const [d] of shapes) {
       d.setDensity(0).setFriction(0.12).setRestitution(0.12)
-        .setCollisionGroups(groups(GROUP.PLAYER, 0xffff ^ GROUP.CARGO))
+        .setCollisionGroups(groups(this.group, 0xffff ^ GROUP.CARGO))
         .setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS)
         .setContactForceEventThreshold(2500);
-      physics.register(physics.world.createCollider(d, this.body), { surface: 'metal', tag: 'player', owner: this });
+      physics.register(physics.world.createCollider(d, this.body), { surface: 'metal', tag: role, owner: this });
     }
     this.setCargo(0, 0.9);
 
-    physics.onContact((c) => {
-      const mine = c.a.tag === 'player' ? c.b : c.b.tag === 'player' ? c.a : null;
+    this.offContact = physics.onContact((c) => {
+      const mine = c.a.owner === this ? c.b : c.b.owner === this ? c.a : null;
       if (!mine || this.impactCd > 0) return;
       const speed = (c.force * STEP) / this.mass;
       if (speed < 0.7) return;
       this.impactCd = 0.12;
       this.events.emit('impact', { speed, tag: mine.tag, owner: mine.owner, dir: new THREE.Vector3(c.dir.x, c.dir.y, c.dir.z) });
     });
+  }
+
+  dispose() {
+    this.offContact();
+    this.physics.removeBody(this.body);
   }
 
   /** Total payload; tall loads raise the centre of mass and make it tippy. */
@@ -247,7 +255,7 @@ export class MotocarSim {
       const k = mw * omega * omega;
       const c = 2 * this.tune.damping * mw * omega;
       v1.set(W.x, W.r + RAY_UP, W.z).applyQuaternion(this.quat).add(this.pos);
-      const hit = this.physics.raycast(v1.x, v1.y, v1.z, -vUp.x, -vUp.y, -vUp.z, RAY_UP + W.r + DROOP, b, 0xffff ^ (GROUP.PROP | GROUP.CARGO | GROUP.TRAFFIC | GROUP.PLAYER));
+      const hit = this.physics.raycast(v1.x, v1.y, v1.z, -vUp.x, -vUp.y, -vUp.z, RAY_UP + W.r + DROOP, b, 0xffff ^ (GROUP.PROP | GROUP.CARGO | GROUP.TRAFFIC | GROUP.PLAYER | GROUP.RIVAL));
       st.contact = false;
       st.load = 0;
       if (hit && hit.ny > 0.25) {
@@ -396,7 +404,7 @@ export class MotocarSim {
       this.pose.lean = damp(this.pose.lean, 0, 3, dt);
     }
 
-    this.unjam(dt, thr, reversing, reversing && brk > 0.5 && !hand, planar);
+    if (this.group === GROUP.PLAYER) this.unjam(dt, thr, reversing, reversing && brk > 0.5 && !hand, planar);
 
     // ---- air / landing bookkeeping
     if (contacts === 0) {
@@ -487,7 +495,7 @@ export class MotocarSim {
   private setEscape(seconds: number) {
     this.escape = seconds;
     const filter = 0xffff ^ GROUP.CARGO ^ (seconds > 0 ? GROUP.STATIC : 0);
-    for (let i = 0; i < this.body.numColliders(); i++) this.body.collider(i).setCollisionGroups(groups(GROUP.PLAYER, filter));
+    for (let i = 0; i < this.body.numColliders(); i++) this.body.collider(i).setCollisionGroups(groups(this.group, filter));
   }
 
   /** Reads the solved state back and measures what the cargo just felt. */

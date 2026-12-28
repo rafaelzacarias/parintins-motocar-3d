@@ -6,10 +6,10 @@ import { CARGO, type CargoKind } from '../vehicle/contracts';
 import type { Tune } from '../vehicle/tune';
 import type { Layout, Lot, P2, Stop } from '../world/layout';
 import { CLIENTS, STARS, TOURISTS, type Local } from './cast';
-import { JOBS, SPEAKERS, UPGRADES, type StoryMission } from './data';
+import { DIFFICULTY, JOBS, SPEAKERS, UPGRADES, type StoryMission } from './data';
 import { GOODS, isBuilding, type Good } from './goods';
 import { MOVES, slotsOf, type Move } from './moves';
-import type { JobKind, JobKindDef, JobOffer, Keep, UpgradeId } from './types';
+import type { Difficulty, JobKind, JobKindDef, JobOffer, Keep, UpgradeId } from './types';
 
 export interface StopPlan extends Stop {
   label: string;
@@ -24,6 +24,8 @@ export interface StopPlan extends Stop {
   items: number;
   /** Sightseeing stop: everyone gets off for a photo. */
   photo?: boolean;
+  /** A motorcade arch is crossed in motion, without a handover. */
+  via?: boolean;
 }
 
 export interface Gate {
@@ -47,6 +49,7 @@ export interface Job extends JobOffer {
   /** What the client looks like: at the last door, or among the passengers. */
   face: PersonLook | null;
   storyId: string | null;
+  epilogue?: StoryMission['epilogue'];
   /** The outpost it starts from, if any. */
   outpost: string | null;
   fame: number;
@@ -61,6 +64,7 @@ export interface Job extends JobOffer {
 export interface JobContext {
   layout: Layout;
   rng: Rng;
+  difficulty?: Difficulty;
   level: number;
   team: Team;
   tune: Tune;
@@ -97,11 +101,20 @@ const lotStop = (L: Layout, l: Lot, items = 0): StopPlan => ({
   ...l.stop, label: L.lotAddress(l), px: l.x + Math.sin(l.heading) * 1.5, pz: l.z + Math.cos(l.heading) * 1.5, items,
 });
 
-/** Stop in front of a landmark or of a named shop. */
+/** Jobs use the bay inside a landmark when there is one. Race courses stay on the street. */
+function jobStop(L: Layout, id: string) {
+  const p = L.place(id);
+  return p.driveIn ?? p.stop;
+}
+
 function placeStop(L: Layout, id: string, items = 0): StopPlan {
   const shop = L.shops.find((q) => q.id === id);
   if (shop) return { ...lotStop(L, shop.lot, items), place: id };
   const p = L.place(id);
+  if (p.driveIn) {
+    const { x, z, heading, px, pz } = p.driveIn;
+    return { x, z, heading, px, pz, label: p.name, place: id, items };
+  }
   const dx = p.x - p.stop.x, dz = p.z - p.stop.z;
   const d = Math.hypot(dx, dz) || 1;
   return { ...p.stop, label: p.name, place: id, px: p.stop.x + (dx / d) * 3.6, pz: p.stop.z + (dz / d) * 3.6, items };
@@ -116,13 +129,20 @@ function lotNear(c: JobContext, x: number, z: number, min: number, max: number, 
   return list.length ? c.rng.pick(list) : c.rng.pick(c.layout.lots);
 }
 
-function measure(L: Layout, from: Stop, plan: Stop[]): number {
-  let d = 0, a = from;
+function measure(L: Layout, from: Stop, plan: Stop[], speed: number) {
+  let d = 0, access = 0, a = from;
   for (const b of plan) {
-    d += L.route(a.x, a.z, b.x, b.z).length;
+    const { length, points } = L.route(a.x, a.z, b.x, b.z);
+    d += length;
+    for (let i = 1; i < points.length; i++) {
+      const u = points[i - 1], v = points[i];
+      if (u.driveIn || v.driveIn) access += Math.hypot(v.x - u.x, v.z - u.z);
+    }
     a = b;
   }
-  return Math.round(d);
+  // A narrow aisle or gangway is taken at 18 km/h, not at the pace of the open road.
+  const dist = Math.round(d);
+  return { dist, travel: (dist - access) / speed + access / 5 };
 }
 
 /** Names the missing part, or null when the motocar is ready for this kind of work. */
@@ -163,10 +183,11 @@ interface Draft {
 
 function finish(c: JobContext, kind: JobKind, d: Draft, story: StoryMission | null): Job {
   const L = c.layout;
-  const dist = kind === 'race' ? measure(L, d.gates![0], d.gates!.slice(1).map((g) => ({ ...g }))) : measure(L, d.pickup, d.plan);
+  const rules = DIFFICULTY[c.difficulty ?? 'normal'];
+  const { dist, travel } = kind === 'race' ? measure(L, d.gates![0], d.gates!.slice(1), pace(c.level)) : measure(L, d.pickup, d.plan, pace(c.level));
   const items = d.load?.length ?? 0;
   const pay = (12 + dist * 0.055 + items * 4 + (d.riders?.length ?? 0) * 8 + (d.extra ?? 0)) * d.payMul * (1 + 0.06 * (c.level - 1)) * c.tune.payBonus;
-  const time = (dist / pace(c.level) + 9 + d.plan.length * 5 + items * 0.6) * (d.timeMul ?? 1) * (story ? 1.12 : 1);
+  const time = (travel + 9 + d.plan.length * 5 + items * 0.6) * (d.timeMul ?? 1) * (story ? 1.12 : 1);
   const counts = new Map<CargoKind, number>();
   for (const k of d.load ?? []) counts.set(k, (counts.get(k) ?? 0) + 1);
   const outpost = groupOf(d.pickup.place ?? null) < 0 ? null : d.pickup.place!;
@@ -180,11 +201,11 @@ function finish(c: JobContext, kind: JobKind, d: Draft, story: StoryMission | nu
   return {
     id: `j${serial++}`, kind, icon: d.icon ?? JOBS[kind].icon, title: story ? tr(story.title) : d.title, client: d.client.name, from: d.pickup.label,
     to: d.plan.length ? d.plan[d.plan.length - 1].label : d.pickup.label, stops: d.plan.length, distance: dist,
-    pay: story ? story.pay : Math.round(pay), time: Math.round(time), cargo: [...counts].map(([k, n]) => ({ kind: k, n })), passengers: d.riders?.length ?? 0,
+    pay: story ? story.pay : Math.round(pay), time: Math.round(time * rules.time), cargo: [...counts].map(([k, n]) => ({ kind: k, n })), passengers: d.riders?.length ?? 0,
     tags: [...d.tags, ...(dirt ? [TAG.dirt] : [])].map((t) => tr(t)), story: !!story, locked: lockReason(kind, c.tiers, d.needs), x: d.pickup.x, z: d.pickup.z,
-    pickup: d.pickup, plan: d.plan, load: d.load ?? [], riders: d.riders ?? [], gates: d.gates ?? [], good: d.good ?? null, move: d.move ?? null, local: d.client.bye ? (d.client as Local) : null, face: d.riders?.[0] ?? d.client.look ?? null, storyId: story?.id ?? null, outpost,
+    pickup: d.pickup, plan: d.plan, load: d.load ?? [], riders: d.riders ?? [], gates: d.gates ?? [], good: d.good ?? null, move: d.move ?? null, local: d.client.bye ? (d.client as Local) : null, face: d.riders?.[0] ?? d.client.look ?? null, storyId: story?.id ?? null, epilogue: story?.epilogue, outpost,
     // Nobody should drive all the way out there to find the job gone.
-    fame: story ? story.fame : Math.round(17 * d.fameMul), ttl: ttl * (outpost ? 2 : 1), keep: d.keep ?? 'fresh', decay: d.decay ?? 0, seed,
+    fame: story ? story.fame : Math.round(17 * d.fameMul), ttl: ttl * (outpost ? 2 : 1), keep: d.keep ?? 'fresh', decay: (d.decay ?? 0) * rules.decay, seed,
   };
 }
 
@@ -236,7 +257,60 @@ export function rollGood(c: JobContext, g: Good, source?: string): Job {
 /** Share of these jobs that go from door to door in town, whatever the menu says. */
 const ROUNDS: Partial<Record<JobKind, number>> = { gas: 0.65, express: 0.6 };
 
+/** The real motorcade links the river landing to São José. The turns follow our compressed street grid. */
+function motorcadeRoute(L: Layout): StopPlan[] {
+  const via = (x: number, z: number, reverse = false): StopPlan => {
+    const q = L.nearestEdge(x, z), edge = L.edges[q.edge], off = L.laneOffset(edge) * (reverse ? -1 : 1);
+    return {
+      x: q.x - q.dz * off, z: q.z + q.dx * off, heading: Math.atan2(q.dx, q.dz) + (reverse ? Math.PI : 0),
+      label: edge.name, items: 0, via: true, px: q.x, pz: q.z,
+    };
+  };
+  return [via(-171, 61), via(-214, 92, true), via(-264, 220), via(-271, 375), placeStop(L, 'sao_jose', 1)];
+}
+
+function epilogueJob(c: JobContext, story: StoryMission): Job {
+  const L = c.layout;
+  const stop = (id: string, n = 0) => placeStop(L, id, n);
+  const photo = (id: string) => ({ ...stop(id), photo: true });
+  const run = (d: Omit<Draft, 'title' | 'payMul' | 'fameMul'>) =>
+    finish(c, story.kind, { title: '', payMul: 1, fameMul: 1, ...d }, story);
+  switch (story.epilogue) {
+    case 'arara':
+      return run({
+        client: { name: tr(SPEAKERS.pajé.name), look: { ...STARS.uira, team: c.team } },
+        pickup: stop('bumbodromo'), plan: [photo('praca_bois'), stop(`galpao_${c.team}`, 1)],
+        load: ['alegoriaArara'], tags: [TAG.wide, TAG.fragile, T('prêmio: arara', 'reward: macaw')], timeMul: 1.5,
+      });
+    case 'mel':
+      return run({
+        client: { name: tr(SPEAKERS.socorro.name), look: STARS.socorro },
+        pickup: stop('macurany'), plan: [stop('cafe', 1), stop('mercado', 2)], load: ['mel', 'mel', 'mel'],
+        tags: [T('mel de jandaíra', 'stingless bee honey'), TAG.fragile, TAG.multi], timeMul: 1.35,
+      });
+    case 'carreata':
+      return run({
+        client: { name: tr(T('Festa do Carmo', 'Carmo Festival')), look: { kind: 'elder', seed: 78 } },
+        pickup: stop('porto'), plan: motorcadeRoute(L), load: ['caixaSom'],
+        tags: [T('guia da carreata', 'convoy leader'), TAG.calm], timeMul: 1.8,
+      });
+    case 'agua':
+      return run({
+        client: { name: tr(SPEAKERS.nazare.name), look: STARS.nazare },
+        pickup: stop('goela'), plan: [stop('sao_jose', 2), stop('catedral', 2)], load: ['galao', 'galao', 'galao', 'galao'],
+        tags: [TAG.rolls, TAG.multi], timeMul: 1.25,
+      });
+    case 'bingao':
+      return run({
+        client: { name: tr(SPEAKERS.avo.name) }, pickup: stop('tacaca'), plan: [photo('bumbodromo'), photo('mercado'), stop('catedral')],
+        riders: [{ kind: 'elder', seed: 78 }, STARS.nazare], tags: [TAG.night, TAG.calm, TAG.multi], timeMul: 1.45,
+      });
+    default: throw new Error(`Missing epilogue route for ${story.id}`);
+  }
+}
+
 function rollJob(c: JobContext, kind: JobKind, story: StoryMission | null, source?: string): Job {
+  if (story?.epilogue) return epilogueJob(c, story);
   if (story?.pedal) {
     const { from, to, cargo } = story.pedal;
     const breakfast = cargo === 'caboquinho';
@@ -311,7 +385,7 @@ function rollJob(c: JobContext, kind: JobKind, story: StoryMission | null, sourc
       const hail = near.length ? rng.pick(near) : rng.pick(L.hails);
       const h: StopPlan = source ? placeStop(L, source) : { ...hail, label: L.streetName(hail.x, hail.z), items: 0 };
       const dests = ['porto', 'catedral', 'mercado', 'hospital', 'praca_cristo', 'praca_bois', 'curral_garantido', 'curral_caprichoso', 'bumbodromo', 'bumbodromo', 'francesa', 'campinho', ...OUTPOSTS[0]]
-        .filter((id) => { const p = L.place(id).stop; const d = Math.hypot(p.x - h.x, p.z - h.z); return d > 190 && d < 620; });
+        .filter((id) => { const p = jobStop(L, id); const d = Math.hypot(p.x - h.x, p.z - h.z); return d > 190 && d < 620; });
       const dest = dests.length ? rng.pick(dests) : 'bumbodromo';
       const n = rng.int(1, Math.max(1, c.tune.passengers));
       const team: Team | null = dest.endsWith('garantido') ? 'garantido' : dest.endsWith('caprichoso') ? 'caprichoso' : dest === 'bumbodromo' ? (rng.chance(0.7) ? c.team : rng.pick(['garantido', 'caprichoso'] as const)) : null;
@@ -327,8 +401,9 @@ function rollJob(c: JobContext, kind: JobKind, story: StoryMission | null, sourc
       const spots = rng.shuffle(['catedral', 'bumbodromo', 'praca_cristo', 'praca_bois', 'mercado', 'francesa', 'curral_garantido', 'curral_caprichoso', ...(story ? [] : ['aninga', 'parananema', 'macurany', 'cantagalo'])]);
       const plan: StopPlan[] = [];
       let x = from.x, z = from.z;
+      const distance = (id: string) => { const p = jobStop(L, id); return Math.hypot(p.x - x, p.z - z); };
       for (let i = 0; i < 3; i++) {
-        spots.sort((a, b) => Math.hypot(L.place(a).stop.x - x, L.place(a).stop.z - z) - Math.hypot(L.place(b).stop.x - x, L.place(b).stop.z - z));
+        spots.sort((a, b) => distance(a) - distance(b));
         const id = spots.splice(rng.int(0, Math.min(2, spots.length - 1)), 1)[0];
         plan.push({ ...placeStop(L, id), photo: i < 2 });
         x = plan[i].x;

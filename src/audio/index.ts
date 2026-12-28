@@ -1,5 +1,5 @@
 /**
- * Sound for the whole game, synthesised at start-up: no samples, no downloads.
+ * Synthesised sound and score, plus the motocar's recorded instrumental station.
  *
  *   const audio = createAudio();            // safe before any user gesture; sounds start baking in a worker
  *   addEventListener('pointerdown', () => audio.unlock());
@@ -7,11 +7,13 @@
  */
 import type * as THREE from 'three';
 import type { AmbienceMix, AudioSystem, HornType, MusicTrack, SfxName, Surface } from '../core/contracts';
+import { smoothstep } from '../core/math';
 import { Ambience } from './ambience';
 import { Bank } from './bank';
 import { LOOPS } from './loops';
 import { OneShots } from './oneshots';
-import { MusicPlayer, tuneOf } from './player';
+import { type BarClock, MusicPlayer, tuneOf } from './player';
+import type { LoadSong } from './radio';
 import { LoopVoice, Rig } from './rig';
 import { SFX } from './sfx';
 import { EngineVoice, HornVoice, TyreVoice, type EngineState } from './vehicle';
@@ -21,6 +23,7 @@ import { BIRDS } from './voices';
 const PERIOD = 0.05;
 const AHEAD = 0.4;
 const MAX_AHEAD = 2.5;
+const REHEARSAL: BarClock = { origin: 0, seconds: 1 };
 
 const sfxIds = (names: SfxName[]) => names.flatMap((n) => Array.from({ length: SFX[n].n }, (_, v) => `sfx:${n}:${v}`));
 
@@ -47,20 +50,30 @@ export class SoundStage {
   readonly music: MusicPlayer;
   private jingle: LoopVoice;
   private truck = false;
+  private danceClock?: BarClock;
+  private joinBeat = 0;
+  private shift = 0;
 
-  constructor(ctx: BaseAudioContext, bank: Bank) {
+  constructor(ctx: BaseAudioContext, bank: Bank, loadSong?: LoadSong) {
     this.rig = new Rig(ctx, bank);
     this.shots = new OneShots(this.rig);
     this.engine = new EngineVoice(this.rig);
     this.tyres = new TyreVoice(this.rig);
     this.horn = new HornVoice(this.rig);
     this.ambience = new Ambience(this.rig, this.shots);
-    this.music = new MusicPlayer(this.rig);
+    this.music = new MusicPlayer(this.rig, loadSong);
     this.jingle = new LoopVoice(this.rig, 'jingle', this.rig.world);
   }
 
   gasTruck(on: boolean) {
     this.truck = on;
+  }
+
+  get musicBeat() {
+    const { origin, seconds } = this.danceClock ?? REHEARSAL;
+    const beat = 2 * (this.rig.ctx.currentTime - origin) / seconds;
+    // Keep the same foot in motion across a track change, settling onto the nearest pulse in one beat.
+    return beat + this.shift + (Math.round(this.shift) - this.shift) * smoothstep(0, 1, beat - this.joinBeat);
   }
 
   tick(ahead = AHEAD) {
@@ -71,6 +84,13 @@ export class SoundStage {
     this.tyres.tick();
     this.music.pump(ahead);
     this.ambience.tick(this.music.clock);
+    const clock = this.music.clock ?? this.ambience.rehearsalClock ?? REHEARSAL;
+    if (clock !== this.danceClock) {
+      const before = this.musicBeat;
+      this.joinBeat = 2 * (this.rig.ctx.currentTime - clock.origin) / clock.seconds;
+      this.shift = this.danceClock ? before - this.joinBeat : 0;
+      this.danceClock = clock;
+    }
     this.rig.duckFloor(this.jingle.audible ? 0.36 : 1 - 0.6 * this.ambience.bandLevel);
   }
 }
@@ -116,7 +136,11 @@ class GameAudio implements AudioSystem {
   private build() {
     const ctx = new this.make({ latencyHint: 'interactive' });
     this.ctx = ctx;
-    const stage = new SoundStage(ctx, this.bank);
+    const stage = new SoundStage(ctx, this.bank, async (url) => {
+      const response = await fetch(url, { signal: AbortSignal.timeout(30000) });
+      if (!response.ok) throw new Error(`Radio: ${response.status}`);
+      return ctx.decodeAudioData(await response.arrayBuffer());
+    });
     stage.rig.volumes(this.vol.master, this.vol.music, this.vol.sfx);
     stage.rig.pause(this.paused);
     stage.gasTruck(this.truck);
@@ -191,6 +215,15 @@ class GameAudio implements AudioSystem {
     } catch { /* one lost effect */ }
   }
 
+  get nowPlaying() {
+    if (!this.vol.music || !this.vol.master || this.ctx?.state !== 'running') return null;
+    return this.stage?.music.nowPlaying ?? null;
+  }
+
+  get musicBeat() {
+    return this.ctx?.state === 'running' ? this.stage?.musicBeat : undefined;
+  }
+
   music(track: MusicTrack, intensity?: number, speakers = 0) {
     this.track = track;
     this.speakers = speakers;
@@ -213,6 +246,8 @@ class GameAudio implements AudioSystem {
 }
 
 const SILENT: AudioSystem = {
+  nowPlaying: null,
+  musicBeat: undefined,
   unlock: () => Promise.resolve(), setVolumes() {}, setPaused() {}, listener() {}, engine() {}, tires() {}, horn() {}, play() {}, music() {}, gasJingle() {}, ambience() {},
 };
 

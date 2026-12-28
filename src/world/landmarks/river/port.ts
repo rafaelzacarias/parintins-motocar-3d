@@ -3,7 +3,8 @@
  * Forecourt with gate, passenger terminal and look-out tower on the west, hammock sellers on the east; a steel gangway
  * drops to the floating dock where the riverboats lie.
  */
-import { clamp, TAU } from '../../../core/math';
+import { TAU } from '../../../core/math';
+import { DOCK, gangwayY } from '../../terrain';
 import { Rng } from '../../../core/rng';
 import type { Batcher, V3 } from '../../../gfx/batcher';
 import {
@@ -13,9 +14,6 @@ import { arcature, archPath, ball, ngon, type P2, panel, pipe, pyramid, railing,
 import type { Site } from './site';
 
 const WALL = 0xffd98a, WHITE = 0xfff6e4, BLUE = 0x2467c4, ROOF = 0xffe2cc, F = 0.16;
-
-/** Dock geometry in local coordinates; world water level is `water`. */
-export const DOCK = { x0: -56, x1: 56, z0: -68.6, z1: -59, top: 1.25 };
 
 export interface PortFrame {
   /** Local z of the quay edge at local x. */
@@ -350,17 +348,10 @@ function cart(s: Site, x: number, z: number, rot: number) {
   });
 }
 
-/** Height of the gangway at local z: straight fall with eased ends. */
-function gangwayY(z: number, z0: number, z1: number, drop: number): number {
-  const t = clamp((z0 - z) / (z0 - z1)), e = 0.09;
-  const ease = t < e ? (t * t) / (2 * e) : t > 1 - e ? 1 - e - ((1 - t) * (1 - t)) / (2 * e) : t - e / 2;
-  return (-drop * ease) / (1 - e);
-}
-
 function gangway(s: Site, fr: PortFrame) {
-  const b = s.main, W = 3.25;
-  const z0 = fr.edge(0) + 0.5, z1 = DOCK.z1 - 0.7, drop = -(fr.water + DOCK.top) - 0.02;
-  const n = 22, y = (z: number) => 0.03 + gangwayY(z, z0, z1, drop);
+  const b = s.main, W = DOCK.halfRamp;
+  const edge = fr.edge(0), z0 = edge + 0.5, z1 = DOCK.z1 - 0.7;
+  const n = 22, y = (z: number) => gangwayY(z, edge, fr.water);
   const verts: number[] = [], idx: number[] = [];
   for (let i = 0; i <= n; i++) {
     const z = z0 + ((z1 - z0) * i) / n;

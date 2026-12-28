@@ -1,7 +1,7 @@
 /** Boundary between game logic and the DOM interface. */
-import type { HornType, MarkerSpec, SfxName, Team } from '../core/contracts';
+import type { HornType, MarkerSpec, SfxName, SongCredit, Team } from '../core/contracts';
 import type { Line } from '../game/data';
-import type { DayGoal, JobKind, JobOffer, Keep, LifeStats, SaveData, Settings, UpgradeId, VehicleStats } from '../game/types';
+import type { DayGoal, Difficulty, JobKind, JobOffer, Keep, LifeStats, SaveData, Settings, UpgradeId, VehicleStats } from '../game/types';
 import type { AccessoryId, Loadout, PaintId } from '../vehicle/contracts';
 import type { DriverLook } from '../vehicle/look';
 
@@ -38,6 +38,7 @@ export interface JobHud {
 /** Snapshot pushed every frame. Treat as read-only; diff before touching the DOM. */
 export interface HudState {
   visible: boolean;
+  nowPlaying?: SongCredit | null;
   pedaling?: boolean;
   money: number;
   level: number;
@@ -145,7 +146,7 @@ export interface Offline {
 }
 
 export interface UiCallbacks {
-  onNewGame(team: Team, look: DriverLook, slot: number): void;
+  onNewGame(team: Team, look: DriverLook, slot: number, difficulty: Difficulty): void;
   onContinue(slot: number): void;
   onErase(slot: number): void;
   /** Shows a driver being made up at the mirror; null when it is put away. */

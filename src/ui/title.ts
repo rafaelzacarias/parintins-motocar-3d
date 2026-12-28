@@ -2,7 +2,7 @@
 import { getLang, tr, type Lang } from '../core/lang';
 import type { Team } from '../core/contracts';
 import { LEVELS, TEAM_INFO } from '../game/data';
-import type { SaveData } from '../game/types';
+import type { Difficulty, SaveData } from '../game/types';
 import { defaultLook, type DriverLook } from '../vehicle/look';
 import { logo, motocarSvg, oxSvg, rays } from './art';
 import type { SavedGames } from './contracts';
@@ -81,7 +81,9 @@ export class Loading {
 
 // ------------------------------------------------------------ title
 
-/** Everything between the logo and the first day: the menu, the three saved games, picking a side and dressing the driver. */
+const saveLabel = (s: SaveData) => `${t('saveSub', { d: s.day, l: s.level })} · ${t(s.difficulty)}`;
+
+/** Everything between the logo and the first day. */
 export class Title {
   private o: SavedGames | null = null;
   private step: 'menu' | 'slots' | 'team' | 'look' = 'menu';
@@ -97,7 +99,7 @@ export class Title {
   show(o: SavedGames) {
     const listing = this.o && this.step === 'slots';
     this.o = o;
-    this.close('team', 'look');
+    this.close('team', 'look', 'difficulty');
     // Some of what the menu says may have changed, whether it can be seen or not.
     this.menu();
     if (listing) this.list();
@@ -107,7 +109,7 @@ export class Title {
   hide() {
     this.o = null;
     this.step = 'menu';
-    this.close('slots', 'team', 'look', 'title');
+    this.close('slots', 'team', 'look', 'difficulty', 'title');
   }
 
   relang() {
@@ -139,7 +141,7 @@ export class Title {
     const n = el(html`<section class="scr title">${bunting()}
       <div class="tt-col"><h1 class="tt-logo">${logo()}</h1><p class="tt-tag">${t('tagline')}</p>
         <nav class="menu">
-          ${save ? item('continue', 'play', t('continue'), `${used > 1 ? `${t('slot', { n: last + 1 })} · ` : ''}${t('saveSub', { d: save.day, l: save.level })}`) : ''}
+          ${save ? item('continue', 'play', t('continue'), `${used > 1 ? `${t('slot', { n: last + 1 })} · ` : ''}${saveLabel(save)}`) : ''}
           ${item('new', 'flag', t('newGame'), !used ? t('newSub') : free < 0 ? t('newFull') : t('newIn', { n: free + 1 }))}
           ${used ? item('slots', 'park', t('saves'), t('savesSub', { n: used, m: slots.length })) : ''}
           ${item('settings', 'gear', t('settings'))}
@@ -194,7 +196,7 @@ export class Title {
     const bay = (s: SaveData | null, i: number): Raw => {
       const n = html`<span class="bay-n">${t('slot', { n: i + 1 })}</span>`;
       if (!s) return html`<li class="bay free"><button data-a="fresh" data-n="${i}">${n}<span class="bay-plus">${icon('plus')}</span><b>${t('slotFree')}</b><small>${t('slotFreeSub')}</small></button></li>`;
-      return html`<li class="bay ${s.team === 'garantido' ? 'g' : 'c'}"><button data-a="load" data-n="${i}">${n}${i === last && !full ? html`<em>${t('slotLast')}</em>` : ''}<span class="bay-face">${driverFace(s.look, s.team)}</span><b>${tr(LEVELS[s.level - 1].title, undefined, s.look.sex)}</b><small>${t('saveSub', { d: s.day, l: s.level })}</small>
+      return html`<li class="bay ${s.team === 'garantido' ? 'g' : 'c'}"><button data-a="load" data-n="${i}">${n}${i === last && !full ? html`<em>${t('slotLast')}</em>` : ''}<span class="bay-face">${driverFace(s.look, s.team)}</span><b>${tr(LEVELS[s.level - 1].title, undefined, s.look.sex)}</b><small>${saveLabel(s)}</small>
         <span class="bay-row"><span>${icon(s.team === 'garantido' ? 'heart' : 'star')}${tr(TEAM_INFO[s.team].name)}</span><span>${icon('coin')}${money(Math.floor(s.money))}</span><span>${icon('clock')}${hours(s.stats.playSeconds)}</span></span>${s.finished ? html`<span class="bay-done">${icon('trophy')}${t('slotDone')}</span>` : ''}</button>
         <button class="bay-x" data-a="erase" data-n="${i}" aria-label="${t('eraseQ', { n: i + 1 })}">${icon('trash')}<span>${t('erase')}</span></button></li>`;
     };
@@ -290,15 +292,35 @@ export class Title {
       this.pick();
       this.stage.unmount('look');
     };
-    const go = (chosen: DriverLook) => {
-      this.stage.sfx('uiSelect');
-      const { team, slot } = this;
-      this.hide();
-      this.stage.cb.onNewGame(team, chosen, slot);
-    };
-    actions(n, { back, skip: () => go(defaultLook(this.team)), go: () => go(this.mirror.look) });
+    actions(n, { back, skip: () => this.difficulty(defaultLook(this.team)), go: () => this.difficulty(this.mirror.look) });
     $(n, '.sp-body').append(this.mirror.hang(this.draft ?? defaultLook(this.team), this.team));
     this.stage.mount('look', n, { back, initial: '[aria-checked="true"]' });
     this.close('team', 'slots', 'title');
+  }
+
+  private difficulty(chosen: DriverLook) {
+    this.stage.sfx('uiSelect');
+    const { team, slot } = this;
+    const option = (mode: Difficulty) => html`<button data-a="${mode}" class="mode-pick">
+      ${icon(mode === 'hard' ? 'speed' : 'flag')}<span><b>${t(mode)}</b><small>${t(mode === 'hard' ? 'hardHint' : 'normalHint')}</small></span>${icon('arrow')}
+    </button>`;
+    const n = el(html`<section class="scr confirm difficulty"><div class="cf-card" role="dialog" aria-modal="true" aria-label="${t('difficulty')}" aria-describedby="mode-lock">
+      <small class="mode-slot">${t('slot', { n: slot + 1 })} · ${tr(TEAM_INFO[team].name)}</small>
+      <h2>${t('difficulty')}</h2>
+      <p id="mode-lock">${icon('lock')}${t('difficultyLock')}</p>
+      <div class="mode-list">${option('normal')}${option('hard')}</div>
+      <button class="btn wood sm" data-a="back">${icon('arrow')}${t('back')}</button>
+    </div></section>`);
+    const back = () => {
+      this.stage.sfx('uiBack');
+      this.stage.unmount('difficulty');
+    };
+    const start = (mode: Difficulty) => {
+      this.stage.sfx('uiSelect');
+      this.hide();
+      this.stage.cb.onNewGame(team, chosen, slot, mode);
+    };
+    actions(n, { back, normal: () => start('normal'), hard: () => start('hard') });
+    this.stage.mount('difficulty', n, { back, initial: '[data-a="normal"]' });
   }
 }

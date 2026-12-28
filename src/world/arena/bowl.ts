@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { CrowdPoint, Team } from '../../core/contracts';
 import { hash, type Rng } from '../../core/rng';
 import type { Batcher, V3 } from '../../gfx/batcher';
-import { type ArtName, artAspect, artUv } from './art';
+import { ARENA_ADS, type ArtName, artAspect, artUv } from './art';
 import type { BeamSpec } from './fx';
 import { face, HUE, mix, type Sculpt, teamShape } from './kit';
 import {
@@ -199,7 +199,10 @@ function lowerTier(p: Parts, side: Side, seats: Seat[]) {
 
   // Sponsor boards all around the floor.
   const L = rowLength(0.5, LOWER.thN, LOWER.thS);
-  const ads: ArtName[] = side < 0 ? ['garantido', 'lanche', 'guarana', 'tacaca', 'garantido', 'kikao', 'acai', 'agua'] : ['caprichoso', 'acai', 'agua', 'cafe', 'caprichoso', 'guarana', 'lanche', 'artesanato'];
+  const { garantido: red, caprichoso: blue } = ARENA_ADS;
+  const ads = c.team === 'garantido'
+    ? [red.boi, red.lanche, red.guarana, red.tacaca, red.boi, red.kikao, red.acai, red.agua]
+    : [blue.boi, blue.acai, blue.agua, blue.cafe, blue.boi, blue.guarana, blue.lanche, blue.artesanato];
   let k = 0;
   for (let s = 2.4; s < L - 2; k++) {
     const n = ads[k % ads.length];
@@ -283,11 +286,11 @@ function upperTier(p: Parts, side: Side, seats: Seat[]) {
     if (i % 2) p.b.at(...pt(side, s, 17.9, LOWER.top), outward(side, s)).box('plastic', 1.7, 0, 0.3, 0.5, 0.8, 0.5, { color: 0x2f8f4a });
   }
   // Drinks and snack counters along the concourse.
-  for (const [a, n] of [[['M', -10], 'lanche'], [['M', 10], 'guarana'], [['N', 0.52], 'acai'], [['S', 0.52], 'agua']] as [Aisle, ArtName][]) {
-    const s = aisleAt(a);
-    if (a[0] !== 'M') continue;
+  const ads = ARENA_ADS[c.team];
+  for (const [z, n] of [[-10, ads.lanche], [10, ads.guarana]] as const) {
+    const s = aisleAt(['M', z]);
     const o = pt(side, s, 18.1, LOWER.top), r = outward(side, s);
-    p.b.at(...o, r + Math.PI).box('woodPainted', 0, 0, 0, 3, 1.02, 0.7, { color: HUE.gold, top: 'metal' });
+    p.b.at(...o, r + Math.PI).box('woodPainted', 0, 0, 0, 3, 1.02, 0.7, { color: c.main, top: 'metal' });
     p.sign.push(o[0], o[1] + 0.52, o[2], r + Math.PI).push(0, 0, 0.36).poster(2.7, 0.67, artUv(n), { c: 0xffffff, glow: 0.6 }).pop().pop();
   }
   b.at(0, 0, 0);

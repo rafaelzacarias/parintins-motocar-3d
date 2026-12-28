@@ -1,6 +1,7 @@
 /** Plays compiled tunes with a look-ahead scheduler, layers that follow the intensity, and cross-fades on the beat. */
 import type { MusicTrack } from '../core/contracts';
 import { compose, type NoteEv, type Tune } from './compose';
+import { Radio, type LoadSong } from './radio';
 import type { Rig } from './rig';
 
 type Track = Exclude<MusicTrack, 'none'>;
@@ -175,6 +176,7 @@ class Deck {
 
 export class MusicPlayer {
   private rig: Rig;
+  private radio?: Radio;
   private decks: Deck[] = [];
   private live: Deck | null = null;
   private want: MusicTrack = 'none';
@@ -183,12 +185,17 @@ export class MusicPlayer {
   /** The radio returns at the next section instead of repeating the intro after each visit to the garage. */
   private resume: Partial<Record<Track, number>> = {};
 
-  constructor(rig: Rig) {
+  constructor(rig: Rig, loadSong?: LoadSong) {
     this.rig = rig;
+    if (loadSong) this.radio = new Radio(rig, loadSong);
   }
 
   get clock() {
-    return this.live?.clock;
+    return this.radio?.clock ?? this.live?.clock;
+  }
+
+  get nowPlaying() {
+    return this.radio?.nowPlaying ?? null;
   }
 
   set(track: MusicTrack, intensity = this.level, speakers = 0) {
@@ -206,17 +213,21 @@ export class MusicPlayer {
 
   /** Switches decks once every sample of the wanted tune is ready. */
   private change() {
+    let track = this.want;
+    if (track === 'city' || track === 'river') {
+      if (this.radio?.tune(this.level, this.speakers)) track = 'none';
+    } else this.radio?.stop();
     const playing = this.live?.track ?? 'none';
-    if (playing === this.want) return;
-    if (this.want !== 'none' && !this.rig.bank.allReady(tuneOf(this.want).ids)) return;
-    const now = this.rig.ctx.currentTime + 0.06, old = this.live, at = old ? old.beatAfter(now) : now;
+    if (playing === track) return;
+    if (track !== 'none' && !this.rig.bank.allReady(tuneOf(track).ids)) return;
+    const now = this.rig.ctx.currentTime + 0.06, old = this.live, at = old && track !== 'none' ? old.beatAfter(now) : now;
     if (old) {
       if (old.track === 'city' || old.track === 'river') this.resume[old.track] = old.nextSection();
       old.fadeOut(at);
     }
     this.live = null;
-    if (this.want === 'none') return;
-    this.live = new Deck(this.rig, this.want, at, this.resume[this.want] ?? 0, old ? FADE : 0, this.level, this.speakers);
+    if (track === 'none') return;
+    this.live = new Deck(this.rig, track, at, this.resume[track] ?? 0, old ? FADE : 0, this.level, this.speakers);
     this.decks.push(this.live);
   }
 

@@ -3,6 +3,19 @@ import { clamp, gauss, smoothstep } from '../core/math';
 /** Water surface height of the Amazon and every connected lake. */
 export const WATER_Y = 0;
 
+/** Shared by the waterfront meshes, navigation and passengers' feet. */
+export const QUAY = 1.2;
+export const DOCK = { x0: -56, x1: 56, z0: -68.6, z1: -59, top: 1.25, halfRamp: 3.25 };
+export const MARKET_FLOOR = 0.16;
+
+/** Height relative to the promenade, with eased ends at the hinge and landing. */
+export function gangwayY(z: number, edge: number, water: number): number {
+  const z0 = edge + 0.5, z1 = DOCK.z1 - 0.7;
+  const t = clamp((z0 - z) / (z0 - z1)), e = 0.09;
+  const ease = t < e ? (t * t) / (2 * e) : t > 1 - e ? 1 - e - ((1 - t) * (1 - t)) / (2 * e) : t - e / 2;
+  return 0.03 + (water + DOCK.top + 0.02) * ease / (1 - e);
+}
+
 /** Centre line of the riverfront avenue. */
 export const orlaZ = (x: number) => 24 + 15 * Math.sin(x / 165);
 

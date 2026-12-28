@@ -53,6 +53,10 @@
 
 /* news */
 .compact .toasts { bottom: auto; top: calc(var(--st) + 9.2rem); }
+.compact .on-air { gap: .4rem; margin-top: .45rem; padding: .28rem .65rem; }
+.compact .on-air b { font-size: .8rem; }
+.compact .on-air small { font-size: .88rem; }
+.compact[data-hud='on']:has(.hud:not(.off) .on-air:not(.hide)) .toasts { margin-top: 3rem; }
 .compact[data-open~='shop'] .toasts { bottom: auto; top: calc(var(--st) + 5rem); }
 .compact .toast { gap: .5rem; padding: .18rem .8rem .18rem .22rem; border-width: .12rem; }
 .compact .toast span { width: 1.6rem; height: 1.6rem; font-size: 1.1rem; } .compact .toast b { font-size: .92rem; }

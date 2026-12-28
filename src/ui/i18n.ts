@@ -56,6 +56,12 @@ export const STR = {
   teamForever: T('Escolheu, tá escolhido: aqui ninguém vira a casaca.', 'Choose well: nobody switches sides around here.'),
   teamYes: T('Bora!', "Let's go!"),
   teamNo: T('Deixa eu pensar', 'Let me think'),
+  difficulty: T('Escolhe a dificuldade', 'Choose difficulty'),
+  normal: T('Normal', 'Normal'),
+  hard: T('Difícil', 'Hard'),
+  normalHint: T('O ritmo de sempre, com mais tempo pra aprender as ruas.', 'The original pace, with more time to learn the streets.'),
+  hardHint: T('Prazos apertados, batidas mais caras e Tonho mais ligeiro.', 'Tighter deadlines, costlier crashes and a faster Tonho.'),
+  difficultyLock: T('Depois de começar, não dá pra trocar a dificuldade deste jogo.', 'You can’t change the difficulty of this save after you start.'),
   // saved games
   slotsSub: T('Esta garagem tem três vagas.', 'This garage has room for three.'),
   slotsFull: T('As três vagas tão ocupadas. Apaga um jogo pra começar outro.', 'All three slots are taken. Delete a game to start another.'),
@@ -289,7 +295,7 @@ export const STR = {
   nextDay: T('Próximo dia', 'Next day'),
   // ending
   thanks: T('Obrigad{o|a}, Parintins!', 'Thank you, Parintins!'),
-  endLead: T('Teu boi entrou na arena e a ilha inteira cantou.', 'Your ox entered the arena and the whole island sang.'),
+  endLead: T('Teu boi entrou na arena e a ilha inteira cantou. Amanhã tem mais cinco missões no Zap!', 'Your ox entered the arena and the whole island sang. Five more story jobs await on your phone tomorrow!'),
   endDays: T('{n} dias de estrada, barro e tacacá', '{n} days of road, clay and tacacá'),
   endCredits: T('Elenco', 'Cast'),
   endMade: T('Feito com carinho, tucupi e muito guaraná', 'Made with love, tucupi and far too much guaraná'),

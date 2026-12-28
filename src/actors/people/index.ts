@@ -12,7 +12,7 @@ import type { CrowdHandle, CrowdPoint, FrameCtx, PeopleSystem, PersonHandle, Per
 import { angleDiff, clamp, damp, headingOf } from '../../core/math';
 import { hash } from '../../core/rng';
 import { body } from './body';
-import { CLIP_ID, CLIP_LIST, type ClipName } from './clips';
+import { CLIP_ID, CLIP_LIST, type ClipName, danceStep } from './clips';
 import { CloseUps, type Stage } from './closeups';
 import { Crowd } from './crowd';
 import { head } from './head';
@@ -138,6 +138,7 @@ class People implements PeopleStage, Stage {
   private tex = new THREE.DataTexture(this.data, FLOATS / 4, POOL, THREE.RGBAFormat, THREE.FloatType);
   private rows = 0;
   private ids = 0;
+  private beat = 0;
 
   constructor(private quality: Quality) {
     this.group.name = 'people';
@@ -234,15 +235,16 @@ class People implements PeopleStage, Stage {
     }
   }
 
-  private phase(p: Person, c: number, ph: number, dt: number, time: number): number {
+  private phase(p: Person, c: number, ph: number, dt: number): number {
     const def = CLIP_LIST[c];
-    if (def.beat) ph = time / def.dur + p.r1 * 0.035;
+    if (def.beats !== undefined) ph = this.beat / def.beats;
     else ph += dt * (def.stride ? p.speed / (def.stride * p.d.scale * p.d.legs) : (0.93 + p.r1 * 0.14) / def.dur);
     return ph - Math.floor(ph);
   }
 
   update(ctx: FrameCtx) {
     const { camera, dt, time } = ctx;
+    this.beat = ctx.musicBeat ?? time * 2;
     camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     this.near.clear();
@@ -268,7 +270,11 @@ class People implements PeopleStage, Stage {
       if (dist < shadowD) this.caster.add(this.rows);
       this.write(p, this.rows++, time);
     }
-    for (const c of this.crowds) c.update(ctx);
+    if (this.crowds.length) {
+      const phase = this.beat / 4;
+      const step = danceStep(phase - Math.floor(phase));
+      for (const c of this.crowds) c.update(ctx, this.beat, step);
+    }
     this.closeUps?.update(ctx, frustum);
     this.tex.needsUpdate = this.rows > 0;
     this.near.flush();
@@ -284,9 +290,9 @@ class People implements PeopleStage, Stage {
       p.a = want;
       p.pa = p.r1;
     }
-    p.pa = this.phase(p, p.a, p.pa, dt, time);
+    p.pa = this.phase(p, p.a, p.pa, dt);
     if (p.k > 0) {
-      p.pb = this.phase(p, p.b, p.pb, dt, time);
+      p.pb = this.phase(p, p.b, p.pb, dt);
       p.k += dt / p.fade;
       if (p.k >= 1) {
         p.a = p.b;
@@ -297,7 +303,7 @@ class People implements PeopleStage, Stage {
     // One fade at a time: a change of mind waits for the running fade, so poses never pop.
     if (p.k === 0 && want !== p.a) {
       p.b = want;
-      p.pb = CLIP_LIST[want].stride ? p.pa : p.r2;
+      p.pb = this.phase(p, want, CLIP_LIST[want].stride ? p.pa : p.r2, 0);
       p.k = 1e-4;
       p.fade = p.anim === 'panic' ? 0.13 : p.matrix || CLIP_LIST[p.a].stride ? 0.24 : 0.42;
     }
@@ -356,7 +362,7 @@ class People implements PeopleStage, Stage {
     f[o + 12] = p.a + Math.min(p.pa, 0.99999);
     f[o + 13] = p.b + Math.min(p.pb, 0.99999);
     f[o + 14] = p.k > 0 ? Math.max(k, 1e-4) : 0;
-    f[o + 15] = d.flag && hi & hiBit(P.flag) ? FLAG_ARM + this.phase(p, FLAG_ARM, 0, 0, time) : 0;
+    f[o + 15] = d.flag && hi & hiBit(P.flag) ? FLAG_ARM + this.phase(p, FLAG_ARM, 0, 0) : 0;
     // Eyelids: a quick blink every few seconds.
     const bl = (time * (0.21 + p.r1 * 0.12) + p.r2) % 1;
     const lids = bl < 0.036 ? Math.abs(bl / 0.018 - 1) : 1;

@@ -132,7 +132,7 @@ export async function buildWorld(engine: Engine, layout: Layout, ui: GameUi, inp
   const traffic = new Traffic(layout, physics, quality);
   traffic.group.name = 'traffic';
   scene.add(traffic.group);
-  add(createParked(layout), 'parked');
+  add(createParked(layout, streets.props), 'parked');
   const props = new PropSystem(physics, streets.props ?? []);
   props.group.name = 'props';
   scene.add(props.group);
@@ -176,8 +176,6 @@ export async function buildWorld(engine: Engine, layout: Layout, ui: GameUi, inp
   const sunDir = new THREE.Vector3();
   let excitement = 0;
   const update = (c: FrameCtx) => {
-    const busy = c.night * 0.35;
-    traffic.density = (1 - busy) * (1 - c.rain * 0.35);
     peds.density = (1 - c.rain * 0.6) * (0.75 + c.festival * 0.5);
     for (const u of updates) u(c);
     sunDir.copy(atmosphere.sun.position).sub(atmosphere.sun.target.position).normalize();

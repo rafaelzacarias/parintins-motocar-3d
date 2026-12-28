@@ -383,7 +383,32 @@ export function pickup(k: Kit) {
   bananas(k, 0.02, fy, -1.75, 1.7);
   k.part(PART.x2);
   jaguar(k, 0, 0.75, -1.4);
+  k.part(PART.x3);
+  andor(k);
   k.part(0);
+}
+
+/** Flowered processional litter on the first truck behind the sound car. */
+function andor(k: Kit) {
+  const gold: Surf = { color: 0xffba21, rough: 0.35 }, ivory: Surf = { color: 0xfff6de, rough: 0.8 };
+  k.push(0, 0.75, -1.4);
+  k.use(ivory).box(0, 0.28, 0, 1.58, 0.56, 1.58, 0.04);
+  k.use(gold).box(0, 0.59, 0, 1.66, 0.1, 1.66, 0.025);
+  for (let i = 0; i < 20; i++) {
+    const a = i * Math.PI / 10;
+    k.use(i % 2 ? gold : ivory).ball(0.72 * Math.cos(a), 0.73, 0.72 * Math.sin(a), 0.16, 0.13, 0.16, 6);
+  }
+  k.use({ color: 0x76412d, rough: 0.8 }).cyl('y', [0, 1.25, 0], 0.43, 1.2, 12, 0.17);
+  k.use(ivory).ball(0, 1.87, -0.06, 0.24, 0.32, 0.2, 10);
+  k.use({ color: 0xd69b6f, rough: 0.8 }).ball(0, 1.91, 0.09, 0.14, 0.17, 0.14, 10);
+  k.use(gold).cyl('y', [0, 2.17, 0], 0.17, 0.2, 10, 0.23);
+  k.box(0, 2.37, 0, 0.045, 0.23, 0.05).box(0, 2.4, 0, 0.16, 0.045, 0.05);
+  for (const side of [-1, 1]) {
+    k.use(ivory).cyl('y', [side * 0.69, 1.57, -0.5], 0.026, 1.95, 6);
+    k.use(gold).box(side * 0.69, 2.18, -0.79, 0.04, 0.6, 0.61);
+    k.use(ivory).box(side * 0.69, 2.18, -1.35, 0.04, 0.6, 0.53);
+  }
+  k.pop();
 }
 
 /** Papier-mache jaguar head on its way to a festival float. */

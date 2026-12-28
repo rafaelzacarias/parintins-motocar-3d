@@ -21,7 +21,12 @@ describe('job generation', () => {
       expect(Number.isFinite(j.distance) && j.distance > 60, `${kind} distance ${j.distance}`).toBe(true);
       expect(j.distance / j.time).toBeLessThan(11);
       expect(j.load.length).toBe(j.plan.reduce((s, p) => s + p.items, 0));
-      for (const p of [j.pickup, ...j.plan]) expect(layout.nearestEdge(p.x, p.z).d, `${kind} stop at ${p.label}`).toBeLessThan(kind === 'boi' ? 90 : 8);
+      for (const p of [j.pickup, ...j.plan]) {
+        const drive = layout.places.find((q) => q.id === p.place)?.driveIn;
+        const entry = drive?.path[0] ?? p;
+        expect(layout.nearestEdge(entry.x, entry.z).d, `${kind} access to ${p.label}`).toBeLessThan(kind === 'boi' ? 90 : 8);
+        if (drive) expect(p).toMatchObject({ x: drive.x, z: drive.z, px: drive.px, pz: drive.pz });
+      }
       expect(j.pay).toBeGreaterThan(18);
     }
   });
@@ -123,7 +128,7 @@ describe('missions beyond the busy streets', () => {
   it('every outpost has work from the first day on, with the motocar as grandpa left it', () => {
     const stock = { ...ctx(1), tune: tuneFor({ ...STOCK, team: 'caprichoso' }), tiers: () => 0 };
     for (const id of OUTPOSTS.flat()) {
-      const at = layout.shops.find((s) => s.id === id)?.lot.stop ?? layout.place(id).stop;
+      const at = layout.shops.find((s) => s.id === id)?.lot.stop ?? layout.place(id).driveIn ?? layout.place(id).stop;
       for (let i = 0; i < 10; i++) {
         const j = jobFrom(stock, id);
         expect(j, id).toMatchObject({ outpost: id, locked: null, x: at.x, z: at.z });
@@ -169,10 +174,10 @@ describe('missions beyond the busy streets', () => {
     expect(country.filter((id) => !reached.has(id))).toEqual([]);
   });
 
-  it('leaves the story in town', () => {
+  it('keeps the road to Festival night in town, then opens up Macurany for the honey run', () => {
     for (const s of [...PROLOGUE, ...STORY]) for (let seed = 0; seed < 20; seed++) {
       const j = makeJob(ctx(s.level, seed), s.kind, s);
-      expect([j.pickup, ...j.plan].filter((p) => country.includes(p.place!))).toEqual([]);
+      expect([j.pickup, ...j.plan].filter((p) => country.includes(p.place!)).map((p) => p.place)).toEqual(s.epilogue === 'mel' ? ['macurany'] : []);
       expect(j.gates.every((g) => g.z < 600)).toBe(true);
     }
   });

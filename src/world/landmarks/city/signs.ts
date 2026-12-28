@@ -328,6 +328,15 @@ const defs = {
     },
   },
 
+  'sao_jose': {
+    w: 512, h: 64,
+    draw(c, w, h) {
+      fillBg(c, w, h, '#154342', '#0d292b');
+      border(c, w, h, '#f6d782', 3, 4);
+      txt(c, 'IGREJA DE SÃO JOSÉ OPERÁRIO', w / 2, h / 2, 32, { color: CREAM, max: w * 0.94 });
+    },
+  },
+
   // ---------------------------------------------------------------- fuel
   'posto.tucunare': station('POSTO TUCUNARÉ', '#1fa85a', '#0f7a3e', '#fff6c8', 5),
   'posto.boiuna': station('POSTO BOIÚNA', '#2b1b4d', '#140b2b', '#a6ff5a', 6),

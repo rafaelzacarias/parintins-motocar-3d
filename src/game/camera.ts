@@ -25,6 +25,7 @@ const qShake = new THREE.Quaternion();
 const ray = new THREE.Ray();
 const toRide = new THREE.Matrix4();
 const ONE = new THREE.Vector3(1, 1, 1);
+const REVERSE_ANGLE = THREE.MathUtils.degToRad(100);
 
 const block = (halfW: number, y0: number, y1: number, z0: number, z1: number) => new THREE.Box3(new THREE.Vector3(-halfW, y0, z0), new THREE.Vector3(halfW, y1, z1));
 /** What there is to see of the motocar, roughly and in its own space. */
@@ -43,6 +44,8 @@ export class CameraRig {
   private orbitX = 0;
   private orbitY = 0;
   private orbitIdle = 9;
+  private rearTurn = 0;
+  private fullTurn = 0;
   /** On the move, when the view finds its own way back to the road. */
   private rolling = false;
   private dist = 6;
@@ -112,6 +115,7 @@ export class CameraRig {
     this.orbit = null;
     this.blend = 1;
     this.orbitX = this.orbitY = 0;
+    this.rearTurn = this.fullTurn = 0;
     this.lookPos.copy(sim.pos);
     this.dist = 6;
   }
@@ -158,6 +162,16 @@ export class CameraRig {
     const v = Math.abs(sim.speed);
     let fov = this.baseFov;
 
+    // Turn along an arc rather than blending two camera positions through the vehicle.
+    const backing = !sim.locked && sim.pose.reverse && sim.speed <= 0.1;
+    const manual = !this.cinematic && lookBack;
+    const rear = manual || (!this.cinematic && backing);
+    this.rearTurn = clamp(this.rearTurn + (rear ? dt : -dt) / 0.6);
+    this.fullTurn = clamp(this.fullTurn + (manual ? dt : -dt) / 0.6);
+    const back = smoothstep(0, 1, this.rearTurn);
+    const full = smoothstep(0, 1, this.fullTurn);
+    const angle = REVERSE_ANGLE * back + (Math.PI - REVERSE_ANGLE) * full;
+
     if (this.shot) {
       const s = this.shot;
       this.shotT += dt;
@@ -184,7 +198,7 @@ export class CameraRig {
     } else if (this.mode === 'hood') {
       this.swing(dt, lookX, lookY, held, v);
       cam.position.set(0, 1.42, 0.05).applyQuaternion(quat).add(pos);
-      const a = this.orbitX + (lookBack ? Math.PI : sim.pose.steer * 0.18);
+      const a = this.orbitX + angle + sim.pose.steer * 0.18 * (1 - back);
       look.set(Math.sin(a) * 9, 1.2 - Math.sin(this.orbitY) * 9, Math.cos(a) * 9).applyQuaternion(quat).add(pos);
       cam.up.set(0, 1, 0).applyQuaternion(quat).lerp(want.set(0, 1, 0), 0.5).normalize();
       cam.lookAt(look);
@@ -195,7 +209,7 @@ export class CameraRig {
       const travel = v > 4 && sim.speed > 0 ? Math.atan2(sim.vel.x, sim.vel.z) : sim.heading;
       const aim = dampAngle(sim.heading, travel, 1, sim.drifting ? 0.9 : 0.3);
       this.yaw = dampAngle(this.yaw, aim, sim.drifting ? 3.4 : 5.2, dt);
-      const yaw = this.yaw + this.orbitX + (lookBack ? Math.PI : 0);
+      const yaw = this.yaw + this.orbitX + angle;
       const far = this.mode === 'far' ? 1.55 : 1;
       const base = (5.5 + v * 0.055 + this.loadSize * 1.6) * far;
       const height = (2.15 + this.loadSize * 0.7) * (this.mode === 'far' ? 1.5 : 1);
@@ -204,7 +218,7 @@ export class CameraRig {
       this.lookPos.x = damp(this.lookPos.x, pos.x, 26, dt);
       this.lookPos.z = damp(this.lookPos.z, pos.z, 26, dt);
       this.lookPos.y = damp(this.lookPos.y, pos.y, sim.pose.airborne ? 7 : 12, dt);
-      const ahead = lookBack ? 0 : 1.6 + v * 0.05;
+      const ahead = (1.6 + v * 0.05) * (1 - back) - 1.2 * full;
       look.set(this.lookPos.x + Math.sin(this.yaw) * ahead, this.lookPos.y + 1.25, this.lookPos.z + Math.cos(this.yaw) * ahead);
 
       const elev = 0.17 + this.pitch + this.orbitY;

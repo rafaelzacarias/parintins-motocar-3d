@@ -9,6 +9,12 @@
 .h-br { right: var(--sr); bottom: calc(var(--sb) - .4rem); display: flex; align-items: flex-end; }
 .h-bc { left: 50%; bottom: calc(var(--sb) + .6rem); transform: translateX(-50%); }
 
+/* Radio credits stay with the job rather than interrupting the announcer. */
+.on-air { display: flex; align-items: center; gap: .6rem; margin-top: .65rem; width: max-content; max-width: 100%; padding: .4rem .95rem .45rem .65rem; border-radius: var(--leaf); background: #0b1511dc; }
+.on-air .ic { font-size: 1.45rem; --ia: var(--gold); }
+.on-air b { display: block; color: var(--gold); font: 400 .9rem/1.12 var(--disp); }
+.on-air small { display: block; margin-top: .12rem; font-size: .91rem; line-height: 1.1; text-wrap: balance; }
+
 /* objective */
 .obj { display: flex; align-items: center; gap: .8rem; min-height: 4.4rem; padding: .55rem 1.1rem 1rem 5.5rem; margin-left: .3rem; }
 .obj::after { content: ''; position: absolute; left: 4.9rem; right: .9rem; bottom: .16rem; height: .46rem; background: var(--band) 0 0 / auto 100% repeat-x; border-radius: 0 0 1rem 0; opacity: .95; }

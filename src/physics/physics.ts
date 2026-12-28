@@ -7,7 +7,7 @@ import { terrainHeight, terrainNormal } from '../world/terrain';
 export { RAPIER };
 
 /** Collision groups. */
-export const GROUP = { TERRAIN: 1, STATIC: 2, PLAYER: 4, TRAFFIC: 8, PROP: 16, CARGO: 32 } as const;
+export const GROUP = { TERRAIN: 1, STATIC: 2, PLAYER: 4, TRAFFIC: 8, PROP: 16, CARGO: 32, RIVAL: 64 } as const;
 /** Packs membership + filter for Rapier. */
 export const groups = (member: number, filter: number) => ((member & 0xffff) << 16) | (filter & 0xffff);
 
@@ -196,6 +196,10 @@ export class Physics {
   /** Reports contacts whose colliders opted in with ActiveEvents.CONTACT_FORCE_EVENTS. */
   onContact(fn: (c: Contact) => void) {
     this.listeners.push(fn);
+    return () => {
+      const i = this.listeners.indexOf(fn);
+      if (i >= 0) this.listeners.splice(i, 1);
+    };
   }
 
   step() {

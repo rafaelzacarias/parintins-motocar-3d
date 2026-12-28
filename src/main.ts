@@ -80,7 +80,7 @@ async function main() {
   };
 
   const cb: UiCallbacks = {
-    onNewGame: (team, look, slot) => game?.newGame(team, look, slot),
+    onNewGame: (team, look, slot, difficulty) => game?.newGame(team, look, slot, difficulty),
     onContinue: (slot) => game?.continueGame(slot),
     onErase: (slot) => game?.eraseGame(slot),
     onTryLook: (look, team) => game?.tryLook(look, team),
@@ -179,6 +179,7 @@ async function main() {
     g.frame(dt, acc / STEP);
     ctx.dt = dt;
     ctx.time += dt;
+    ctx.musicBeat = audio.musicBeat;
     ctx.hour = g.lookHour;
     ctx.night = g.night;
     ctx.rain = g.lookRain;

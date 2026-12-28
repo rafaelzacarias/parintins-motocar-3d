@@ -10,6 +10,8 @@ import { createCargo } from '../src/vehicle/cargo';
 import { createMotocar } from '../src/vehicle/model';
 import { STOCK } from '../src/vehicle/tune';
 import { createArena, createCurrais } from '../src/world/arena';
+import { ARENA_ADS, artAtlas, artUv } from '../src/world/arena/art';
+import { LOWER } from '../src/world/arena/plan';
 import { createBuildings } from '../src/world/buildings';
 import { createCityLandmarks } from '../src/world/landmarks/city';
 import { createRiverLandmarks } from '../src/world/landmarks/river';
@@ -37,6 +39,30 @@ function missedHooks(m: THREE.Material): string[] {
 }
 
 describe('materials', () => {
+  it('keeps every floor, entrance and concourse ad on its own side of the Bumbódromo', () => {
+    const arena = createArena(new Layout(), 'low');
+    const seen = { garantido: new Set<string>(), caprichoso: new Set<string>() };
+    arena.group.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || o.material.map !== artAtlas()) return;
+      const { position, uv } = o.geometry.attributes;
+      // Each sign is a quad. The sponsor rows sit on the low wall and the upper snack counters.
+      for (let i = 0; i + 3 < position.count; i += 4) {
+        const y = (position.getY(i) + position.getY(i + 2)) / 2;
+        if (Math.abs(y - 1.52) > 0.01 && Math.abs(y - (LOWER.top + 0.52)) > 0.01) continue;
+        const team = position.getX(i) < 0 ? 'garantido' : 'caprichoso';
+        const tile = Object.values(ARENA_ADS[team]).find((name) => {
+          const [u, v] = artUv(name);
+          return Math.hypot(uv.getX(i) - u, uv.getY(i) - v) < 1e-5;
+        });
+        expect(tile, `${team} at z=${position.getZ(i)}`).toBeDefined();
+        seen[team].add(tile!);
+      }
+    });
+    for (const team of ['garantido', 'caprichoso'] as const) {
+      expect(seen[team]).toEqual(new Set(Object.values(ARENA_ADS[team])));
+    }
+  });
+
   // replace() ignores a hook that is not there, so a patch written for another shader fails without a word.
   it('every shader patch of the world finds its place in the toon shader', () => {
     const layout = new Layout(), world = new THREE.Group(), q = 'medium';

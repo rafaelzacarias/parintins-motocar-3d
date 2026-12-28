@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { createPeople } from '../src/actors/people';
-import { CLIP_ID } from '../src/actors/people/clips';
+import { CLIP_ID, CLIP_LIST } from '../src/actors/people/clips';
 import { LIMITS } from '../src/actors/people/closeups';
 import { BAND, type Crowd, STRIDE } from '../src/actors/people/crowd';
 import { design, has } from '../src/actors/people/looks';
 import { P, type PartName } from '../src/actors/people/parts';
+import { Pose } from '../src/actors/people/rig';
 import type { CrowdPoint, FrameCtx, PersonKind } from '../src/core/contracts';
 import { hash } from '../src/core/rng';
 import { CLIENTS, TOURISTS } from '../src/game/cast';
@@ -70,6 +71,34 @@ function census(crowd: Crowd, inside: Insides) {
 }
 
 describe('people', () => {
+  it('takes two steps each way on the song clock, with matching feet in the distant crowd', () => {
+    const people = createPeople('high'), { data } = people as unknown as Insides;
+    const crowd = people.addCrowd(street) as Crowd;
+    const { step } = crowd as unknown as { step: { value: THREE.Vector4 } };
+    const pose = new Pose();
+    look(0, 1, 4, 0, 1, 0);
+    for (const kind of ['man', 'woman'] as const) people.spawn({ seed: 12, kind }).anim = 'dance';
+    const hips: number[] = [];
+    for (let i = 0; i <= 8; i++) {
+      // Game time is deliberately fixed: the audio clock alone leads both models.
+      people.update({ ...ctx, time: 33, musicBeat: 20 + i / 2 });
+      for (const row of [0, 1]) {
+        const anim = data[row * FLOATS + 12], clip = Math.floor(anim);
+        CLIP_LIST[clip].pose(pose, anim - clip);
+        expect(pose.root.x).toBeCloseTo(step.value.z);
+      }
+      hips.push(pose.root.x);
+      const stance = step.value.x - step.value.y;
+      if (i % 2) expect(stance).toBeLessThan(0.2);
+      else expect(stance).toBeGreaterThan(0.35);
+    }
+    expect(hips[0]).toBeLessThan(hips[2]);
+    expect(hips[2]).toBeLessThan(hips[3]);
+    expect(hips[4]).toBeGreaterThan(hips[6]);
+    expect(hips[6]).toBeGreaterThan(hips[7]);
+    expect(hips[8]).toBeCloseTo(hips[0]);
+  });
+
   it('keeps both hands under the delivery through the farewell, but not on the next job', () => {
     const people = createPeople('high'), { data } = people as unknown as Insides;
     const elder = people.spawn({ kind: 'elder', seed: 22 });

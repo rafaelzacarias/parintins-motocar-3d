@@ -1,11 +1,12 @@
-/** Vehicles left on the edge of the sidewalk outside the shops: motorbikes in slanted rows, bicycles, motocars, a few cars. */
+/** Slanted rows outside shops and parallel parking in the avenues' marked bays. */
 import * as THREE from 'three';
-import type { ColliderSpec, FrameCtx, WorldModule } from '../../core/contracts';
+import type { ColliderSpec, DynPropSpec, FrameCtx, WorldModule } from '../../core/contracts';
 import { headingOf } from '../../core/math';
 import { Rng } from '../../core/rng';
 import { alongPoly, type Layout, type Lot } from '../../world/layout';
+import { laneMarks } from '../../world/streets/util';
 import { Fleet } from './fleet';
-import { BICYCLE, HATCHBACK, KINDS, MOTOCAR_NPC, MOTORBIKE } from './kinds';
+import { BICYCLE, HATCHBACK, KINDS, MOTOCAR_NPC, MOTORBIKE, PICKUP } from './kinds';
 import { type Look, makeLook } from './looks';
 import { DETAIL } from './view';
 
@@ -23,26 +24,24 @@ const WANTED: [type: number, count: number][] = [[HATCHBACK, 10], [MOTOCAR_NPC, 
 const PLACE_CLEAR = 14;
 const LOT_CLEAR = 5;
 
-export function createParked(layout: Layout): WorldModule {
+export function createParked(layout: Layout, props: readonly DynPropSpec[] = []): WorldModule {
   const rng = new Rng(layout.seed + 404);
   const list: Parked[] = [];
   const colliders: ColliderSpec[] = [];
   const shops = rng.shuffle(layout.lots.filter((l) => l.kind === 'shop' || (l.kind === 'sobrado' && layout.blocks[l.blockId].kind === 'commerce')));
 
-  /** Discs to keep clear of around one shop: x, z, radius. */
+  /** Discs to keep clear of: x, z, radius. */
+  const clear: [number, number, number][] = [];
+  for (const l of layout.lots) clear.push([l.stop.x, l.stop.z, LOT_CLEAR]);
+  for (const p of layout.places) clear.push([p.stop.x, p.stop.z, PLACE_CLEAR]);
+  for (const p of layout.poles) clear.push([p.x, p.z, 0.85]);
+  for (const t of layout.trees) clear.push([t.x, t.z, 1]);
+  for (const q of layout.hails) clear.push([q.px, q.pz, 2.4]);
   const around = new Map<number, [number, number, number][]>();
   const obstacles = (shop: Lot) => {
     let o = around.get(shop.id);
     if (!o) {
-      o = [];
-      const take = (x: number, z: number, r: number) => {
-        if (Math.abs(x - shop.stop.x) < 30 && Math.abs(z - shop.stop.z) < 30) o!.push([x, z, r]);
-      };
-      for (const l of layout.lots) take(l.stop.x, l.stop.z, LOT_CLEAR);
-      for (const p of layout.places) take(p.stop.x, p.stop.z, PLACE_CLEAR);
-      for (const p of layout.poles) take(p.x, p.z, 0.85);
-      for (const t of layout.trees) take(t.x, t.z, 1);
-      for (const q of layout.hails) take(q.px, q.pz, 2.4);
+      o = clear.filter(([x, z]) => Math.abs(x - shop.stop.x) < 30 && Math.abs(z - shop.stop.z) < 30);
       around.set(shop.id, o);
     }
     return o;
@@ -96,6 +95,25 @@ export function createParked(layout: Layout): WorldModule {
           row--;
           left--;
         }
+      }
+    }
+  }
+
+  // Leave room for passengers at the curb and for cones around roadworks.
+  for (const q of layout.hails) clear.push([q.x, q.z, LOT_CLEAR]);
+  for (const p of props) clear.push([p.x, p.z, 1.8]);
+  for (const e of layout.edges) {
+    const { parking, ticks } = laneMarks(layout, e);
+    for (let i = 1; i < ticks.length; i++) {
+      const p = alongPoly(e.pts, (ticks[i - 1] + ticks[i]) / 2);
+      if (layout.bumps.some((b) => Math.hypot(b.x - p.x, b.z - p.z) < b.length / 2 + 2.6)) continue;
+      for (const side of [-1, 1]) {
+        if (!rng.chance(0.36)) continue;
+        const type = rng.chance(0.25) ? PICKUP : HATCHBACK;
+        const off = side * (e.width / 2 - parking / 2);
+        const x = p.x - p.dz * off, z = p.z + p.dx * off;
+        const h = headingOf(p.dx * side, p.dz * side) + rng.range(-0.025, 0.025);
+        if (fits(type, x, z, h, clear)) place(type, x, z, h);
       }
     }
   }

@@ -93,6 +93,42 @@ async function town() {
   return { g, w, street, run, until, voice, person };
 }
 
+describe('Rádio Alvorada', () => {
+  it('airs a different edition at each time for six days, then starts over', async () => {
+    const { g, w, run } = await town();
+    const editions = chatter.RADIO.map(() => [] as string[]);
+    const broadcasts: string[] = [];
+    w.ui.say = (_, text) => { broadcasts.push(text); };
+    for (let day = 0; day < 7; day++) {
+      if (day) await g.endDay();
+      for (const [i, slot] of chatter.RADIO.entries()) {
+        g.hour = slot.hour;
+        run(2 * STEP);
+        expect(broadcasts).toHaveLength(1);
+        editions[i].push(broadcasts.pop()!);
+      }
+    }
+    for (const lines of editions) {
+      expect(new Set(lines.slice(0, 6)).size).toBe(6);
+      expect(lines[6]).toBe(lines[0]);
+    }
+  });
+
+  it('skips muted bulletins without shifting the next programme', async () => {
+    const { g, w, run } = await town();
+    const broadcasts: string[] = [];
+    w.ui.say = (_, text) => { broadcasts.push(text); };
+    g.action('radio');
+    g.hour = chatter.RADIO[0].hour;
+    run(STEP);
+    expect(broadcasts).toHaveLength(0);
+    g.action('radio');
+    g.hour = chatter.RADIO[1].hour;
+    run(STEP);
+    expect(broadcasts).toEqual([tr(chatter.RADIO[1].lines[0])]);
+  });
+});
+
 describe('street talk', () => {
   it('offers remarks about the driver alongside passenger boarding lines', async () => {
     const { g, w, until } = await town();

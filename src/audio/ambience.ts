@@ -79,6 +79,10 @@ export class Ambience {
     return this.band?.loop.audible ? this.mix.curral?.near ?? 0 : 0;
   }
 
+  get rehearsalClock() {
+    return this.band?.clock;
+  }
+
   tick(clock?: BarClock) {
     const now = this.rig.ctx.currentTime, dt = Math.min(0.5, now - this.last);
     this.last = now;

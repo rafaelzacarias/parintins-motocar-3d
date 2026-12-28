@@ -7,6 +7,7 @@ import { NightLights } from './lights';
 import { bit, type Look, PART } from './looks';
 import { LAMP, vehicleMaterials } from './material';
 import { complainerGeometry, MODELS } from './models';
+import type { Motorcade } from './motorcade';
 import { type Bystander, KNOCKED, shownParts, type Vehicle } from './vehicle';
 
 /** Distance at which the simple version takes over, metres. */
@@ -40,7 +41,7 @@ export class TrafficView {
     this.group.add(this.fleet.group, this.people.mesh, this.lights.group);
   }
 
-  update(ctx: FrameCtx, list: readonly Vehicle[], alpha: number) {
+  update(ctx: FrameCtx, list: readonly Vehicle[], alpha: number, motorcade: Motorcade | null) {
     const cam = ctx.camera;
     cam.updateMatrixWorld();
     this.frustum.setFromProjectionMatrix(this.vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
@@ -49,6 +50,14 @@ export class TrafficView {
     this.fleet.begin();
     this.people.begin();
     this.lights.begin();
+    if (motorcade) for (const car of motorcade.cars) if (car.visible) {
+      p.set(car.x, car.y, car.z);
+      q.setFromEuler(euler.set(0, car.heading, 0));
+      m.compose(p, q, one);
+      const d = p.distanceTo(eye);
+      this.fleet.add(car.type, d < this.detail, d < SHADOW_RANGE, m, car.look, car.look.mask, car.spin, 0, LAMP.on | (car.speed < 0.2 ? LAMP.brake : 0), car.speed);
+      if (dark) this.lights.add(m, MODELS[car.type].lamps, eye, ctx.night, 1, car.speed < 0.2);
+    }
     for (const v of list) {
       p.set(v.px + (v.x - v.px) * alpha, v.py + (v.y - v.py) * alpha, v.pz + (v.z - v.pz) * alpha);
       const d = p.distanceTo(eye);

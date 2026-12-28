@@ -10,6 +10,7 @@ const S = 2048;
 const HEAD = "Bungee, 'Baloo 2 Variable', sans-serif";
 const TEXT = "'Baloo 2 Variable', 'Trebuchet MS', sans-serif";
 const RED = '#d7141a', BLUE = '#0f4fc4', GOLD = '#ffc21c', CREAM = '#fff6e6', INK = '#14161c';
+const GREEN = '#14763c', WHITE = '#ffffff';
 
 /** Pixel rectangles inside the atlas: x, y, w, h. */
 const R = {
@@ -27,10 +28,25 @@ const R = {
   lanche: [0, 1568, 384, 96], tacaca: [384, 1568, 384, 96], acai: [768, 1568, 384, 96], guarana: [1152, 1568, 384, 96],
   curralG: [0, 1664, 768, 128], curralC: [768, 1664, 768, 128],
   galpaoG: [0, 1792, 768, 128], galpaoC: [768, 1792, 768, 128],
-  cuidado: [1536, 1728, 512, 96], silencio: [1536, 1920, 512, 96],
-  kikao: [0, 1920, 384, 96], cafe: [384, 1920, 384, 96], artesanato: [768, 1920, 384, 96], agua: [1152, 1920, 384, 96],
+  cuidado: [1536, 1728, 512, 96], silencio: [1536, 1824, 512, 96],
+  kikao: [1792, 1472, 256, 64], cafe: [1792, 1536, 256, 64], artesanato: [1792, 1600, 256, 64], agua: [1792, 1664, 256, 64],
+  // The last two rows are reserved for the arena. Exterior stalls keep their usual artwork.
+  boiG: [0, 1920, 256, 64], lancheG: [256, 1920, 256, 64], guaranaG: [512, 1920, 256, 64], tacacaG: [768, 1920, 256, 64],
+  kikaoG: [1024, 1920, 256, 64], acaiG: [1280, 1920, 256, 64], aguaG: [1536, 1920, 256, 64],
+  boiC: [0, 1984, 256, 64], acaiC: [256, 1984, 256, 64], aguaC: [512, 1984, 256, 64], cafeC: [768, 1984, 256, 64],
+  guaranaC: [1024, 1984, 256, 64], lancheC: [1280, 1984, 256, 64], artesanatoC: [1536, 1984, 256, 64],
 } as const satisfies Record<string, readonly [number, number, number, number]>;
 export type ArtName = keyof typeof R;
+
+const LABELS = {
+  lanche: 'X-CABOQUINHO', tacaca: 'TACACÁ QUENTE', acai: 'AÇAÍ NA CUIA', guarana: 'GUARANÁ PURURUCA',
+  kikao: 'KIKÃO E BATATA', cafe: 'CAFÉ DA VOVÓ', artesanato: 'ARTESANATO', agua: 'ÁGUA DE COCO',
+};
+
+export const ARENA_ADS = {
+  garantido: { boi: 'boiG', lanche: 'lancheG', guarana: 'guaranaG', tacaca: 'tacacaG', kikao: 'kikaoG', acai: 'acaiG', agua: 'aguaG' },
+  caprichoso: { boi: 'boiC', acai: 'acaiC', agua: 'aguaC', cafe: 'cafeC', guarana: 'guaranaC', lanche: 'lancheC', artesanato: 'artesanatoC' },
+} as const satisfies Record<Team, Partial<Record<keyof typeof LABELS | 'boi', ArtName>>>;
 
 /** UV rectangle [u0, v0, u1, v1] of an atlas entry. */
 export function artUv(n: ArtName): [number, number, number, number] {
@@ -397,14 +413,26 @@ function drawAtlas(g: G2) {
   sign(g, 'saida', 'SAÍDA', '#123c22', GOLD);
   sign(g, 'bilheteria', 'BILHETERIA', GOLD, '#5a1010');
   sign(g, 'camarote', 'CAMAROTES', '#241a10', GOLD);
-  sign(g, 'lanche', 'X-CABOQUINHO', '#ffb52e', '#7a1010');
-  sign(g, 'tacaca', 'TACACÁ QUENTE', '#fff2d0', '#1f7a3a');
-  sign(g, 'acai', 'AÇAÍ NA CUIA', '#5b1a63', CREAM);
-  sign(g, 'guarana', 'GUARANÁ PURURUCA', '#c4161c', CREAM);
-  sign(g, 'kikao', 'KIKÃO E BATATA', '#d7141a', '#ffe08a');
-  sign(g, 'cafe', 'CAFÉ DA VOVÓ', '#6b3f1f', CREAM);
-  sign(g, 'artesanato', 'ARTESANATO', '#0c7f74', CREAM);
-  sign(g, 'agua', 'ÁGUA DE COCO', '#e9ffe6', '#1f7a3a');
+  sign(g, 'lanche', LABELS.lanche, '#ffb52e', '#7a1010');
+  sign(g, 'tacaca', LABELS.tacaca, '#fff2d0', '#1f7a3a');
+  sign(g, 'acai', LABELS.acai, '#5b1a63', CREAM);
+  sign(g, 'guarana', LABELS.guarana, '#c4161c', CREAM);
+  sign(g, 'kikao', LABELS.kikao, '#d7141a', '#ffe08a');
+  sign(g, 'cafe', LABELS.cafe, '#6b3f1f', CREAM);
+  sign(g, 'artesanato', LABELS.artesanato, '#0c7f74', CREAM);
+  sign(g, 'agua', LABELS.agua, '#e9ffe6', '#1f7a3a');
+  for (const team of ['garantido', 'caprichoso'] as const) {
+    const ink = team === 'garantido' ? RED : BLUE;
+    for (const [brand, n] of Object.entries(ARENA_ADS[team])) {
+      if (brand === 'boi') {
+        sign(g, n, team.toUpperCase(), ink, WHITE, { icon: team });
+        continue;
+      }
+      const color = brand === 'agua' || brand === 'tacaca' || brand === 'artesanato' ? GREEN : ink;
+      const reverse = brand === 'lanche' || brand === 'cafe' || brand === 'agua';
+      sign(g, n, LABELS[brand as keyof typeof LABELS], reverse ? WHITE : color, reverse ? color : WHITE);
+    }
+  }
   sign(g, 'curralG', 'CIDADE GARANTIDO', RED, CREAM, { edge: GOLD, icon: 'garantido', sub: 'Curral Lindolfo Monteverde' });
   sign(g, 'curralC', 'CURRAL ZECA XIBELÃO', BLUE, CREAM, { edge: GOLD, icon: 'caprichoso', sub: 'Boi Caprichoso' });
   sign(g, 'galpaoG', 'GALPÃO DE ARTES', '#7c0d14', CREAM, { edge: GOLD, icon: 'garantido', sub: 'Cidade Garantido' });

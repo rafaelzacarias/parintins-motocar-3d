@@ -5,6 +5,7 @@ import { CURB_H, type Layout } from '../../layout';
 import { buildAirport } from './airport';
 import { buildCantagalo } from './beach';
 import { innerOf } from './blocks';
+import { buildSaoJose } from './church';
 import { decalMaterials } from './decals';
 import { buildAcaiteria, buildKikao, buildPeixaria, buildTacaca } from './food';
 import { buildFuel, STATIONS } from './fuel';
@@ -49,6 +50,7 @@ export function createCityLandmarks(layout: Layout, quality: Quality, only?: str
     aninga: buildAninga,
     parananema: buildParananema,
     macurany: buildMacurany,
+    sao_jose: buildSaoJose,
   };
   /** These stand on open terrain, without pavements. */
   const wild = new Set(['aeroporto', 'cantagalo', 'aninga', 'parananema', 'macurany']);

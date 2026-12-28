@@ -18,6 +18,8 @@ export type Quality = 'low' | 'medium' | 'high' | 'ultra';
 export interface FrameCtx {
   /** Seconds since boot; keeps running in menus. */
   time: number;
+  /** Fractional beat heard at this frame, when the sound system is running. */
+  musicBeat?: number;
   dt: number;
   camera: THREE.PerspectiveCamera;
   player: THREE.Vector3;
@@ -169,6 +171,10 @@ export interface FxSystem {
 
 export type HornType = 'bibi' | 'boi' | 'barco' | 'toada';
 export type MusicTrack = 'none' | 'menu' | 'garage' | 'city' | 'river' | 'festival' | 'race';
+export interface SongCredit {
+  title: string;
+  composer: string;
+}
 export type SfxName =
   | 'uiMove' | 'uiSelect' | 'uiBack' | 'uiDeny' | 'shutter' | 'cash' | 'levelUp' | 'jobAccept' | 'jobDone' | 'jobFail' | 'starPing'
   | 'load' | 'unload' | 'cargoDrop' | 'cargoCatch' | 'shift' | 'crash' | 'bump' | 'scrape' | 'smash' | 'land' | 'splash' | 'nearMiss'
@@ -209,6 +215,8 @@ export interface AmbienceMix {
 }
 
 export interface AudioSystem {
+  readonly nowPlaying: SongCredit | null;
+  readonly musicBeat: number | undefined;
   /** Must be called from a user gesture. Safe to call repeatedly. */
   unlock(): Promise<void>;
   setVolumes(v: { master: number; music: number; sfx: number }): void;

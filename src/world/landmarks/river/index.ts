@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { FrameCtx, Quality, WorldModule } from '../../../core/contracts';
 import { CURB_H, type Layout } from '../../layout';
-import { bankZ, WATER_Y } from '../../terrain';
+import { bankZ, DOCK, QUAY, WATER_Y } from '../../terrain';
 import { barge, canoe, deckLights, RECREIOS, recreio, voadeira } from './boats';
 import { buildCathedral } from './cathedral';
 import { Fleet, type Mooring } from './fleet';
@@ -10,12 +10,9 @@ import { buildFrancesa } from './francesa';
 import { NightLights } from './lights';
 import { buildMarket } from './market';
 import { buildPlaza } from './plaza';
-import { boardingPlank, buildPort, DOCK, mooringRope } from './port';
+import { boardingPlank, buildPort, mooringRope } from './port';
 import { Signs } from './signs';
 import { Site } from './site';
-
-/** The promenade paving ends this far beyond the edge of the plateau. */
-const QUAY = 1.2;
 
 export function createRiverLandmarks(layout: Layout, quality: Quality): WorldModule & { bell: THREE.Vector3; boats: Required<Mooring>[] } {
   const group = new THREE.Group();

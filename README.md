@@ -23,7 +23,7 @@ Versão final: `npm run build` gera um site estático em `dist/`, que roda em qu
 
 ![Modo avião no Android, com o botão Instalar; os três passos no iPhone; o ícone do jogo; e o jogo aberto sem internet, com o aviso Pronto pra voar](docs/modo-aviao.jpg)
 
-Vai pegar avião, barco ou ramal sem sinal? Abre o jogo antes, com internet, e toca em **Jogar sem internet** na tela inicial. São uns 3 MB.
+Vai pegar avião, barco ou ramal sem sinal? Abre o jogo antes, com internet, e toca em **Jogar sem internet** na tela inicial. São uns 51 MB, incluindo as 20 toadas do rádio.
 
 | Aparelho | Como faz |
 | --- | --- |
@@ -35,7 +35,7 @@ No iPhone o app tem garagem própria: os jogos salvos no Safari continuam no Saf
 
 **Versão nova:** o jogo sempre abre a cópia do aparelho e procura novidade por trás. Se ela chega durante o carregamento, entra sozinha. Se chega depois, a tela inicial mostra **Atualizar o jogo**.
 
-*Open the game once while you are online and press **Play offline** on the title screen (about 3 MB). On Android, **Install** does the rest. On an iPhone, use Share → Add to Home Screen, then open the game from its new icon **while still online** until it says **Ready to fly**: the app does not share downloads or saved games with Safari. New versions arrive in the background.*
+*Open the game once while you are online and press **Play offline** on the title screen (about 51 MB including the 20 radio tracks). On Android, **Install** does the rest. On an iPhone, use Share → Add to Home Screen, then open the game from its new icon **while still online** until it says **Ready to fly**: the app does not share downloads or saved games with Safari. New versions arrive in the background.*
 
 ## Como funciona / The loop
 
@@ -44,6 +44,13 @@ No iPhone o app tem garagem própria: os jogos salvos no Safari continuam no Saf
 3. **Entrega e recebe**: rapidez, carga inteira, passageiro feliz e manobras aumentam o pagamento e as estrelas. O freguês sempre tem uma última palavra, boa ou não.
 4. **Melhora o motocar** na Oficina do Seu Zeca: 11 peças que mudam a direção e o visual, mais pinturas, buzinas e enfeites. Cada peça, pintura, buzina e enfeite fica refletido no visual da máquina.
 5. **Ganha fama**: cada nível libera um tipo de frete e uma missão da história, até a grande noite no Bumbódromo.
+6. **Depois dos créditos**, volte à ilha e procure a estrela dourada no Zap. São mais cinco missões, inclusive para quem já levou o boi à arena em um save antigo.
+
+**Depois do Festival / After the Festival**
+
+O epílogo passa pelo [reaproveitamento das alegorias no artesanato](https://parintins.am.gov.br/noticia/prefeitura-de-parintins-e-sebrae-promovem-criacao-de-artesanato-infantil-e-sustentabilidade) e pelo [mel de abelhas sem ferrão do Macurany](https://parintins.am.gov.br/noticia/programa-de-meliponicultura-com-foco-no-aumento-da-producao-de-mel-e-ampliado-pela-prefeitura-de-parintins). Na Festa do Carmo, guie a [carreata do porto à Igreja de São José Operário](https://www.portalmarcossantos.com.br/2025/07/06/cirio-fluvial-recepciona-a-imagem-peregrina-de-nossa-senhora-do-carmo-na-chegada-a-manaus/). Passe pelos arcos sem parar e espere a fila na igreja. As curvas intermediárias são uma adaptação ao mapa. O [Círio até a Catedral](https://www.portalmarcossantos.com.br/2026/07/06/cirio-de-nossa-senhora-do-carmo-movimenta-parintins-e-marca-inicio-da-festa-da-padroeira/) é outro percurso, a pé. As duas últimas missões se inspiram na [distribuição de água e no Bingão da Santa](https://parintins.am.gov.br/noticia/prefeitura-parceira-da-diocese-de-parintins-na-realizacao-memoravel-da-procissao-de-nossa-senhora-do-carmo).
+
+*After the credits, look for the gold star on your phone. Reclaim a float for a craft workshop, bring honey from Macurany, lead the motorcade from the port to São José Operário Church, supply water for the walkers and take Grandpa to bingo. The game adapts the turns between the real motorcade endpoints. The walk to the cathedral is a separate procession.*
 
 | Frete | O que muda |
 | --- | --- |
@@ -98,11 +105,15 @@ Na aba **Enfeites** da oficina dá para usar quantos quiser ao mesmo tempo; toca
 
 **Motorista:** antes do primeiro dia tu escolhe sexo, pele, cabelo e roupa. Sem paciência? **Sortear** joga o dado e **Pular** fica com o curumim de sempre. Dá para mudar tudo depois, de graça, no **Espelho** da oficina.
 
+**Dificuldade:** depois de escolher ou pular o visual, escolhe **Normal** ou **Difícil**. A escolha vale até o fim daquele jogo. Jogos antigos continuam no Normal. No Difícil, os prazos são cerca de 18% menores, as batidas causam 60% mais dano ao motocar e pesam mais na carga e no humor dos passageiros. A comida perde o frescor mais rápido e o Tonho acelera mais. Passou do prazo? Ainda tem 20 segundos antes de perder o frete, inclusive nas missões da história. Dá pra tentar de novo.
+
 A ilha repara: é curumim ou cunhantã, motocarreiro ou motocarreira, Rei ou Rainha da Rampa, na boca do povo, no jornal, na camisa e na carroceria. Passageiro comenta o chapéu, a camisa e até a cor do cabelo. E ninguém aqui tem roupa na cor do contrário.
 
 **Jogos salvos:** cabem três no mesmo aparelho, cada um com seu boi, seu motocar e seu motorista. **Continuar** abre o último que foi jogado. **Novo jogo** ocupa a primeira vaga livre e nunca apaga nada: para abrir espaço, só em **Jogos salvos → Apagar**. Quem já jogava encontra o progresso na vaga 1.
 
 *Pick your driver's sex, skin, hair and clothes, roll the dice or skip; change it any time at the workshop's mirror. The story, the crowd and the lettering follow. Three save slots; existing progress is in slot 1.*
+
+*Choose Normal or Hard after customizing or skipping the driver. Difficulty is permanent for that save. Older saves stay on Normal. Hard cuts deadlines by about 18%, increases vehicle damage by 60%, and makes cargo and passengers more sensitive to impacts. Food spoils faster and Tonho races faster. A 20-second grace period applies even to story jobs, which you can retry.*
 
 ## Controles / Controls
 
@@ -133,7 +144,9 @@ Arrasta o dedo no motocar para olhar em volta. Soltou, a câmera volta para o ca
 
 **De fone:** gira a câmera quando uma moto passar ou um recreio cruzar a orla. Dá pra ouvir de que lado vem. Se a chuva parar, o chiado dos pneus continua até a pista secar.
 
-**Rádio (T):** *Remanso da Francesa* toca de manhã cedo e depois das 18h30. Na oficina, as caixas maiores dão mais corpo ao baixo e aos tambores. Desliga o rádio na porta de um curral: ainda dá pra ouvir a Batucada do Garantido ou a Marujada de Guerra do Caprichoso. Os ensaios fazem parte dos **Efeitos**, não das **Toadas** do rádio.
+**Rádio (T):** são 20 toadas do Bumbá Rush, só a base instrumental, dois minutos de cada. Toca uma do Garantido, uma do Caprichoso, e só repete depois de tocar todas. A cada troca aparecem o título e os compositores. Na oficina, as caixas maiores dão mais corpo ao baixo e aos tambores. Desliga o rádio na porta de um curral: ainda dá pra ouvir a Batucada do Garantido ou a Marujada de Guerra do Caprichoso. Os ensaios fazem parte dos **Efeitos**, não das **Toadas** do rádio.
+
+*Radio (T): 20 two-minute instrumental backing tracks from Bumbá Rush. The two bois alternate in a fresh shuffle each round. The title and songwriters appear briefly when a track starts.*
 
 Cansou o dedão? Empurra o acelerador para cima até o cadeado e solta: ele fica travado. Um toque nele ou no freio destrava.
 
@@ -154,7 +167,7 @@ TypeScript, [three.js](https://threejs.org), [Rapier](https://rapier.rs) e Vite.
 | `src/game` | Fretes, cardápio (`goods.ts`), mudanças (`moves.ts`), economia, história, ciclo do dia. Balanceamento em `data.ts` e `tune.ts`. As falas: fregueses (`cast.ts`), despedidas (`farewells.ts`) e rua (`chatter.ts`) |
 | `src/app` | O que liga o jogo ao navegador: montagem da cidade, ajustes e a cópia para jogar sem internet (`offline.ts` na página, `sw.ts` no service worker) |
 | `src/core` | O que todo o resto usa: renderização (`engine.ts`), ritmo dos quadros (`pace.ts`), controles, idioma e matemática |
-| `src/ui`, `src/audio`, `src/fx` | Interface, som sintetizado e efeitos |
+| `src/ui`, `src/audio`, `src/fx` | Interface, rádio, som sintetizado e efeitos |
 | `dev/` | Bancadas para ver cada módulo isolado, por exemplo `/dev/motocar.html` |
 
 ```bash
@@ -228,7 +241,7 @@ Escreva as duas formas entre chaves, a dele e a dela: `Bora, man{o|a}!`, `{Rei|R
 
 ## Sobre a cidade / About the setting
 
-O mapa é uma Parintins estilizada, não uma reprodução fiel: ruas, distâncias e lojas foram adaptadas para o jogo, e os personagens e comércios são inventados. Os lugares de verdade levam o nome que a cidade usa: Cidade Garantido (com o Curral Lindolfo Monteverde), Curral Zeca Xibelão, Galpão Mestre Jair Mendes, Praça Cristo Redentor, Mercado Municipal Leopoldo Neves e as comunidades do Aninga, do Parananema e do Macurany, com suas hortas e castanheiras. Quem toca é a Batucada do Garantido e a Marujada de Guerra do Caprichoso. As toadas de 2026 são citadas só pelo título ou bordão: a trilha do jogo é original.
+O mapa é uma Parintins estilizada, não uma reprodução fiel: ruas, distâncias e lojas foram adaptadas para o jogo, e os personagens e comércios são inventados. Os lugares de verdade levam o nome que a cidade usa: Cidade Garantido (com o Curral Lindolfo Monteverde), Curral Zeca Xibelão, Galpão Mestre Jair Mendes, Praça Cristo Redentor, Mercado Municipal Leopoldo Neves e as comunidades do Aninga, do Parananema e do Macurany, com suas hortas e castanheiras. Quem toca é a Batucada do Garantido e a Marujada de Guerra do Caprichoso. Os créditos das toadas do rádio estão em [src/audio/playlist.ts](src/audio/playlist.ts). A música dos menus, da oficina, do racha e da arena é original do jogo.
 
 Os enfeites juntam duas coisas de verdade: os triciclos que a cidade veste para o Festival, nas cores do boi e com bichos da Amazônia, e os materiais do artesanato de Parintins e da Feira de Artesanato Indígena, que são semente, fibra, madeira e pena artificial. As penas são artificiais de propósito: vender pena de animal silvestre é crime (Lei 9.605/1998), como lembra a campanha *Turismo sem Penas*. O grafismo do jogo é uma geometria genérica, não copia o desenho de nenhum povo, e objetos sagrados, como o porantim e as luvas da tucandeira dos Sateré-Mawé, ficaram de fora.
 

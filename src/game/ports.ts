@@ -1,5 +1,7 @@
 /** Everything the game logic needs from the outside world. Tests pass stubs, the app passes the real systems. */
 import type * as THREE from 'three';
+import type { PlayerProbe } from '../actors/traffic';
+import type { Motorcade } from '../actors/traffic/motorcade';
 import type { AudioSystem, Bystander, FxSystem, PeopleSystem, PersonHandle, PersonLook, SoundPoint, Team, TrafficKind, TrafficSource } from '../core/contracts';
 import type { Emitter } from '../core/events';
 import type { DriveInput } from '../vehicle/sim';
@@ -13,13 +15,14 @@ import type { Store } from './progress';
 
 export interface TrafficPort {
   density: number;
+  motorcade?: Motorcade | null;
   list(): readonly TrafficSource[];
   events: Emitter<{
     nearMiss: { kind: TrafficKind; pos: THREE.Vector3; dist: number; speed: number };
     hit: { kind: TrafficKind; pos: THREE.Vector3; force: number };
     honk: { kind: TrafficKind; pos: THREE.Vector3 };
   }>;
-  step(dt: number, p: { pos: THREE.Vector3; vel: THREE.Vector3; heading: number; honking: boolean; hornPower: number }): void;
+  step(dt: number, p: PlayerProbe): void;
   clearAround(x: number, z: number, r: number): void;
 }
 

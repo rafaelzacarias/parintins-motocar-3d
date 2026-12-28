@@ -56,7 +56,7 @@ async function city(h: Harness) {
   h.add(streets);
   const phys = await Physics.create();
   phys.addGround(L);
-  const parked = createParked(L);
+  const parked = createParked(L, streets.props);
   phys.addStatic(parked.colliders);
   h.add(parked);
 

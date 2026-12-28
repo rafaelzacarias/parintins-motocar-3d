@@ -5,12 +5,13 @@ import { RouteBot } from '../src/game/bot';
 import { PROLOGUE, STORY, TEAM_INFO } from '../src/game/data';
 import { Game } from '../src/game/game';
 import { makeJob } from '../src/game/jobs';
+import { newSave } from '../src/game/progress';
 import type { UpgradeId } from '../src/game/types';
 import type { MarkerSpec } from '../src/core/contracts';
 import { STEP } from '../src/physics/physics';
 import type { HudState } from '../src/ui/contracts';
 import { portrait } from '../src/ui/portraits';
-import { makeWorld, startMotocar } from './stubs';
+import { makeWorld, riverWorld, startMotocar } from './stubs';
 
 /** Plays like a sensible human: takes the suggested job, refuels, buys what the story needs. */
 class Player {
@@ -331,18 +332,143 @@ describe('rain', () => {
   });
 });
 
+describe('difficulty', () => {
+  it('penalizes the same crash more on Hard but never charges for traffic hitting a stopped driver', async () => {
+    const drive = async (mode: 'normal' | 'hard') => {
+      const w = await makeWorld(), g = new Game(w);
+      g.progress.start({ ...newSave('garantido', undefined, mode), day: 2, pedalDone: PROLOGUE.length }, 0);
+      await g.startDay();
+      await g.accept(g.story!);
+      const p = g.runner!.target!;
+      g.sim.teleport(p.x, g.groundY(p.x, p.z), p.z, p.heading);
+      for (let i = 0; i < 180 && g.runner?.phase !== 'run'; i++) g.fixed(idle);
+      expect(g.bay.aboard.length).toBeGreaterThan(0);
+      const hit = (tag: string) => g.sim.events.emit('impact', { speed: 6, tag, owner: null, dir: g.sim.pos.clone() });
+      const before = g.bay.integrity;
+      hit('traffic');
+      expect(g.progress.s.health).toBe(1);
+      expect(g.bay.integrity).toBe(before);
+      hit('wall');
+      return { damage: 1 - g.progress.s.health, loss: before - g.bay.integrity };
+    };
+    const normal = await drive('normal'), hard = await drive('hard');
+    expect(hard.damage).toBeGreaterThan(normal.damage);
+    expect(hard.loss).toBeGreaterThan(normal.loss);
+  });
+
+  it.each(['normal', 'hard'] as const)('handles a missed first deadline on %s without losing the mission', async (mode) => {
+    const g = new Game(await makeWorld());
+    g.toTitle();
+    g.newGame('caprichoso', undefined, 0, mode);
+    await flush();
+    const r = g.runner!, p = r.target!;
+    g.sim.teleport(p.x, g.groundY(p.x, p.z), p.z, p.heading);
+    for (let i = 0; i < 120 && r.phase !== 'run'; i++) g.fixed(idle);
+    r.timeLeft = 0;
+    for (let i = 0; i < 19 / STEP; i++) g.fixed(idle);
+    expect(g.runner).toBe(r);
+    for (let i = 0; i < 2 / STEP; i++) g.fixed(idle);
+    expect(g.progress.s.pedalDone).toBe(0);
+    if (mode === 'hard') {
+      expect(g.runner).toBeNull();
+      expect(g.story?.storyId).toBe(r.job.storyId);
+      await g.accept(g.story!);
+      expect(g.runner?.timeLeft).toBe(r.job.time);
+    } else expect(g.runner).toBe(r);
+  });
+});
+
 describe('full campaign', () => {
-  it('a bot can play from day one to the festival finale', async () => {
+  it('boards the riverboat tourists on the floating dock, not at the road above the ramp', async () => {
+    const w = await riverWorld(), g = new Game(w);
+    const save = { ...newSave('garantido'), level: 5, day: 4, pedalDone: 3, storyDone: 4 };
+    save.loadout.canopy = 2;
+    g.progress.start(save, 0);
+    await g.startDay();
+    await g.accept(g.story!, true);
+    const r = g.runner!, t = r.job.pickup, port = w.layout.place('porto');
+    const stop = (p: typeof port.stop, seconds: number) => {
+      g.sim.teleport(p.x, g.groundY(p.x, p.z), p.z, p.heading);
+      for (let i = 0; i < seconds / STEP; i++) g.fixed(idle);
+    };
+    stop(port.stop, 1);
+    expect(r.phase).toBe('go');
+    expect(t.z).toBeLessThan(-59);
+    expect(w.layout.groundAt(t.x, t.z).surface).toBe('wood');
+    const feet = g.cabin.lead!.pos;
+    const deck = w.physics.raycast(feet.x, 3, feet.z, 0, -1, 0, 4)!;
+    expect(deck.info.tag).toBe('dock');
+    expect(feet.y).toBeCloseTo(deck.y);
+    stop(t, 5);
+    expect(r.phase).toBe('run');
+    expect(g.cabin.aboard).toBe(r.job.riders.length);
+    expect(w.layout.route(t.x, t.z, r.goal!.x, r.goal!.z).points[1]).toMatchObject({ x: port.x, z: t.z });
+  });
+
+  it('continues a pre-epilogue Festival save, retries lost honey and restores a failed motorcade', async () => {
+    const w = await riverWorld(), g = new Game(w);
+    const save = { ...newSave('garantido'), level: 8, fame: 1200, day: 9, pedalDone: 3, storyDone: 8, finished: true };
+    Object.assign(save.loadout, { bed: 2, canopy: 1 });
+    w.store!.setItem('motocar-parintins-save-v1', JSON.stringify(save));
+    g.toTitle();
+    g.continueGame();
+    await flush();
+    const reach = async () => {
+      const r = g.runner!, p = r.target!;
+      g.sim.teleport(p.x, g.groundY(p.x, p.z), p.z, p.heading);
+      for (let i = 0; i < 360 && g.runner?.target === p; i++) g.fixed(idle);
+      await flush();
+    };
+    const finish = async () => {
+      for (let i = 0; i < 5 && g.runner; i++) await reach();
+      expect(g.runner).toBeNull();
+      for (let i = 0; i < 240; i++) g.fixed(idle);
+      await flush();
+    };
+    expect(g.story?.to).toBe(w.layout.place('galpao_garantido').name);
+    await g.accept(g.story!);
+    await finish();
+    expect(g.progress.s.ownedAccessories).toContain('arara');
+    expect(g.story?.pickup.place).toBe('macurany');
+    await g.accept(g.story!);
+    await reach();
+    g.bay.items[0].state = 'gone';
+    g.fixed(idle);
+    expect(g.story?.storyId).toBe('s10');
+    await g.accept(g.story!);
+    await finish();
+    g.toTitle();
+    g.continueGame();
+    await flush();
+    expect(g.story?.pickup.place).toBe('porto');
+    expect(g.story?.plan.at(-1)?.place).toBe('sao_jose');
+    await g.accept(g.story!);
+    await reach();
+    expect(g.runner?.motorcade).toBeTruthy();
+    expect(g.sim.speedCap).toBeLessThan(10);
+    g.abandonJob();
+    expect(g.sim.speedCap).toBe(Infinity);
+    expect(g.story?.storyId).toBe('s11');
+    expect(g.progress.s.storyDone).toBe(10);
+  });
+
+  it.each(['normal', 'hard'] as const)('a bot can play from day one through the Festival and all five epilogue missions on %s', async (difficulty) => {
     const log: string[] = [];
-    const w = await makeWorld(log);
+    const w = await riverWorld(log);
+    const ending = vi.fn(async () => {});
+    w.ui.ending = ending;
     const g = new Game(w);
     g.toTitle();
-    g.newGame('caprichoso');
+    g.newGame('caprichoso', undefined, 0, difficulty);
     await flush();
     const bot = new Player(g);
     let t = 0;
     let level = 1;
-    while (!g.progress.s.finished && t < 1800 * (level + 1)) {
+    const epilogue = new Set<string>();
+    let parade = 0;
+    while (g.progress.s.storyDone < STORY.length && t < 1800 * (level + 1)) {
+      if (g.runner?.job.epilogue) epilogue.add(g.runner.job.epilogue);
+      if (g.runner?.motorcade) parade = Math.max(parade, g.runner.motorcade.cars.filter((v) => v.visible).length);
       const i = bot.input();
       g.fixed(i);
       t += STEP;
@@ -360,6 +486,22 @@ describe('full campaign', () => {
     const s = g.progress.s;
     const res = log.filter((l) => /^(OK|FAIL)/.test(l));
     expect(s.finished, `stopped at level ${s.level}, story ${s.storyDone}/${STORY.length}`).toBe(true);
+    expect(s.storyDone, `stopped on ${g.mission?.id}`).toBe(STORY.length);
+    expect([...epilogue]).toEqual(['arara', 'mel', 'carreata', 'agua', 'bingao']);
+    expect(parade).toBe(5);
+    expect(ending).toHaveBeenCalledOnce();
+    expect(g.story).toBeNull();
+    for (let i = 0; i < 240; i++) g.fixed(idle);
+    await flush();
+    expect(g.mode).toBe('drive');
+    expect(g.sim.locked).toBe(false);
+    expect(g.suggestion?.story).toBe(false);
+    g.toTitle();
+    g.continueGame();
+    await flush();
+    expect(g.mission).toBeNull();
+    expect(g.progress.s.finished).toBe(true);
+    expect(g.progress.s.difficulty).toBe(difficulty);
     // Roughly an hour for a bot: long enough to matter, short enough to finish.
     expect(t / 60).toBeGreaterThan(30);
     expect(t / 60).toBeLessThan(120);

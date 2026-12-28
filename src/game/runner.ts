@@ -1,5 +1,6 @@
 /** Executes one accepted job from pickup to payout. */
 import * as THREE from 'three';
+import { Motorcade } from '../actors/traffic/motorcade';
 import type { PersonHandle } from '../core/contracts';
 import { tr, type Txt } from '../core/lang';
 import { clamp, dist2, headingOf } from '../core/math';
@@ -30,6 +31,12 @@ const TX = {
   take: T('Leve até {p}', 'Take them to {p}'),
   tour: T('Próxima parada: {p}', 'Next stop: {p}'),
   parade: T('Desfile até {p}', 'Parade to {p}'),
+  lead: T('Puxe a carreata', 'Lead the motorcade'),
+  arch: T('Arco {n}/{total} · {p}', 'Arch {n}/{total} · {p}'),
+  regroup: T('Espere a carreata', 'Wait for the convoy'),
+  easeOff: T('Devagar! A fila ficou pra trás', 'Ease off! The convoy’s falling behind'),
+  together: T('Carreata reunida', 'Convoy together'),
+  welcome: T('Chegada em São José', 'Arrival at São José'),
   gate: T('Passe pelos arcos', 'Clear the gates'),
   recover: T('Carga na pista! Volta e pega', 'Cargo on the road! Go back for it'),
   chase: T('Tá rolando! Corre atrás!', "It's rolling away! Chase it!"),
@@ -48,6 +55,7 @@ const TX = {
   win: T('1º lugar', '1st place'),
   second: T('2º lugar (consolação)', '2nd place (consolation)'),
   late1: T('Tá atrasad{o|a}! Corre!', "You're late! Hurry!"),
+  timedOut: T('Tempo esgotado. Tenta de novo!', 'Time’s up. Try again!'),
   cancel: T('O cliente desistiu', 'The client gave up'),
   allLost: T('A carga foi toda embora', 'All the cargo is gone'),
   missing: T('Faltou uma entrega. Tenta de novo!', 'A delivery is missing. Try again!'),
@@ -66,8 +74,6 @@ const TX = {
 const EARSHOT = 36, HERE = 9;
 const ZONE_R = 5.2;
 const ZONE_SPEED = 2.6;
-/** Seconds after the deadline before the client walks away. */
-const GRACE = 35;
 
 type Dare = keyof typeof REQUESTS;
 
@@ -80,6 +86,7 @@ export class Runner {
   delivered = 0;
   gate = 1;
   rival: Rival | null = null;
+  motorcade: Motorcade | null = null;
   place = 1;
   private t = 0;
   private client: PersonHandle | null = null;
@@ -149,6 +156,7 @@ export class Runner {
   /** Whoever is waiting calls out as soon as the motocar is within earshot. */
   private hail() {
     const p = this.target, s = this.g.sim;
+    if (p?.via || this.job.epilogue === 'bingao') return;
     const d = p ? dist2(s.pos.x, s.pos.z, p.x, p.z) : Infinity;
     if (d > EARSHOT) return;
     const going = this.phase === 'go';
@@ -161,6 +169,14 @@ export class Runner {
     if (this.client) this.g.doorsteps.leave(this.client);
     this.client = null;
     this.rival?.dispose();
+    if (this.motorcade) {
+      if (this.g.w.traffic) this.g.w.traffic.motorcade = null;
+      if (this.g.rig.cinematic) {
+        this.g.rig.play(null);
+        this.g.rig.ease();
+      }
+    }
+    this.motorcade = null;
     this.rival = null;
     this.g.bay.clear();
     this.g.sim.speedCap = Infinity;
@@ -180,19 +196,22 @@ export class Runner {
     if (!this.hailed && (this.phase === 'go' || this.phase === 'run')) this.hail();
 
     if (this.phase === 'run' || this.phase === 'drop' || this.phase === 'photo') {
-      this.timeLeft -= dt * (this.phase === 'photo' ? 0 : 1);
+      const hard = g.progress.s.difficulty === 'hard';
+      // Hard deadlines never expire during a forced photo or handover.
+      const timed = this.phase === 'run' || (!hard && this.phase === 'drop');
+      if (timed) this.timeLeft -= dt;
       if (j.decay) this.fresh = clamp(this.fresh - j.decay * dt * (g.night > 0.5 && j.keep === 'cold' ? 0.6 : 1));
-      if (this.timeLeft <= 0) {
+      if (this.timeLeft <= 0 && (!hard || timed)) {
         this.late += dt;
         if (!this.warned) {
           this.warned = true;
           g.w.ui.toast(tr(TX.late1), 'clock', true);
           g.w.audio.play('uiDeny');
         }
-        if (this.late > GRACE && !j.story) return this.fail(tr(TX.cancel), ZAP.late);
+        if (this.late > g.progress.rules.grace && (!j.story || hard)) return this.fail(tr(j.story ? TX.timedOut : TX.cancel), ZAP.late);
       }
       if (j.load.length) {
-        if (g.pedaling && g.bay.items.some((i) => i.state === 'gone')) return this.fail(tr(TX.missing));
+        if ((g.pedaling || j.epilogue) && g.bay.items.some((i) => i.state === 'gone')) return this.fail(tr(TX.missing));
         if (!g.bay.items.some((i) => i.state !== 'gone') && this.delivered === 0) return this.fail(tr(TX.allLost), ZAP.lost);
         if (g.bay.items.every((i) => i.fixed) && g.bay.items.length && g.bay.integrity < 0.12) return this.fail(tr(TX.ruined), ZAP.lost);
       }
@@ -201,7 +220,7 @@ export class Runner {
       this.chatT -= dt;
       if (this.chatT < 0 && j.riders.length) {
         this.chatT = 14 + Math.random() * 9;
-        if (j.kind === 'tourist') g.banter.aboard(j.client, PAX.tourist);
+        if (j.kind === 'tourist' && !j.epilogue) g.banter.aboard(j.client, PAX.tourist);
       }
     }
 
@@ -217,7 +236,7 @@ export class Runner {
         if (j.riders.length) g.cabin.board();
         else {
           const from = new THREE.Vector3(j.pickup.px, g.groundY(j.pickup.px, j.pickup.pz) + 0.7, j.pickup.pz);
-          const fixed = j.kind === 'float' || j.kind === 'boi';
+          const fixed = j.kind === 'float' || j.kind === 'boi' || j.epilogue === 'carreata';
           const load = j.load.map((k, i) => g.bay.load(k, from, this.seed++ * 7 + j.seed, fixed, i * 0.24));
           const big = Math.max(...load.map(({ kind, rest }) => Math.max((rest + CARGO[kind].size[1]) * 0.55, CARGO[kind].size[0] * 0.5)));
           g.rig.loadSize = clamp((big - 0.45) * 1.1);
@@ -235,9 +254,15 @@ export class Runner {
           this.phase = 'run';
           this.t = 0;
           if (j.kind === 'float' || j.kind === 'boi') g.sim.speedCap = 17;
+          if (j.epilogue === 'carreata') {
+            this.motorcade = new Motorcade(g.w.layout, g.sim.pos, g.team, j.seed);
+            if (g.w.traffic) g.w.traffic.motorcade = this.motorcade;
+            g.sim.speedCap = 8.3;
+          }
           if (this.client) this.client.anim = 'idle';
           const fans = j.riders[0]?.team;
-          if (j.riders.length) g.banter.aboard(j.client, j.kind === 'tourist' ? PAX.tourist : [...PAX.board, ...remarks(g.progress.s.look), ...(fans ? CHANTS[fans] : [])]);
+          if (j.epilogue === 'bingao') g.banter.aboard(j.client, [T('Cartela, óculos... Bora, Nazaré!', 'Bingo card, glasses… Let’s go, Nazaré!')]);
+          else if (j.riders.length) g.banter.aboard(j.client, j.kind === 'tourist' ? PAX.tourist : [...PAX.board, ...remarks(g.progress.s.look), ...(fans ? CHANTS[fans] : [])]);
           g.w.audio.play('jobAccept');
           if (j.kind === 'gas') g.w.audio.gasJingle(true);
           this.toNext();
@@ -247,6 +272,15 @@ export class Runner {
       case 'run': {
         const p = j.plan[this.idx];
         if (!p) return this.complete();
+        if (this.motorcade) {
+          this.motorcade.step(dt, g.sim.pos);
+          g.sim.speedCap = this.motorcade.regrouping ? 6 : 8.3;
+          if (p.via) {
+            if (this.inZone(p, 8)) this.advance();
+            break;
+          }
+          if (this.motorcade.lag > 1) break;
+        }
         if (this.client && dist2(g.sim.pos.x, g.sim.pos.z, p.px, p.pz) < 45) this.client.anim = 'wave';
         const r = j.kind === 'boi' && this.idx === j.plan.length - 1 ? 9 : ZONE_R;
         // Whatever was just picked up is still in the air, and counts as delivered too.
@@ -256,10 +290,15 @@ export class Runner {
           if (p.photo) {
             if (j.riders.length) {
               g.cabin.photo(p.px, p.pz);
-              if (this.voice) g.banter.say(this.voice, SNAP);
+              if (this.voice) g.banter.say(this.voice, j.epilogue === 'bingao' ? [p.place === 'bumbodromo'
+                ? T('Aqui eu gritei até perder a voz!', 'I cheered myself hoarse right here!')
+                : T('Lembra da primeira caixa, meu bem?', 'Remember your first delivery, kid?')] : SNAP);
             } else g.w.fx.emit('confetti', new THREE.Vector3(p.px, g.groundY(p.px, p.pz) + 2, p.pz), { n: 60, team: g.team });
             g.w.audio.play(j.riders.length ? 'starPing' : 'crowdCheer', { pos: g.sim.pos });
-          } else this.handOver(p);
+          } else {
+            this.handOver(p);
+            if (this.motorcade) this.arrival(p);
+          }
         }
         break;
       }
@@ -274,7 +313,7 @@ export class Runner {
       }
       case 'drop': {
         g.sim.locked = true;
-        if (this.t > 0.75 + j.plan[this.idx].items * 0.12) {
+        if (this.t > (this.motorcade ? 4 : 0.75 + j.plan[this.idx].items * 0.12)) {
           g.sim.locked = false;
           this.advance();
         }
@@ -298,13 +337,21 @@ export class Runner {
           this.phase = 'race';
           this.t = 0;
         }
-        this.rival?.step({ progress: 0, top: g.sim.tune.topSpeed }, g.night);
         break;
       }
       case 'race':
         this.stepRace(dt);
         break;
     }
+  }
+
+  /** Look back along Nações Unidas so the driver sees the procession arrive at the church. */
+  private arrival(p: StopPlan) {
+    const g = this.g, y = g.groundY(p.x, p.z);
+    const at = (x: number, h: number, z: number) => new THREE.Vector3(p.x + x, y + h, p.z + z);
+    g.rig.play({ from: at(-7, 4, 7), to: at(6, 6, 10), lookFrom: at(9, 1.4, 0), lookTo: at(3, 3, -4), seconds: 4, fov: 65 });
+    g.rig.ease(0.8);
+    g.w.audio.play('crowdCheer');
   }
 
   /** Counter whose growth proves the dare was carried out. */
@@ -421,7 +468,10 @@ export class Runner {
 
   private toNext() {
     const p = this.job.plan[this.idx];
-    if (p && !this.job.riders.length) this.spawnClient(p);
+    if (p?.via) {
+      if (this.client) this.g.doorsteps.leave(this.client);
+      this.client = null;
+    } else if (p && !this.job.riders.length) this.spawnClient(p);
     this.hailed = false;
     this.g.refreshRoute(true);
   }
@@ -436,7 +486,7 @@ export class Runner {
     g.w.traffic?.clearAround(s.x, s.z, 60);
     g.sim.teleport(s.x - Math.cos(s.heading) * 1.9, g.groundY(s.x, s.z), s.z + Math.sin(s.heading) * 1.9, s.heading);
     g.rig.snap(g.sim);
-    this.rival = new Rival(g.w.physics, g.w.layout, this.job.gates, g.w.makeMotocar, g.team, g.progress.s.level, g.raceLosses, g.w.dynamic);
+    this.rival = new Rival(g.w.physics, g.w.layout, this.job.gates, g.w.makeMotocar, g.team, g.progress.s.level, g.raceLosses, g.w.dynamic, g.progress.rules.rival);
     g.tuneRadio(1);
     g.refreshRoute(true);
     this.taunt(RIVAL_LINES.start);
@@ -448,9 +498,8 @@ export class Runner {
   }
 
   /** The player ran into the opponent. */
-  bump(speed: number) {
+  bump() {
     if (!this.rival) return;
-    this.rival.bump(speed);
     this.taunt(RIVAL_LINES.bump);
   }
 
@@ -460,7 +509,6 @@ export class Runner {
     this.raceT += dt;
     const gt = gates[this.gate];
     const mine = this.rival!.progressOf(g.sim.pos.x, g.sim.pos.z, this.gate);
-    this.rival!.step({ progress: mine, top: g.sim.tune.topSpeed }, g.night);
     this.place = this.rival!.progress > mine ? 2 : 1;
     this.tauntT -= dt;
     if (this.tauntT < 0) {
@@ -530,9 +578,11 @@ export class Runner {
       lines.push({ label: tr(TX.base), amount: pay });
       const spare = clamp(this.timeLeft / j.time, 0, 1);
       if (this.late > 0) {
-        const cut = clamp(0.25 + (this.late / GRACE) * 0.45, 0, 0.7);
+        const cut = clamp(0.25 + (this.late / g.progress.rules.grace) * 0.45, 0, 0.7);
         lines.push({ label: tr(TX.late), amount: -Math.round(pay * cut) });
         stars -= this.late > 12 ? 2 : 1;
+      } else if (j.epilogue === 'carreata') {
+        lines.push({ label: tr(TX.together), amount: Math.round(pay * 0.2) });
       } else if (spare > 0.08) {
         lines.push({ label: tr(TX.speed), amount: Math.round(pay * Math.min(0.45, spare * 0.9)) });
       }
@@ -599,10 +649,15 @@ export class Runner {
     const j = this.job;
     const p = this.job.plan[this.idx];
     if (this.g.bay.loose.length) return { title: tr(this.g.bay.runaway ? TX.chase : TX.recover), detail: j.title, drop: false };
+    if (this.motorcade && this.phase === 'run') {
+      const waiting = !p.via && this.inZone(p, 10) && this.motorcade.lag > 1;
+      const detail = p.via ? tr(TX.arch, { n: this.idx + 1, total: j.plan.length - 1, p: p.label }) : p.label;
+      return { title: tr(waiting ? TX.regroup : this.motorcade.regrouping ? TX.easeOff : TX.lead), detail, drop: true };
+    }
     switch (this.phase) {
       case 'go': return { title: j.kind === 'race' ? tr(TX.goRace) : tr(TX.goPick, { p: j.pickup.label }), detail: `${j.title} · ${j.client}`, drop: false };
       case 'load': return { title: tr(j.riders.length ? TX.boarding : TX.loading), detail: j.title, drop: false };
-      case 'drop': return { title: tr(TX.dropping), detail: p?.label ?? '', drop: true };
+      case 'drop': return { title: tr(this.motorcade ? TX.welcome : TX.dropping), detail: p?.label ?? '', drop: true };
       case 'photo': return { title: tr(TX.photo), detail: p?.label ?? '', drop: true };
       case 'countdown':
       case 'race': return { title: tr(TX.gate), detail: j.client, drop: true };
@@ -617,14 +672,14 @@ export class Runner {
   /** 0..1 for the ring under the vehicle. */
   get progress() {
     if (this.phase === 'load') return this.job.load.length ? this.g.bay.items.filter((i) => i.state === 'aboard').length / this.job.load.length : clamp(this.t / 1.6);
-    if (this.phase === 'drop') return clamp(this.t / 0.9);
+    if (this.phase === 'drop') return clamp(this.t / (this.motorcade ? 4 : 0.9));
     if (this.phase === 'photo') return clamp(this.t / 3.6);
     return undefined;
   }
 
   get stopHint(): string | null {
     const p = this.target;
-    if (!p || !this.inZone(p, 11) || Math.abs(this.g.sim.speed) < ZONE_SPEED) return null;
+    if (!p || p.via || !this.inZone(p, 11) || Math.abs(this.g.sim.speed) < ZONE_SPEED) return null;
     return this.phase === 'go' || this.phase === 'run' ? tr(TX.stopHere) : null;
   }
 

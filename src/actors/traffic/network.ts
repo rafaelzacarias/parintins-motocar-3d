@@ -3,7 +3,7 @@
  * by bezier connectors through the junctions. Everything is sampled at a fixed step so that motion is a table lookup.
  */
 import { angleDiff, clamp } from '../../core/math';
-import { MEDIAN_W, type Layout, type P2, type RoadEdge } from '../../world/layout';
+import { MEDIAN_W, type Layout, type P2, type RoadEdge, parkingWidth } from '../../world/layout';
 import { terrainHeight } from '../../world/terrain';
 
 export interface Seg {
@@ -217,9 +217,10 @@ export class Network {
     g.node = node;
     g.dirt = e.surface === 'dirt';
     g.speed = g.dirt ? (e.city ? 0.72 : 0.85) : e.width >= 11 ? 1.14 : 1;
-    g.roomR = e.width / 2 - off;
+    const clear = e.width / 2 - parkingWidth(e);
+    g.roomR = clear - off;
     g.roomL = e.median ? off - MEDIAN_W / 2 : off;
-    g.oppo = e.median ? 0 : e.width / 2;
+    g.oppo = e.median ? 0 : clear;
     return g;
   }
 

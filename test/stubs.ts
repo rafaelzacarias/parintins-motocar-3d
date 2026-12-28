@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { AudioSystem, FxSystem, PeopleSystem, PersonHandle, Team } from '../src/core/contracts';
+import type { AudioSystem, ColliderSpec, FxSystem, PeopleSystem, PersonHandle, Team } from '../src/core/contracts';
 import { tr } from '../src/core/lang';
 import { PROLOGUE, SPEAKERS } from '../src/game/data';
 import type { Game } from '../src/game/game';
@@ -10,6 +10,8 @@ import type { GameUi } from '../src/ui/contracts';
 import type { MotocarModel } from '../src/vehicle/contracts';
 import { MOTOCAR } from '../src/vehicle/spec';
 import { Layout } from '../src/world/layout';
+import { createRiverLandmarks } from '../src/world/landmarks/river';
+import { installFakeDom } from './fakeDom';
 
 /** Object whose every method is a no-op returning undefined (or a resolved promise for `async` names). */
 function noop<T extends object>(over: Partial<T>, asyncNames: string[] = []): T {
@@ -43,6 +45,16 @@ export function stubMotocar(): MotocarModel {
   };
 }
 
+/** The bare heightfield ends at the riverbank. Jobs at the port need the real gangway and deck. */
+let river: ColliderSpec[] | undefined;
+export async function riverWorld(log?: string[]) {
+  const w = await makeWorld(log);
+  installFakeDom();
+  river ??= createRiverLandmarks(w.layout, 'low').colliders;
+  w.physics.addStatic(river);
+  return w;
+}
+
 export async function makeWorld(log: string[] = []): Promise<World> {
   const layout = new Layout();
   const physics = await Physics.create();
@@ -58,7 +70,7 @@ export async function makeWorld(log: string[] = []): Promise<World> {
   const b = layout.place('bumbodromo');
   return {
     layout, physics, people, dynamic: new THREE.Group(), camera: new THREE.PerspectiveCamera(),
-    fx: noop<FxSystem>({ group: new THREE.Group() }), audio: noop<AudioSystem>({}, ['unlock']),
+    fx: noop<FxSystem>({ group: new THREE.Group() }), audio: noop<AudioSystem>({ nowPlaying: null, musicBeat: undefined }, ['unlock']),
     ui: noop<GameUi>({ blocking: false, touch: { active: false } as GameUi['touch'], toast: (t: string) => void log.push(`toast ${t}`), jobResult: (r) => void log.push(`${r.ok ? 'OK' : 'FAIL'} ${r.kind} ${r.stars}* R$${r.total} fame ${r.fame} | ${r.comment}`), levelUp: (l) => void log.push(`LEVEL ${l.level} ${l.title}`), pop: () => {},
       dialogue: async (lines, vars) => { for (const l of lines) log.push(`SAYS ${tr((typeof l.who === 'string' ? SPEAKERS[l.who] : l.who).name)}: ${tr(l.text, vars)}`); } } as Partial<GameUi>, ['chapter', 'summary', 'ending', 'fade']),
     input: { drive: { steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false }, horn: false, lookBack: false, interactHeld: false, lookX: 0, lookY: 0, looking: false, usingPad: false, cruise: false, rumble() {} },

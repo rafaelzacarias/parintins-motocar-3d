@@ -1,6 +1,6 @@
 /**
  * Interface bench with mock data; no WebGL.
- *   /dev/ui.html?screen=hud|title|offline|loading|slots|erase|team|side|look|overwrite|phone|map|see|active|help|pause|settings|controls|photo|album|shop|paint
+ *   /dev/ui.html?screen=hud|title|offline|loading|slots|erase|team|side|look|difficulty|overwrite|phone|map|see|active|help|pause|settings|controls|photo|album|shop|paint
  *               |horn|extras|mirror|summary|dialogue|outro|farewell|speech|ending|result|fail|levelup|chapter|feedback|touch|art|cast|wardrobe
  *   screen=farewell &who=0..27 &cross=1; screen=speech &x=0..1 &y=0..1 (where the head is) &name=... &text=... &aboard=1
  *   &lang=pt|en &night=1 &save=0..3 (games saved) &sex=f &part=hair|wear (of the mirror) &static=1 (freeze the fake drive) &job=gas|pax|fish|lanche|flau|race|none &menu=1 (offers from the menu) &combo=3 &warn=fuel &prompt=1
@@ -218,7 +218,7 @@ function scene(search: string) {
   const me3: DriverLook = sex === 'f' ? { sex, skin: 'p4', hair: 'liso', dye: 'castanho', hat: 'palha', top: 'pesca', cloth: 'verde', bottom: 'jeans' } : defaultLook('garantido');
   const saves = [
     { ...newSave('garantido', me3), day: 4, level: 3, money: 640, stats },
-    { ...newSave('caprichoso', { ...defaultLook('caprichoso'), sex: 'f', hair: 'cacheado', hat: 'nada', dye: 'boi', top: 'regata', cloth: 'branco' } as DriverLook), day: 23, level: 8, money: 12480, finished: true, stats: { ...stats, playSeconds: 41200 } },
+    { ...newSave('caprichoso', { ...defaultLook('caprichoso'), sex: 'f', hair: 'cacheado', hat: 'nada', dye: 'boi', top: 'regata', cloth: 'branco' } as DriverLook, 'hard'), day: 23, level: 8, money: 12480, finished: true, stats: { ...stats, playSeconds: 41200 } },
     { ...newSave('garantido', { ...defaultLook('garantido'), skin: 'p7', hair: 'black', hat: 'faixa', top: 'camiseta', cloth: 'amarelo' } as DriverLook), day: 2, level: 1, money: 12, stats: { ...stats, playSeconds: 840 } },
   ];
   const settings: Settings = { lang, quality: 'auto', master: 0.8, music: 0.6, sfx: 0.9, cameraShake: true, invertY: false, units: 'kmh', fov: 64, touch: screen === 'touch' || q.get('touch') === '1' ? 'on' : 'auto', saver: 'auto' };
@@ -314,6 +314,10 @@ function scene(search: string) {
       show.side();
       click('.confirm [data-v="1"]');
       setTimeout(part, 200);
+    },
+    difficulty: () => {
+      show.look();
+      queueMicrotask(() => click('.make [data-a="go"]'));
     },
     hud: () => {},
     touch: () => {},
@@ -446,7 +450,13 @@ async function check(): Promise<string[]> {
   document.querySelector<HTMLElement>('[data-a="dice"]')!.click();
   ok('the dice always show somebody new', face() !== rolled);
   document.querySelector<HTMLElement>('[data-a="skip"]')!.click();
-  ok('skipping starts with the usual driver, in the free slot', log().some((l) => l.startsWith('onNewGame(["caprichoso",{"sex":"m"') && l.endsWith(',1])')) && !ui().blocking);
+  ok('skipping the mirror still asks for difficulty', at().a === 'normal' && !log().some((l) => l.startsWith('onNewGame')));
+  key('Escape');
+  ok('back keeps the driver without creating a game', document.querySelector('.make:not(.out)') && !log().some((l) => l.startsWith('onNewGame')));
+  document.querySelector<HTMLElement>('[data-a="skip"]')!.click();
+  key('ArrowDown');
+  key('Enter');
+  ok('Hard starts with the usual driver, in the free slot', log().some((l) => l.startsWith('onNewGame(["caprichoso",{"sex":"m"') && l.endsWith(',1,"hard"])')) && !ui().blocking);
   ok('menus kept every key to themselves', leaked === 0);
 
   scene('screen=slots&save=3');
@@ -486,6 +496,17 @@ async function check(): Promise<string[]> {
   scene('screen=hud&static=1');
   const hit = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
   ok('HUD lets the pointer through to the view', hit === cv);
+  const drive = w.__hud as HudState;
+  const credit = () => document.querySelector('.on-air:not(.hide)');
+  drive.nowPlaying = { title: 'Vermelho', composer: 'Chico da Silva' };
+  ui().setHud(drive);
+  ok('radio credits the song and its composer', credit()?.querySelector('b')?.textContent === 'Vermelho' && credit()?.querySelector('small')?.textContent === 'Chico da Silva');
+  drive.nowPlaying = { title: 'Waiá-Toré', composer: 'Ronaldo Barbosa Jr.' };
+  ui().setHud(drive);
+  ok('changing songs replaces the previous credit', credit()?.textContent?.includes('Ronaldo Barbosa Jr.') && !credit()?.textContent?.includes('Vermelho'));
+  drive.nowPlaying = null;
+  ui().setHud(drive);
+  ok('turning the radio off clears the credit', !credit());
   let done = false;
   void ui().dialogue(STORY[0].brief.slice(0, 2), { team: 'garantido', boi: '<b>Garantido</b>' }).then(() => (done = true));
   ok('dialogue blocks', ui().blocking);
@@ -682,7 +703,7 @@ async function main() {
   if (!location.search) {
     const bar = document.createElement('div');
     bar.style.cssText = 'position:fixed;z-index:99;right:0;top:0;width:96px;display:grid;gap:2px;padding:4px;background:#000c;font:12px sans-serif';
-    for (const k of 'title offline loading slots erase team side look overwrite hud touch phone map see active help pause settings controls photo album shop paint horn extras mirror dialogue farewell speech chapter result fail levelup feedback count summary ending art cast wardrobe'.split(' ')) {
+    for (const k of 'title offline loading slots erase team side look difficulty overwrite hud touch phone map see active help pause settings controls photo album shop paint horn extras mirror dialogue farewell speech chapter result fail levelup feedback count summary ending art cast wardrobe'.split(' ')) {
       const b = document.createElement('button');
       b.textContent = k;
       b.onclick = () => scene(`screen=${k}`);

@@ -137,6 +137,20 @@
 .cf-card p { font-size: 1.12rem; line-height: 1.22; margin-top: .5rem; text-wrap: balance; }
 .cf-row { display: flex; justify-content: center; gap: 1rem; margin-top: 1.3rem; flex-wrap: wrap; }
 
+/* New games: the last choice before writing a slot. */
+.difficulty .cf-card { width: min(35rem, 94vw); max-height: 96vh; overflow: auto; }
+.mode-slot { display: block; margin-bottom: .4rem; font: 400 .9rem/1.1 var(--disp); color: var(--moss); }
+.difficulty .cf-card p { display: flex; align-items: center; gap: .4rem; font-size: 1rem; font-weight: 700; --ia: var(--umber); }
+.mode-list { display: grid; gap: .75rem; margin: 1.1rem 0; }
+.mpui .mode-pick { display: flex; align-items: center; gap: .85rem; border: .15rem solid var(--ink); border-radius: var(--leaf); text-align: left; padding: .9rem 1rem; color: var(--paper); background: var(--weave), linear-gradient(110deg, #246848, #113324); box-shadow: 0 .18rem var(--ink); --ia: var(--gold); --ib: var(--ink); --ic: var(--paper); transition: transform .15s var(--out), filter .15s; }
+.mode-pick[data-a="hard"] { background: var(--weave), linear-gradient(110deg, #ba271a, #721726); }
+.mode-pick > .ic:first-child { font-size: 2.4rem; }
+.mode-pick > .ic:last-child { margin-left: auto; }
+.mode-pick b { display: block; font: 400 1.25rem/1.1 var(--disp); color: var(--gold); }
+.mode-pick small { display: block; margin-top: .2rem; font-size: 1rem; line-height: 1.1; }
+.mpui .mode-pick:hover, .mpui.kb .mode-pick:focus { filter: brightness(1.15); transform: scale(1.02); }
+.difficulty .btn .ic { transform: scaleX(-1); }
+
 /* ---------------------------------------------------------------- pause */
 .pause { background: linear-gradient(90deg, #06140df2 0, #06140dcc 40%, #06140d99); animation: in-fade .2s; }
 .ps-col { position: absolute; left: max(3.4rem, env(safe-area-inset-left)); top: 50%; transform: translateY(-50%); }
@@ -242,6 +256,10 @@
   .team header { top: .5rem; padding: .4rem 1.6rem .8rem; } .team h2 { font-size: 1.25rem; } .team header p { display: none; }
   .mpui .tm-back { top: .7rem; }
   .cf-art { width: 7rem; margin-top: -4.6rem; } .cf-card { padding: 1.1rem 1.4rem; margin-top: 3rem; } .cf-card:not(:has(.cf-art)) { margin-top: 0; }
+  .difficulty .cf-card { width: min(43rem, 94vw); }
+  .difficulty .cf-card h2 { font-size: 1.35rem; }
+  .difficulty .mode-list { gap: .6rem; margin: .7rem 0; }
+  .mpui .mode-pick { padding: .55rem .8rem; }
   .ps-h { font-size: 1.7rem; margin-bottom: .7rem; } .ps-col { left: max(1.8rem, env(safe-area-inset-left)); }
   .ps-card { width: 25rem; right: 2rem; padding: .9rem 1.2rem; } .ps-card dl > div { padding: .22rem .1rem; }
   .sh-card header { padding-top: .6rem; padding-bottom: 1rem; } .sh-card h2 { font-size: 1.4rem; } .sh-card footer { padding: .5rem 1.2rem .8rem; }

@@ -216,7 +216,7 @@ export class PropSystem {
       if (!p || p.hit) return;
       const other = p.handle === c.aCollider.handle ? c.bCollider : c.aCollider;
       const who = other.collisionGroups() >>> 16;
-      if (!(who & (GROUP.PLAYER | GROUP.TRAFFIC))) return;
+      if (!(who & (GROUP.PLAYER | GROUP.RIVAL | GROUP.TRAFFIC))) return;
       p.hit = true;
       const t = p.body.translation();
       this.onSmash?.(p.kind, this.p.set(t.x, t.y, t.z), c.force, (who & GROUP.PLAYER) !== 0, PROP_KINDS[p.kind].sound);

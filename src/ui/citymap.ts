@@ -2,7 +2,7 @@
 import type { MarkerSpec } from '../core/contracts';
 import { hash } from '../core/rng';
 import { lotCorners, type Layout, type P2 } from '../world/layout';
-import { LAKE, terrainHeight } from '../world/terrain';
+import { DOCK, LAKE, terrainHeight } from '../world/terrain';
 import { hex } from './dom';
 import { drawIcon, PLACE_ICON } from './icons';
 
@@ -150,6 +150,12 @@ function paintCity(g: CanvasRenderingContext2D, L: Layout) {
     g.fillStyle = p.kind === 'francesa' ? 'rgba(214,167,99,.55)' : p.team === 'garantido' ? '#ff5a52' : p.team === 'caprichoso' ? '#4c93ff' : '#ffd98a';
     g.fill();
   }
+
+  // Without the gangway and deck the GPS appears to send the driver into the river.
+  const port = L.place('porto');
+  g.fillStyle = '#d6a763';
+  g.fillRect(port.x - DOCK.halfRamp, DOCK.z1, DOCK.halfRamp * 2, port.z - DOCK.z1);
+  g.fillRect(port.x + DOCK.x0, DOCK.z0, DOCK.x1 - DOCK.x0, DOCK.z1 - DOCK.z0);
 
   // The arena: an oval split down the middle, like the real thing.
   const a = L.place('bumbodromo');

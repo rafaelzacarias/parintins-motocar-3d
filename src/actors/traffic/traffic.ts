@@ -6,20 +6,25 @@ import { angleDiff, clamp, damp, smoothstep, wrapAngle } from '../../core/math';
 import { Rng } from '../../core/rng';
 import { GROUP, groups, RAPIER, type Physics, STEP } from '../../physics/physics';
 import { MOTOCAR } from '../../vehicle/spec';
-import { pointInPoly, type Layout } from '../../world/layout';
+import { pointInPoly, type Layout, type Place } from '../../world/layout';
 import { Drivers } from './drivers';
 import { axis, clearance, separation } from './geom2d';
 import { HATCHBACK, KINDS, MAX_VEHICLES, MINIBUS, MOTORBIKE, POPULATION, TRICYCLE } from './kinds';
 import { bit, makeLook, PART } from './looks';
-import { Network, sample, type Pose } from './network';
+import type { Motorcade } from './motorcade';
+import { Network, sample, type Pose, type Spot } from './network';
 import { TrafficView } from './view';
 import { BRACED, type Bystander, DRIVE, KNOCKED, RECOVER, Vehicle } from './vehicle';
 
-export interface PlayerProbe {
+interface Racer {
   pos: THREE.Vector3;
   vel: THREE.Vector3;
   heading: number;
   honking: boolean;
+}
+
+export interface PlayerProbe extends Racer {
+  rival?: Racer;
   /** Horn strength 0..1 */
   hornPower: number;
 }
@@ -38,7 +43,7 @@ const SIGHT = 168;
 /** Closing speed that knocks a vehicle off its lane, m/s. */
 const HARD = 2.6;
 const NEAR_MISS = 1.1;
-const LANE_GROUPS = groups(GROUP.TRAFFIC, GROUP.PLAYER | GROUP.PROP | GROUP.CARGO);
+const LANE_GROUPS = groups(GROUP.TRAFFIC, GROUP.PLAYER | GROUP.RIVAL | GROUP.PROP | GROUP.CARGO);
 const FREE_GROUPS = groups(GROUP.TRAFFIC, 0xffff);
 const P_HW = MOTOCAR.halfW;
 const P_HL = MOTOCAR.halfL;
@@ -47,8 +52,13 @@ export class Traffic {
   readonly group = new THREE.Group();
   readonly events = new Emitter<TrafficEvents>();
   density = 1;
+  motorcade: Motorcade | null = null;
 
   private readonly net: Network;
+  private readonly arena: Place;
+  private readonly arenaSpots: Spot[];
+  private readonly stopEdges: Set<number>;
+  private night = 0;
   private readonly rng: Rng;
   private readonly active: Vehicle[] = [];
   private readonly pool: Vehicle[][] = KINDS.map(() => []);
@@ -57,6 +67,9 @@ export class Traffic {
   private view: TrafficView | null = null;
   private nextId = 0;
   private time = 0;
+  private jamChange: number;
+  private lastJamEdge = -1;
+  private jamSpots: Spot[] = [];
   private started = false;
   /** Player state of the current step. */
   private px = 0;
@@ -65,6 +78,7 @@ export class Traffic {
   private pvx = 0;
   private pvz = 0;
   private pSpeed = 0;
+  private rival?: Racer;
   /** What the viewer sees, for hidden spawning. Falls back to the player's heading without a camera. */
   private eye = { x: 0, z: 0, fx: 0, fz: 1, cos: 0.6, camera: false };
   private vec = { x: 0, y: 0, z: 0 };
@@ -76,14 +90,21 @@ export class Traffic {
   constructor(private layout: Layout, private physics: Physics, private quality: Quality, seed = 77) {
     this.group.name = 'traffic';
     this.net = new Network(layout);
+    this.arena = layout.place('bumbodromo');
+    this.arenaSpots = this.net.spots.filter((s) => Math.hypot(s.x - this.arena.x, s.z - this.arena.z) < 165);
+    const stops = [...layout.places.map((p) => p.stop), ...layout.shops.map((s) => s.lot.stop)];
+    this.stopEdges = new Set(stops.map((p) => layout.nearestEdge(p.x, p.z).edge));
     this.rng = new Rng(seed);
+    this.jamChange = this.rng.range(5, 12);
     this.drivers = new Drivers(this.net, this.active, this.rng, (v) => this.events.emit('honk', { kind: v.kind, pos: new THREE.Vector3(v.x, v.y + 0.9, v.z) }));
     physics.onContact((c) => {
       const isA = c.a.tag === 'traffic';
       if (isA === (c.b.tag === 'traffic')) return;
       const other = isA ? c.bCollider : c.aCollider;
-      if (!((other.collisionGroups() >>> 16) & GROUP.PLAYER)) return;
+      const who = other.collisionGroups() >>> 16;
+      if (!(who & (GROUP.PLAYER | GROUP.RIVAL))) return;
       const v = (isA ? c.a : c.b).owner as Vehicle;
+      if (c.force > v.touch) v.hitByRival = !!(who & GROUP.RIVAL);
       v.touch = Math.max(v.touch, c.force);
     });
     if (typeof document !== 'undefined') this.openView();
@@ -118,14 +139,19 @@ export class Traffic {
     this.pvx = player.vel.x;
     this.pvz = player.vel.z;
     this.pSpeed = Math.hypot(this.pvx, this.pvz);
+    this.rival = player.rival;
 
     for (const v of this.active) {
       v.px = v.x; v.py = v.y; v.pz = v.z;
       v.pqx = v.qx; v.pqy = v.qy; v.pqz = v.qz; v.pqw = v.qw;
     }
+    const jam = this.net.segs[this.drivers.jamLane];
+    const leftArea = jam && Math.hypot(jam.x[jam.n] - this.px, jam.z[jam.n] - this.pz) > SIGHT;
+    if (this.time >= this.jamChange || leftArea) this.changeJam();
     this.populate(jumped);
     for (const v of this.active) if (v.touch > 0) this.touched(v);
-    if (player.honking) this.heardHorn(player.hornPower);
+    if (player.honking) this.heardHorn(player, player.hornPower);
+    if (this.rival?.honking) this.heardHorn(this.rival, 1);
     this.collectObstacles(player.pos.y);
 
     for (const v of this.active) if (v.state <= BRACED) this.drivers.think(v, dt);
@@ -138,6 +164,10 @@ export class Traffic {
         this.returnToRoad(v, dt);
         if (v.state === BRACED && v.t > 0.14) this.setLaneBody(v);
         if (Math.abs(v.x - this.px) < 9 && Math.abs(v.z - this.pz) < 9) this.closeEncounter(v, dt);
+        const rival = this.rival;
+        if (rival && v.state === DRIVE && Math.abs(v.x - rival.pos.x) < 9 && Math.abs(v.z - rival.pos.z) < 9) {
+          this.brace(v, dt, rival.pos.x, rival.pos.z, rival.heading, rival.vel.x, rival.vel.z);
+        }
         if (v.state === DRIVE) this.moveBody(v);
       } else if (v.state === KNOCKED) this.tumble(v, dt);
       else this.recover(v, dt);
@@ -158,12 +188,66 @@ export class Traffic {
     const half = Math.atan(Math.tan((c.fov * Math.PI) / 360) * c.aspect);
     eye.cos = Math.cos(Math.min(1.5, half + 0.12));
     eye.camera = true;
+    this.night = ctx.night;
     this.drivers.rain = ctx.rain;
     this.shown = clamp(this.shown + ctx.dt, this.time - STEP, this.time);
-    this.openView().update(ctx, this.active, clamp((this.shown - this.time + STEP) / STEP));
+    this.openView().update(ctx, this.active, clamp((this.shown - this.time + STEP) / STEP), this.motorcade);
   }
 
   // ---------------------------------------------------------------- population
+
+  /** Occasionally hold one busy approach, never a crossing or both sides of a road. */
+  private changeJam() {
+    if (this.drivers.jamLane >= 0) {
+      this.lastJamEdge = this.net.segs[this.drivers.jamLane].edge;
+      this.drivers.jamLane = -1;
+      this.jamSpots.length = 0;
+      this.jamChange = this.time + this.rng.range(14, 28);
+      return;
+    }
+
+    // Count drivers already here and those about to turn onto the same block.
+    const arriving = new Map<number, number>();
+    const count = (id: number) => arriving.set(id, (arriving.get(id) ?? 0) + 1);
+    for (const v of this.active) {
+      if (v.state !== DRIVE) continue;
+      const lane = this.net.segs[v.seg];
+      if (!lane.conn && v.resv !== v.n1) count(v.seg);
+      if (lane.conn || lane.len - v.s < 32) count(lane.conn ? v.n1 : v.n2);
+    }
+    let best = 0;
+    for (const [id, n] of arriving) {
+      const lane = this.net.segs[id];
+      if (n < 2 || lane.dirt || lane.len < 40 || !this.layout.edges[lane.edge].city) continue;
+      if (lane.edge === this.lastJamEdge || this.stopEdges.has(lane.edge)) continue;
+      const x = lane.x[lane.n], z = lane.z[lane.n];
+      const d = Math.hypot(x - this.px, z - this.pz);
+      if (d < 24 || d > 155) continue;
+      const score = this.rng.next() * n * (lane.speed > 1 ? 1.5 : 1) * (this.visible(x, z) ? 2 : 1);
+      if (score > best) {
+        best = score;
+        this.drivers.jamLane = id;
+      }
+    }
+    const jam = this.drivers.jamLane;
+    if (jam < 0) {
+      this.jamChange = this.time + 2;
+      return;
+    }
+    // Feed a few extra drivers in from the block and its approaches, not straight into the queue.
+    const feeders = new Set([jam]);
+    for (const g of this.net.segs) if (g.conn && g.to === jam && !this.stopEdges.has(this.net.segs[g.from].edge)) feeders.add(g.from);
+    this.jamSpots = this.rng.shuffle(this.net.spots.filter((s) => feeders.has(s.seg) && !s.dirt));
+    this.jamChange = this.time + this.rng.range(17, 22);
+    // Reuse a few distant, unseen drivers instead of increasing traffic across town.
+    for (let i = this.active.length - 1, left = 3; i >= 0 && left > 0; i--) {
+      const v = this.active[i];
+      if (v.state === DRIVE && Math.hypot(v.x - this.px, v.z - this.pz) > SIGHT && !this.visible(v.x, v.z)) {
+        this.remove(i);
+        left--;
+      }
+    }
+  }
 
   private populate(fresh: boolean) {
     for (let i = this.active.length - 1; i >= 0; i--) {
@@ -171,7 +255,10 @@ export class Traffic {
       const d = Math.hypot(v.x - this.px, v.z - this.pz);
       if (d > GONE || v.gone || (v.wait > 25 && d > 40 && !this.visible(v.x, v.z))) this.remove(i);
     }
-    const target = Math.min(MAX_VEHICLES, Math.round(POPULATION[this.quality] * clamp(this.density, 0, 1.5)));
+    // The rest of town quiets down just as the streets around the Bumbódromo fill up.
+    const rush = this.night * smoothstep(265, 120, Math.hypot(this.px - this.arena.x, this.pz - this.arena.z));
+    const density = this.density * (1 - this.drivers.rain * 0.35) * (1 - this.night * 0.35 + rush * 0.7);
+    const target = Math.min(MAX_VEHICLES, Math.round(POPULATION[this.quality] * clamp(density, 0, 1.5)));
     if (this.active.length > target) {
       const i = Math.floor(this.rng.next() * this.active.length);
       const v = this.active[i];
@@ -179,14 +266,17 @@ export class Traffic {
       return;
     }
     let tries = fresh ? 9000 : 12;
-    while (tries-- > 0 && this.active.length < target) if (this.trySpawn(fresh) && !fresh) break;
+    while (tries-- > 0 && this.active.length < target) if (this.trySpawn(fresh, rush) && !fresh) break;
   }
 
-  private trySpawn(fresh: boolean): boolean {
-    const spot = this.net.spots[Math.floor(this.rng.next() * this.net.spots.length)];
+  private trySpawn(fresh: boolean, rush: number): boolean {
+    const feeder = this.jamSpots.pop();
+    const local = rush > 0 && this.rng.chance(rush * 0.4);
+    const spot = feeder ?? this.rng.pick(local ? this.arenaSpots : this.net.spots);
     const d = Math.hypot(spot.x - this.px, spot.z - this.pz);
     if (d < (fresh ? 24 : NEAR) || d > FAR) return false;
-    if (!this.rng.chance(spot.busy)) return false;
+    if (this.rival && Math.hypot(spot.x - this.rival.pos.x, spot.z - this.rival.pos.z) < 24) return false;
+    if (!feeder && !this.rng.chance(spot.busy)) return false;
     for (const v of this.active) if (Math.abs(v.x - spot.x) < 13 && Math.abs(v.z - spot.z) < 13) return false;
     if (!fresh && d < SIGHT && this.visible(spot.x, spot.z)) return false;
 
@@ -200,17 +290,18 @@ export class Traffic {
         type = k;
       }
     }
-    this.spawn(type, spot.seg, spot.s);
+    const turn = feeder && this.net.segs[spot.seg].next.find((i) => this.net.segs[i].to === this.drivers.jamLane);
+    this.spawn(type, spot.seg, spot.s, turn);
     return true;
   }
 
-  private spawn(type: number, seg: number, s: number) {
+  private spawn(type: number, seg: number, s: number, turn?: number) {
     const v = this.pool[type].pop() ?? this.build(type);
     const k = v.spec;
     v.state = DRIVE;
     v.seg = seg;
     v.s = s;
-    v.n1 = this.drivers.choose(seg);
+    v.n1 = turn ?? this.drivers.choose(seg);
     v.n2 = this.drivers.choose(v.n1);
     v.cruise = k.speed * this.rng.range(0.86, 1.16);
     v.v = v.cruise * 0.75 * this.net.segs[seg].speed;
@@ -221,6 +312,7 @@ export class Traffic {
     v.spin = this.rng.next() * 6;
     v.resv = v.reqT = -1;
     v.denied = v.stalled = v.gone = false;
+    v.hitByRival = false;
     v.hitT = -9;
     v.closest = Infinity;
     v.driver.on = v.passenger.on = false;
@@ -325,7 +417,13 @@ export class Traffic {
   private collectObstacles(py: number) {
     const d = this.drivers;
     d.obstacleCount = 0;
+    if (this.motorcade) for (const v of this.motorcade.cars) if (v.visible) {
+      const k = KINDS[v.type];
+      d.addObstacle(v.x, v.z, v.heading, k.hw, k.hl, Math.sin(v.heading) * v.speed, Math.cos(v.heading) * v.speed, false, null);
+    }
     if (Math.abs(py - this.layout.groundAt(this.px, this.pz).y) < 4) d.addObstacle(this.px, this.pz, this.ph, P_HW, P_HL, this.pvx, this.pvz, true, null);
+    const rival = this.rival;
+    if (rival) d.addObstacle(rival.pos.x, rival.pos.z, rival.heading, P_HW, P_HL, rival.vel.x, rival.vel.z, true, null);
     for (const v of this.active) {
       if (v.state >= KNOCKED) d.addObstacle(v.x, v.z, v.heading, Math.max(0.5, v.spec.hw), v.spec.hl, 0, 0, false, v);
       if (v.driver.on) d.addObstacle(v.driver.x, v.driver.z, 0, 0.35, 0.35, 0, 0, false, v);
@@ -333,37 +431,39 @@ export class Traffic {
     }
   }
 
-  private heardHorn(power: number) {
-    const fx = Math.sin(this.ph), fz = Math.cos(this.ph);
+  private heardHorn({ pos, heading }: Racer, power: number) {
+    const fx = Math.sin(heading), fz = Math.cos(heading);
     const range = 13 + 13 * clamp(power);
     for (const v of this.active) {
       if (v.state !== DRIVE) continue;
-      const dx = v.x - this.px, dz = v.z - this.pz;
+      const dx = v.x - pos.x, dz = v.z - pos.z;
       const ahead = dx * fx + dz * fz;
-      if (ahead > 0 && ahead < range && Math.abs(dx * fz - dz * fx) < 4 && Math.cos(v.heading - this.ph) > 0.5) v.yieldT = Math.max(v.yieldT, 2 + 1.6 * power);
+      if (ahead > 0 && ahead < range && Math.abs(dx * fz - dz * fx) < 4 && Math.cos(v.heading - heading) > 0.5) v.yieldT = Math.max(v.yieldT, 2 + 1.6 * power);
     }
   }
 
-  /** Near misses, and switching to a dynamic body just before a hard impact so momentum is exchanged. */
+  /** Both racers can knock a vehicle off its lane. Only the player earns near misses. */
+  private brace(v: Vehicle, dt: number, x: number, z: number, h: number, ux: number, uz: number) {
+    const k = v.spec, look = dt * 2;
+    const vx = Math.sin(v.heading) * v.v, vz = Math.cos(v.heading) * v.v;
+    const gap = separation(x + ux * look, z + uz * look, h, P_HW, P_HL, v.x + vx * look, v.z + vz * look, v.heading, k.hw, k.hl);
+    const closing = (ux - vx) * axis.x + (uz - vz) * axis.z;
+    if (gap >= 0.08 || closing <= HARD) return false;
+    v.state = BRACED;
+    v.t = 0;
+    v.impact = closing;
+    v.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
+    v.body.setGravityScale(0, true);
+    v.body.setLinvel(this.at(vx, 0, vz), true);
+    v.body.setAngvel(this.at(0, 0, 0), true);
+    return true;
+  }
+
   private closeEncounter(v: Vehicle, dt: number) {
+    if (v.state === DRIVE && this.brace(v, dt, this.px, this.pz, this.ph, this.pvx, this.pvz)) return;
+    if (v.missT > 0) return;
     const k = v.spec;
     const vx = Math.sin(v.heading) * v.v, vz = Math.cos(v.heading) * v.v;
-    if (v.state === DRIVE) {
-      const look = dt * 2;
-      const gap = separation(this.px + this.pvx * look, this.pz + this.pvz * look, this.ph, P_HW, P_HL, v.x + vx * look, v.z + vz * look, v.heading, k.hw, k.hl);
-      const closing = (this.pvx - vx) * axis.x + (this.pvz - vz) * axis.z;
-      if (gap < 0.08 && closing > HARD) {
-        v.state = BRACED;
-        v.t = 0;
-        v.impact = closing;
-        v.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
-        v.body.setGravityScale(0, true);
-        v.body.setLinvel(this.at(vx, 0, vz), true);
-        v.body.setAngvel(this.at(0, 0, 0), true);
-        return;
-      }
-    }
-    if (v.missT > 0) return;
     const c = clearance(this.px, this.pz, this.ph, P_HW, P_HL, v.x, v.z, v.heading, k.hw, k.hl);
     const passing = this.pSpeed > 9 && v.v > 1.5 && Math.hypot(this.pvx - vx, this.pvz - vz) > 3;
     if (!passing) v.closest = Infinity;
@@ -387,13 +487,14 @@ export class Traffic {
     v.touch = 0;
     v.closest = Infinity;
     v.missT = 2;
-    const dx = v.x - this.px, dz = v.z - this.pz;
+    const rival = v.hitByRival ? this.rival : undefined;
+    const dx = v.x - (rival?.pos.x ?? this.px), dz = v.z - (rival?.pos.z ?? this.pz);
     const l = Math.hypot(dx, dz) || 1;
     const nx = dx / l, nz = dz / l;
     let closing = v.impact;
-    if (v.state === DRIVE) closing = (this.pvx - Math.sin(v.heading) * v.v) * nx + (this.pvz - Math.cos(v.heading) * v.v) * nz;
+    if (v.state === DRIVE) closing = ((rival?.vel.x ?? this.pvx) - Math.sin(v.heading) * v.v) * nx + ((rival?.vel.z ?? this.pvz) - Math.cos(v.heading) * v.v) * nz;
     if (v.state === BRACED || (v.state === DRIVE && closing > HARD)) this.knock(v, closing, nx, nz);
-    if (this.time - v.hitT > 0.8 && closing > 0.8) {
+    if (!v.hitByRival && this.time - v.hitT > 0.8 && closing > 0.8) {
       v.hitT = this.time;
       this.events.emit('hit', { kind: v.kind, pos: new THREE.Vector3(v.x - nx * v.spec.hw, v.y + 0.6, v.z - nz * v.spec.hw), force });
     }

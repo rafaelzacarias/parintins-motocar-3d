@@ -15,7 +15,7 @@ import { STEP } from '../src/physics/physics';
 import { CARGO } from '../src/vehicle/contracts';
 import { Layout } from '../src/world/layout';
 import { heard, LAST_WORDS } from './lines';
-import { makeWorld, startMotocar } from './stubs';
+import { riverWorld, startMotocar } from './stubs';
 
 const KINDS = (Object.keys(JOBS) as JobKind[]).filter((k) => k !== 'boi');
 const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
@@ -23,7 +23,7 @@ const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve()
 /** A driver who has seen the whole story, on an ordinary working day. */
 async function driver(level = 8) {
   const log: string[] = [], said: Line[] = [], looks: PersonLook[] = [];
-  const w = await makeWorld(log);
+  const w = await riverWorld(log);
   const { spawn } = w.people, { dialogue } = w.ui;
   w.people.spawn = (l) => (looks.push(l), spawn(l));
   w.ui.dialogue = (lines, vars) => (said.push(...lines), dialogue(lines, vars));
@@ -71,7 +71,9 @@ describe('the last word', () => {
     const deck = new Deck(new Rng(5)), rng = new Rng(6), flip = () => rng.chance(0.5), said = new Set<Txt>(), { places } = new Layout();
     for (const kind of KINDS) for (const good of [null, ...GOODS.filter((g) => g.kind === kind), ...(kind === 'move' ? MOVES : [])]) for (let i = 0; i < 400; i++) {
       said.add(lastWords(deck, {
-        kind, good, client: rng.pick(kind === 'tourist' ? TOURISTS : CLIENTS), medicine: kind === 'express' && flip(), place: flip() ? rng.pick(places).id : '', happy: flip(),
+        kind, good, client: rng.pick(kind === 'tourist' ? TOURISTS : CLIENTS), medicine: kind === 'express' && flip(),
+        // Visit every passenger destination even as the set of landmarks grows.
+        place: kind === 'pax' ? places[i % places.length].id : flip() ? rng.pick(places).id : '', happy: flip(),
         perfect: flip(), lost: flip(), late: flip(), early: flip(), rain: flip(), night: flip(), contrary: flip(), famous: flip(), finished: flip(),
       }));
     }

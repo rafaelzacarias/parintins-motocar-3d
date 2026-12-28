@@ -8,9 +8,11 @@ import { createAudio, SoundStage } from '../src/audio/index';
 import { instrumentRecipe } from '../src/audio/instruments';
 import { LOOPS } from '../src/audio/loops';
 import { tuneOf } from '../src/audio/player';
+import { playlist } from '../src/audio/playlist';
 import { SFX } from '../src/audio/sfx';
 import { SONGS } from '../src/audio/songs';
 import type { AmbienceMix, SfxName, TrafficSource } from '../src/core/contracts';
+import { Rng } from '../src/core/rng';
 
 const SR = 32000;
 const QUIET: AmbienceMix = { river: 0, forest: 0, city: 0, crowd: 0, night: 0, rain: 0, wind: 0 };
@@ -130,6 +132,89 @@ describe('audio', () => {
     expect(log.started.every((n) => n.stop < 3)).toBe(true);
   });
 
+  it('alternates the two bois through complete, freshly shuffled rounds of Bumbá Rush', () => {
+    const station = playlist(new Rng(17));
+    const round = () => Array.from({ length: 20 }, () => station.next().value.url);
+    const first = round(), second = round();
+    expect(new Set(first).size).toBe(20);
+    expect(new Set(second)).toEqual(new Set(first));
+    expect(second).not.toEqual(first);
+    const both = [...first, ...second];
+    for (let i = 1; i < both.length; i++) {
+      expect(both[i].includes('garantido-')).not.toBe(both[i - 1].includes('garantido-'));
+    }
+  });
+
+  it('credits only audible recordings, resumes the same passage, and switches at the outro, not at preload', async () => {
+    const { ctx, log } = fakeContext(), loads: string[] = [];
+    const stage = new SoundStage(ctx, new Bank(() => null), async (url) => {
+      loads.push(url);
+      return { duration: 120 } as AudioBuffer;
+    });
+    const { music } = stage;
+    music.set('river');
+    expect(music.nowPlaying).toBeNull();
+    await Promise.resolve();
+    stage.tick();
+    const first = music.nowPlaying!;
+    expect(first.title && first.composer).toBeTruthy();
+    const beat = 60 / first.bpm;
+    log.now = 0.066 + 8 * beat;
+    expect(stage.musicBeat).toBeCloseTo(8);
+    log.now = 20;
+    music.set('city', 0.8, 3);
+    expect(log.started).toHaveLength(1);
+    music.set('none');
+    expect(music.nowPlaying).toBeNull();
+    expect(log.started[0].stop).toBeLessThan(21);
+    log.now = 30;
+    music.set('city');
+    expect(log.started[1].offset).toBe(20);
+    expect(music.nowPlaying).toBe(first);
+    expect(loads).toHaveLength(1);
+    log.now = 121;
+    stage.tick();
+    await Promise.resolve();
+    stage.tick();
+    expect(loads).toHaveLength(2);
+    expect(music.nowPlaying).toBe(first);
+    log.now = 129.1;
+    const before = stage.musicBeat;
+    stage.tick();
+    expect(stage.musicBeat).toBeCloseTo(before);
+    expect(music.nowPlaying?.url).toBe(loads[1]);
+    expect(music.nowPlaying?.title).not.toBe(first.title);
+    expect(log.started).toHaveLength(3);
+    log.now = music.clock!.origin + 120 / music.nowPlaying!.bpm;
+    const landed = stage.musicBeat;
+    expect(landed).toBeCloseTo(Math.round(landed));
+    log.now += 240 / music.nowPlaying!.bpm;
+    expect(stage.musicBeat - landed).toBeCloseTo(4);
+  });
+
+  it('never starts a late download over a different scene and retries after a failed song', async () => {
+    const { ctx, log } = fakeContext();
+    let attempts = 0;
+    const stage = new SoundStage(ctx, new Bank(() => null), async () => {
+      if (++attempts === 1) throw new Error('offline');
+      return { duration: 120 } as AudioBuffer;
+    });
+    stage.music.set('city');
+    await Promise.resolve();
+    stage.tick();
+    expect(stage.music.nowPlaying).toBeNull();
+    expect(stage.music.clock).toBeDefined();
+    log.now = 6;
+    stage.tick();
+    stage.music.set('garage');
+    await Promise.resolve();
+    stage.tick();
+    expect(stage.music.nowPlaying).toBeNull();
+    stage.music.set('river');
+    expect(stage.music.nowPlaying).not.toBeNull();
+    expect(attempts).toBe(2);
+  });
+
   it('joins a rehearsal on the current bar, then leaves the drums playing when the radio is turned off', () => {
     const { ctx, log } = fakeContext(), stage = new SoundStage(ctx, new Bank((id) => ({
       rate: 1000, ch: [new Float32Array(id.startsWith('curral:') ? 16000 : 250)],
@@ -146,6 +231,9 @@ describe('audio', () => {
     stage.music.set('none');
     stage.tick();
     expect(drums.stop).toBe(Infinity);
+    expect(stage.musicBeat).toBeCloseTo(10.5);
+    log.now += clock.seconds;
+    expect(stage.musicBeat).toBeCloseTo(12.5);
     stage.ambience.set(QUIET);
     stage.tick();
     expect(drums.stop).toBeLessThan(log.now + 2);

@@ -8,6 +8,7 @@ export type JobKind = 'gas' | 'express' | 'feira' | 'bebida' | 'fish' | 'ice' | 
 
 /** What time takes away from the cargo: freshness, frost or heat. */
 export type Keep = 'fresh' | 'cold' | 'hot';
+export type Difficulty = 'normal' | 'hard';
 
 export interface JobKindDef {
   kind: JobKind;
@@ -129,6 +130,7 @@ export interface DayGoal {
 export interface SaveData {
   v: 1;
   team: Team;
+  readonly difficulty: Difficulty;
   look: DriverLook;
   day: number;
   newsRead: { great: number; ok: number; bad: number };

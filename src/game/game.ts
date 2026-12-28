@@ -34,7 +34,7 @@ import { Runner } from './runner';
 import { Stunts } from './stunts';
 import { Tutorial, type Device } from './tutorial';
 import { UPGRADES } from './data';
-import type { UpgradeId } from './types';
+import type { Difficulty, UpgradeId } from './types';
 
 export type Mode = 'title' | 'drive' | 'shop' | 'cut' | 'summary';
 
@@ -58,6 +58,7 @@ const TX = {
   broke: T('O motocar tá um caco. Conserta na oficina!', 'The motocar is a wreck. Get it repaired!'),
   river: T('Resgatado do rio! O boto mandou lembrança', 'Fished out of the river! The dolphin says hi'),
   late: T('Fim do expediente!', 'End of the working day!'),
+  lastChance: T('Cancela em {n}s', 'Cancels in {n}s'),
   storm: T('Lá vem temporal! Cuidado com a pista molhada', 'Storm coming! Watch the wet road'),
   feather: T('Pena encontrada! {n}/{m}', 'Feather found! {n}/{m}'),
   feathersAll: T('Todas as penas! Pintura Ouro liberada', 'All feathers found! Gold paint unlocked'),
@@ -74,6 +75,9 @@ const TX = {
   finaleKick: T('Noite do Festival', 'Festival night'),
   finaleT: T('{boi} na arena', '{boi} in the arena'),
   finaleS: T('O sonho do teu avô', "Your grandpa's dream"),
+  epilogue: T('Depois do Festival', 'After the Festival'),
+  home: T('De volta à praça', 'Back to the square'),
+  keepsake: T('A história continua nos teus fretes', 'The road is yours'),
   goalDone: T('Meta do dia cumprida! +R$ {p}', 'Daily goal done! +R$ {p}'),
   needPart: T('Falta equipamento', 'Missing part'),
 };
@@ -246,12 +250,12 @@ export class Game {
       // Hit by traffic while standing still: not the driver's fault.
       if (e.tag === 'traffic' && Math.abs(this.sim.speed) < 3) return;
       this.bay.shock(s, this.sim);
-      this.cabin.crash(s);
+      this.cabin.crash(s, this.progress.rules.discomfort);
       this.stunts.crash(s);
       if (s > 2.6) {
         this.stats.crashes++;
-        if (!this.pedaling) this.progress.s.health = clamp(this.progress.s.health - (s - 2.6) * 0.0105);
-        if (e.tag === 'rival') this.runner?.bump(s);
+        if (!this.pedaling) this.progress.s.health = clamp(this.progress.s.health - (s - 2.6) * 0.0105 * this.progress.rules.damage);
+        if (e.tag === 'rival') this.runner?.bump();
       }
     });
     this.sim.events.on('land', (e) => {
@@ -420,6 +424,7 @@ export class Game {
 
   toTitle() {
     this.mode = 'title';
+    this.raceLosses = 0;
     this.paused = false;
     this.photo = false;
     this.dropJob();
@@ -456,12 +461,12 @@ export class Game {
    * Goes into `slot`, or the first free one. Never over another game: one played in another tab may have moved in since the menu
    * was drawn. With no slot left it is back to the menu, to choose what to give up first.
    */
-  newGame(team: Team, look: DriverLook = defaultLook(team), slot = -1) {
+  newGame(team: Team, look: DriverLook = defaultLook(team), slot = -1, difficulty: Difficulty = 'normal') {
     if (this.busy) return;
     const { store } = this.w;
     if (slot < 0 || Progress.peek(store, slot)) slot = Progress.slots(store).indexOf(null);
     if (slot < 0) return this.toTitle();
-    this.progress.start(newSave(team, look), slot);
+    this.progress.start(newSave(team, look, difficulty), slot);
     this.progress.save();
     void this.startDay();
   }
@@ -487,8 +492,9 @@ export class Game {
     this.w.model.setLoadout(loadout, this.pedaling, day);
     this.w.model.setDriver(look);
     this.w.ui.setDriver(look, team);
-    this.sim.tune = this.pedaling ? { ...this.progress.tune, ...PEDAL_TUNE } : this.progress.tune;
-    this.cabin.comfort = this.progress.tune.comfort;
+    const { tune, rules } = this.progress;
+    this.sim.tune = { ...tune, ...(this.pedaling ? PEDAL_TUNE : {}), shock: tune.shock * rules.shock };
+    this.cabin.comfort = tune.comfort;
   }
 
   // ------------------------------------------------------------ mirror
@@ -550,6 +556,7 @@ export class Game {
 
 
   private jobContext = (): JobContext => ({
+    difficulty: this.progress.s.difficulty,
     layout: this.w.layout, rng: this.rng, level: this.progress.s.level, team: this.team, tune: this.progress.tune, tiers: (id: UpgradeId) => this.progress.tier(id),
     x: this.sim.pos.x, z: this.sim.pos.z,
   });
@@ -557,7 +564,7 @@ export class Game {
   get mission(): StoryMission | null {
     const { pedalDone, storyDone } = this.progress.s;
     const m = PROLOGUE[pedalDone] ?? STORY[storyDone];
-    return m && m.level <= this.progress.s.level ? m : null;
+    return m && m.level <= this.progress.s.level && (!m.epilogue || this.progress.s.finished) ? m : null;
   }
 
   private get pedalTitle() {
@@ -698,6 +705,7 @@ export class Game {
     }
     if (job.story) this.story = null;
     else this.board.take(job.id);
+    if (job.epilogue === 'bingao') this.hour = Math.max(this.hour, 18.5);
     if (job.kind === 'boi') {
       const f = this.w.arena.finish;
       Object.assign(job.plan[job.plan.length - 1], { x: f.x, z: f.z, heading: f.heading, px: f.x, pz: f.z + 7 });
@@ -785,12 +793,13 @@ export class Game {
       const mission = job.story ? this.mission : null;
       if (mission?.pedal) s.pedalDone++;
       else if (job.story) s.storyDone++;
-      if (job.kind === 'boi') return void this.finale(res);
+      if (mission?.kind === 'boi') return void this.finale(res, mission);
+      if (mission?.epilogue === 'arara' && !s.ownedAccessories.includes('arara')) s.ownedAccessories.push('arara');
       const ups = this.progress.addFame(res.fame);
       const announce = (wait: number) => ups.forEach((level) => this.after(wait, () => this.announceLevel(level)));
       if (ups.length) this.tutorial.hush(3);
       if (mission) {
-        if (mission.pedal) {
+        if (mission.pedal || mission.epilogue) {
           this.busy = this.sim.locked = true;
           this.w.input.cruise = false;
           this.mode = 'cut';
@@ -798,11 +807,13 @@ export class Game {
         announce(2.6);
         this.after(ups.length ? 6.4 : 3.2, () => {
           if (mission.pedal) void this.nextErrand(mission);
+          else if (mission.epilogue) void this.afterFestival(mission);
           else void this.talk(mission.outro).then(() => this.afterStory());
         });
       } else this.farewell(r, res, host, () => announce(0.5));
     } else {
       audio.play('jobFail');
+      if (job.kind === 'boi') this.festivalNight = false;
       if (job.story) this.refreshStory();
     }
     ui.jobResult(res);
@@ -845,6 +856,24 @@ export class Game {
     this.refreshRoute(true);
   }
 
+  private async afterFestival(done: StoryMission) {
+    await this.talk(done.outro);
+    const next = this.mission;
+    if (!next) {
+      const p = this.w.layout.place('catedral');
+      this.mode = 'cut';
+      this.sim.locked = true;
+      this.rig.orbitAround(this.sim.pos, 8, 3, 0.14, this.sim.heading, 1.5);
+      this.rig.ease(0.7);
+      this.w.ui.cinema(true);
+      this.launch(p.x, p.y + 32, p.z, 1.2);
+      await this.w.ui.chapter(tr(TX.epilogue), tr(TX.home), tr(TX.keepsake));
+    }
+    this.busy = false;
+    this.enterDrive();
+    if (next) this.w.ui.toast(tr(TX.missionNew, { t: tr(next.title) }), 'star');
+  }
+
   private announceLevel(level: number) {
     const { ui, audio } = this.w;
     const unlocks = Object.values(JOBS).filter((j) => j.level === level && j.kind !== 'boi').map((j) => tr(TX.unlock, { t: tr(j.name) }));
@@ -865,7 +894,7 @@ export class Game {
 
   // ------------------------------------------------------------ finale
 
-  private async finale(res: JobResult) {
+  private async finale(res: JobResult, mission: StoryMission) {
     const { ui, audio, arena } = this.w;
     this.busy = true;
     this.mode = 'cut';
@@ -889,7 +918,7 @@ export class Game {
     await ui.chapter(tr(TX.finaleKick), tr(TX.finaleT, { boi: tr(this.boiName) }), tr(TX.finaleS));
     this.rig.orbitAround(new THREE.Vector3(c.x, c.y, c.z + 7), 11.5, 2.6, 0.13, 2.7, 1.5);
     this.rig.ease(1.6);
-    await ui.dialogue(STORY[STORY.length - 1].outro, this.vars());
+    await ui.dialogue(mission.outro, this.vars());
     const s = this.progress.s;
     s.finished = true;
     this.progress.addFame(res.fame);
@@ -1048,8 +1077,8 @@ export class Game {
       if (water) {
         this.w.ui.toast(tr(TX.river), 'drop');
         this.bay.shock(5, this.sim);
-        this.cabin.crash(6);
-        if (!this.pedaling) s.health = clamp(s.health - 0.05);
+        this.cabin.crash(6, this.progress.rules.discomfort);
+        if (!this.pedaling) s.health = clamp(s.health - 0.05 * this.progress.rules.damage);
       }
       this.busy = false;
       this.refreshRoute(true);
@@ -1228,7 +1257,8 @@ export class Game {
         for (let i = r.gate; i < Math.min(r.gate + 2, gates.length); i++) put(`gate${i}`, gates[i].x, gates[i].z, 'flag', i === r.gate ? 0xffd23c : 0xffffff, { radius: 6, beam: i === r.gate, heading: gates[i].heading });
       } else {
         const t = r.target;
-        if (t) put('target', t.x, t.z, r.phase === 'go' || r.phase === 'load' ? r.icon : r.job.kind === 'boi' ? 'boi' : 'drop', r.color, { beam: true, radius: 5, progress: r.progress });
+        if (t?.via) put(`via${r.idx}`, t.x, t.z, 'flag', r.color, { beam: true, radius: 6, heading: t.heading });
+        else if (t) put('target', t.x, t.z, r.phase === 'go' || r.phase === 'load' ? r.icon : r.job.kind === 'boi' ? 'boi' : 'drop', r.color, { beam: true, radius: 5, progress: r.progress });
       }
       for (const i of this.bay.loose) want.set(looseId(i), this.looseSign(i));
       for (const f of this.feathers) if (f.shown && !f.taken) put(`f${f.id}`, f.x, f.z, 'feather', f.id % 2 ? 0xff3b30 : 0x2f7bff, { radius: 1.2 });
@@ -1257,13 +1287,19 @@ export class Game {
     if (BOOST.boost && !this.sim.boosting && this.mode === 'drive') w.audio.play('boost');
     this.sim.wet = this.wetness;
     this.sim.step(BOOST);
-    const probe = { pos: this.sim.pos, vel: this.sim.vel, heading: this.sim.heading, honking: honk, hornPower: 0.5 + (s.loadout.horn === 'bibi' ? 0 : 0.5) };
+    const rival = this.runner?.rival ?? undefined;
+    if (rival) {
+      rival.drive(this.sim, this.runner!.gate);
+      if (rival.honking) w.audio.play('trafficHorn', { pos: rival.pos, gain: 1.4, rate: 1.14 });
+    }
+    const probe = { pos: this.sim.pos, vel: this.sim.vel, heading: this.sim.heading, honking: honk, hornPower: 0.5 + (s.loadout.horn === 'bibi' ? 0 : 0.5), rival };
     w.traffic?.step(dt, probe);
     // Nobody drives between the driver and the mirror.
     if (this.fitting) w.traffic?.clearAround(w.camera.position.x, w.camera.position.z, 4.5);
     w.peds?.step(dt, probe);
     w.physics.step();
     this.sim.after();
+    rival?.after();
     this.bay.step(dt, this.sim, this.cabin.mass);
     this.cabin.step(dt, this.sim);
     this.doorsteps.step(dt, this.sim.pos);
@@ -1290,10 +1326,13 @@ export class Game {
       return;
     }
     this.hour = Math.min(this.hour, 23.95);
-    const news = RADIO[this.bulletin];
-    if (news && this.hour >= news.hour) {
+    const slot = RADIO[this.bulletin];
+    if (slot && this.hour >= slot.hour) {
       this.bulletin++;
-      if (this.radio && this.hour - news.hour < 0.4 && this.runner?.phase !== 'race') w.ui.say(tr(SPEAKERS.radio.name), tr(news.text), SPEAKERS.radio.color);
+      if (this.radio && this.hour - slot.hour < 0.4 && this.runner?.phase !== 'race') {
+        const line = slot.lines[(s.day - 1) % slot.lines.length];
+        w.ui.say(tr(SPEAKERS.radio.name), tr(line), SPEAKERS.radio.color);
+      }
     }
 
     // Fuel, distance, records.
@@ -1447,7 +1486,7 @@ export class Game {
     // They belong to the interface, which stays out of photos.
     w.fx.signs = !this.photo;
     this.cabin.render();
-    this.runner?.rival?.render(dt, this.night);
+    this.runner?.rival?.render(dt, this.night, alpha);
 
     if (this.finaleT > 0) this.stepShow(dt);
     else if (this.festivalNight && this.mode === 'drive') {
@@ -1542,13 +1581,16 @@ export class Game {
     h.boosting = this.sim.boosting;
     h.cruise = this.w.input.cruise;
     if (!h.visible) return;
+    if (!this.w.ui.blocking) h.nowPlaying = this.w.audio.nowPlaying;
     h.street = this.w.layout.streetName(this.sim.pos.x, this.sim.pos.z);
     h.goals = this.goals.list();
     h.combo = this.stunts.active ? { points: this.stunts.points, mult: this.stunts.mult, timeLeft: clamp(this.stunts.timer / 3.4), label: this.stunts.label } : null;
     h.job = r ? r.hud() : null;
     if (r) {
       const o = r.objective();
-      h.objective = { icon: r.phase === 'run' || r.phase === 'drop' ? (r.job.kind === 'boi' ? 'boi' : 'drop') : r.icon, color: r.color, title: o.title, detail: o.detail, distance: this.routeLen, dare: o.dare };
+      const detail = s.difficulty === 'hard' && r.late > 0 && r.phase === 'run'
+        ? tr(TX.lastChance, { n: Math.ceil(this.progress.rules.grace - r.late) }) : o.detail;
+      h.objective = { icon: r.target?.via ? 'flag' : r.phase === 'run' || r.phase === 'drop' ? (r.job.kind === 'boi' ? 'boi' : 'drop') : r.icon, color: r.color, title: o.title, detail, distance: this.routeLen, dare: o.dare };
     } else {
       const j = this.suggestion;
       h.objective = j
@@ -1572,7 +1614,8 @@ export class Game {
     const r = this.runner;
     if (r) {
       const g = r.goal;
-      if (g) out.push({ x: g.x, z: g.z, icon: this.bay.loose.length ? 'drop' : r.phase === 'race' ? 'flag' : r.phase === 'go' ? r.icon : 'drop', color: this.bay.loose.length ? 0xff5a3c : r.color, major: true });
+      if (g) out.push({ x: g.x, z: g.z, icon: this.bay.loose.length ? 'drop' : r.phase === 'race' || r.target?.via ? 'flag' : r.phase === 'go' ? r.icon : 'drop', color: this.bay.loose.length ? 0xff5a3c : r.color, major: true });
+      if (r.motorcade) for (const car of r.motorcade.cars) if (car.visible) out.push({ x: car.x, z: car.z, icon: 'express', color: 0xffedac });
       if (r.rival) out.push({ x: r.rival.pos.x, z: r.rival.pos.z, icon: 'race', color: r.rival.mapColor });
     } else {
       const g = this.w.layout.place('oficina').stop;

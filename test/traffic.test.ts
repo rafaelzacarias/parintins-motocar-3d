@@ -3,9 +3,11 @@ import * as THREE from 'three';
 import { createParked, Traffic, type PlayerProbe } from '../src/actors/traffic';
 import { clearance, separation } from '../src/actors/traffic/geom2d';
 import { KINDS, POPULATION } from '../src/actors/traffic/kinds';
+import { Motorcade } from '../src/actors/traffic/motorcade';
+import type { FrameCtx } from '../src/core/contracts';
 import { GROUP, groups, Physics, RAPIER } from '../src/physics/physics';
 import { MOTOCAR } from '../src/vehicle/spec';
-import { Layout } from '../src/world/layout';
+import { Layout, parkingWidth } from '../src/world/layout';
 import { terrainHeight } from '../src/world/terrain';
 
 const layout = new Layout();
@@ -72,6 +74,82 @@ function cruiser(t: Traffic, run: (steps: number) => void, name: string): Seen {
 }
 
 describe('traffic', () => {
+  it('takes the motorcade round the leader’s corner and regroups after a road reset', () => {
+    const lead = { x: -171, z: 50 };
+    const convoy = new Motorcade(layout, lead, 'garantido', 9);
+    for (let i = 0; i < 420; i++) {
+      lead.z += 0.1;
+      convoy.step(1 / 60, lead);
+    }
+    for (let i = 0; i < 120; i++) {
+      lead.x -= 0.1;
+      convoy.step(1 / 60, lead);
+    }
+    const [truck, bike] = convoy.cars;
+    expect(truck.x).toBeCloseTo(-174);
+    expect(truck.z).toBeCloseTo(92);
+    expect(bike.x).toBeCloseTo(-171);
+    expect(bike.z).toBeLessThan(92);
+    const church = layout.place('sao_jose').stop;
+    convoy.step(1 / 60, church);
+    expect(convoy.lag).toBeGreaterThan(1);
+    for (let i = 0; i < 180; i++) convoy.step(1 / 60, church);
+    expect(convoy.lag).toBeCloseTo(0);
+    for (const car of convoy.cars) {
+      expect(car.visible).toBe(true);
+      expect(layout.nearestEdge(car.x, car.z).d).toBeLessThan(6);
+      expect(Math.hypot(car.x - church.x, car.z - church.z)).toBeLessThan(36);
+    }
+  });
+
+  it('queues drivers on one city approach, lets them leave and picks a different block', async () => {
+    const stop = layout.place('oficina').stop;
+    const { traffic, run } = await scene(77, probeAt(stop.x, stop.z, stop.heading));
+    const jam = () => traffic['drivers'].jamLane;
+    const waitForJam = () => {
+      for (let i = 0; i < 80 && jam() < 0; i++) run(30);
+      expect(jam()).toBeGreaterThanOrEqual(0);
+      const lane = traffic['net'].segs[jam()];
+      expect(layout.edges[lane.edge]).toMatchObject({ city: true, surface: 'asphalt' });
+      for (const { stop } of [...layout.places, ...layout.shops.map((s) => s.lot)]) {
+        expect(layout.nearestEdge(stop.x, stop.z).edge).not.toBe(lane.edge);
+      }
+      return lane;
+    };
+    const first = waitForJam();
+    let queue: Seen[] = [];
+    for (let i = 0; i < 50 && jam() === first.id; i++) {
+      run(30);
+      const stopped = traffic['active'].filter((v) => v.seg === first.id && v.speed < 0.5);
+      if (stopped.length > queue.length) queue = stopped;
+    }
+    expect(queue.length).toBeGreaterThanOrEqual(3);
+    expect(jam()).toBe(-1);
+    run(10 * 60);
+    expect(queue.filter((v) => v.speed > 1).length).toBeGreaterThanOrEqual(2);
+    expect(waitForJam().edge).not.toBe(first.edge);
+  }, 30_000);
+
+  it('fills the streets around the Bumbódromo after dark but leaves the port quieter', async () => {
+    const arena = layout.place('bumbodromo'), port = layout.place('porto').stop;
+    const probe = probeAt(arena.stop.x, arena.stop.z, arena.stop.heading);
+    const { traffic, run } = await scene(24, probe);
+    const camera = new THREE.PerspectiveCamera(60, 1.6);
+    const count = (night: number) => {
+      camera.position.copy(probe.pos);
+      camera.updateMatrixWorld();
+      traffic.update({ camera, night, rain: 0, dt: 1 / 60 } as FrameCtx);
+      run(600);
+      const all = traffic.list();
+      return { total: all.length, local: all.filter((v) => Math.hypot(v.x - arena.x, v.z - arena.z) < 165).length };
+    };
+    const day = count(0), evening = count(1);
+    expect(evening.total).toBeGreaterThan(day.total);
+    expect(evening.local).toBeGreaterThan(day.local);
+    probe.pos.set(port.x, layout.groundAt(port.x, port.z).y, port.z);
+    expect(count(1).total).toBeLessThan(day.total);
+  }, 30_000);
+
   it('flows for three minutes: lanes, speeds, spacing and population hold', async () => {
     const stop = layout.place('oficina').stop;
     const { traffic, run } = await scene(5, probeAt(stop.x, stop.z, stop.heading));
@@ -177,16 +255,18 @@ describe('traffic', () => {
     expect(Math.abs(events[0].dist - closest)).toBeLessThan(0.2);
   }, 60_000);
 
-  it('makes room for the horn', async () => {
+  it.each(['player', 'rival'])('makes room for the %s horn', async (who) => {
     const probe = probeAt(-88, 200);
     const { traffic, run } = await scene(2, probe);
     const v = cruiser(traffic, run, 'motorbike');
     const lane = () => offLane(v)!;
     const before = lane(), speed = v.speed;
-    probe.honking = true;
+    const driver = who === 'player' ? probe : probeAt(-88, 200);
+    if (who === 'rival') probe.rival = driver;
+    driver.honking = true;
     run(90, () => {
-      probe.heading = v.heading;
-      probe.pos.set(v.x - Math.sin(v.heading) * 14, probe.pos.y, v.z - Math.cos(v.heading) * 14);
+      driver.heading = v.heading;
+      driver.pos.set(v.x - Math.sin(v.heading) * 14, probe.pos.y, v.z - Math.cos(v.heading) * 14);
     });
     expect(lane()).toBeGreaterThan(Math.max(before, 0.6));
     expect(v.speed).toBeLessThan(speed);
@@ -207,14 +287,26 @@ describe('traffic', () => {
     expect(mean(on)).toBeLessThan(mean(off));
   }, 60_000);
 
-  it('parks away from job and delivery stops', () => {
+  it('parks cars inside curb lanes and keeps job and delivery stops clear', () => {
     const { colliders } = createParked(layout);
     expect(colliders.length).toBeGreaterThan(100);
+    const blocks = new Set<number>();
     for (const c of colliders) {
       if (c.kind !== 'box') throw new Error('parked vehicles are boxes');
       const near = (list: { stop: { x: number; z: number } }[]) => Math.min(...list.map((p) => Math.hypot(p.stop.x - c.pos[0], p.stop.z - c.pos[2])));
       expect(near(layout.places)).toBeGreaterThan(14);
       expect(near(layout.lots)).toBeGreaterThan(5);
+      const [x, , z] = c.pos;
+      if (layout.groundAt(x, z).zone !== 'road') continue;
+      const hit = layout.nearestEdge(x, z), edge = layout.edges[hit.edge];
+      const angle = c.rotY! - Math.atan2(hit.dx, hit.dz);
+      const across = Math.abs(Math.cos(angle)) * c.half[0] + Math.abs(Math.sin(angle)) * c.half[2];
+      expect(c.half[0]).toBeGreaterThan(0.75);
+      expect(Math.cos(angle) * hit.side).toBeGreaterThan(0.99);
+      expect(hit.d + across).toBeLessThan(edge.width / 2);
+      expect(hit.d - across).toBeGreaterThan(edge.width / 2 - parkingWidth(edge));
+      blocks.add(edge.id);
     }
+    expect(blocks.size).toBeGreaterThan(10);
   });
 });

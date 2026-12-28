@@ -10,17 +10,12 @@ export const FRAMES = 96;
 const TAU = Math.PI * 2;
 const D = Math.PI / 180;
 
-interface ClipDef {
-  /** Loop length in seconds; ignored by gaits. */
-  dur: number;
-  /** Metres covered per loop: the phase then follows the ground speed, so feet never slide. */
-  stride?: number;
-  /** Locked to the global beat instead of a personal clock. */
-  beat?: boolean;
+/** Personal loops run in seconds (or metres for a gait), choreography in musical beats. */
+type ClipDef = ({ dur: number; stride?: number; beats?: never } | { beats: number; dur?: never; stride?: never }) & {
   /** The origin is the seat, not the ground. */
   seated?: boolean;
   pose(p: Pose, t: number): void;
-}
+};
 
 const S = (t: number, k = 1, ph = 0) => Math.sin(TAU * (k * t + ph));
 const C = (t: number, k = 1, ph = 0) => Math.cos(TAU * (k * t + ph));
@@ -152,17 +147,24 @@ const handsUp = (p: Pose, abd: number, flex: number, wob: number, curl: number) 
 
 // ---------------------------------------------------------------- dance
 
-/** "Dois pra la, dois pra ca": two steps to one side, two back, over eight beats. */
-function dance(p: Pose, t: number, style: 0 | 1) {
+/** "Dois pra lá, dois pra cá": step-close, step-tap, then mirror. Lead foot lands on the beat. */
+export function danceStep(phase: number) {
+  const t = (phase + 1 / 8) % 1;
   const b = t * 8;
   const L = kf(t, [[0, -0.15], [1 / 8, 0.11], [2 / 8, 0.11], [3 / 8, 0.33], [5 / 8, 0.33], [6 / 8, 0.05], [7 / 8, 0.05]]);
   const R = kf(t, [[1 / 8, -0.33], [2 / 8, -0.05], [3 / 8, -0.05], [4 / 8, 0.15], [5 / 8, -0.11], [6 / 8, -0.11], [7 / 8, -0.33]]);
   const x = kf(t, [[0, -0.25], [1 / 8, -0.08], [2 / 8, 0.03], [3 / 8, 0.17], [4 / 8, 0.25], [5 / 8, 0.08], [6 / 8, -0.03], [7 / 8, -0.17]]);
   const up = (from: number) => Math.sin(Math.PI * clamp(b - from));
+  const left = Math.max(up(0), up(2), up(5), up(7) * 0.7);
+  const right = Math.max(up(1), up(3) * 0.7, up(4), up(6));
+  return { t, L, R, x, left, right };
+}
+
+function dance(p: Pose, phase: number, style: 0 | 1) {
+  const { t, L, R, x, left, right } = danceStep(phase);
   const lift = style ? 0.1 : 0.055;
-  const ly = lift * Math.max(up(0), up(2), up(5), up(7) * 0.7);
-  const ry = lift * Math.max(up(1), up(3) * 0.7, up(4), up(6));
-  const hit = 0.5 + 0.5 * C(t, 8);
+  const ly = lift * left, ry = lift * right;
+  const hit = (0.5 + 0.5 * C(t, 8)) * (0.75 + 0.25 * C(phase, 4));
   const side = S(t);
   const hip = S(t, 4);
   p.hips(x, -0.05 - 0.03 * hit, 0, style ? 6 : 0, 8 * side + 5 * hip, (style ? 3 : 7) * hip);
@@ -356,7 +358,7 @@ export const CLIPS = {
     handsUp(p, 122, 72, 9 * S(t, 3), 8);
     p.face = [1.1, -0.55, 1, 1.15];
   } },
-  rideCheer: { dur: 1, seated: true, beat: true, pose(p, t) {
+  rideCheer: { beats: 2, seated: true, pose(p, t) {
     const y = Math.abs(S(t)) * 0.045;
     p.hips(0.02 * S(t), SEAT_Y + y, 0, -8, 4 * S(t), 5 * S(t));
     p.spine(2, 6 * S(t), -6 * S(t));
@@ -386,7 +388,7 @@ export const CLIPS = {
     p.arm(1, 12, -4, 24, 12);
     p.face = [1, 0.85, 0.8, 1];
   } },
-  cheerA: { dur: 0.86, pose(p, t) {
+  cheerA: { beats: 2, pose(p, t) {
     const y = kf(t, [[0, -0.105], [0.2, -0.012], [0.5, 0.19], [0.8, -0.012]]);
     const air = Math.max(0, y + 0.012);
     p.hips(0, y, 0, 4 - 30 * air, 4 * S(t), 0);
@@ -400,7 +402,7 @@ export const CLIPS = {
     p.arm(-1, up - 4, 12, 44 - 30 * ss(0, 0.19, air), -75, 0, 28);
     p.face = [1.35, 1, 0.8, 1];
   } },
-  cheerB: { dur: 0.97, beat: true, pose(p, t) {
+  cheerB: { beats: 2, pose(p, t) {
     const k = kf(t, [[0, 1], [0.42, -1], [0.6, -1]]);
     p.hips(0.02 * S(t), -0.045 - 0.022 * C(t, 2), 0, 2, 8 * k, 3 * S(t));
     p.spine(3 - 3 * k, 10 * k, -4 * S(t));
@@ -411,7 +413,7 @@ export const CLIPS = {
     p.reach(1, [0.31, 1.18 - 0.05 * k, 0.2], [0.8, -0.7, -0.3], [0.05, 0.8, 0.5], [-0.9, 0.1, 0.2], 90);
     p.face = [1.2 + 0.15 * k, 0.9, 0.5, 1];
   } },
-  cheerC: { dur: 1.94, beat: true, pose(p, t) {
+  cheerC: { beats: 4, pose(p, t) {
     const k = S(t);
     p.hips(0.05 * k, -0.035 - 0.02 * C(t, 4), 0, 0, 5 * k, -4 * k);
     p.spine(-2, 6 * k, 9 * k * -1);
@@ -420,8 +422,8 @@ export const CLIPS = {
     for (const s of [1, -1] as Side[]) p.reach(s, [s * 0.17 + 0.17 * k, 1.735 - 0.05 * Math.abs(k) + 0.02 * C(t, 4), 0.1], [s, -0.2, 0.5], [0.3 * k + s * 0.08, 0.95, 0.05], [-s * 0.45, -0.1, 0.9], 40);
     p.face = [1.25, 1, 0.5, 1];
   } },
-  danceF: { dur: 3.87, beat: true, pose: (p, t) => dance(p, t, 0) },
-  danceM: { dur: 3.87, beat: true, pose: (p, t) => dance(p, t, 1) },
+  danceF: { beats: 4, pose: (p, t) => dance(p, t, 0) },
+  danceM: { beats: 4, pose: (p, t) => dance(p, t, 1) },
   talkA: { dur: 5.2, pose(p, t) {
     settle(p, t, 0.7);
     p.head(1 + 5 * S(t, 3) * S(t, 1, 0.1), 7 * S(t, 2, 0.4), 4 * S(t, 1, 0.3));
@@ -493,7 +495,7 @@ export const CLIPS = {
     p.face = [0, 0.4, -0.1, 0.9];
   } },
   /** Right arm only, layered over any other clip by people with a flag. */
-  flagArm: { dur: 1.94, beat: true, pose(p, t) {
+  flagArm: { beats: 4, pose(p, t) {
     const a = 0.55 * S(t);
     p.reach(-1, [-0.27 - 0.1 * S(t), 1.4 + 0.05 * C(t, 2), 0.2], [-0.8, -0.8, -0.1], [0, 0.05, 1], [Math.cos(a), Math.sin(a), -0.1], 105);
   } },

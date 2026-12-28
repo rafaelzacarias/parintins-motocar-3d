@@ -40,6 +40,8 @@ export class Hud {
   private freshIcon = '';
   private street = '';
   private streetAt = 0;
+  private song: HudState['nowPlaying'];
+  private creditUntil = 0;
   private warn: HudState['warning'] = null;
   private promptKey = '';
   private promptIcon = '';
@@ -67,6 +69,7 @@ export class Hud {
           <div class="jr fr"><span class="fi"></span><span class="lab"></span><span class="bar"><i></i></span></div>
           <div class="jr rc"><span class="pl"><b></b><small></small></span><span class="gt"></span><span class="bar"><i></i></span></div>
         </div>
+        <div class="on-air hide" role="status" aria-atomic="true">${icon('sound')}<span><b></b><small></small></span></div>
       </div>
       <div class="h-tc">
         <div class="warn hide" role="status"><span class="wi"></span><b></b></div>
@@ -116,6 +119,7 @@ export class Hud {
       prompt: bindClass(q('.prompt'), 'hide'), tip: bindClass(q('.h-bc'), 'tip'), pt: bindText<string>(q('.pt')), pk: bindText<string>(q('.key b')),
       pr: bindNum(0.01, (v) => (pr.style.strokeDashoffset = (RING * (1 - v)).toFixed(1))), prOn: bindClass(q('.key'), 'load'), prWord: bindClass(q('.key'), 'word'), prBare: bindClass(q('.key'), 'bare'),
       sign: bindClass(q('.sign'), 'hide'),
+      credit: bindClass(q('.on-air'), 'hide'),
     };
     this.relabel();
   }
@@ -173,6 +177,7 @@ export class Hud {
     }
     this.gauges.update(h.speed, h.rpm, h.fuel, h.health, h.boost, h.boosting, h.cruise, dt);
     this.streetFlash(h.street, now);
+    this.songFlash(h.nowPlaying, now);
     this.warning(h.warning);
     this.combo(h.combo);
     this.prompt(h.prompt);
@@ -336,6 +341,20 @@ export class Hud {
       this.n.sign(false);
       anim(e, [{ transform: 'translateX(-1.2rem) rotate(-3deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], 420, 'cubic-bezier(.2,1.5,.4,1)');
     } else if (now - this.streetAt > 4200) this.n.sign(true);
+  }
+
+  private songFlash(song: HudState['nowPlaying'], now: number) {
+    if (song?.title !== this.song?.title || song?.composer !== this.song?.composer) {
+      this.song = song;
+      if (song) {
+        const tag = $(this.root, '.on-air');
+        $(tag, 'b').textContent = song.title;
+        $(tag, 'small').textContent = song.composer;
+        this.creditUntil = now + 6000;
+        anim(tag, [{ transform: 'translateX(-1rem)', opacity: 0 }, { transform: 'none', opacity: 1 }], 300);
+      }
+    }
+    this.n.credit(!song || now >= this.creditUntil);
   }
 
   private warning(w: HudState['warning']) {

@@ -28,6 +28,7 @@ export class Drivers {
   obstacleCount = 0;
   time = 0;
   rain = 0;
+  jamLane = -1;
   /** Where the action is: routes lean gently towards the player so the streets around never empty. */
   hubX = 0;
   hubZ = 0;
@@ -221,6 +222,11 @@ export class Drivers {
 
   /** Asks for the next connector. First come, first served; one vehicle per crossing path at a time. */
   private reserve(v: Vehicle): boolean {
+    // Wait at the stop line without claiming priority over cross traffic.
+    if (v.seg === this.jamLane) {
+      v.denied = false;
+      return false;
+    }
     const segs = this.net.segs;
     const c = segs[v.n1];
     const len = v.spec.hl;

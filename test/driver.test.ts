@@ -165,6 +165,26 @@ describe('three saved games', () => {
     expect([seen.title!.last, saved(0)!.money, saved(1)!.money, saved(1)!.look]).toEqual([0, 547, 40, HER]);
   });
 
+  it('locks difficulty to each game and lets a new game reuse an erased slot', async () => {
+    const { g, saved, play, quit } = await start();
+    await play(() => g.newGame('garantido', HER, 0, 'hard'));
+    const hardTime = g.runner!.job.time;
+    quit();
+    await play(() => g.newGame('caprichoso'));
+    expect(g.runner!.job.time).toBeGreaterThan(hardTime);
+    quit();
+    for (const [slot, mode, other] of [[0, 'hard', 'normal'], [1, 'normal', 'hard']] as const) {
+      await play(() => g.continueGame(slot));
+      expect(g.progress.s.difficulty).toBe(mode);
+      expect(Reflect.set(g.progress.s, 'difficulty', other)).toBe(false);
+      quit();
+      expect(saved(slot)!.difficulty).toBe(mode);
+    }
+    g.eraseGame(0);
+    await play(() => g.newGame('garantido'));
+    expect(saved(0)!.difficulty).toBe('normal');
+  });
+
   it('a fourth game waits until one is deleted, and a deleted one never comes back', async () => {
     const { g, seen, saved, play, quit } = await start();
     for (let i = 0; i < SLOTS; i++) {

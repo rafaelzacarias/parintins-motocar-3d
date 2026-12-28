@@ -4,8 +4,8 @@ import { setSex } from '../core/lang';
 import { defaultLook, type DriverLook, fixLook } from '../vehicle/look';
 import { STOCK, statsFor, tuneFor, type Tune } from '../vehicle/tune';
 import type { AccessoryId, PaintId } from '../vehicle/contracts';
-import { ACCESSORIES, HORNS, LEVELS, MAX_LEVEL, PAINTS, PROLOGUE, TEAM_INFO, UPGRADES } from './data';
-import type { LifeStats, SaveData, UpgradeId, VehicleStats } from './types';
+import { ACCESSORIES, DIFFICULTY, HORNS, LEVELS, MAX_LEVEL, PAINTS, PROLOGUE, TEAM_INFO, UPGRADES } from './data';
+import type { Difficulty, LifeStats, SaveData, UpgradeId, VehicleStats } from './types';
 
 /** How many games fit on one device. */
 export const SLOTS = 3;
@@ -24,9 +24,9 @@ export interface Store {
 const freshStats = (): LifeStats => ({ jobs: 0, perfect: 0, earned: 0, distance: 0, bestCombo: 0, bestAir: 0, topSpeed: 0, smashed: 0, gas: 0, pax: 0, playSeconds: 0 });
 const freshNews = () => ({ great: 0, ok: 0, bad: 0 });
 
-export function newSave(team: Team, look: DriverLook = defaultLook(team)): SaveData {
+export function newSave(team: Team, look: DriverLook = defaultLook(team), difficulty: Difficulty = 'normal'): SaveData {
   return {
-    v: 1, team, look, day: 1, money: 40, fame: 0, level: 1, storyDone: 0, pedalDone: 0, loadout: { ...STOCK, team }, ownedPaints: ['ferrugem'], ownedHorns: ['bibi'], ownedAccessories: [],
+    v: 1, team, look, difficulty, day: 1, money: 40, fame: 0, level: 1, storyDone: 0, pedalDone: 0, loadout: { ...STOCK, team }, ownedPaints: ['ferrugem'], ownedHorns: ['bibi'], ownedAccessories: [],
     fuel: 0.85, health: 1, feathers: [], stats: freshStats(), newsRead: freshNews(), finished: false, hints: [],
   };
 }
@@ -35,6 +35,7 @@ export function newSave(team: Team, look: DriverLook = defaultLook(team)): SaveD
 const revive = (d: SaveData): SaveData => ({
   ...newSave(d.team), ...d, look: fixLook(d.look, d.team), loadout: { ...STOCK, ...d.loadout, team: d.team }, stats: { ...freshStats(), ...d.stats },
   newsRead: { ...freshNews(), ...d.newsRead },
+  difficulty: d.difficulty === 'hard' ? 'hard' : 'normal',
   // Every slot created before the prologue already owns the motocar, even before the first gas run.
   pedalDone: d.pedalDone ?? PROLOGUE.length,
 });
@@ -85,6 +86,7 @@ export class Progress {
 
   start(save: SaveData, slot: number | null = this.slot) {
     this.s = revive(save);
+    Object.defineProperty(this.s, 'difficulty', { writable: false, configurable: false });
     this.tune = tuneFor(this.s.loadout);
     this.slot = slot;
     setSex(this.s.look.sex);
@@ -106,6 +108,10 @@ export class Progress {
   wear(look: DriverLook) {
     this.s.look = look;
     setSex(look.sex);
+  }
+
+  get rules() {
+    return DIFFICULTY[this.s.difficulty];
   }
 
   get title() {

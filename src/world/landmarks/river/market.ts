@@ -4,6 +4,7 @@
  */
 import { Rng } from '../../../core/rng';
 import type { V3 } from '../../../gfx/batcher';
+import { MARKET_FLOOR as F } from '../../terrain';
 import {
   awning, bananas, bottles, bulb, bulbs, bunting, C, coolbox, crate, FISH, fish, fishCrate, fruitPile, HAMMOCKS, hammock, ice, priceTag, sack, sackPile, scale,
   stall, tinPlant, VIVID,
@@ -13,8 +14,6 @@ import type { Site } from './site';
 import type { SignKey } from './signs';
 
 const IRON = 0x14573f, CREAM = 0xf7ead0, RED = 0xb8322a, GOLD = 0xe3ac34, BRICK = 0xffe2cc, PALE = 0xfff3dc;
-/** Hall floor above the promenade. */
-const F = 0.16;
 const Z0 = -6.6, Z1 = 18.4;
 const BAY = (Z1 - Z0) / 6;
 
@@ -233,8 +232,10 @@ function streetFront(s: Site) {
     s.solid(4.1, 0, -0.2, 2.8, 7, 0.9);
     s.solid(-9.6, 0, -0.2, 2.2, 7, 0.9);
     s.solid(9.6, 0, -0.2, 2.2, 7, 0.9);
-    // Steps under the arches are ramps for hand carts.
-    panel(b, 'concrete', [[-10.6, 0.02, 1.25], [10.6, 0.02, 1.25], [10.6, F + 0.005, 0.3], [-10.6, F + 0.005, 0.3]], 0.06, { color: 0xcfc6b4 });
+    // Carry the wheels over the front lip of the raised market floor.
+    const ramp: [V3, V3, V3, V3] = [[-10.6, 0.01, 2.4], [10.6, 0.01, 2.4], [10.6, F + 0.005, 0.3], [-10.6, F + 0.005, 0.3]];
+    panel(b, 'concrete', ramp, 0.06, { color: 0xcfc6b4 });
+    s.mesh(ramp.flat(), [0, 1, 2, 0, 2, 3], { surface: 'concrete', tag: 'marketRamp' });
   });
 }
 

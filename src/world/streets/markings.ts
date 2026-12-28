@@ -1,18 +1,16 @@
 /** Traffic paint: centre lines, crosswalks, stop lines, PARE, lombadas and the airstrip. */
 import type { ColliderSpec } from '../../core/contracts';
 import { hash } from '../../core/rng';
-import { type Bump, bumpRise, type Layout, type P2, type RoadEdge, type RoadNode, alongPoly } from '../layout';
+import { type Bump, bumpRise, CORNER_R, type Layout, type P2, type RoadEdge, type RoadNode, alongPoly } from '../layout';
 import { teamBias } from '../terrain';
 import type { Ground } from './ground';
 import { groundY } from './ground';
 import { rgb } from './meshbuf';
 import { Painter } from './painter';
-import { junctionInset, side } from './util';
+import { junctionInset, laneMarks, side } from './util';
 
 const YELLOW = 0xf0b429;
 const WHITE = 0xf3efe2;
-/** Curb corner radius: straight curb begins this far beyond the crossing street. */
-const CORNER = 5;
 
 const painted = (e: RoadEdge) => e.surface === 'asphalt' && e.city && e.length > 30;
 
@@ -24,22 +22,20 @@ export function buildMarkings(layout: Layout, g: Ground, colliders: ColliderSpec
 }
 
 function laneLines(layout: Layout, g: Ground, e: RoadEdge) {
-  const s0 = junctionInset(layout, e, layout.nodes[e.a]) + CORNER + 5.5;
-  const s1 = e.length - junctionInset(layout, e, layout.nodes[e.b]) - CORNER - 5.5;
+  const { s0, s1, parking, ticks } = laneMarks(layout, e);
   const bar = (a: number, b: number, o: number, w: number, color: number) => {
     const p = { s: a, ...alongPoly(e.pts, a) }, q = { s: b, ...alongPoly(e.pts, b) };
     if (hash(e.id, a, o) < 0.05) return;
     g.drape('roadPaint', [side(p, o - w / 2), side(p, o + w / 2), side(q, o + w / 2), side(q, o - w / 2)], 0.01, { color });
   };
   if (e.median) return;
-  const wide = e.width >= 11;
-  if (wide) {
+  if (parking) {
     for (let s = s0; s < s1; s += 6) for (const o of [-0.14, 0.14]) bar(s, Math.min(s1, s + 6), o, 0.1, YELLOW);
     // Parking lanes with tick marks.
-    for (const sd of [-1, 1]) for (let s = s0 + 3; s < s1 - 3; s += 5.6) {
-      bar(s, s + 0.12, sd * (e.width / 2 - 1.15), 2.1, WHITE);
-      bar(s, s + 1.3, sd * (e.width / 2 - 2.2), 0.1, WHITE);
-      bar(s + 2.8, s + 4.1, sd * (e.width / 2 - 2.2), 0.1, WHITE);
+    for (const sd of [-1, 1]) for (const s of ticks) {
+      bar(s, s + 0.12, sd * (e.width / 2 - (parking + 0.1) / 2), parking - 0.1, WHITE);
+      bar(s, s + 1.3, sd * (e.width / 2 - parking), 0.1, WHITE);
+      bar(s + 2.8, s + 4.1, sd * (e.width / 2 - parking), 0.1, WHITE);
     }
   } else if (Math.abs(teamBias((layout.nodes[e.a].x + layout.nodes[e.b].x) / 2)) < 1 || hash(e.id, 2) < 0.7) {
     for (let s = s0; s < s1 - 1; s += 4.4) bar(s, s + 1.9, 0, 0.12, YELLOW);
@@ -53,7 +49,7 @@ function approach(layout: Layout, g: Ground, e: RoadEdge, n: RoadNode) {
   const inset = junctionInset(layout, e, n, (o) => o.city);
   if (inset === 0) return;
   const big = Math.max(e.width, ...cross.map((o) => o.width));
-  const start = inset + CORNER + 0.4;
+  const start = inset + CORNER_R + 0.4;
   const s = e.a === n.id ? start : e.length - start;
   const q = alongPoly(e.pts, s);
   const toNode = e.a === n.id ? Math.atan2(-q.dx, -q.dz) : Math.atan2(q.dx, q.dz);

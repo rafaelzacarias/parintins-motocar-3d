@@ -3,7 +3,7 @@ import type { ColliderSpec, DynPropSpec } from '../../core/contracts';
 import type { Batcher } from '../../gfx/batcher';
 import type { Vector3 } from 'three';
 import { CURB_H, type Layout } from '../layout';
-import { bankZ, orlaZ, terrainHeight } from '../terrain';
+import { bankZ, orlaZ, QUAY, terrainHeight } from '../terrain';
 import { groundY } from './ground';
 import { type ChunkSet, type Rgb, rgb } from './meshbuf';
 import type { LightField } from './lights';
@@ -27,8 +27,7 @@ export interface Kit {
   dense: boolean;
 }
 
-/** The promenade ends this far beyond the edge of the plateau. */
-export const QUAY = 1.2;
+export { QUAY };
 
 export const onPromenade = (x: number, z: number) => Math.abs(x) < 460 && z < orlaZ(x) - 5.4 && z > bankZ(x) - QUAY;
 

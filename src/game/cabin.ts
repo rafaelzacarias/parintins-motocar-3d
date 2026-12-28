@@ -114,11 +114,11 @@ export class Cabin {
     this.mood = clamp(this.mood + (this.calm ? -0.5 : 1) * amount);
     this.react(this.calm ? 'rough' : 'thrill');
   }
-  crash(speed: number) {
+  crash(speed: number, penalty = 1) {
     // One bad moment counts once, however many bounces it takes.
     if (!this.aboard || speed < 2 || this.bruise > 0) return;
     this.bruise = 0.9;
-    this.mood = clamp(this.mood - Math.min(0.17, speed * 0.034) / Math.max(0.5, this.comfort));
+    this.mood = clamp(this.mood - Math.min(0.17, speed * 0.034) * penalty / Math.max(0.5, this.comfort));
     this.react('crash');
   }
   comfort = 1;

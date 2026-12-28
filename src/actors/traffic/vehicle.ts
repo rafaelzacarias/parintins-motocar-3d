@@ -70,6 +70,7 @@ export class Vehicle {
   /** Closing speed of the pending impact, peak contact force since the last step, time of the last reported hit. */
   impact = 0;
   touch = 0;
+  hitByRival = false;
   hitT = -9;
   /** Near miss bookkeeping: smallest clearance of the current pass (Infinity = none). */
   closest = Infinity;

@@ -291,6 +291,31 @@ describe('looking around', () => {
     expect(run(5, false)).toBeLessThan(0.05);
   });
 
+  it.each(['chase', 'far', 'hood'] as const)('swings around in reverse and back without cutting: %s', (mode) => {
+    const { cam, rig, pos, quat, sim } = setup(mode, 0, new THREE.Vector3(0, 8, 300));
+    const tick = (manual = false) => {
+      rig.update(1 / 60, pos, quat, sim, 0, 0, manual);
+      return cam.getWorldDirection(new THREE.Vector3());
+    };
+    sim.pose.brake = 1;
+    for (let i = 0; i < 60; i++) tick();
+    expect(tick().z).toBeGreaterThan(0.9);
+    for (const [reverse, manual, degrees] of [[true, false, 100], [true, true, 180], [true, false, 100], [false, false, 0]] as const) {
+      sim.speed = sim.vel.z = reverse ? -3 : 3;
+      sim.pose.reverse = reverse;
+      let turn = 0;
+      for (let i = 0; i < 60; i++) {
+        const before = cam.quaternion.clone();
+        tick(manual);
+        turn = Math.max(turn, before.angleTo(cam.quaternion));
+        if (mode !== 'hood') expect(Math.hypot(cam.position.x - pos.x, cam.position.z - pos.z)).toBeGreaterThan(4);
+      }
+      expect(turn).toBeLessThan(0.2);
+      const dir = tick(manual);
+      expect(THREE.MathUtils.radToDeg(Math.atan2(Math.abs(dir.x), dir.z))).toBeCloseTo(degrees, 0);
+    }
+  });
+
   it('needs no motocar to hold on to once a parked driver looks past the handlebar', () => {
     for (const mode of ['chase', 'far', 'hood'] as const) for (const speed of [0, 10]) for (const [lookX, lookY] of [[1, 0], [-1, 0], [0, -0.3]]) {
       const { rig, pos, quat, sim } = setup(mode);

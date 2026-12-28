@@ -1,161 +1,188 @@
-/** Tonho Trovão: the race opponent. Rides the racing line kinematically with rubber-banded pace. */
+/** Tonho Trovão drives the same three-wheeled chassis as the player. */
 import * as THREE from 'three';
 import type { Team } from '../core/contracts';
-import { angleDiff, clamp, damp, dampAngle, lerp } from '../core/math';
-import { GROUP, type Physics, RAPIER, STEP, groups } from '../physics/physics';
-import type { MotocarModel, MotocarPose } from '../vehicle/contracts';
+import { angleDiff, clamp, headingOf } from '../core/math';
+import { type Physics, STEP } from '../physics/physics';
+import type { Loadout, MotocarModel } from '../vehicle/contracts';
 import type { DriverLook } from '../vehicle/look';
-import { MOTOCAR, WHEELS } from '../vehicle/spec';
-import { STOCK } from '../vehicle/tune';
-import type { Layout } from '../world/layout';
-import { terrainNormal } from '../world/terrain';
+import { MotocarSim } from '../vehicle/sim';
+import { STOCK, tuneFor } from '../vehicle/tune';
+import { type Layout, MEDIAN_W, parkingWidth } from '../world/layout';
 import { oppositeTeam, TEAM_INFO } from './data';
 import type { Gate } from './jobs';
 import type { World } from './ports';
-
-const up = new THREE.Vector3(0, 1, 0);
-const nrm = new THREE.Vector3();
-const qa = new THREE.Quaternion();
+import { Passing } from './passing';
 
 /** Always himself, whatever the player wears. No helmet: it would flatten the quiff. */
 const TONHO: DriverLook = { sex: 'm', skin: 'p3', hair: 'curto', dye: 'preto', hat: 'nada', top: 'boi', cloth: 'boi', bottom: 'jeans' };
 
+interface Segment {
+  x: number; z: number; s: number; length: number;
+  dx: number; dz: number; heading: number;
+  lane: number; min: number; max: number;
+}
+
 export class Rival {
-  readonly pos = new THREE.Vector3();
-  heading = 0;
-  speed = 0;
-  gate = 1;
-  finished = false;
-  started = false;
+  readonly sim: MotocarSim;
   readonly model: MotocarModel;
   readonly team: Team;
   readonly mapColor: number;
-  private body: RAPIER.RigidBody;
-  private path: { x: number; z: number; s: number }[] = [];
+  readonly total: number;
+  gate = 1;
+  finished = false;
+  started = false;
+  honking = false;
+  private path: Segment[] = [];
+  private gateS = [0];
   private s = 0;
-  private lane = -1.9;
-  private laneT = 0;
   private stun = 0;
-  /** Fraction of the player's top speed; drops after every defeat so nobody gets stuck. */
+  private reverse = 0;
+  private stuck = 0;
+  private hornCd = 0;
+  private passing: Passing;
   private pace: number;
-  private pose: MotocarPose = {
-    steer: 0, wheels: [{ spin: 0, travel: 0, contact: true }, { spin: 0, travel: 0, contact: true }, { spin: 0, travel: 0, contact: true }],
-    speed: 0, throttle: 1, brake: 0, reverse: false, boost: false, headlight: false, lean: 0, airborne: false, damage: 0, dirt: 0.2, horn: false, rpm: 0.5,
-  };
 
-  constructor(private physics: Physics, private layout: Layout, private gates: Gate[], make: World['makeMotocar'], team: Team, level: number, losses: number, private parent: THREE.Object3D) {
-    this.pace = (0.77 + Math.min(level, 8) * 0.008) * Math.max(0.72, 1 - losses * 0.07);
+  constructor(physics: Physics, layout: Layout, private gates: Gate[], make: World['makeMotocar'], team: Team, level: number, losses: number, private parent: THREE.Object3D, pace = 1) {
+    this.pace = (0.77 + Math.min(level, 8) * 0.008) * Math.max(0.72, pace - losses * 0.07);
     this.team = oppositeTeam(team);
     this.mapColor = parseInt(TEAM_INFO[this.team].color.slice(1), 16);
     const t = clamp(Math.floor(level / 2), 1, 3);
-    this.model = make({ ...STOCK, team: this.team, engine: t, tires: t, suspension: t, brakes: t, bed: 1, guarana: 2, sound: 1, lights: 1, paint: this.team === 'garantido' ? 'vermelho' : 'azul' }, TONHO, 'TROVÃO');
+    const loadout: Loadout = { ...STOCK, team: this.team, engine: t, tires: t, suspension: t, brakes: t, bed: 1, guarana: 2, sound: 1, lights: 1, paint: this.team === 'garantido' ? 'vermelho' : 'azul' };
+    this.model = make(loadout, TONHO, 'TROVÃO');
     parent.add(this.model.root);
-    // Densify through every gate so corners are taken on the road.
-    let acc = 0;
-    for (let i = 0; i < gates.length - 1; i++) {
-      const pts = layout.route(gates[i].x, gates[i].z, gates[i + 1].x, gates[i + 1].z).points;
-      for (const p of pts) {
-        const last = this.path[this.path.length - 1];
-        if (last) {
-          const d = Math.hypot(p.x - last.x, p.z - last.z);
-          if (d < 1.5) continue;
-          acc += d;
-        }
-        this.path.push({ x: p.x, z: p.z, s: acc });
+    let s = 0;
+    for (let i = 1; i < gates.length; i++) {
+      const a = gates[i - 1], b = gates[i];
+      const route = layout.route(a.x, a.z, b.x, b.z).points;
+      for (let j = 1; j < route.length; j++) {
+        const { x, z } = route[j - 1], u = route[j].x - x, v = route[j].z - z;
+        const length = Math.hypot(u, v);
+        if (length < 0.01) continue;
+        const road = layout.edges[layout.nearestEdge(x + u / 2, z + v / 2).edge];
+        const max = road.width / 2 - parkingWidth(road) - 1;
+        const min = road.median ? MEDIAN_W / 2 + 1 : -max;
+        // The runway has jumps facing both ways on its shoulders.
+        const lane = road.name === 'Pista de Pouso' ? 1.4 : layout.laneOffset(road);
+        this.path.push({ x, z, s, length, dx: u / length, dz: v / length, heading: headingOf(u, v), lane, min, max });
+        s += length;
       }
+      this.gateS.push(s);
     }
-    this.body = physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
-    const d = RAPIER.ColliderDesc.cuboid(0.7, 0.55, 1.55).setTranslation(0, 0.8, 0).setFriction(0.2).setCollisionGroups(groups(GROUP.TRAFFIC, 0xffff));
-    physics.register(physics.world.createCollider(d, this.body), { surface: 'metal', tag: 'rival', owner: this });
-    this.place(0);
+    this.total = s;
+    const start = gates[0], x = start.x + Math.cos(start.heading) * 1.9, z = start.z - Math.sin(start.heading) * 1.9;
+    this.sim = new MotocarSim(physics, tuneFor(loadout), 'rival');
+    this.sim.teleport(x, layout.groundAt(x, z).y, z, start.heading);
+    this.sim.pose.dirt = 0.2;
+    this.passing = new Passing(physics);
+    this.sim.events.on('impact', ({ speed }) => { if (speed > 2.6) this.bump(speed); });
+    this.render(0, 0, 1);
   }
 
-  private at(s: number) {
-    const p = this.path;
-    let i = 1;
-    while (i < p.length - 1 && p[i].s < s) i++;
-    const a = p[i - 1], b = p[i];
-    const t = clamp((s - a.s) / (b.s - a.s || 1));
-    return { x: lerp(a.x, b.x, t), z: lerp(a.z, b.z, t), h: Math.atan2(b.x - a.x, b.z - a.z) };
-  }
+  get pos() { return this.sim.pos; }
+  get vel() { return this.sim.vel; }
+  get heading() { return this.sim.heading; }
+  get speed() { return this.sim.speed; }
+  get progress() { return this.s; }
 
-  private place(dt: number) {
-    const a = this.at(this.s), b = this.at(this.s + 6 + this.speed * 0.35);
-    const h = Math.atan2(b.x - a.x, b.z - a.z);
-    const ox = this.pos.x, oz = this.pos.z;
-    this.heading = dt ? dampAngle(this.heading, h, 5.5, dt) : a.h;
-    // Round the corner by sampling between the current and look-ahead points.
-    const tx = lerp(a.x, (a.x + b.x) / 2, 0.35) - Math.cos(this.heading) * this.lane, tz = lerp(a.z, (a.z + b.z) / 2, 0.35) + Math.sin(this.heading) * this.lane;
-    this.pos.x = dt ? damp(ox, tx, 9, dt) : tx;
-    this.pos.z = dt ? damp(oz, tz, 9, dt) : tz;
-    this.pos.y = this.layout.groundAt(this.pos.x, this.pos.z).y;
-    nrm.set(...terrainNormal(this.pos.x, this.pos.z));
-    this.model.root.quaternion.setFromUnitVectors(up, nrm).multiply(qa.setFromAxisAngle(up, this.heading));
-    this.model.root.position.copy(this.pos);
-    const q = this.model.root.quaternion;
-    this.body.setNextKinematicTranslation(this.pos);
-    this.body.setNextKinematicRotation({ x: q.x, y: q.y, z: q.z, w: q.w });
-  }
-
-  /** Knocked by the player: loses momentum for a moment. */
-  bump(speed: number) {
-    this.stun = Math.max(this.stun, clamp(speed * 0.16, 0.2, 1.4));
-  }
-
-  /** Metres along the course. */
-  get progress() {
-    return this.s;
-  }
-  get total() {
-    return this.path[this.path.length - 1].s;
-  }
-
-  /** Projects a world position onto the course near the given gate. */
+  /** Compare only the current leg: the course may use one street more than once. */
   progressOf(x: number, z: number, gate: number): number {
-    const g = this.gates[Math.min(gate, this.gates.length - 1)];
-    let near = this.total;
-    for (const p of this.path) if (Math.hypot(p.x - g.x, p.z - g.z) < 9) { near = p.s; break; }
-    return near - Math.hypot(g.x - x, g.z - z);
-  }
-
-  step(player: { progress: number; top: number }, night: number) {
-    const dt = STEP;
-    if (this.started && !this.finished) {
-      const gap = this.s - player.progress;
-      const bend = Math.abs(angleDiff(this.at(this.s + 3).h, this.at(this.s + 15 + this.speed * 0.6).h));
-      const band = clamp(1 - gap * 0.0042, 0.8, 1.13);
-      this.stun = Math.max(0, this.stun - dt);
-      const target = player.top * this.pace * band * (1 - clamp(bend, 0, 1.4) * 0.42) * (this.stun > 0 ? 0.35 : 1);
-      this.speed = damp(this.speed, target, target > this.speed ? 0.95 : 3.2, dt);
-      this.s += this.speed * dt;
-      this.laneT -= dt;
-      if (this.laneT < 0) {
-        this.laneT = 2 + Math.random() * 3;
-        this.lane = 1.1 + Math.random() * 1.4;
-      }
-      if (this.s >= this.total - 2) this.finished = true;
-      const h0 = this.heading;
-      this.place(dt);
-      const yaw = angleDiff(h0, this.heading) / dt;
-      this.pose.steer = damp(this.pose.steer, clamp((yaw * MOTOCAR.wheelbase) / Math.max(4, this.speed), -0.5, 0.5), 8, dt);
-      this.pose.lean = damp(this.pose.lean, clamp((yaw * this.speed) / 12, -1, 1), 6, dt);
-      this.pose.boost = band > 1.05;
-    } else {
-      this.speed = damp(this.speed, 0, 2, dt);
-      this.place(dt);
+    if (gate >= this.gates.length) return this.total;
+    const start = this.gateS[gate - 1], end = this.gateS[gate];
+    let best = Infinity, progress = start;
+    for (const p of this.path) {
+      if (p.s < start || p.s >= end) continue;
+      const dx = x - p.x, dz = z - p.z;
+      const along = clamp(dx * p.dx + dz * p.dz, 0, p.length);
+      const d = (dx - along * p.dx) ** 2 + (dz - along * p.dz) ** 2;
+      if (d < best) { best = d; progress = p.s + along; }
     }
-    this.pose.speed = this.speed;
-    this.pose.rpm = clamp(0.2 + ((this.speed % 9) / 9) * 0.7);
-    this.pose.headlight = night > 0.3;
-    this.pose.wheels.forEach((w, i) => (w.spin += (this.speed / WHEELS[i].r) * dt));
+    return progress;
   }
 
-  render(dt: number, night: number) {
-    this.model.update(this.pose, dt, night);
+  private segment(s: number) {
+    let i = 0;
+    while (i + 1 < this.path.length && this.path[i + 1].s <= s) i++;
+    return i;
+  }
+
+  private bump(speed: number) {
+    this.stun = Math.max(this.stun, clamp(speed * 0.12, 0.2, 1.2));
+  }
+
+  /** Apply controls before the shared physics step. Never advance a vehicle by advancing a timer. */
+  drive(player: MotocarSim, gate: number) {
+    const sim = this.sim;
+    this.honking = false;
+    sim.wet = player.wet;
+    sim.locked = !this.started || this.finished;
+    if (sim.locked) return sim.step({ steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false });
+    const mine = this.progressOf(player.pos.x, player.pos.z, gate);
+    const band = clamp(1 - (this.s - mine) * 0.0042, 0.8, 1.13);
+    let speed = player.tune.topSpeed * this.pace * band;
+    this.stun = Math.max(0, this.stun - STEP);
+    if (this.stun > 0) speed *= 0.35;
+    const i = this.segment(this.s);
+    for (let j = i + 1; j < this.path.length && this.path[j].s < this.s + 42; j++) {
+      const turn = Math.abs(angleDiff(this.path[j - 1].heading, this.path[j].heading));
+      if (turn < 0.4) continue;
+      const corner = turn > 2.4 ? 3.5 : 6.4;
+      speed = Math.min(speed, Math.sqrt(corner ** 2 + 12 * Math.max(0, this.path[j].s - this.s - 5)));
+    }
+    // At the apex, check the street we're turning onto, not the queue on the old street.
+    const road = this.path[this.segment(this.s + 3)];
+    const traffic = this.passing.plan(sim, road, speed);
+    speed = Math.min(speed, traffic.speed);
+    this.hornCd -= STEP;
+    if (traffic.honk && this.hornCd <= 0) {
+      this.honking = true;
+      this.hornCd = 3;
+    }
+    const passing = Math.abs(traffic.lane - road.lane) > 0.3;
+    const look = passing ? 2.5 + Math.max(0, sim.speed) * 0.17 : 4.5 + Math.max(0, sim.speed) * 0.28;
+    const aim = Math.min(this.s + look, this.gateS[this.gate]);
+    const p = this.path[this.segment(aim)];
+    const lane = Math.abs(angleDiff(road.heading, p.heading)) < 0.3 ? clamp(traffic.lane, p.min, p.max) : p.lane;
+    const x = p.x + p.dx * (aim - p.s) - p.dz * lane;
+    const z = p.z + p.dz * (aim - p.s) + p.dx * lane;
+    // Start unwinding the bars before the chassis has finished changing lanes.
+    const err = angleDiff(sim.heading + (passing ? sim.body.angvel().y * 0.16 : 0), headingOf(x - sim.pos.x, z - sim.pos.z));
+    speed *= 1 - 0.75 * clamp(Math.abs(err));
+    this.stuck = (speed > 1 || this.passing.pinned) && Math.abs(sim.speed) < 0.65 ? this.stuck + STEP : 0;
+    if (this.stuck > 1.2) {
+      if (this.passing.clearBehind(sim)) this.reverse = 1;
+      this.stuck = 0;
+    }
+    this.reverse -= STEP;
+    const backing = this.reverse > 0;
+    const dv = speed - sim.speed;
+    sim.step({
+      steer: clamp(err * (backing ? -2 : 2.2), -1, 1),
+      throttle: backing ? 0 : clamp(dv * 0.8),
+      brake: backing ? 0.85 : sim.speed > 0.8 ? clamp(-dv * 0.36) : 0,
+      handbrake: false, boost: !backing && band > 1.05 && dv > 2 && sim.speed > 8 && Math.abs(err) < 0.15,
+    });
+  }
+
+  after() {
+    this.sim.after();
+    if (!this.started || this.finished) return;
+    const { x, z } = this.pos, goal = this.gates[this.gate];
+    if (Math.hypot(x - goal.x, z - goal.z) < 8.5) this.gate++;
+    this.s = this.progressOf(x, z, this.gate);
+    this.finished = this.gate >= this.gates.length;
+  }
+
+  render(dt: number, night: number, alpha: number) {
+    const { root } = this.model, sim = this.sim;
+    root.position.lerpVectors(sim.prevPos, sim.pos, alpha);
+    root.quaternion.slerpQuaternions(sim.prevQuat, sim.quat, alpha);
+    sim.pose.headlight = night > 0.3;
+    sim.pose.horn = this.hornCd > 2.65;
+    this.model.update(sim.pose, dt, night);
   }
 
   dispose() {
-    this.physics.removeBody(this.body);
+    this.sim.dispose();
     this.parent.remove(this.model.root);
     this.model.dispose();
   }
