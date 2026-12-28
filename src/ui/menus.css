@@ -173,6 +173,8 @@
 .sh-card header { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.3rem .8rem 1.8rem; background: var(--band) 0 100% / auto .6rem repeat-x; padding-bottom: 1.3rem; }
 .sh-card h2 { font: 400 1.8rem/1 var(--disp); }
 .sh-card footer { display: flex; justify-content: flex-end; padding: .8rem 1.5rem 1.3rem; }
+.controls footer [data-a='layout'] { display: none; }
+.touching .controls footer [data-a='layout'] { display: inline-flex; margin-right: auto; }
 .st-list, .ct-list { padding: .4rem 1.8rem; min-height: 0; }
 .st-row { display: grid; grid-template-columns: 17rem 1fr; align-items: center; gap: 1rem; padding: .44rem 0; border-bottom: .1rem dashed #2b1d1033; }
 .st-row > span { display: flex; align-items: center; gap: .7rem; font-size: 1.1rem; font-weight: 700; line-height: 1.1; }

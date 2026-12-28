@@ -37,7 +37,7 @@ export class Touch {
     this.root = el(html`<div class="touch"><div class="steer" data-hold="steer" aria-label="${t('tcSteer')}"><i class="st-l">${icon('chev')}</i><i class="st-r">${icon('chev')}</i><b class="knob">${wheelArt()}</b></div>
       <div class="pedals"><div class="slot" data-hold="throttle"><i class="lk">${icon('unlock')}${icon('chev')}</i><button type="button" class="tb throttle" aria-label="${t('tcGas')}" tabindex="-1">${icon('plus')}${icon('lock')}</button></div>${hold('horn', 'horn', 'tcHorn')}${hold('boost', 'guarana', 'tcBoost')}${hold('handbrake', 'brakes', 'tcHand')}${hold('brake', 'minus', 'tcBrake')}</div>
       <div class="minis">${tap('camera', 'view', 'tcCam', t('viewLabel'))}${tap('phone', 'phone', 'tcPhone', 'ZAP')}${tap('pause', 'pause', 'tcPause')}</div>
-      <div class="rotate">${icon('rotate')}<span>${t('rotate')}</span></div></div>`);
+      <div class="rotate">${icon('rotate')}<span>${t('rotate')}</span></div><div class="touch-area"></div></div>`);
     const r = this.root, st = $(r, '.steer'), knob = $(r, '.knob'), gas = $(r, '.tb.throttle');
     this.minis = $(r, '.minis');
     this.tools = el(html`<div class="quick-tools">
@@ -59,6 +59,7 @@ export class Touch {
   }
 
   relabel() {
+    $(this.root, '.steer').setAttribute('aria-label', t('tcSteer'));
     const l: Record<string, StrKey> = { throttle: 'tcGas', brake: 'tcBrake', handbrake: 'tcHand', boost: 'tcBoost', horn: 'tcHorn', camera: 'tcCam', phone: 'tcPhone', pause: 'tcPause' };
     for (const k in l) $(this.root, `.tb.${k}`).setAttribute('aria-label', t(l[k]));
     $(this.root, '.camera b').textContent = t('viewLabel');

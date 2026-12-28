@@ -102,6 +102,9 @@ export interface VehicleStats {
   comfort: number;
 }
 
+/** Fractions of the space a button can travel inside the safe area. */
+export type TouchLayout = Record<string, { x: number; y: number }>;
+
 export interface Settings {
   lang: Lang;
   quality: Quality | 'auto';
@@ -116,6 +119,7 @@ export interface Settings {
   units: 'kmh';
   fov: number;
   touch: 'auto' | 'on' | 'off';
+  touchLayouts?: { portrait?: TouchLayout; landscape?: TouchLayout };
   /** How hard to save battery, see core/pace.ts. */
   saver: Saver;
 }

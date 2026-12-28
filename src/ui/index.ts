@@ -28,6 +28,7 @@ import { Stage } from './stage';
 import { Ending, Summary } from './summary';
 import { Loading, Title } from './title';
 import { Touch } from './touch';
+import { editLayout, placeButtons } from './touchLayout';
 
 export function createUi(root: HTMLElement, layout: Layout, cb: UiCallbacks, settings: Settings): GameUi {
   setLang(settings.lang);
@@ -64,8 +65,9 @@ export function createUi(root: HTMLElement, layout: Layout, cb: UiCallbacks, set
   };
   const stage = new Stage(host, cb, settings, applySettings);
   const overlays = new Overlays(stage);
-  const settingsScreen = new SettingsScreen(stage);
-  const controls = new ControlsScreen(stage);
+  const arrange = () => editLayout(stage, touch);
+  const settingsScreen = new SettingsScreen(stage, arrange);
+  const controls = new ControlsScreen(stage, arrange);
   const loading = new Loading(stage);
   const offline = new OfflineScreen(stage);
   const title = new Title(stage, () => settingsScreen.open(), () => controls.open(), offline);
@@ -79,7 +81,7 @@ export function createUi(root: HTMLElement, layout: Layout, cb: UiCallbacks, set
 
   const syncTouch = () => {
     const m = stage.settings.touch;
-    const want = m === 'on' || (m === 'auto' && sawTouch);
+    const want = stage.has('layout') || m === 'on' || (m === 'auto' && sawTouch);
     host.classList.toggle('touching', want);
     stage.compact = hud.compact = host.classList.toggle('compact', want || small.matches);
     const live = !stage.blocking && !cinema && hudOn;
@@ -87,6 +89,9 @@ export function createUi(root: HTMLElement, layout: Layout, cb: UiCallbacks, set
     touch.setActive(want && live);
     touch.root.classList.toggle('on', want && live);
   };
+  const layoutObserver = new ResizeObserver(() => placeButtons(touch.root, stage.settings.touchLayouts));
+  layoutObserver.observe($(touch.root, '.touch-area'));
+  layoutObserver.observe($(touch.root, '.tb.boost'));
   const syncHud = () => {
     // The phone leaves the left half of the HUD on screen; everything else owns the view.
     const open = host.dataset.open ?? '';

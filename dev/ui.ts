@@ -613,6 +613,12 @@ async function check(): Promise<string[]> {
 
   scene('screen=touch&static=1');
   const touch = ui().touch;
+  if (innerHeight >= innerWidth) {
+    const steer = document.querySelector('.steer')!.getBoundingClientRect();
+    const dial = document.querySelector('.hud .dial')!.getBoundingClientRect();
+    const boost = document.querySelector('.tb.boost')!.getBoundingClientRect();
+    ok('portrait steering clears the dial and turbo', steer.bottom <= dial.top && steer.right <= boost.left);
+  }
   const hand = new Map<number, Touch>();
   /** One finger comes down, moves or lifts; the event carries the whole hand, as on a phone. `dx`, `dy` in pixels from the middle of `sel`. */
   const poke = (type: 'touchstart' | 'touchmove' | 'touchend' | 'touchcancel', id: number, sel: string, dx = 0, dy = 0) => {
@@ -697,7 +703,26 @@ async function check(): Promise<string[]> {
   ok('a menu releases the controls', !touch.active && touch.steer === 0 && touch.throttle === 0 && !touch.cruise);
   ok('the pause header keeps the radio state, with no Photo menu row', document.querySelector('.ps-col header .radio[aria-pressed="false"]') && !document.querySelector('.ps-col nav [data-a="photo"]'));
   click('.ps-col .radio');
+  click('.ps-col [data-a="controls"]');
+  click('.controls [data-a="layout"]');
+  const horn = document.querySelector<HTMLElement>('.layout-editor .tb.horn')!;
+  const old = horn.getBoundingClientRect(), x = innerWidth * 0.14, y = innerHeight * 0.54;
+  // Synthetic pointer IDs cannot be captured; dispatch each event to the captured element.
+  horn.setPointerCapture = () => {};
+  for (const type of ['pointerdown', 'pointermove', 'pointerup']) {
+    const start = type === 'pointerdown';
+    horn.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, clientX: start ? old.left + old.width / 2 : x, clientY: start ? old.top + old.height / 2 : y }));
+  }
+  ok('a drag in the layout editor never honks', !touch.horn && !touch.active);
+  click('.layout-editor [data-a="save"]');
+  click('.controls footer [data-a="x"]');
   click('.ps-col [data-a="resume"]');
+  await nextFrame();
+  await nextFrame();
+  const moved = document.querySelector('.touch.live .tb.horn')!.getBoundingClientRect();
+  poke('touchstart', 9, '.tb.horn');
+  ok('the horn responds at its saved position', touch.horn && Math.hypot(moved.left + moved.width / 2 - x, moved.top + moved.height / 2 - y) < 2);
+  poke('touchend', 9, '.tb.horn');
   ok('the buttons follow the driver back from pause', document.querySelector('.minis .radio[aria-pressed="true"]') && touch.active);
   removeEventListener('keydown', game);
   return out;

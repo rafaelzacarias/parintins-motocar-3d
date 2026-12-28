@@ -1,6 +1,9 @@
 /* ---------------------------------------------------------------- thumbs */
 .touch { position: absolute; inset: 0; display: none; }
 .touch.live { display: block; }
+.touch-area { position: absolute; inset: max(.5rem, env(safe-area-inset-top)) max(.5rem, env(safe-area-inset-right)) max(.5rem, env(safe-area-inset-bottom)) max(.5rem, env(safe-area-inset-left)); pointer-events: none; }
+.touch.on :is([data-hold], .mini) { translate: var(--touch-offset, none); }
+.touch .steer, .touch .slot { transition-property: none; }
 .touch:not(.on) > :not(.minis), .mpui .touch:not(.on) [data-tap] { display: none; }
 .steer { position: absolute; left: max(1rem, env(safe-area-inset-left)); bottom: max(1rem, env(safe-area-inset-bottom)); width: 17rem; height: 8.6rem; pointer-events: auto; touch-action: none; display: grid; place-items: center; }
 .steer::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 4.6rem; margin-top: -2.3rem; border-radius: 3rem; background: #0b1511a6; box-shadow: inset 0 0 0 .14rem #fff3dc80; }
@@ -66,7 +69,7 @@
 @media (max-aspect-ratio: 1/1) {
   .rotate { position: absolute; left: 50%; top: calc(var(--st) + 18.6rem); transform: translateX(-50%); display: flex; align-items: center; gap: .6rem; font-size: .92rem; font-weight: 700; line-height: 1.05; background: #0b1511cc; border-radius: 2rem; padding: .4rem 1rem .4rem .6rem; white-space: nowrap; animation: hint 5s forwards; } .rotate .ic { font-size: 1.7rem; }
   @keyframes hint { 0% { opacity: 0; } 6%, 88% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
-  .steer { width: 13.4rem; height: 7rem; left: .6rem; } .knob { width: 5.8rem; height: 5.8rem; } .knob svg { width: 4.4rem; }
+  .steer { width: min(13.4rem, calc(100vw - 17.8rem)); height: 7rem; left: max(.6rem, env(safe-area-inset-left)); bottom: calc(var(--sb) + 8.8rem); } .knob { width: 5.8rem; height: 5.8rem; } .knob svg { width: 4.4rem; }
   /* A push past the padlock lands above the slot: only the horn may stand there, a sliding thumb never presses it. */
   .slot { --t: 4.4rem; right: .8rem; width: 6rem; height: calc(6rem + var(--t)); } .slot::before { inset: 0 .9rem 1rem; } .tb.brake { right: 7.4rem; width: 4.8rem !important; height: 4.8rem !important; }
   .tb.handbrake { right: 7.2rem; bottom: calc(max(1.1rem, env(safe-area-inset-bottom)) + 5.9rem); width: 4.4rem; height: 4.4rem; } .tb.boost { right: 12.1rem; bottom: calc(max(1.1rem, env(safe-area-inset-bottom)) + 6.2rem); width: 4.6rem; height: 4.6rem; }
@@ -76,7 +79,33 @@
   .mpui .tb.mini { width: 3.2rem; height: 3.2rem; font-size: 1.48rem; }
   .mini b { font-size: .74rem; }
   .touching .h-bl { top: calc(var(--st) + 3.9rem); }
-  /* The dial sits on top of the handlebar instead of on the motocar. */
-  .touching .h-br { left: .9rem; transform: none; bottom: calc(var(--sb) + 7.2rem); }
+  .touching .h-br { left: max(.6rem, env(safe-area-inset-left)); transform: none; bottom: var(--sb); }
+  .mpui.pedaling.touching .h-br .bottle { display: block; visibility: hidden; }
   .touching .h-bc { bottom: calc(var(--sb) + 17rem); } .touching .prompt { max-width: calc(100vw - 2.8rem); }
+}
+
+/* Layout preview uses the same geometry as the road without activating the controls. */
+.mpui[data-open~='layout'] > .scr:not(.layout-editor) { visibility: hidden; }
+.mpui[data-open~='layout'] .hud { visibility: visible; opacity: 1; }
+.layout-editor {
+  z-index: 6; touch-action: none;
+  background: radial-gradient(#fff3dc44 1px, transparent 1.4px) center / 1.5rem 1.5rem, #07191185;
+}
+.layout-editor .touch { pointer-events: none; }
+.layout-editor .rotate { display: none; }
+.mpui .layout-editor .tb.boost { display: grid; }
+.layout-editor :is([data-hold], .mini) { cursor: grab; outline: .1rem dashed #fff3dca6; outline-offset: .15rem; touch-action: none; }
+.layout-editor .steer, .layout-editor .slot { border-radius: 5rem; }
+.layout-editor .slot > * { pointer-events: none; }
+.mpui .layout-editor .mini:active { transform: none; }
+.layout-editor .dragging { cursor: grabbing; z-index: 3; outline: .2rem solid var(--gold); filter: drop-shadow(0 0 .5rem #ffc21c80); }
+.layout-editor .blocked { outline-color: var(--bad); filter: drop-shadow(0 0 .5rem #ff5145); }
+.layout-card { position: absolute; z-index: 4; left: 50%; top: calc(var(--st) + 4.8rem); transform: translateX(-50%); padding: .95rem 1.15rem 1.25rem; width: min(27rem, 94vw); }
+.layout-card header, .layout-card > div { display: flex; align-items: center; gap: .6rem; }
+.layout-card header { justify-content: space-between; margin-bottom: .85rem; }
+.layout-card h2 { font: 400 1.08rem/1.12 var(--disp); }
+.layout-card header span { background: var(--ink); border-radius: 1rem; padding: .26rem .65rem; color: var(--gold); font-weight: 800; }
+.mpui .layout-card .btn { flex: 1; font-size: .9rem; padding-inline: .4rem; min-height: 3rem; }
+@media (max-aspect-ratio: 1/1) {
+  .layout-card { top: max(calc(var(--st) + 13.5rem), 33%); }
 }

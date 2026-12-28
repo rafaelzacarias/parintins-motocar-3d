@@ -39,6 +39,7 @@ export class Pause {
     if (!this.stats) return;
     this.stats = null;
     // The pause key may close everything while a sheet is still open on top.
+    this.stage.unmount('layout', true);
     for (const s of ['confirm', 'settings', 'controls', 'pause'] as const) this.stage.unmount(s);
   }
 
@@ -100,7 +101,7 @@ const checkText = { checking: 'checkPending', downloading: 'checkDownload', curr
 export class SettingsScreen {
   private offline?: Offline;
 
-  constructor(private stage: Stage) {}
+  constructor(private stage: Stage, private editLayout: () => void) {}
 
   setOffline(o: Offline) {
     this.offline = o;
@@ -151,6 +152,7 @@ export class SettingsScreen {
       ${row('bolt', 'setShake', seg('cameraShake', yn))}
       ${row('tourist', 'setInvert', seg('invertY', yn))}
       ${row('phone', 'setTouch', seg('touch', [{ v: 'auto', l: t('tAuto') }, { v: 'on', l: t('on') }, { v: 'off', l: t('off') }]))}
+      ${row('pad', 'setLayout', html`<button class="btn wood sm" data-a="layout">${icon('target')}${t('editLayout')}</button>`)}
       ${row('star', 'setAnalytics', seg('analytics', yn))}
       <div class="st-version"><b>${t('gameVersion')} ${version}${build ? ` · ${build}` : ''}</b>
         <button class="btn wood sm" data-a="check">${icon('download')}${t('checkUpdate')}</button>
@@ -171,6 +173,7 @@ export class SettingsScreen {
     n.addEventListener('change', () => this.stage.sfx('uiMove'));
     actions(n, {
       x: close,
+      layout: this.editLayout,
       check: () => {
         this.stage.sfx('uiSelect');
         this.stage.cb.onOffline('check');
@@ -195,7 +198,7 @@ export class SettingsScreen {
 // ------------------------------------------------------------ controls
 
 export class ControlsScreen {
-  constructor(private stage: Stage) {}
+  constructor(private stage: Stage, private editLayout: () => void) {}
 
   open() {
     this.stage.sfx('uiSelect');
@@ -211,12 +214,12 @@ export class ControlsScreen {
     const n = el(html`<section class="scr sheet controls"><div class="sh-card paper"><header><h2>${t('controls')}</h2><button class="xbtn" data-a="x" aria-label="${t('close')}">${icon('close')}</button></header>
       <div class="ct-list scroll"><div class="ct-row hd"><span></span><b>${t('keyboard')}</b><b>${t('gamepad')}</b></div>${CONTROLS.map((c) => html`<div class="ct-row"><span>${tr(c.label)}</span><span>${c.keys.map(key)}</span><span>${c.pad.map((k) => html`<kbd class="keycap pad">${k}</kbd>`)}</span></div>`)}</div>
       <p class="ct-tip">${icon('lock')}<span>${t('lockTip')}</span></p><p class="ct-tip">${icon('tourist')}<span>${t('lookTip')}</span></p>
-      <footer><button class="btn" data-a="x">${icon('check')}${t('back')}</button></footer></div></section>`);
+      <footer><button class="btn wood" data-a="layout">${icon('target')}${t('editLayout')}</button><button class="btn" data-a="x">${icon('check')}${t('back')}</button></footer></div></section>`);
     const close = () => {
       this.stage.sfx('uiBack');
       this.stage.unmount('controls');
     };
-    actions(n, { x: close });
-    this.stage.mount('controls', n, { back: close, initial: 'footer .btn' });
+    actions(n, { x: close, layout: this.editLayout });
+    this.stage.mount('controls', n, { back: close, initial: 'footer [data-a="x"]' });
   }
 }
