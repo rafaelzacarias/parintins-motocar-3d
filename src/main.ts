@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createAnalytics } from './app/analytics';
 import { buildWorld, type Built } from './app/build';
 import { OfflineCopy } from './app/offline';
 import { RideFeedback } from './app/ride';
@@ -82,6 +83,7 @@ async function main() {
   const cb: UiCallbacks = {
     onNewGame: (team, look, slot, difficulty) => game?.newGame(team, look, slot, difficulty),
     onContinue: (slot) => game?.continueGame(slot),
+    onSisterGame: () => analytics.capture('sister_game_clicked', { destination_game: 'bumbarush' }),
     onErase: (slot) => game?.eraseGame(slot),
     onTryLook: (look, team) => game?.tryLook(look, team),
     onLook: (look) => game?.wear(look),
@@ -96,6 +98,7 @@ async function main() {
       const reload = s.quality !== settings.quality;
       settings = s;
       saveSettings(s);
+      analytics.update(s);
       applySettings(s);
       ui.setSettings(s);
       // Textures, shadows and foliage density are baked per tier.
@@ -136,6 +139,7 @@ async function main() {
   await Promise.all(["32px 'Bungee'", "600 32px 'Baloo 2 Variable'", "800 32px 'Baloo 2 Variable'"].map((f) => document.fonts.load(f, glyphs))).catch(() => {});
 
   const engine = new Engine($('view'), settings.quality);
+  const analytics = createAnalytics(settings, engine.quality);
   engine.adaptive = !manual;
   const input = new Input(engine.renderer.domElement, ui.touch);
   engine.renderer.domElement.addEventListener('webglcontextlost', (e) => {
@@ -144,7 +148,7 @@ async function main() {
   });
 
   const built: Built = await buildWorld(engine, layout, ui, input, audio, (p, key) => ui.loading(p, tr(LOADING[key] ?? { pt: '', en: '' })));
-  game = new Game(built.world);
+  game = new Game(built.world, analytics.capture);
   const g = game;
   applySettings(settings);
   input.onAction = (a, inMenu) => g.action(a, inMenu);
@@ -220,6 +224,7 @@ async function main() {
   ui.loading(1, '');
   g.toTitle();
   offline?.settled();
+  analytics.capture('game_loaded');
 
   const unlock = () => void audio.unlock();
   for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, unlock, { passive: true });

@@ -176,6 +176,16 @@ npm run typecheck
 node tools/shot.mjs --url /dev/map.html --out mapa.png   # captura de tela sem placa de vídeo
 ```
 
+### Métricas de uso / Usage analytics
+
+Em **Ajustes → Métricas de uso**, dá pra desligar o envio de eventos ao PostHog. O jogo respeita o Do Not Track e não grava sessões, fotos ou o conteúdo dos jogos salvos. O PostHog usa um identificador local do navegador.
+
+*Turn tracking off in **Settings → Usage analytics**. The game respects Do Not Track. PostHog uses a browser-local identifier; session recording and automatic click capture are off.*
+
+The [Motocar dashboard](https://us.posthog.com/project/560040/dashboard/2567998) filters on `game = motocar`. The [Bumbá Rush dashboard](https://us.posthog.com/project/560040/dashboard/2568014) uses `game = bumbarush` and includes older untagged events from `bumbarush.com`. `sister_game_clicked` records the outbound menu click and `destination_game`, not a confirmed arrival or a shared player identity.
+
+GitHub Pages builds use the public `VITE_POSTHOG_KEY` and `VITE_POSTHOG_HOST` repository variables. Without a project token, tracking stays off. Local play and development builds are excluded unless `VITE_POSTHOG_ENABLE_DEV=true`; use a test project for that. Never put personal API keys in `VITE_*` variables.
+
 ### Cópia offline / Offline copy
 
 O service worker só existe na versão final: com `npm run dev` tudo vem direto do disco. `npm run build` anota em `dist/sw.js` cada arquivo gerado (`tools/offline.ts`), então código, estilo ou fonte nova entra na cópia sozinho. Só o que está em `public/` fica de fora. Para conferir se o jogo ainda abre sem rede:

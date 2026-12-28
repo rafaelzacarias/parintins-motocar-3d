@@ -111,6 +111,7 @@ export interface Settings {
   /** Mouse / right-stick camera sensitivity multiplier. */
   cameraShake: boolean;
   invertY: boolean;
+  analytics: boolean;
   /** 'kmh' only for now; kept for saves. */
   units: 'kmh';
   fov: number;

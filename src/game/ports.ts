@@ -13,6 +13,8 @@ import type { Layout } from '../world/layout';
 import type { PropSystem } from '../world/props';
 import type { Store } from './progress';
 
+export type Track = (event: string, properties?: Record<string, string | number | boolean | null>) => void;
+
 export interface TrafficPort {
   density: number;
   motorcade?: Motorcade | null;

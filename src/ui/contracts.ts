@@ -148,6 +148,7 @@ export interface Offline {
 export interface UiCallbacks {
   onNewGame(team: Team, look: DriverLook, slot: number, difficulty: Difficulty): void;
   onContinue(slot: number): void;
+  onSisterGame(): void;
   onErase(slot: number): void;
   /** Shows a driver being made up at the mirror; null when it is put away. */
   onTryLook(look: DriverLook | null, team: Team): void;

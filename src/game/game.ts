@@ -28,7 +28,7 @@ import { lastWords } from './farewells';
 import { DayGoals } from './goals';
 import { GOODS } from './goods';
 import { JobBoard, makeJob, type Job, type JobContext } from './jobs';
-import type { World } from './ports';
+import type { Track, World } from './ports';
 import { newSave, Progress } from './progress';
 import { Runner } from './runner';
 import { Stunts } from './stunts';
@@ -161,7 +161,7 @@ export class Game {
   private finaleT = 0;
   private fuelStops: Place[];
 
-  constructor(readonly w: World) {
+  constructor(readonly w: World, private track: Track = () => {}) {
     this.progress = new Progress(w.store);
     this.sim = new MotocarSim(w.physics, this.progress.tune);
     this.bay = new CargoBay(w.physics, w.model.bed, w.dynamic, w.makeCargo);
@@ -468,6 +468,8 @@ export class Game {
     if (slot < 0) return this.toTitle();
     this.progress.start(newSave(team, look, difficulty), slot);
     this.progress.save();
+    this.track('boi_selected', { side: team });
+    this.track('game_started', { ...this.playInfo(), start_type: 'new' });
     void this.startDay();
   }
 
@@ -477,7 +479,17 @@ export class Game {
     // Deleted in another tab, perhaps.
     if (!s) return this.toTitle();
     this.progress.start(s, slot);
+    this.track('game_started', { ...this.playInfo(), start_type: 'continue' });
     void this.startDay();
+  }
+
+  private playInfo() {
+    const { team, difficulty, level, day } = this.progress.s;
+    return { side: team, difficulty, level, day };
+  }
+
+  private jobInfo(job: Job) {
+    return { ...this.playInfo(), job_kind: job.kind, story: job.story, story_id: job.storyId, vehicle: this.pedaling ? 'tricycle' : 'motocar' };
   }
 
   eraseGame(slot: number) {
@@ -714,6 +726,7 @@ export class Game {
       this.tuneRadio(0.8);
     }
     this.runner = new Runner(this, job);
+    this.track('job_started', this.jobInfo(job));
     this.w.audio.play('jobAccept');
     this.w.ui.hidePhone();
     this.syncMarkers();
@@ -725,6 +738,7 @@ export class Game {
   }
 
   private dropJob() {
+    if (this.runner) this.track('job_abandoned', this.jobInfo(this.runner.job));
     this.runner?.dispose();
     this.runner = null;
     this.doorsteps.clear();
@@ -767,6 +781,9 @@ export class Game {
     const { ui, audio, fx } = this.w;
     const s = this.progress.s;
     const { job, host } = r;
+    this.track(res.ok ? 'job_completed' : r.abandoned ? 'job_abandoned' : 'job_failed', {
+      ...this.jobInfo(job), stars: res.stars, payout: res.total, late: r.late > 0,
+    });
     r.dispose();
     this.runner = null;
     audio.gasJingle(false);
@@ -975,7 +992,11 @@ export class Game {
     } else this.w.ui.toast(tr(TX.noMoney), 'coin');
     if (this.mode === 'shop') this.w.ui.showShop(this.shopState());
   }
-  buy(id: UpgradeId) { this.shopChanged(this.progress.buy(id)); }
+  buy(id: UpgradeId) {
+    const ok = this.progress.buy(id);
+    if (ok) this.track('upgrade_purchased', { ...this.playInfo(), upgrade: id, tier: this.progress.tier(id) });
+    this.shopChanged(ok);
+  }
   paint(id: Parameters<Progress['paint']>[0]) { this.shopChanged(this.progress.paint(id)); }
   hornBuy(id: Parameters<Progress['horn']>[0]) {
     const ok = this.progress.horn(id);
@@ -1046,6 +1067,7 @@ export class Game {
       goals: this.goals.list(), net: Math.round(this.stats.earned - this.stats.fuel - this.stats.repair - upkeep), money: s.money, bestCombo: this.stats.combo, fameGained: this.stats.fame,
       headline: tr(this.nextHeadline(news)),
     };
+    this.track('day_completed', { ...this.playInfo(), jobs: sum.jobs, earned: sum.earned, crashes: this.stats.crashes });
     s.day++;
     s.fuel = Math.max(s.fuel, 0.3);
     this.progress.save();

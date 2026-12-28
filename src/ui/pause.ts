@@ -127,6 +127,7 @@ export class SettingsScreen {
       ${row('bolt', 'setShake', seg('cameraShake', yn))}
       ${row('tourist', 'setInvert', seg('invertY', yn))}
       ${row('phone', 'setTouch', seg('touch', [{ v: 'auto', l: t('tAuto') }, { v: 'on', l: t('on') }, { v: 'off', l: t('off') }]))}
+      ${row('star', 'setAnalytics', seg('analytics', yn))}
       </div><footer><button class="btn" data-a="x">${icon('check')}${t('back')}</button></footer></div></section>`);
     const close = () => {
       this.stage.sfx('uiBack');

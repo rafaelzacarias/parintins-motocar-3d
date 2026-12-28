@@ -147,7 +147,7 @@ export class Title {
           ${item('settings', 'gear', t('settings'))}
           ${item('controls', 'pad', t('controls'))}
         </nav>
-        <a class="sister-game plate" href="https://bumbarush.com" target="_blank" rel="noopener" tabindex="0" aria-label="${t('bumbaRushLink')}">
+        <a class="sister-game plate" data-a="bumbarush" href="https://bumbarush.com" target="_blank" rel="noopener" tabindex="0" aria-label="${t('bumbaRushLink')}">
           ${oxSvg('garantido')}${oxSvg('caprichoso')}
           <span>${t('alsoPlay')}</span><b>Bumbá Rush</b>
           <svg class="external" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2h5v5M14 2 7 9M6 3H2v11h11v-4"/></svg>
@@ -157,6 +157,7 @@ export class Title {
       <footer class="tt-foot"><span><kbd class="keycap">↑↓</kbd><kbd class="keycap">Enter</kbd> ${t('pressHint')}</span></footer></section>`);
     actions(n, {
       continue: () => this.load(last),
+      bumbarush: () => this.stage.cb.onSisterGame(),
       new: () => {
         this.stage.sfx('uiSelect');
         // With nowhere to put it, something has to go first.

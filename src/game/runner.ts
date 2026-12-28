@@ -84,6 +84,7 @@ export class Runner {
   late = 0;
   fresh = 1;
   delivered = 0;
+  abandoned = false;
   gate = 1;
   rival: Rival | null = null;
   motorcade: Motorcade | null = null;
@@ -550,6 +551,7 @@ export class Runner {
   }
 
   abandon() {
+    this.abandoned = true;
     this.fail(tr(TX.abandoned), ZAP.dropped);
   }
 

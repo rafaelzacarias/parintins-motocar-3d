@@ -13,6 +13,7 @@ export default defineConfig({
       output: {
         manualChunks(id: string) {
           if (id.includes('@dimforge')) return 'physics';
+          if (id.includes('posthog-js') || id.includes('@posthog/')) return 'analytics';
           if (id.includes('node_modules')) return 'vendor';
         },
       },
