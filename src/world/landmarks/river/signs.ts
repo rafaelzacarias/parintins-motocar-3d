@@ -470,19 +470,10 @@ const porto: Paint = (g, w, h) => {
 };
 
 const mercado: Paint = (g, w, h) => {
-  g.fillStyle = '#0e5a3c';
-  g.fillRect(0, 0, w, h);
-  g.strokeStyle = '#ffd35a';
-  g.lineWidth = 5;
-  g.strokeRect(9, 9, w - 18, h - 18);
-  g.lineWidth = 2;
-  g.strokeRect(17, 17, w - 34, h - 34);
   centred(g);
-  g.fillStyle = '#06301f';
-  write(g, 'MERCADO MUNICIPAL', w / 2 + 5, h * 0.42 + 5, w * 0.84, h * 0.5, HEAD);
-  g.fillStyle = '#ffe9a8';
-  write(g, 'MERCADO MUNICIPAL', w / 2, h * 0.42, w * 0.84, h * 0.5, HEAD);
-  write(g, 'Leopoldo Neves', w / 2, h * 0.77, w * 0.6, h * 0.26, TEXT, 700);
+  g.fillStyle = '#642f20';
+  write(g, 'MERCADO', w / 2, h * 0.26, w * 0.91, h * 0.5, HEAD);
+  write(g, 'MUNICIPAL', w / 2, h * 0.75, w * 0.97, h * 0.49, HEAD);
 };
 
 const jacare: Paint = (g, w, h) => {
@@ -599,10 +590,11 @@ const GLOW: [SignKey, number, number, Paint][] = [
   ['fan', 460, 230, fan], ['clock', 256, 256, clock], ['tympanum', 204, 118, tympanum],
   ['cobogo', 112, 200, cobogo], ['portaSanta', 240, 54, plate('PORTA SANTA', '#f6e8ce', '#40251e', '#a6795e')],
   ['jacare', 620, 170, jacare], ['porto', 1380, 150, porto],
-  ['mercado', 1180, 130, mercado], ['boto', 320, 110, boto],
+  ['boto', 320, 110, boto],
 ];
 
 const PAINT: [SignKey, number, number, Paint][] = [
+  ['mercado', 368, 136, mercado],
   ['horarios', 340, 260, timetable], ['poster0', 180, 250, poster(true)], ['poster1', 180, 250, poster(false)],
   ['heart', 150, 150, crest('#d7141a', (g, c) => heart(g, c, c * 1.02, c * 0.5))], ['star', 150, 150, crest('#0f4fc4', (g, c) => star(g, c, c * 1.04, c * 0.66))],
   ['dindin', 220, 140, plate('DINDIN', '#fff3d6', '#d0218a', '#2aa9c9', { sub: 'cupuaçu • taperebá • R$ 2', subFg: '#0e6a4a' })],
@@ -633,7 +625,7 @@ const PAINT: [SignKey, number, number, Paint][] = [
   ['rabeta', 460, 120, plate('CONSERTA-SE RABETA', '#fff0cf', '#14406e', '#d0541e', { sub: 'motor, hélice e orgulho', subFg: '#d0541e' })],
   ['horta', 420, 100, plate('HORTA FLUTUANTE', '#fdf6df', '#1f7a3a', '#1f7a3a')],
   ['capela', 380, 90, plate('CAPELA S. PEDRO', '#ffffff', '#1a52a8', '#1a52a8', { font: TEXT })],
-  ['data', 200, 90, plate('1913', '#f7ecd2', '#8a3a1e', '#e2cfa4')],
+  ['data', 200, 90, plate('1937', '#f7ecd2', '#8a3a1e', '#e2cfa4')],
   ['tambaqui', 200, 116, tag('TAMBAQUI', '14,00', '#fff6d8')], ['jaraqui', 200, 116, tag('JARAQUI', '8,00', '#e9f6d8')],
   ['pirarucu', 200, 116, tag('PIRARUCU', '28,00', '#fff6d8')], ['banana', 200, 116, tag('PACOVÃ', '6,00', '#ffef9a')],
   ['farinha', 200, 116, tag('FARINHA', '9,00', '#fff6d8')], ['tucupi', 200, 116, tag('TUCUPI', '12,00', '#ffe28a')],

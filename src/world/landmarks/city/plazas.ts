@@ -1,4 +1,4 @@
-/** Praça Cristo Redentor and Praça dos Bois. */
+/** Praça Digital and Praça dos Bois. */
 import { lerp } from '../../../core/math';
 import type { P2 } from '../../layout';
 import { insetRing, runs } from './blocks';
@@ -9,16 +9,16 @@ import { circlePts, heartPts, mix, pipe, prism, rbox, ringSolid, shade, starPts,
 import type { Site } from './site';
 import { christ, ox } from './statues';
 
-const SAND = 0xe9dcc0, STONE = 0xf1ecdf;
+const SAND = 0xe9dcc0;
 
-// -------------------------------------------------------------------------------------------- Praça Cristo Redentor
+// -------------------------------------------------------------------------------------------- Praça Digital
 
 const CX = 1, CZ = -5;
 
-export function buildPracaCristo(s: Site, inner: P2[]) {
+export function buildPracaDigital(s: Site, inner: P2[]) {
   s.drape('grass', inner, 0, { surface: 'grass' });
   walks(s);
-  statue(s);
+  monument(s);
   playground(s);
   bandstand(s, 23.5, 15.5);
   popcorn(s, 9.6, 20.5);
@@ -49,7 +49,7 @@ function walks(s: Site) {
   lay([[13.4, CZ - 1.9], [39.8, CZ - 1.9], [39.6, CZ + 1.9], [13.4, CZ + 1.9]], SAND);
   lay([[-0.9, -38.6], [2.9, -38.6], [2.9, -17.4], [-0.9, -17.4]], SAND);
   lay([[5.6, 13.6], [19.6, 13.6], [19.6, 17.2], [5.6, 17.2]], SAND);
-  // Terracotta bands: a compass rose around the statue and stripes down the avenue.
+  // Terracotta bands: a compass rose around the monument and stripes down the avenue.
   const band = (r0: number, r1: number, color: number) => {
     const n = 40;
     for (let i = 0; i < n; i++) {
@@ -74,29 +74,36 @@ function walks(s: Site) {
   s.kerb('sidewalk', [[6.7, 8.0], [6.7, 13.5]], 0.14, 0.18, c);
 }
 
-function statue(s: Site) {
-  const { a, d } = s, y = 0.14;
-  // Octagonal steps, planter ring, battered plinth.
-  [[5.6, 0.32], [5.0, 0.32], [4.4, 0.32]].forEach(([r, h], i) => {
-    turn(a, 'sidewalk', CX, y + i * 0.32 - (i ? 0 : 0.3), CZ, [[r, 0], [r, h + (i ? 0 : 0.3)], [0, h + (i ? 0 : 0.3)]], 8, { color: i % 2 ? 0xe2d9c6 : 0xd3c8b2, rotY: Math.PI / 8 });
-    s.pillar(CX, y + i * 0.32, CZ, r * 0.95, 0.32);
-  });
-  const b = y + 0.96;
-  a.push(CX, b, CZ);
-  for (const [w0, w1, y0, y1, c] of [[4.3, 4.3, 0, 0.5, STONE], [3.6, 3.1, 0.5, 3.2, 0xe6dfcd], [3.7, 3.9, 3.2, 3.45, STONE], [3.9, 3.9, 3.45, 3.7, STONE]] as const) {
-    for (let f = 0; f < 4; f++) {
-      a.push(0, 0, 0, (f * Math.PI) / 2);
-      a.quad('plaster', [-w0 / 2, y0, w0 / 2], [w0 / 2, y0, w0 / 2], [w1 / 2, y1, w1 / 2], [-w1 / 2, y1, w1 / 2], { color: c });
+function monument(s: Site) {
+  const { a, d } = s, gold = 0xffbb17, green = 0x147249;
+  const rays = [0xffefdf, 0x219cd2, 0x29a361, gold, 0xffffff, 0xce4934];
+  s.in(CX, 0.18, CZ, 0, () => {
+    a.cyl('concrete', 0, -0.35, 0, 2.12, 2.12, 0.5, 32, { color: 0xa55d45 });
+    a.cyl('metalPaint', 0, 0.15, 0, 0.4, 0.4, 3.1, 20, { color: green });
+    for (const y of [0.28, 0.76, 1.18]) ringSolid(d, 'metalPaint', 0, y, 0, 2.04, 0.045, { color: 0xc4d0be, seg: 32 });
+    for (let i = 0; i < 12; i++) {
+      const angle = i * Math.PI / 6;
+      d.cyl('metalPaint', 2.04 * Math.sin(angle), 0.13, 2.04 * Math.cos(angle), 0.05, 0.05, 1.08, 6, { color: green });
+    }
+    s.sign('cristo.plaque', 0, 0.74, 2.13, 1.38, 0.89, { glow: 0.2 });
+    a.cyl('metalPaint', 0, 3.15, 0, 1.02, 1.02, 8.82, 32, { color: green });
+    for (const [y, r] of [[2.94, 4.35], [7.74, 2], [11.78, 2.04]]) {
+      a.cyl('metalPaint', 0, y, 0, r, r, 0.56, 40, { color: gold, bottomCap: true });
+      ringSolid(d, 'lampGlow', 0, y + 0.08, 0, r, 0.028, { color: 0xffb83a, seg: 40 });
+    }
+    for (let i = 0; i < 30; i++) {
+      a.push(0, 12.04, 0, i * Math.PI / 15);
+      const color = rays[i % rays.length];
+      a.tube('metalPaint', [0, 0, 1.95], [0, 0, 5.82], 0.067, 6, { color });
+      a.tube('metalPaint', [0, 0, 5.74], [0, 0, 6.52], 0.16, 7, { color, r1: 0.012, caps: true });
       a.pop();
     }
-    a.quad('plaster', [-w1 / 2, y1, w1 / 2], [w1 / 2, y1, w1 / 2], [w1 / 2, y1, -w1 / 2], [-w1 / 2, y1, -w1 / 2], { color: c });
-  }
-  a.pop();
-  s.solid(CX, b, CZ, 4.1, 3.7, 4.1);
-  s.pillar(CX, b + 3.7, CZ, 1.5, 11);
-  s.sign('cristo.plaque', CX, b + 1.85, CZ + 1.7, 2.1, 1.35, { rotX: -0.095, glow: 0.2 });
-  christ(a, 'plaster', CX, b + 3.68, CZ);
-  // Uplights: warm wash on the robe after dark.
+    a.cyl('concrete', 0, 12.34, 0, 0.58, 0.41, 0.22, 14);
+    christ(a, 'plaster', 0, 12.56, 0, 0.18);
+    s.pillar(0, 0, 0, 2.1, 1.2);
+    s.pillar(0, 2.94, 0, 4.35, 0.56);
+    s.pillar(0, 3.5, 0, 1.02, 8.82);
+  });
   for (let i = 0; i < 4; i++) {
     const q = Math.PI / 4 + (i * Math.PI) / 2, x = CX + Math.cos(q) * 6.6, z = CZ + Math.sin(q) * 6.6;
     d.push(x, s.g(x, z), z, Math.atan2(CX - x, CZ - z));
@@ -107,9 +114,9 @@ function statue(s: Site) {
     d.pop();
     s.halo(x, 0.7, z, 1.3, 0xa07a48);
   }
-  s.halo(CX, b + 11, CZ + 0.5, 9, 0x3a3222);
+  s.halo(CX, 13, CZ + 0.5, 6, 0x3a3222);
   s.groundPool(CX, CZ, 14, 14, 0x3a2c1a);
-  // Heart of the garden: rings of flowers between steps and paving.
+  // Rings of flowers around the monument, with gaps for the paths.
   for (let i = 0; i < 4; i++) flowerRing(s, CX, CZ, 6.2, 8.1, [0xffffff, PAL.gold, PAL.red], 3.6, { arc: [(i * Math.PI) / 2 + 0.28, ((i + 1) * Math.PI) / 2 - 0.28] });
   for (const r of [6.1, 8.2]) for (let i = 0; i < 4; i++) {
     const p: P2[] = Array.from({ length: 11 }, (_, k) => {

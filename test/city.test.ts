@@ -118,7 +118,8 @@ describe('the assembled city', () => {
       }
     }
     const stalls = colliders.filter((k) => k.tag === 'kiosk');
-    expect(stalls.length).toBe(8);
+    expect(stalls.filter((k) => k.kind === 'cyl' && k.pos[0] < 0)).toHaveLength(5);
+    expect(stalls.filter((k) => k.kind === 'box' && k.pos[0] > 0)).toHaveLength(4);
     expect(within).toEqual(new Map(stalls.map((k) => [k, 1])));
     const crammed = people.filter((p, i) => people.some((q, j) => j > i && Math.hypot(p.x - q.x, p.z - q.z) < 0.4));
     expect(crammed.length).toBe(0);

@@ -28,7 +28,7 @@ const baked = (rows: [number, number][], end: number) => {
 };
 
 /** Christ with open arms, 11.7 m tall, facing +z, feet on the origin. */
-export function christ(b: B, m: MatName, x: number, y: number, z: number) {
+export function christ(b: B, m: MatName, x: number, y: number, z: number, scale: number) {
   const stone = 0xf3efe4, robe = 0xeeeae0, mantle = 0xe6e0d2;
   const rx = baked([[0, 1.72], [0.8, 1.5], [3, 1.28], [5.4, 1.12], [6.8, 1.14], [8.2, 1.38], [9.0, 1.42], [9.7, 0.62]], 9.7);
   const rz = baked([[0, 1.42], [0.8, 1.22], [3, 1.05], [5.4, 0.88], [6.8, 0.84], [8.2, 0.9], [9.0, 0.76], [9.7, 0.5]], 9.7);
@@ -62,7 +62,7 @@ export function christ(b: B, m: MatName, x: number, y: number, z: number) {
   body.blend(0.2).limb([0, 9.4, 0.02], [0, 10.35, 0.12], 0.42, 0.36);
   // Bare feet under the hem.
   body.mirror().blend(0.08).paint(stone).ball(0.42, 0.14, 1.45, 0.26, 0.2, 0.52);
-  b.add(m, body.mesh(0.2, { ao: 0.62 }), at(x, y, z));
+  b.add(m, body.mesh(0.32, { ao: 0.62 }), at(x, y, z, scale));
 
   const head = new Clay().paint(stone).blend(0.1).ball(0, 10.72, 0.14, 0.47, 0.68, 0.54).limb([0, 9.7, 0.02], [0, 10.4, 0.1], 0.38, 0.34);
   head.blend(0.05).limb([0, 10.93, 0.62], [0, 10.67, 0.75], 0.055, 0.085).ball(0, 10.45, 0.62, 0.17, 0.05, 0.08);
@@ -76,14 +76,14 @@ export function christ(b: B, m: MatName, x: number, y: number, z: number) {
     return Math.max(e - wave, -face);
   }, [-0.72, 10.1, -0.85], [0.72, 11.75, 0.6]);
   head.mirror().blend(0.1).chain([[0.5, 10.9, 0.1, 0.2], [0.6, 10.2, 0.08, 0.22], [0.66, 9.55, 0.14, 0.2], [0.58, 9.05, 0.3, 0.12]]).chain([[0.3, 10.7, -0.45, 0.32], [0.34, 9.6, -0.42, 0.34], [0.26, 8.7, -0.55, 0.2]]);
-  b.add(m, head.mesh(0.1, { ao: 0.6 }), at(x, y, z));
+  b.add(m, head.mesh(0.17, { ao: 0.6 }), at(x, y, z, scale));
 
   const hand = new Clay().paint(stone).blend(0.06).limb([4.2, 9.2, 0.43], [4.95, 9.3, 0.5], 0.2, 0.15).ball(5.18, 9.33, 0.53, 0.3, 0.21, 0.09);
   for (let i = 0; i < 4; i++) hand.limb([5.35, 9.47 - i * 0.095, 0.54], [5.78 - Math.abs(i - 1.3) * 0.06, 9.52 - i * 0.12, 0.62], 0.056, 0.042);
   hand.limb([5.08, 9.46, 0.58], [5.3, 9.68, 0.72], 0.062, 0.048);
   const g = hand.mesh(0.07, { ao: 0.5 });
-  b.add(m, g, at(x, y, z));
-  b.add(m, g, at(x, y, z).multiply(new THREE.Matrix4().makeScale(-1, 1, 1)));
+  b.add(m, g, at(x, y, z, scale));
+  b.add(m, g, at(x, y, z, scale).multiply(new THREE.Matrix4().makeScale(-1, 1, 1)));
 }
 
 /** Monumental ox facing +z, dancer and all: `k` times life size, about two metres to the horns. */

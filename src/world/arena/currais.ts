@@ -5,7 +5,7 @@ import type { Rng } from '../../core/rng';
 import type { V3 } from '../../gfx/batcher';
 import { type ArtName, artUv } from './art';
 import { doorway, flagpole, type Parts, speaker } from './bowl';
-import { face, HUE, mix, teamShape } from './kit';
+import { drape, face, HUE, mix, teamShape } from './kit';
 import type { LightRig } from './lit';
 import { festivalOx, pedestalProfile } from './ox';
 import { bench, fence, kiosk, lampPost, palm, planter } from './plaza';
@@ -37,6 +37,7 @@ export function buildCurral(site: Site, team: Team): Turnout {
   const main = red ? HUE.red : HUE.blue, deep = red ? HUE.redDeep : HUE.blueDeep, hot = red ? HUE.redHot : HUE.blueHot;
   const rng = p.rng;
   hall(p, team, main, deep, hot);
+  lawns(site);
 
   // Forecourt paint.
   const b = p.b.at(0, 0, 0);
@@ -93,14 +94,21 @@ export function buildCurral(site: Site, team: Team): Turnout {
     lampPost(p, k * 44, 0, 19, deep);
   }
 
-  // Food stalls on one side, tables under parasols on the other, museum house at the back.
-  const stalls: ArtName[] = red ? ['tacaca', 'kikao', 'lanche', 'guarana'] : ['acai', 'cafe', 'agua', 'artesanato'];
-  const paint = red ? [HUE.green, HUE.gold, 0xc4161c, 0xe86a1a] : [0x5b1a63, 0x6b3f1f, 0x2fa05a, 0x0c7f74];
-  const counters = stalls.map((n, i) => {
-    const x = M * (37.5 + i * 7.6), z = 9.5 - i * 0.6, rot = i === 3 ? -M * 0.5 : 0;
-    kiosk(near, x, ground(x, z), z, rot, n, paint[i], i % 2 ? HUE.gold : main);
-    return { x, z, rot };
-  });
+  const counters: Spot[] = [];
+  if (red) {
+    // The three eastern kiosks and two western ones face the open centre of Cidade Garantido.
+    for (const [x, z, label] of [[31, 5.8, 'tacacaG'], [31, 14.3, 'kikaoG'], [31, 22.8, 'guaranaG'], [-30, 7, 'lancheG'], [-30, 19, 'aguaG']] as const) {
+      const rot = -Math.sign(x) * Math.PI / 2;
+      roundKiosk(site, x, z, rot, label);
+      counters.push({ x, z, rot });
+    }
+  } else {
+    for (const [i, [name, color]] of ([['acai', 0x5b1a63], ['cafe', 0x6b3f1f], ['agua', 0x2fa05a], ['artesanato', 0x0c7f74]] as const).entries()) {
+      const x = -37.5 - i * 7.6, z = 9.5 - i * 0.6, rot = i === 3 ? 0.5 : 0;
+      kiosk(near, x, ground(x, z), z, rot, name, color, i % 2 ? HUE.gold : main);
+      counters.push({ x, z, rot });
+    }
+  }
   const tables: Spot[] = [];
   for (let i = 0; i < 9; i++) {
     const x = -M * (38 + (i % 3) * 7.5 + rng.range(-0.8, 0.8)), z = 4 + Math.floor(i / 3) * 6.6 + rng.range(-0.8, 0.8);
@@ -180,10 +188,56 @@ function gather(site: Site, team: Team, M: number, counters: Spot[], tables: Spo
   }
   bleachers(0.62);
   for (let i = 0; i < 30; i++) {
-    const c = counters[i % 4], x = c.x + rng.range(-2.4, 2.4), z = c.z + rng.range(2.9, 4.9);
+    const c = counters[i % counters.length], u = rng.range(-2.4, 2.4), v = rng.range(2.9, 4.9);
+    const x = c.x + u * Math.cos(c.rot) + v * Math.sin(c.rot), z = c.z - u * Math.sin(c.rot) + v * Math.cos(c.rot);
     if (free(x, z)) facing(x, z, c.x, c.z);
   }
   return { regulars, rehearsal: all.slice(regulars.length) };
+}
+
+function lawns({ p, ground }: Site) {
+  const b = p.b.at(0, 0, 0);
+  const bed = (x: number, z: number, w: number, d: number) => {
+    for (const edge of [true, false]) {
+      const dx = w / 2 - (edge ? 0 : 0.24), dz = d / 2 - (edge ? 0 : 0.24);
+      const outline: [number, number][] = [
+        [-dx + 1, -dz], [dx - 1, -dz], [dx, -dz + 1], [dx, dz - 1],
+        [dx - 1, dz], [-dx + 1, dz], [-dx, dz - 1], [-dx, -dz + 1],
+      ];
+      drape(b, edge ? 'sidewalk' : 'grass', outline.map(([a, c]) => [x + a, z + c]),
+        (u, v) => ground(u, v) + (edge ? 0.045 : 0.075), 3, edge ? 0xfff4db : 0xb5d9ad);
+    }
+  };
+  for (const side of [-1, 1]) {
+    bed(side * 17, 14, 5.7, 19);
+    bed(side * 37.8, 22.9, 5.9, 7.5);
+    bed(side * 57, 23.6, 24, 5.6);
+    bed(side * 69, -5, 7.2, 37);
+  }
+}
+
+/** White drum with a red fascia and a shallow, eight-panel sheet-metal roof. */
+function roundKiosk({ p, near, ground }: Site, x: number, z: number, rot: number, label: ArtName) {
+  const y = ground(x, z), b = p.b.at(x, y, z, rot), d = near.b.at(x, y, z, rot);
+  b.cyl('concrete', 0, -0.15, 0, 2.45, 2.45, 0.29, 16, { color: HUE.ivory });
+  b.cyl('plaster', 0, 0.14, 0, 2.16, 2.16, 1.07, 16, { color: HUE.white });
+  b.cyl('metalPaint', 0, 1.21, 0, 2.35, 2.35, 0.11, 16, { color: HUE.red, bottomCap: true });
+  const n = 8, radius = 3.78;
+  const rim = (i: number): V3 => [radius * Math.sin((i - 0.5) * Math.PI / 4), 3.53, radius * Math.cos((i - 0.5) * Math.PI / 4)];
+  b.cyl('metalPaint', 0, 2.91, 0, radius, radius, 0.62, n, { color: HUE.red, bottomCap: true, caps: false, rotY: Math.PI / 8 });
+  for (let i = 0; i < n; i++) {
+    const a = rim(i), c = rim(i + 1);
+    b.triangle('zinc', a, c, [0, 4.37, 0], { color: i % 2 ? 0xf4f5ff : 0xdde3ed });
+    d.tube('metalPaint', a, [0, 4.39, 0], 0.055, 5, { color: HUE.white });
+    b.cyl('metalPaint', a[0] * 0.53, 1.32, a[2] * 0.53, 0.09, 0.09, 1.6, 6, { color: HUE.red });
+  }
+  b.cyl('metalPaint', 0, 4.3, 0, 0.35, 0.15, 0.19, 8, { color: HUE.red });
+  d.cyl('lampGlow', 0, 2.82, 0, 1.7, 1.7, 0.1, 16, { color: 0xffdfab, bottomCap: true });
+  for (let i = -2; i <= 2; i++) d.cyl('plastic', i * 0.31, 1.32, 1.85, 0.1, 0.13, 0.26, 7, { color: i % 2 ? HUE.red : HUE.white });
+  for (const side of [0, Math.PI]) p.sign.push(x, y + 3.22, z, rot + side).push(0, 0, 3.51).poster(2.45, 0.59, artUv(label), { c: 0xffffff, glow: 0.8 }).pop().pop();
+  p.solids.cyl(x, y, z, 2.28, 2.91, 'kiosk');
+  b.at(0, 0, 0);
+  d.at(0, 0, 0);
 }
 
 function splitAt(run: [number, number][][], a: [number, number], q: [number, number], x: number) {

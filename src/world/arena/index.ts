@@ -163,7 +163,7 @@ export function createCurrais(layout: Layout, quality: Quality): WorldModule & {
   const updates: ((ctx: FrameCtx) => void)[] = [];
   let beat = 0;
   for (const team of ['garantido', 'caprichoso'] as Team[]) {
-    const yard = openSite(layout, `curral_${team}`, 'calcadao', 0xf1ebdf);
+    const yard = openSite(layout, `curral_${team}`, 'concrete', 0xfffbf2);
     const { regulars, rehearsal } = buildCurral(yard, team);
     people.regulars.push(...regulars);
     people.rehearsal.push(...rehearsal);

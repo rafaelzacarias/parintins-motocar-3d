@@ -29,9 +29,25 @@ interface Festoon {
 
 export function buildBunting(k: Kit) {
   const rng = new Rng(k.layout.seed + 31);
+  const curral = k.layout.place('curral_caprichoso');
+  const canopy: Support[][] = [[], []];
   for (const e of k.layout.edges) {
     const f = plan(k, e, rng);
-    if (f) festoon(k, e, f, rng);
+    if (!f) continue;
+    const rows = supports(k, e, f);
+    if (rows.some((r) => r.length < 2)) continue;
+    strings(k, rows, f, rng, e);
+    if (e.name === 'Rua Clarindo Chaves' && Math.abs(alongPoly(e.pts, e.length / 2).x - curral.x) <= curral.w / 2) {
+      // The two blocks meet at the gate. Span the junction without planting posts in the road.
+      rows.forEach((row, i) => canopy[i].push(...row.map((p) => ({ ...p, s: p.x }))));
+    } else cables(k, rows);
+  }
+  if (canopy.every((r) => r.length >= 2)) {
+    for (const row of canopy) row.sort((a, b) => a.s - b.s);
+    cables(k, canopy);
+    const s0 = Math.max(...canopy.map((r) => r[0].s)), s1 = Math.min(...canopy.map((r) => r[r.length - 1].s));
+    const slim = k.dense ? 1 : 1.6;
+    strings(k, canopy, { step: 1.3 * slim, pitch: 0.34 * slim, lattice: false, emblems: true, bulbs: false, s0, s1 }, new Rng(k.layout.seed + 32));
   }
   banners(k);
 }
@@ -68,12 +84,12 @@ interface Support {
   z: number;
 }
 
-function festoon(k: Kit, e: RoadEdge, f: Festoon, rng: Rng) {
+function supports(k: Kit, e: RoadEdge, f: Festoon) {
   const off = e.width / 2 + 0.6;
   const station = (s: number): Station => ({ s, ...alongPoly(e.pts, s) });
   const poles = k.layout.poles.filter((p) => p.edge === e.id);
   // Supports along both curbs: existing poles where possible, painted posts elsewhere.
-  const rows = [-1, 1].map((sd) => {
+  return [-1, 1].map((sd) => {
     const out: Support[] = [];
     const gaps = Math.max(1, Math.round((f.s1 - f.s0) / 21));
     for (let i = 0; i <= gaps; i++) {
@@ -96,9 +112,13 @@ function festoon(k: Kit, e: RoadEdge, f: Festoon, rng: Rng) {
     }
     return out;
   });
-  if (rows.some((r) => r.length < 2)) return;
-  for (const row of rows) for (let i = 1; i < row.length; i++) wire(k.fine, [row[i - 1].x, row[i - 1].y, row[i - 1].z], [row[i].x, row[i].y, row[i].z], 0.22, 0.008, 4, BLACK);
+}
 
+function cables(k: Kit, rows: Support[][]) {
+  for (const row of rows) for (let i = 1; i < row.length; i++) wire(k.fine, [row[i - 1].x, row[i - 1].y, row[i - 1].z], [row[i].x, row[i].y, row[i].z], 0.22, 0.008, 4, BLACK);
+}
+
+function strings(k: Kit, rows: Support[][], f: Festoon, rng: Rng, e?: RoadEdge) {
   /** Point on the longitudinal line at arc length s. */
   const anchor = (sd: number, s: number): [number, number, number] | null => {
     const row = rows[sd];
@@ -114,7 +134,7 @@ function festoon(k: Kit, e: RoadEdge, f: Festoon, rng: Rng) {
     for (let i = 0; i < n; i++) {
       const a = anchor((i + start) % 2, f.s0 + i * f.step + 0.02), b = anchor((i + start + 1) % 2, f.s0 + (i + 1) * f.step - 0.02);
       // Let the bulbs take the crossing strings and leave gaps to see the arena through.
-      const flags = start === 0 && (!e.median || i % 2 === 0);
+      const flags = start === 0 && (!e?.median || i % 2 === 0);
       if (a && b) string(k, a, b, f, e, f.s0 + i * f.step, rng, flags);
     }
   }
@@ -130,7 +150,7 @@ function post(k: Kit, x: number, z: number, i: number) {
   b.cyl('woodPainted', 0, TOP + 0.1, 0, 0.09, 0.0, 0.22, 4, { color: 0xffc21c, caps: false });
 }
 
-function string(k: Kit, a: readonly [number, number, number], b: readonly [number, number, number], f: Festoon, e: RoadEdge, s: number, rng: Rng, flags: boolean) {
+function string(k: Kit, a: readonly [number, number, number], b: readonly [number, number, number], f: Festoon, e: RoadEdge | undefined, s: number, rng: Rng, flags: boolean) {
   const dx = b[0] - a[0], dz = b[2] - a[2];
   const L = Math.hypot(dx, dz);
   const ux = dx / L, uz = dz / L;
@@ -182,7 +202,7 @@ function string(k: Kit, a: readonly [number, number, number], b: readonly [numbe
     if (prev >= 0) buf.q(prev, prev + 1, v + 1, v);
     prev = v;
   }
-  if (bulbs) for (let d = 0.8; d < L; d += 1.35) {
+  if (bulbs && e) for (let d = 0.8; d < L; d += 1.35) {
     const p = at(d);
     const c = !f.emblems && Math.abs(teamBias(p[0])) < 0.5 ? [0xffd27a, 0xff6a5a, 0x7ab4ff, 0x9affa0][Math.floor(d) % 4] : p[0] < 0 ? 0xff8a6a : 0x8ab8ff;
     k.lights.halo(p[0], p[1] - 0.03, p[2], 0.3, c, hash(e.id, d) * 0.5, 0.85);

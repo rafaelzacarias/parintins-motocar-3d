@@ -1,7 +1,8 @@
 /**
- * Mercado Municipal: a rubber-boom market of three iron pavilions behind a brick street front. Local frame: origin in
+ * Mercado Municipal: three iron pavilions behind an ochre street front. Local frame: origin in
  * the middle of the plot on the promenade paving, +z towards the avenue, -z towards the river.
  */
+import { SphereGeometry } from 'three';
 import { Rng } from '../../../core/rng';
 import type { V3 } from '../../../gfx/batcher';
 import { MARKET_FLOOR as F } from '../../terrain';
@@ -9,7 +10,7 @@ import {
   awning, bananas, bottles, bulb, bulbs, bunting, C, coolbox, crate, FISH, fish, fishCrate, fruitPile, HAMMOCKS, hammock, ice, priceTag, sack, sackPile, scale,
   stall, tinPlant, VIVID,
 } from './goods';
-import { arcature, archPath, ball, circlePath, column, ngon, type P2, panel, pipe, railing, shade, trim, wall } from './kit';
+import { arcature, archPath, ball, circlePath, column, ngon, panel, pipe, railing, shade, trim, wall } from './kit';
 import type { Site } from './site';
 import type { SignKey } from './signs';
 
@@ -58,10 +59,10 @@ function louvres(s: Site, y0: number, y1: number, z: number, span: (y: number) =
   }
 }
 
-/** Iron end of a pavilion: fanlight of coloured glass in a great arch, louvred spandrels, open entrance. Faces +z. */
-function ironFront(s: Site, p: Pavilion, z: number, flip: boolean, entry = 4.6) {
+/** River end of a pavilion: fanlight of coloured glass in a great arch, louvred spandrels, open entrance. */
+function riverFront(s: Site, p: Pavilion, entry = 4.6) {
   const b = s.main;
-  s.in(p.x, 0, z, flip ? Math.PI : 0, () => {
+  s.in(p.x, 0, Z0, Math.PI, () => {
     const h = p.w / 2, slope = (p.ridge - p.eave) / h, y0 = p.eave - 1.15;
     // Largest arch that stays under the rakes, moulding included.
     const R = (p.ridge - y0 - 0.16) / Math.hypot(1, slope) - 0.78;
@@ -165,73 +166,64 @@ function roof(s: Site, p: Pavilion, tint: number) {
   }
 }
 
-/** Brick-and-plaster street front of the middle pavilion, with the great fanlight and the name. */
+/** A continuous parapet across all three halls, with the main gate on the delivery aisle. */
 function streetFront(s: Site) {
-  const b = s.main;
+  const b = s.main, f = s.fine;
+  const ochre = 0xffad48, stone = 0xaaa39b, rim = 0xe9d0af, recess = 0xb86c2a;
+  const span = (EAST.x + EAST.w / 2) * 2 / 7, h = 14.3, lintel = 7.55;
   s.in(0, 0, Z1 + 0.25, 0, () => {
-    const h = 10.7, eave = 8, R = 3.5, ry = 8.05;
-    const door: P2[] = archPath(5.4, 3.5, 18, 0, 0, 2.5), side = (x: number) => archPath(3, 3.1, 12, x, 0);
-    const xs = [-7, 7];
-    // Curvilinear pediment.
-    const crown: P2[] = [[h, eave], [h - 1.2, eave + 0.2], [h - 2.2, eave + 1.2], [h - 3.7, eave + 1.7], [h - 4.9, eave + 2.9], [4.2, 12.2], [2.4, 13], [0, 13.3]];
-    const top: P2[] = [...crown, ...crown.slice(0, -1).reverse().map(([x, y]): P2 => [-x, y])];
-    wall(b, 'brick', [[-h, 0], [h, 0], ...top], [door, ...xs.map(side), archPath(R * 2, 0, 24, 0, ry)], { color: BRICK, depth: 0.55, reveal: 'plaster', revealColor: PALE });
-    b.push(0, 0, -0.55, Math.PI);
-    wall(b, 'plaster', [[-h, 0], [h, 0], ...top], [door, ...xs.map(side), archPath(R * 2, 0, 24, 0, ry)].map((o) => o.map(([x, y]): P2 => [-x, y])), { color: 0xf3e2c0, depth: 0 });
-    b.pop();
-    trim(b, 'plaster', [...top].reverse(), 0.26, 0.95, { color: PALE, z: -0.75 });
-    trim(b, 'plaster', [...top], 0.3, 0.12, { color: PALE });
+    for (let i = -3; i <= 3; i++) {
+      const x = i * span, width = i ? 3.45 : 5.4, jamb = (span - width) / 2;
+      for (const side of [-1, 1]) {
+        const cx = x + side * (width + jamb) / 2;
+        b.box('plaster', cx, 0, -0.32, jamb, lintel, 0.64, { color: ochre });
+        b.box('plaster', cx, 0, 0.02, jamb, 0.73, 0.14, { color: stone });
+        b.box('plaster', x + side * (width / 2 + 0.12), 0.73, 0.05, 0.24, lintel - 0.73, 0.16, { color: recess });
+        s.solid(cx, 0, -0.19, jamb, h, 0.94);
+      }
+      b.box('plaster', x, lintel, -0.32, span, h - lintel, 0.64, { color: ochre, bottom: true });
+      if (!i) continue;
+      b.box('plaster', x, lintel, 0.04, width + 0.48, 1.6, 0.18, { color: recess });
+      b.box('metalPaint', x, lintel + 0.32, 0.15, width, 0.99, 0.06, { color: 0x392d23 });
+      for (let j = -4; j <= 4; j++) f.box('metalPaint', x + j * 0.36, lintel + 0.32, 0.2, 0.065, 0.99, 0.06, { color: stone });
+      const bottom = Math.abs(i) === 1 ? 3.2 : Math.abs(i) === 2 ? 4 : F;
+      b.box('metalPaint', x, bottom, -0.27, width, lintel - bottom, 0.15, { color: 0xc7bca8, bottom: true });
+      for (let y = bottom; y < lintel; y += 0.22) f.box('metalPaint', x, y, -0.18, width, 0.035, 0.045, { color: 0x90867c });
+      s.solid(x, bottom, -0.27, width, lintel - bottom, 0.15, { surface: 'metal' });
+    }
 
-    s.signs.quad(b, 'fan', 0, ry, -0.2, R * 2, R);
-    trim(b, 'plaster', archPath(R * 2, 0, 24, 0, ry), 0.42, 0.2, { color: PALE });
-    for (let i = 0; i <= 12; i++) {
-      const a = (i / 12) * Math.PI;
-      b.push(Math.cos(a) * (R + 0.42), ry + Math.sin(a) * (R + 0.42), 0.16, 0, 0, a - Math.PI / 2);
-      b.box('plaster', 0, 0, 0, 0.3, i === 6 ? 0.62 : 0.34, 0.2, { color: i % 2 ? PALE : 0xf0c890, bottom: true });
-      b.pop();
+    b.box('plaster', 0, h, -0.32, span, 2.32, 0.64, { color: ochre });
+    for (let i = -3.5; i <= 3.5; i++) {
+      const x = span * i, centre = Math.abs(i) === 0.5;
+      const top = centre ? h + 2.58 : h + 0.28, w = centre ? 1.24 : 0.94;
+      b.box('plaster', x, 0, -0.28, w, top, 1.26, { color: stone });
+      for (const y of [h - 3.32, h - 2.16, top - 0.3]) b.box('plaster', x, y, -0.28, w + 0.2, 0.18, 1.5, { color: rim, bottom: true });
     }
-    b.box('plaster', 0, ry - 0.34, 0.14, R * 2 + 1.6, 0.34, 0.42, { color: PALE, bottom: true });
-    // Name board carried in front of the pilasters.
-    b.box('plaster', 0, 6.3, 0.2, 12.1, 1.36, 0.42, { color: 0xe6dbc4, bottom: true });
-    s.signs.quad(b, 'mercado', 0, 6.4, 0.43, 11.6, 1.18);
-    trim(b, 'plaster', [[-5.85, 6.38], [5.85, 6.38], [5.85, 7.6], [-5.85, 7.6]].reverse() as P2[], 0.16, 0.12, { color: PALE, closed: true, z: 0.38 });
-    b.box('plaster', 0, 12.12, 0.06, 1.5, 0.66, 0.16, { color: PALE, bottom: true });
-    s.signs.quad(b, 'data', 0, 12.17, 0.15, 1.24, 0.56);
-
-    trim(b, 'plaster', door, 0.4, 0.22, { color: PALE });
-    b.box('plaster', 0, 5.86, 0.2, 0.62, 0.66, 0.42, { color: PALE, bottom: true });
-    for (const x of xs) {
-      trim(b, 'plaster', side(x), 0.34, 0.2, { color: PALE });
-      b.box('plaster', x, 4.48, 0.16, 0.5, 0.55, 0.34, { color: PALE, bottom: true });
-      // Oval medallion with a fish.
-      trim(b, 'plaster', ngon(20, 0.78, 0, 0.56).map(([p, q]): P2 => [x + p, 7 + q]).reverse(), 0.16, 0.14, { color: PALE, closed: true });
-      b.push(x, 7, 0.02, 0, Math.PI / 2);
-      b.cyl('metalPaint', 0, 0, 0, 0.7, 0.7, 0.03, 18, { color: 0x1f6a8a });
-      fish(b, 0.05, 0.03, 0, 1.05, 0, GOLD, 0xffe49a, GOLD, 1.3);
-      b.pop();
-      // Iron gates folded back.
-      for (const q of [-1, 1]) for (let i = 0; i < 4; i++) b.tube('metalPaint', [x + q * 1.42, 0.2, 0.1 + i * 0.2], [x + q * 1.42, 3.2 - i * 0.1, 0.1 + i * 0.2], 0.022, 4, { color: IRON });
+    for (const [offset, t, depth, color] of [[2.68, 0.13, 0.4, rim], [1.75, 0.29, 0.68, stone], [1.46, 0.18, 0.8, rim], [0.17, 0.17, 0.42, rim]]) {
+      b.box('plaster', 0, h - offset, -0.32, span * 7 + 1.28, t, depth + 0.7, { color, bottom: true });
     }
-    for (const x of [-10.2, -4.1, 4.1, 10.2]) {
-      b.box('plaster', x, 0, 0.16, 1, 0.85, 0.42, { color: 0xe6dbc4 });
-      b.box('brick', x, 0.85, 0.12, 0.78, eave - 1.3, 0.26, { color: shade(BRICK, 0.93) });
-      for (let i = 0; i < 4; i++) b.box('plaster', x, 1.4 + i * 1.45, 0.15, 0.82, 0.3, 0.3, { color: PALE, bottom: true });
-      b.box('plaster', x, eave - 0.48, 0.2, 1.04, 0.4, 0.46, { color: PALE, bottom: true });
+    b.box('plaster', 0, h + 1.57, -0.32, span + 1.46, 0.22, 1.72, { color: rim, bottom: true });
+    b.box('plaster', 0, h - 1.25, 0.1, span - 1.24, 2.75, 0.41, { color: ochre });
+    s.signs.quad(b, 'mercado', 0, h - 1.03, 0.33, 6.28, 2.31);
+    s.signs.quad(f, 'data', 0, h - 2.42, 0.15, 1.1, 0.49);
+    s.lamp(0, h - 0.5, 3.4, 8, 0xffe5b3, 1.5);
+    // The reverse of the parapet rises above the roofs when seen from the quay.
+    s.signs.quad(b, 'mercado', 0, h - 0.87, -0.67, -5.92, 2.18);
+    for (const i of [-3, -2, -1, 1, 2, 3]) {
+      const x = i * span;
+      b.box('plaster', x, h - 4.85, -0.68, 5.36, 1.96, 0.12, { color: rim });
+      b.box('metalPaint', x, h - 4.68, -0.76, 5.02, 1.62, 0.08, { color: IRON });
+      louvres(s, h - 4.64, h - 3.1, -0.91, () => [x - 2.5, x + 2.5], CREAM, 0.31);
     }
-    b.box('plaster', 0, 5.98, 0.1, 2 * h - 0.1, 0.2, 0.26, { color: PALE, bottom: true });
-    // Pineapple finials on the shoulders, flagpoles, city crest.
-    for (const [x, y] of [[10.2, eave + 0.3], [-10.2, eave + 0.3], [7, 9.96], [-7, 9.96], [0, 13.5]]) {
-      b.box('plaster', x, y, -0.25, 0.6, 0.35, 0.6, { color: PALE });
-      b.lathe('plaster', x, y + 0.35, -0.25, [[0.16, 0], [0.1, 0.12], [0.3, 0.34], [0.33, 0.62], [0.2, 0.95], [0.05, 1.1], [0, 1.12]], 10, { color: 0xf2dcae });
-    }
-    for (const [x, c1, c2] of [[-3.4, C.red, C.white], [3.4, C.blue, C.white]]) {
-      b.tube('metalPaint', [x, 11.6, 0.1], [x, 16.4, 0.5], 0.04, 5, { color: 0xe8e8e8 });
-      for (const [k, c] of [[0, c1], [1, c2], [2, c1]]) b.quad('flag', [x, 15.1 + k * 0.4, 0.42], [x, 15.5 + k * 0.4, 0.45], [x + 1.9, 15.5 + k * 0.4, 0.55], [x + 1.9, 15.1 + k * 0.4, 0.52], { color: c, uv: [k * 0.4, 0, k * 0.4 + 0.4, 1] });
-    }
-    s.solid(-4.1, 0, -0.2, 2.8, 7, 0.9);
-    s.solid(4.1, 0, -0.2, 2.8, 7, 0.9);
-    s.solid(-9.6, 0, -0.2, 2.2, 7, 0.9);
-    s.solid(9.6, 0, -0.2, 2.2, 7, 0.9);
+    // Black canvas hood over the tall central doorway.
+    const hood = new SphereGeometry(1, 16, 8, 0, Math.PI, 0, Math.PI / 2);
+    b.add('fabric', hood.scale(3.07, 3.12, 2.18).translate(0, lintel, 0), undefined, { color: 0x172532 });
+    const lip = archPath(6.14, 0, 16, 0, 0, 2.18);
+    b.walls('metalPaint', lip, lintel - 0.18, lintel, { color: 0x162331 });
+    b.poly('metalPaint', lip, lintel - 0.18, { color: 0x293946, down: true });
+    b.box('metalPaint', 0, lintel - 0.88, -0.14, 5.4, 0.88, 0.3, { color: stone, bottom: true });
+    for (let i = -9; i <= 9; i++) f.box('metalPaint', i * 0.28, lintel - 0.87, 0.03, 0.05, 0.87, 0.04, { color: IRON });
+    s.solid(0, lintel - 0.88, -0.2, 5.4, h - lintel + 0.88, 0.64);
     // Carry the wheels over the front lip of the raised market floor.
     const ramp: [V3, V3, V3, V3] = [[-10.6, 0.01, 2.4], [10.6, 0.01, 2.4], [10.6, F + 0.005, 0.3], [-10.6, F + 0.005, 0.3]];
     panel(b, 'concrete', ramp, 0.06, { color: 0xcfc6b4 });
@@ -361,8 +353,7 @@ function outside(s: Site) {
   for (let i = 0; i < 3; i++) sack(f, 10.4 + (i % 2) * 0.7, 0, 21 + i * 0.62, 0.36, [0xf0cf6a, 0x4a2438, 0xf3e4b4][i], rng);
   coolbox(f, -29.6, 0, 20.9, 0.2, 1.1);
   coolbox(f, -29.5, 0.47, 20.95, 0.05, 0.95);
-  // Awnings on the iron fronts, flags over the forecourt, plants on the coping.
-  for (const [x, a, c] of [[-26, C.red, C.white], [-13.5, C.forest, C.white], [13.5, C.blue, C.white], [26, C.gold, C.white]]) awning(f, x, 3.35, Z1 + 0.15, 4.6, 1.5, 0.55, a, c);
+  // Flags and stall lamps leave the central awning and lettering clear.
   for (const sd of [-1, 1]) {
     const pole: V3 = [sd * 30, 0, 24.9];
     f.tube('metalPaint', pole, [pole[0], 6.6, pole[2]], 0.06, 6, { color: sd < 0 ? C.red : C.blue });
@@ -371,7 +362,7 @@ function outside(s: Site) {
     bunting(f, [sd * 10.6, 8.6, Z1 + 0.6], [pole[0], 6.5, pole[2]], 1, [C.red, C.white, C.blue, C.gold]);
     bulbs(s, [sd * 9.6, 5.8, Z1 + 0.6], [pole[0], 5.6, pole[2]], 0.8, 1);
     s.lamp(sd * 19, 4.6, 22.6, 14, 0xffb866, 1.3);
-    for (const x of [11.6, 15, 24.4, 27.6]) tinPlant(f, sd * x, F + 1.17, Z1, rng, 1.25);
+    for (const x of [11.6, 14.1, 22.4, 27.6]) tinPlant(f, sd * x, 0, Z1 + 1, rng, 1.25);
   }
   s.lamp(0, 5.6, 22.4, 14, 0xffc784, 1.7);
 }
@@ -442,11 +433,8 @@ export function buildMarket(s: Site, edge: (x: number) => number) {
   roof(s, WEST, 0xe6ece8);
   roof(s, MID, 0xf2f4f0);
   roof(s, EAST, 0xe6ece8);
-  for (const p of [WEST, EAST]) {
-    ironFront(s, p, Z1, false);
-    ironFront(s, p, Z0, true);
-  }
-  ironFront(s, MID, Z0, true, 5.6);
+  for (const p of [WEST, EAST]) riverFront(s, p);
+  riverFront(s, MID, 5.6);
   streetFront(s);
   for (const sd of [-1, 1]) {
     flank(s, sd);

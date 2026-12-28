@@ -14,7 +14,7 @@ import { buildGasDepot } from './gas';
 import { buildHospital } from './hospital';
 import { buildIceFactory } from './ice';
 import { buildCampinho } from './pitch';
-import { buildPracaBois, buildPracaCristo } from './plazas';
+import { buildPracaBois, buildPracaDigital } from './plazas';
 import { Site } from './site';
 import { buildAninga, buildMacurany, buildParananema } from './villages';
 
@@ -38,7 +38,7 @@ export function createCityLandmarks(layout: Layout, quality: Quality, only?: str
     posto_francesa: (s) => buildFuel(s, STATIONS.posto_francesa),
     hospital: (s, l) => buildHospital(s, innerOf(l, s)),
     aeroporto: buildAirport,
-    praca_cristo: (s, l) => buildPracaCristo(s, innerOf(l, s)),
+    praca_cristo: (s, l) => buildPracaDigital(s, innerOf(l, s)),
     praca_bois: (s, l) => buildPracaBois(s, innerOf(l, s)),
     campinho: (s, l) => buildCampinho(s, innerOf(l, s)),
     cantagalo: buildCantagalo,

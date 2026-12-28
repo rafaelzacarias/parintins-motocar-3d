@@ -328,12 +328,30 @@ const defs = {
     },
   },
 
-  'sao_jose': {
-    w: 512, h: 64,
-    draw(c, w, h) {
-      fillBg(c, w, h, '#154342', '#0d292b');
-      border(c, w, h, '#f6d782', 3, 4);
-      txt(c, 'IGREJA DE SÃO JOSÉ OPERÁRIO', w / 2, h / 2, 32, { color: CREAM, max: w * 0.94 });
+  'jose.clock': {
+    w: 160, h: 160,
+    draw(c) {
+      disc(c, 80, 80, 80, INK);
+      disc(c, 80, 80, 73, CREAM);
+      for (let i = 0; i < 12; i++) {
+        const a = i * Math.PI / 6;
+        txt(c, String(i || 12), 80 + 57 * Math.sin(a), 80 - 57 * Math.cos(a), 19, { color: INK, font: TEXT });
+      }
+      line(c, [[48, 97], [80, 80], [101, 38]], INK, 6);
+      disc(c, 80, 80, 6, INK);
+    },
+  },
+  'jose.cross': {
+    w: 96, h: 96,
+    draw(c) {
+      disc(c, 48, 48, 48, CREAM);
+      disc(c, 48, 48, 44, '#252835');
+      c.translate(48, 48);
+      for (let i = 0; i < 4; i++) {
+        poly(c, [[0, 0], [-10, -24], [-25, -34], [25, -34], [10, -24]], CREAM);
+        c.rotate(Math.PI / 2);
+      }
+      disc(c, 0, 0, 6, CREAM);
     },
   },
 
@@ -500,8 +518,8 @@ const defs = {
     draw(c, w, h) {
       planks(c, w, h, '#1f6b46', 3, 14);
       border(c, w, h, CREAM, 6, 6, 8);
-      txt(c, 'PRAÇA CRISTO REDENTOR', w / 2, h * 0.46, 50, { color: CREAM, max: w * 0.86, shadow: 'rgba(0,0,0,.5)', depth: 4 });
-      txt(c, 'namore, reze e jogue o lixo no lixo', w / 2, h * 0.8, 21, { font: TEXT, color: '#ffe39a', max: w * 0.8 });
+      txt(c, 'PRAÇA DIGITAL', w / 2, h * 0.46, 54, { color: CREAM, max: w * 0.86, shadow: 'rgba(0,0,0,.5)', depth: 4 });
+      txt(c, 'Parintins • Amazonas', w / 2, h * 0.8, 21, { font: TEXT, color: '#ffe39a', max: w * 0.8 });
       wear(c, w, h, 91, 0.6);
     },
   },
@@ -510,8 +528,8 @@ const defs = {
     draw(c, w, h) {
       fillBg(c, w, h, '#a8803a', '#6d4f1f');
       border(c, w, h, '#e4c077', 5, 5, 4);
-      txt(c, 'CRISTO REDENTOR', w / 2, 34, 24, { color: '#ffe9b8', max: w * 0.86 });
-      txt(c, 'DA ILHA', w / 2, 60, 24, { color: '#ffe9b8' });
+      txt(c, 'PRAÇA DIGITAL', w / 2, 34, 24, { color: '#ffe9b8', max: w * 0.86 });
+      txt(c, 'PARINTINS', w / 2, 60, 24, { color: '#ffe9b8' });
       txt(c, 'braços abertos para o rio', w / 2, 92, 18, { font: TEXT, color: '#ffe9b8', max: w * 0.86 });
       txt(c, 'e para os dois lados', w / 2, 114, 18, { font: TEXT, color: '#ffe9b8', max: w * 0.86 });
     },

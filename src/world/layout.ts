@@ -326,7 +326,7 @@ const PLACE_SEEDS: PlaceSeed[] = [
   { id: 'galpao_garantido', name: 'Galpão da Cidade Garantido', kind: 'warehouse', team: 'garantido', x: -218, z: 455, w: 52, d: 40, heading: 0 },
   { id: 'galpao_caprichoso', name: 'Galpão Mestre Jair Mendes', kind: 'warehouse', team: 'caprichoso', x: 218, z: 455, w: 52, d: 40, heading: 0 },
   { id: 'hospital', name: 'Hospital Padre Colombo', kind: 'hospital', x: 218, z: 146, w: 50, d: 34, heading: 0 },
-  { id: 'praca_cristo', name: 'Praça Cristo Redentor', kind: 'park', x: -218, z: 136, w: 64, d: 54, heading: 0 },
+  { id: 'praca_cristo', name: 'Praça Digital', kind: 'park', x: -218, z: 136, w: 64, d: 54, heading: 0 },
   { id: 'praca_bois', name: 'Praça dos Bois', kind: 'park', x: 132, z: 377, w: 64, d: 54, heading: 0 },
   { id: 'campinho', name: 'Campinho da Baixa', kind: 'pitch', x: -306, z: 455, w: 62, d: 44, heading: 0 },
   { id: 'porto', name: 'Porto de Parintins', kind: 'port', x: -170, z: -14, w: 124, d: 30, heading: 0 },
