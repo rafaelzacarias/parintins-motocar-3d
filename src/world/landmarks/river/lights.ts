@@ -44,6 +44,7 @@ uniform vec4 uFlood;
 #endif
 vec3 riverLamps( vec3 n ) {
   vec3 sum = vec3( 0.0 );
+  #ifndef FLOOD_ONLY
   for ( int i = 0; i < ${SLOTS}; i ++ ) {
     vec3 d = uLampP[ i ].xyz - vLampW;
     float q = 1.0 - dot( d, d ) / ( uLampP[ i ].w * uLampP[ i ].w );
@@ -51,6 +52,7 @@ vec3 riverLamps( vec3 n ) {
     vec3 l = normalize( ( viewMatrix * vec4( d, 0.0 ) ).xyz );
     sum += uLampC[ i ] * q * q * q * ( 0.18 + 0.82 * max( 0.0, dot( n, l ) ) );
   }
+  #endif
   #ifdef RIVER_FLOOD
     // Ground projectors all around the building: strongest at the foot, scalloped, fading towards the spire.
     vec3 w = ( vec4( n, 0.0 ) * viewMatrix ).xyz;
@@ -146,7 +148,7 @@ void main() {
   }
 
   material(name: MatName, floodlit = false): THREE.Material {
-    if (PLAIN.has(name) || this.quality === 'low') return mat(name);
+    if (PLAIN.has(name) || (this.quality === 'low' && !floodlit)) return mat(name);
     const key = name + (floodlit ? '+' : '');
     let m = this.cache.get(key);
     if (!m) this.cache.set(key, (m = this.inject(matClone(name), floodlit)));
@@ -157,6 +159,8 @@ void main() {
   inject<T extends THREE.MeshStandardMaterial>(m: T, floodlit = false): T {
     const base = m.onBeforeCompile;
     const baseKey = m.customProgramCacheKey;
+    // On phones the cathedral keeps its warm wash without evaluating the 16 nearby lamps.
+    const defines = (floodlit ? '#define RIVER_FLOOD\n' : '') + (this.quality === 'low' ? '#define FLOOD_ONLY\n' : '');
     m.onBeforeCompile = (s, r) => {
       base.call(m, s, r);
       s.uniforms.uNight = G.uNight;
@@ -165,9 +169,9 @@ void main() {
       s.uniforms.uFlood = this.uFlood;
       s.vertexShader = s.vertexShader.replace('#include <common>', VERT_PARS).replace('#include <project_vertex>', VERT);
       const pars = s.fragmentShader.includes('uniform float uNight;') ? FRAG_PARS.replace('uniform float uNight;', '') : FRAG_PARS;
-      s.fragmentShader = (floodlit ? '#define RIVER_FLOOD\n' : '') + s.fragmentShader.replace('#include <common>', pars).replace('#include <opaque_fragment>', FRAG);
+      s.fragmentShader = defines + s.fragmentShader.replace('#include <common>', pars).replace('#include <opaque_fragment>', FRAG);
     };
-    m.customProgramCacheKey = () => `${baseKey.call(m)}|river${floodlit ? 'F' : ''}`;
+    m.customProgramCacheKey = () => `${baseKey.call(m)}|river${defines}`;
     return m;
   }
 

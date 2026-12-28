@@ -283,15 +283,15 @@ export function buildPlaza(s: Site, block: Block, night: NightLights): THREE.Mes
     bench(s, sd * 22.7, 167, -sd * Math.PI / 2, {});
     for (const x of [33, 60, 68]) bench(s, sd * x, 152.6, 0, {});
 
-    // Festival strings from the aisle corners to two painted masts.
+    // Festival strings from the façade corners to two painted masts.
     const mast: V3 = [sd * 19.6, 0, 172.8];
     s.fine.tube('metalPaint', mast, [mast[0], 6.4, mast[2]], 0.07, 7, { color: sd < 0 ? C.red : C.blue, r1: 0.05 });
     ball(s.fine, 'metalPaint', mast[0], 6.45, mast[2], 0.13, C.gold, 1);
     s.post(mast[0], 0, mast[2], 0.12, 5);
     const cols = sd < 0 ? [C.red, C.white, C.gold, C.white] : [C.blue, C.white, C.gold, C.white];
-    bunting(s.fine, [sd * 13.3, 8.8, 150.8], [mast[0], 6.2, mast[2]], 1.2, cols);
+    bunting(s.fine, [sd * 12.9, 8.8, 150.8], [mast[0], 6.2, mast[2]], 1.2, cols);
     bunting(s.fine, [sd * 38.6, 5.2, 172.4], [mast[0], 6.2, mast[2]], 0.9, cols);
-    bulbs(s, [sd * 13.3, 8.3, 150.9], [mast[0], 5.8, mast[2]], 1.3);
+    bulbs(s, [sd * 12.9, 8.3, 150.8], [mast[0], 5.8, mast[2]], 1.3);
     s.fine.tube('metalPaint', [sd * 38.6, 0, 172.4], [sd * 38.6, 5.4, 172.4], 0.055, 6, { color: C.white });
     s.post(sd * 38.6, 0, 172.4, 0.1, 5);
   }

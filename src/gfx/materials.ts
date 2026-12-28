@@ -23,7 +23,7 @@ export type MatName = FlatName
   | 'flat'
   /** Placeholder for atlas quads: whoever builds the mesh swaps in the material with the artwork. */
   | 'sign'
-  | 'calcadao' | 'woodDeck' | 'roadPaint' | 'glass' | 'windowDark' | 'windowLit' | 'lampGlow' | 'fabric' | 'flag';
+  | 'calcadao' | 'woodDeck' | 'clayTile' | 'roadPaint' | 'glass' | 'windowDark' | 'windowLit' | 'lampGlow' | 'fabric' | 'flag';
 
 const PALETTE: Record<FlatName, number> = {
   asphalt: 0x94836b, dirt: 0xb97a4d, grass: 0x6f9433, sand: 0xd8c191, sidewalk: 0xc9baa0, curb: 0xd6cebe, concrete: 0xc2baa9, cobble: 0x94897a,
@@ -40,6 +40,7 @@ type Feature =
   | 'WAVES'
   /** Boards laid side by side along v. */
   | 'BOARDS'
+  | 'CLAY'
   | 'FLUTTER' | 'WINDOW' | 'LIT' | 'LAMP' | 'GLASS';
 
 interface Def {
@@ -54,6 +55,7 @@ const special: Record<Exclude<MatName, FlatName>, Def> = {
   sign: { on: [] },
   calcadao: { on: ['WET', 'WAVES'], p: { color: 0xf1e8d6 } },
   woodDeck: { on: ['WET', 'BOARDS'], p: { color: 0xa8967a } },
+  clayTile: { on: ['WET', 'CLAY'] },
   roadPaint: { on: ['WET'], p: { color: 0xf3efe6, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 } },
   glass: { on: ['GLASS'], p: { color: 0xb9d6da, transparent: true, opacity: 0.24, depthWrite: false } },
   windowDark: { on: ['WINDOW'] },
@@ -85,7 +87,7 @@ float flutter = 0.0;
 #ifdef PT_WINDOW
 flat varying vec3 vSeed;
 #endif
-#if defined(PT_WINDOW) || defined(PT_WAVES) || defined(PT_BOARDS)
+#if defined(PT_WINDOW) || defined(PT_WAVES) || defined(PT_BOARDS) || defined(PT_CLAY)
 varying vec2 vMetres;
 #endif
 `;
@@ -109,7 +111,7 @@ const VERT_NORMAL = /* glsl */ `
 `;
 
 const VERT_WORLD = /* glsl */ `
-#if defined(PT_WINDOW) || defined(PT_WAVES) || defined(PT_BOARDS)
+#if defined(PT_WINDOW) || defined(PT_WAVES) || defined(PT_BOARDS) || defined(PT_CLAY)
 vMetres = uv;
 #endif
 #ifdef PT_WINDOW
@@ -131,7 +133,7 @@ uniform float uRain;
 #ifdef PT_WINDOW
 flat varying vec3 vSeed; // interpolation noise would flip the hashes below
 #endif
-#if defined(PT_WINDOW) || defined(PT_WAVES) || defined(PT_BOARDS)
+#if defined(PT_WINDOW) || defined(PT_WAVES) || defined(PT_BOARDS) || defined(PT_CLAY)
 varying vec2 vMetres;
 #endif
 `;
@@ -150,6 +152,18 @@ const FRAG_SURFACE = /* glsl */ `
   float v = vMetres.y / 0.21, near = 1.0 - smoothstep(0.1, 0.5, fwidth(v));
   float tone = floor(3.0 * fract(sin(floor(v) * 12.9898) * 43758.5453));
   diffuseColor.rgb *= (1.0 - 0.09 * near * tone) * (1.0 - 0.6 * toonStep(abs(fract(v) - 0.5) - 0.45));
+}
+#endif
+#ifdef PT_CLAY
+{
+  vec2 tile = vMetres / vec2(0.36, 0.145);
+  vec2 pixel = max(fwidth(tile), vec2(0.001));
+  tile.x += 0.5 * mod(floor(tile.y), 2.0);
+  vec2 edge = 0.5 - abs(fract(tile) - 0.5);
+  vec2 grout = 1.0 - smoothstep(vec2(0.0), pixel + vec2(0.024, 0.058), edge);
+  float tone = fract(dot(floor(tile), vec2(0.38197, 0.6187)));
+  float detail = 1.0 - smoothstep(0.16, 0.56, max(pixel.x, pixel.y));
+  diffuseColor.rgb *= 1.0 + detail * (0.075 * (tone - 0.5) - 0.2 * max(grout.x, grout.y));
 }
 #endif
 #if defined(PT_WET) && defined(USE_FOG)

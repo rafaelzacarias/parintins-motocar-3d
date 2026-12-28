@@ -22,7 +22,7 @@ const HEAD = `Bungee, 'Baloo 2 Variable', sans-serif`;
 const TEXT = `'Baloo 2 Variable', 'Trebuchet MS', sans-serif`;
 
 export type SignKey =
-  | 'rose' | 'lancet0' | 'lancet1' | 'lancet2' | 'lancet3' | 'fan' | 'clock' | 'tympanum' | 'porto' | 'mercado' | 'jacare' | 'boto'
+  | 'rose' | 'lancet0' | 'lancet1' | 'lancet2' | 'lancet3' | 'fan' | 'clock' | 'tympanum' | 'cobogo' | 'portaSanta' | 'porto' | 'mercado' | 'jacare' | 'boto'
   | 'rainha' | 'comandante' | 'estrela' | 'boiuna' | 'andira' | 'tracaja'
   | 'embarque' | 'bilhetes' | 'redes' | 'horarios' | 'bemvindo' | 'heart' | 'star' | 'navega' | 'cargas' | 'gelo'
   | 'tambaqui' | 'jaraqui' | 'pirarucu' | 'banana' | 'farinha' | 'tucupi' | 'pimenta' | 'cupuacu'
@@ -355,29 +355,30 @@ const fan: Paint = (g, w, h, rng) => {
 const clock: Paint = (g, w) => {
   const c = w / 2;
   g.translate(c, c);
-  for (const [r, col] of [[1, '#3b2a1c'], [0.95, '#d9a62e'], [0.88, '#fff8e6']] as const) {
-    g.fillStyle = col;
-    g.beginPath();
-    g.arc(0, 0, c * r, 0, TAU);
+  g.strokeStyle = g.fillStyle = '#43241c';
+  g.lineWidth = 3;
+  g.beginPath();
+  g.arc(0, 0, c * 0.77, 0, TAU);
+  g.stroke();
+  centred(g);
+  g.font = `800 ${c * 0.29}px ${TEXT}`;
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * TAU;
+    g.fillText(String(i || 12), Math.sin(a) * c * 0.87, -Math.cos(a) * c * 0.87);
+  }
+};
+
+/** Perforated blocks in the cross and the flanking screens of the cathedral. */
+const cobogo: Paint = (g, w, h) => {
+  g.fillStyle = '#765044';
+  g.fillRect(0, 0, w, h);
+  g.fillStyle = '#21191c';
+  const dx = w / 6, dy = h / 8;
+  for (let j = 0; j <= 16; j++) for (let i = 0; i <= 6; i++) {
+    const x = (i + (j % 2) / 2) * dx, y = j * dy / 2;
+    poly(g, [[x - dx * 0.41, y], [x, y - dy * 0.43], [x + dx * 0.41, y], [x, y + dy * 0.43]]);
     g.fill();
   }
-  g.fillStyle = '#1d1712';
-  for (let i = 0; i < 60; i++) {
-    g.save();
-    g.rotate((i / 60) * TAU);
-    g.fillRect(-1, -c * 0.85, i % 5 ? 2 : 5, c * (i % 5 ? 0.04 : 0.08));
-    g.restore();
-  }
-  centred(g);
-  g.font = `700 ${c * 0.22}px Georgia, 'Times New Roman', serif`;
-  ['XII', 'I', 'II', 'III', 'IIII', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'].forEach((s, i) => {
-    const a = (i / 12) * TAU;
-    g.save();
-    g.translate(Math.sin(a) * c * 0.65, -Math.cos(a) * c * 0.65);
-    g.rotate(i > 3 && i < 9 ? a + Math.PI : a);
-    g.fillText(s, 0, 0);
-    g.restore();
-  });
 };
 
 /** Mosaic over the portal: Our Lady of Mount Carmel on a gold ground, river waves at her feet. */
@@ -595,7 +596,8 @@ const crest = (bg: string, fn: (g: Ctx, c: number) => void): Paint => (g, w, h) 
 const GLOW: [SignKey, number, number, Paint][] = [
   ['rose', 420, 420, rose],
   ['lancet0', 112, 336, lancet(0)], ['lancet1', 112, 336, lancet(1)], ['lancet2', 112, 336, lancet(2)], ['lancet3', 112, 336, lancet(3)],
-  ['fan', 460, 230, fan], ['clock', 256, 256, clock], ['tympanum', 360, 200, tympanum],
+  ['fan', 460, 230, fan], ['clock', 256, 256, clock], ['tympanum', 204, 118, tympanum],
+  ['cobogo', 112, 200, cobogo], ['portaSanta', 240, 54, plate('PORTA SANTA', '#f6e8ce', '#40251e', '#a6795e')],
   ['jacare', 620, 170, jacare], ['porto', 1380, 150, porto],
   ['mercado', 1180, 130, mercado], ['boto', 320, 110, boto],
 ];

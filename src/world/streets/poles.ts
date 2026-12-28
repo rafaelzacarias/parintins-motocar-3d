@@ -174,6 +174,8 @@ const ALU = rgb(0x8d9296);
 const DARKS = [0x17171a, 0x202024, 0x2a2622, 0x121215].map(rgb);
 
 function span(k: Kit, a: Pole, b: Pole, full: boolean) {
+  // Buried crossing at the mouth of Av. Amazonas: leave the cathedral's three arches in view.
+  if (!full && a.x * b.x < 0 && Math.abs((a.z + b.z) / 2 - k.layout.place('catedral').stop.z) < 10) return;
   const rng = new Rng(Math.floor(hash(a.x, b.z, a.z) * 1e9));
   const at = (p: Pole, y: number, off: number): [number, number, number] => [p.x + p.fx * off, p.y + y, p.z + p.fz * off];
   // Keep phases in order when the line swaps sides of the street.
