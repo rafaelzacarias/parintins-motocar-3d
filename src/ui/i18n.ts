@@ -331,7 +331,7 @@ export const STR = {
   tcHand: T('Freio de mão', 'Handbrake'),
   tcBoost: T('Turbo', 'Turbo'),
   tcHorn: T('Buzina', 'Horn'),
-  tcPhone: T('Zap do Frete', 'Jobs phone'),
+  tcPhone: T('Zap do Frete', 'Zap jobs phone'),
   tcPause: T('Pausar', 'Pause'),
   tcCam: T('Trocar visão ao dirigir', 'Switch driving view'),
   viewLabel: T('Visão', 'View'),

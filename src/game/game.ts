@@ -1180,6 +1180,7 @@ export class Game {
   private lights: boolean | null = null;
 
   openPhone() {
+    this.tutorial.phoneOpened();
     this.w.audio.play('phone');
     this.w.ui.showPhone({ offers: this.offersForPhone(), active: this.runner?.hud() ?? null, money: this.progress.s.money });
   }
@@ -1621,6 +1622,7 @@ export class Game {
         : null;
     }
     h.prompt = this.prompt();
+    h.phoneHint = this.tutorial.phoneHint;
     h.warning = s.fuel < 0.12 ? 'fuel' : s.health < 0.25 ? 'damage' : this.bay.loose.length ? 'cargo' : r && r.phase === 'run' && r.timeLeft < 10 ? 'time' : null;
     const m = h.map;
     m.x = this.viewPos.x;

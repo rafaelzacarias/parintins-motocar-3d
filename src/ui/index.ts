@@ -128,7 +128,7 @@ export function createUi(root: HTMLElement, layout: Layout, cb: UiCallbacks, set
         if (hudOn) loading.hide();
         syncTouch();
       }
-      if (touch.pad.active) touch.tick();
+      if (touch.pad.active) touch.tick(h.phoneHint);
       hud.update(h);
     },
     showTitle(o) {

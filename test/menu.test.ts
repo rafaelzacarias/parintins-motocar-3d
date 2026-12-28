@@ -32,6 +32,18 @@ async function resume(save: string) {
 let game: Awaited<ReturnType<typeof resume>>;
 beforeAll(async () => { game = await resume(OLD_SAVE); });
 
+it('highlights Zap briefly for a new driver and remembers opening it across reloads', async () => {
+  const { g, saved } = await resume(JSON.stringify(newSave('garantido')));
+  expect(g.tutorial.phoneHint).toBe(true);
+  g.progress.s.stats.playSeconds = 10;
+  expect(g.tutorial.phoneHint).toBe(false);
+  g.progress.s.stats.playSeconds = 2;
+  g.action('phone');
+  expect(g.tutorial.phoneHint).toBe(false);
+  const again = await resume(JSON.stringify(saved()));
+  expect(again.g.tutorial.phoneHint).toBe(false);
+});
+
 describe('an old save meets the new menu', () => {
   it('keeps every bit of progress', () => {
     const old = JSON.parse(OLD_SAVE) as SaveData, { stats, ...rest } = old;

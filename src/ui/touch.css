@@ -29,8 +29,13 @@
 .minis, .quick-tools { display: flex; align-items: center; gap: .4rem; }
 .minis { position: absolute; left: 50%; top: max(.6rem, env(safe-area-inset-top)); transform: translateX(-50%); }
 .mpui .tb.mini { position: static; width: 3.7rem; height: 3.7rem; font-size: 1.75rem; background: #0b1511dc; animation: none; }
-.mpui .quick-tools .mini, .mpui .mini.camera { position: relative; align-content: center; gap: .08rem; border-radius: .55rem 1.1rem .55rem 1.1rem; }
+.mpui .quick-tools .mini, .mpui .mini.camera, .mpui .mini.phone { position: relative; inset: auto; align-content: center; gap: .08rem; border-radius: .55rem 1.1rem .55rem 1.1rem; }
 .mini b { font: 800 .82rem/1 var(--text); text-transform: uppercase; }
+.mpui .mini.phone.discover { color: var(--ink); --ib: var(--paper); --ic: var(--ok2); background: linear-gradient(#ffe169, var(--gold)); box-shadow: inset 0 0 0 .13rem var(--paper); }
+@media (prefers-reduced-motion: no-preference) {
+  .mpui .mini.phone.discover { animation: zap-glow 1.5s ease-in-out 4; }
+  @keyframes zap-glow { 50% { box-shadow: inset 0 0 0 .13rem var(--paper), 0 0 .6rem .15rem var(--gold); } }
+}
 .mini.snapshot { --ia: var(--gold); --ic: var(--paper); }
 .mini.radio[aria-pressed='true'] { --ia: var(--ok); }
 .mini.radio[aria-pressed='false']::after { content: ''; position: absolute; top: 38%; width: 2rem; height: .25rem; background: var(--bad); box-shadow: 0 0 0 .1rem var(--ink); border-radius: 1rem; transform: rotate(-45deg); }

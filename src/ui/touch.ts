@@ -33,10 +33,10 @@ export class Touch {
 
   constructor(private cb: UiCallbacks) {
     const hold = (k: Pedal, ic: string, s: StrKey) => html`<button type="button" class="tb ${k}" data-hold="${k}" aria-label="${t(s)}" tabindex="-1">${icon(ic)}</button>`;
-    const tap = (k: Tap, ic: string, s: StrKey) => html`<button type="button" class="tb mini ${k}" data-tap="${k}" aria-label="${t(s)}" tabindex="-1">${icon(ic)}${k === 'camera' && html`<b></b>`}</button>`;
+    const tap = (k: Tap, ic: string, s: StrKey, label?: string) => html`<button type="button" class="tb mini ${k}" data-tap="${k}" aria-label="${t(s)}" tabindex="-1">${icon(ic)}${label && html`<b>${label}</b>`}</button>`;
     this.root = el(html`<div class="touch"><div class="steer" data-hold="steer" aria-label="${t('tcSteer')}"><i class="st-l">${icon('chev')}</i><i class="st-r">${icon('chev')}</i><b class="knob">${wheelArt()}</b></div>
       <div class="pedals"><div class="slot" data-hold="throttle"><i class="lk">${icon('unlock')}${icon('chev')}</i><button type="button" class="tb throttle" aria-label="${t('tcGas')}" tabindex="-1">${icon('plus')}${icon('lock')}</button></div>${hold('horn', 'horn', 'tcHorn')}${hold('boost', 'guarana', 'tcBoost')}${hold('handbrake', 'brakes', 'tcHand')}${hold('brake', 'minus', 'tcBrake')}</div>
-      <div class="minis">${tap('camera', 'view', 'tcCam')}${tap('phone', 'phone', 'tcPhone')}${tap('pause', 'pause', 'tcPause')}</div>
+      <div class="minis">${tap('camera', 'view', 'tcCam', t('viewLabel'))}${tap('phone', 'phone', 'tcPhone', 'ZAP')}${tap('pause', 'pause', 'tcPause')}</div>
       <div class="rotate">${icon('rotate')}<span>${t('rotate')}</span></div></div>`);
     const r = this.root, st = $(r, '.steer'), knob = $(r, '.knob'), gas = $(r, '.tb.throttle');
     this.minis = $(r, '.minis');
@@ -53,6 +53,7 @@ export class Touch {
       push: bindNum(0.004, (v) => gas.style.setProperty('--push', v.toFixed(3))),
       shut: bindClass(this.slot, 'shut'),
       cruise: bindClass(this.slot, 'cruise'),
+      phoneHint: bindClass($(r, '.tb.phone'), 'discover'),
     };
     this.bind();
   }
@@ -91,7 +92,8 @@ export class Touch {
   }
 
   /** Once a frame: a held action (refuelling) must be asserted again after the reader clears it. */
-  tick() {
+  tick(phoneHint = false) {
+    this.show.phoneHint(phoneHint);
     if (this.thumbs.holding.has('action')) this.pad.action = true;
     this.draw();
   }

@@ -42,6 +42,19 @@ export class Tutorial {
 
   constructor(private g: Game) {}
 
+  get phoneHint() {
+    const { stats, hints } = this.g.progress.s;
+    return (stats.playSeconds < 6 || this.current?.id === 'phone') && !hints.includes('phone');
+  }
+
+  phoneOpened() {
+    if (this.current?.id === 'phone') this.hush(1.2);
+    const { hints } = this.g.progress.s;
+    if (hints.includes('phone')) return;
+    hints.push('phone');
+    this.g.progress.save();
+  }
+
   step(dt: number) {
     const seen = this.g.progress.s.hints;
     if (this.current) {

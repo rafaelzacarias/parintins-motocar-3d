@@ -637,6 +637,17 @@ async function check(): Promise<string[]> {
   poke('touchstart', 3, '.tb.radio');
   poke('touchend', 3, '.tb.radio');
   ok('radio toggles once while steering without changing the camera', document.querySelector('.tb.radio[aria-pressed="false"]') && touch.steer > 0 && !touch.camera);
+  const phone = document.querySelector<HTMLElement>('[data-tap="phone"]')!;
+  const driving = w.__hud as HudState;
+  driving.phoneHint = true;
+  ui().setHud(driving);
+  ok('the phone hint highlights Zap', phone.classList.contains('discover'));
+  poke('touchstart', 3, '.tb.phone b');
+  poke('touchend', 3, '.tb.phone b');
+  driving.phoneHint = false;
+  ui().setHud(driving);
+  ok('the Zap label opens the phone and stays after the hint', touch.phone && !phone.classList.contains('discover') && phone.textContent === 'ZAP');
+  touch.phone = false;
   const slot = document.querySelector('.slot')!, travel = slot.clientHeight - slot.clientWidth;
   /** Pushes the gas up in small steps, so many times the length of its slot, and lets go. Nothing else may be pressed on the way. */
   const push = (times: number) => {

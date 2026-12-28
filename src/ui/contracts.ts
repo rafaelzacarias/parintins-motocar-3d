@@ -38,6 +38,7 @@ export interface JobHud {
 /** Snapshot pushed every frame. Treat as read-only; diff before touching the DOM. */
 export interface HudState {
   visible: boolean;
+  phoneHint?: boolean;
   nowPlaying?: SongCredit | null;
   pedaling?: boolean;
   money: number;
