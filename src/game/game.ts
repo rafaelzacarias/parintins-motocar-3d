@@ -1160,6 +1160,7 @@ export class Game {
       case 'radio':
         this.radio = !this.radio;
         this.tuneRadio(0.5);
+        ui.setRadio(this.radio);
         break;
       case 'lights':
         if (!inMenu || this.photo) this.lights = this.lights === null ? this.night < 0.4 : null;

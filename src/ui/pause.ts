@@ -1,8 +1,10 @@
 /** Pause menu, settings and controls page. */
+import { version } from '../../package.json';
 import { getLang, tr } from '../core/lang';
 import { RESCUE } from '../game/data';
 import type { LifeStats, Settings } from '../game/types';
 import { motocarSvg } from './art';
+import type { Offline } from './contracts';
 import { $, dec, el, hours, html, money, num, type Raw } from './dom';
 import { CONTROLS, SPACE_KEY, t, type StrKey } from './i18n';
 import { icon } from './icons';
@@ -26,7 +28,7 @@ export function lifeRows(s: LifeStats): [icon: string, label: string, value: str
 
 export class Pause {
   private stats: LifeStats | null = null;
-  constructor(private stage: Stage, private openSettings: () => void, private openControls: () => void, private fuel: () => number) {}
+  constructor(private stage: Stage, private openSettings: () => void, private openControls: () => void, private fuel: () => number, private tools: HTMLElement) {}
 
   show(stats: LifeStats) {
     this.stats = stats;
@@ -59,13 +61,15 @@ export class Pause {
 
   private render() {
     const item = (a: string, ic: string, k: StrKey, note = '') => html`<button class="mbtn" data-a="${a}"><span class="mb-ic">${icon(ic)}</span><span class="mb-t"><b>${t(k)}</b>${note ? html`<small>${note}</small>` : ''}</span></button>`;
-    const n = el(html`<section class="scr pause"><div class="ps-col"><h2 class="ps-h">${t('paused')}</h2><nav class="menu">
-        ${item('resume', 'play', 'resume')}${item('settings', 'gear', 'settings')}${item('controls', 'pad', 'controls')}${item('photo', 'tourist', 'photo')}${item('rescue', 'tow', 'rescue', this.fuel() > RESCUE.below ? t('rescueRoad') : t('rescueFuel', { p: RESCUE.price }))}${item('quit', 'home', 'quit')}</nav></div>
+    const n = el(html`<section class="scr pause"><div class="ps-col"><header><h2 class="ps-h">${t('paused')}</h2></header><nav class="menu">
+        ${item('resume', 'play', 'resume')}${item('settings', 'gear', 'settings')}${item('controls', 'pad', 'controls')}${item('rescue', 'tow', 'rescue', this.fuel() > RESCUE.below ? t('rescueRoad') : t('rescueFuel', { p: RESCUE.price }))}${item('quit', 'home', 'quit')}</nav></div>
       <aside class="ps-card paper"><div class="ps-top"><h3>${t('statsTitle')}</h3>${motocarSvg('mc')}</div><dl class="scroll">${lifeRows(this.stats!).map(([ic, l, v]) => html`<div><dt>${icon(ic)}${l}</dt><dd>${v}</dd></div>`)}</dl></aside></section>`);
+    $(n, '.ps-col header').append(this.tools);
     actions(n, {
       resume: this.resume,
       settings: this.openSettings,
       controls: this.openControls,
+      radio: () => this.stage.cb.onRadio(),
       photo: () => {
         this.stage.sfx('uiSelect');
         this.stage.cb.onPhotoMode(true);
@@ -90,9 +94,29 @@ export class Pause {
 // ------------------------------------------------------------ settings
 
 type Seg = { v: string; l: string };
+const build = import.meta.env.VITE_BUILD_ID?.slice(0, 7);
+const checkText = { checking: 'checkPending', downloading: 'checkDownload', current: 'checkCurrent', failed: 'checkFailed' } as const;
 
 export class SettingsScreen {
+  private offline?: Offline;
+
   constructor(private stage: Stage) {}
+
+  setOffline(o: Offline) {
+    this.offline = o;
+    if (this.stage.has('settings')) this.showVersion();
+  }
+
+  private showVersion() {
+    const o = this.offline;
+    const row = $(this.stage.root, '.settings:not(.out) .st-version');
+    const button = $<HTMLButtonElement>(row, 'button');
+    button.hidden = !o || o.copy === 'no' || o.update;
+    button.disabled = o?.check === 'checking' || o?.check === 'downloading';
+    const status = o?.update ? t('checkReady') : o?.check ? t(checkText[o.check]) : '';
+    const label = $(row, '[role="status"]');
+    if (label.textContent !== status) label.textContent = status;
+  }
 
   open() {
     this.stage.sfx('uiSelect');
@@ -128,6 +152,9 @@ export class SettingsScreen {
       ${row('tourist', 'setInvert', seg('invertY', yn))}
       ${row('phone', 'setTouch', seg('touch', [{ v: 'auto', l: t('tAuto') }, { v: 'on', l: t('on') }, { v: 'off', l: t('off') }]))}
       ${row('star', 'setAnalytics', seg('analytics', yn))}
+      <div class="st-version"><b>${t('gameVersion')} ${version}${build ? ` · ${build}` : ''}</b>
+        <button class="btn wood sm" data-a="check">${icon('download')}${t('checkUpdate')}</button>
+        <span role="status"></span></div>
       </div><footer><button class="btn" data-a="x">${icon('check')}${t('back')}</button></footer></div></section>`);
     const close = () => {
       this.stage.sfx('uiBack');
@@ -144,6 +171,10 @@ export class SettingsScreen {
     n.addEventListener('change', () => this.stage.sfx('uiMove'));
     actions(n, {
       x: close,
+      check: () => {
+        this.stage.sfx('uiSelect');
+        this.stage.cb.onOffline('check');
+      },
       seg: async (b) => {
         const k = b.dataset.k as keyof Settings, raw = b.dataset.v!;
         const v = raw === 'true' ? true : raw === 'false' ? false : raw;
@@ -157,6 +188,7 @@ export class SettingsScreen {
       },
     });
     this.stage.mount('settings', n, { back: close, initial: '.seg [aria-checked="true"]' });
+    this.showVersion();
   }
 }
 

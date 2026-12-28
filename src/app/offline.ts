@@ -20,6 +20,11 @@ export class OfflineCopy {
   private readonly byHand: Offline['install'];
   /** Behind the loading screen nothing is at stake yet. */
   private loading = true;
+  private title = false;
+  private switching = false;
+  private attempt = 0;
+  private timeout?: ReturnType<typeof setTimeout>;
+  private watching: ServiceWorker | null = null;
 
   constructor(private show: (o: Offline) => void) {
     const app = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || !!(navigator as Navigator & { standalone?: boolean }).standalone;
@@ -47,7 +52,22 @@ export class OfflineCopy {
       // Progress may be reported late, after the browser has given up.
       if (this.state.copy === 'loading') this.set({ copy: have < 0 ? 'failed' : have < 1 ? 'loading' : 'ready', progress: Math.max(0, have) });
     });
-    addEventListener('online', () => this.state.copy === 'failed' && void this.retry());
+    // iOS often resumes the same document instead of starting the Home Screen app again.
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) void this.check();
+    });
+    addEventListener('pageshow', (e) => { if (e.persisted) void this.check(); });
+    addEventListener('online', () => void this.check());
+    let controller = navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      const previous = controller;
+      controller = navigator.serviceWorker.controller;
+      if ((!previous && !this.switching) || !controller || previous === controller) return;
+      this.switching = false;
+      clearTimeout(this.timeout);
+      if (this.loading || this.title) location.reload();
+      else this.set({ update: true, check: undefined });
+    });
     void this.retry();
   }
 
@@ -61,52 +81,106 @@ export class OfflineCopy {
   }
 
   /** Starts the download, or goes on where it stopped. */
-  async retry() {
+  retry() {
     this.set({ copy: 'loading', progress: 0 });
-    // Whoever served this page knows how the copy is doing. Registering can take forever on a signal that never answers.
-    const { controller } = navigator.serviceWorker;
-    controller?.postMessage('check');
+    navigator.serviceWorker.controller?.postMessage('check');
+    return this.probe();
+  }
+
+  check() {
+    return this.state.copy === 'failed' ? this.retry() : this.probe();
+  }
+
+  private async probe() {
+    if (this.state.update || this.state.check === 'checking') return;
+    if (this.reg?.waiting && this.reg.active) return this.arrived();
+    if (this.watching && this.watching === this.reg?.installing) return;
+    const attempt = ++this.attempt;
+    this.set({ check: 'checking' });
+    // A stalled registration must not leave the manual check disabled forever.
+    this.timeout = setTimeout(() => {
+      this.attempt++;
+      this.checked('failed');
+      if (!navigator.serviceWorker.controller) this.set({ copy: 'failed' });
+    }, 30_000);
     try {
-      const reg = (this.reg = await navigator.serviceWorker.register('./sw.js'));
-      reg.addEventListener('updatefound', () => this.follow(reg.installing));
-      this.follow(reg.installing);
-      if (!reg.active) return;
-      if (!controller) reg.active.postMessage('check');
-      if (reg.waiting) this.arrived();
-      // Browsers look for a new version by themselves, but take their time.
-      else reg.update().catch(() => undefined);
+      const reg = this.reg?.active ? this.reg : await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' });
+      if (attempt !== this.attempt) return;
+      if (reg !== this.reg) {
+        this.reg = reg;
+        reg.addEventListener('updatefound', () => this.follow(reg.installing));
+      }
+      if (!navigator.serviceWorker.controller && reg.active) reg.active.postMessage('check');
+      if (reg.active && !reg.waiting && !reg.installing) await reg.update();
+      if (attempt !== this.attempt || this.state.update) return;
+      if (reg.waiting && reg.active) this.arrived();
+      else if (reg.installing?.state === 'installing') this.follow(reg.installing);
+      else this.checked('current');
     } catch {
-      if (!controller) this.set({ copy: 'failed' });
+      if (attempt !== this.attempt || this.state.update) return;
+      this.checked('failed');
+      if (!navigator.serviceWorker.controller) this.set({ copy: 'failed' });
     }
   }
 
+  private checked(check: Offline['check']) {
+    clearTimeout(this.timeout);
+    this.set({ check });
+  }
+
   private follow(w: ServiceWorker | null) {
-    w?.addEventListener('statechange', () => {
-      const first = !this.reg?.active;
-      if (w.state === 'installed' && !first) this.arrived();
-      if (w.state === 'redundant' && first) this.set({ copy: 'failed' });
+    if (!w || this.watching === w) return;
+    this.watching = w;
+    this.attempt++;
+    const first = !this.reg?.active;
+    this.checked('downloading');
+    w.addEventListener('statechange', () => {
+      if (w !== this.watching) return;
+      if (w.state === 'installed') {
+        this.watching = null;
+        if (first) this.checked('current');
+        else this.arrived();
+      } else if (w.state === 'redundant') {
+        this.watching = null;
+        this.checked('failed');
+        if (first) this.set({ copy: 'failed' });
+      }
     });
   }
 
-  /** A new version is complete. In time for the loading screen it takes over by itself, but never twice in a row. */
   private arrived() {
-    this.set({ update: true });
-    if (!this.loading || Date.now() - Number(sessionStorage.getItem(TOOK_OVER)) < 60_000) return;
-    sessionStorage.setItem(TOOK_OVER, String(Date.now()));
+    clearTimeout(this.timeout);
+    this.set({ update: true, check: undefined });
+    this.applyIfSafe();
+  }
+
+  private applyIfSafe() {
+    if (!this.state.update || this.switching || !(this.loading || this.title)) return;
+    try {
+      if (this.reg?.waiting && Date.now() - Number(sessionStorage.getItem(TOOK_OVER)) < 60_000) return;
+      if (this.reg?.waiting) sessionStorage.setItem(TOOK_OVER, String(Date.now()));
+    } catch { return; } // The explicit update button still works without storage.
     this.update();
   }
 
-  /** The title is up: from here on a new version waits to be asked. */
+  atTitle(visible: boolean) {
+    this.title = visible;
+    // A single action can close several layers before starting a game.
+    if (visible && this.state.update) queueMicrotask(() => this.applyIfSafe());
+  }
+
   settled() {
     this.loading = false;
   }
 
   /** Restarts the game with the new version. */
   update() {
+    if (!this.loading && !this.title) return;
     const waiting = this.reg?.waiting;
     // Another window may have been quicker.
     if (!waiting) return location.reload();
-    navigator.serviceWorker.addEventListener('controllerchange', () => location.reload());
+    if (this.switching) return;
+    this.switching = true;
     waiting.postMessage('restart');
   }
 

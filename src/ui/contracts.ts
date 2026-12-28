@@ -139,6 +139,8 @@ export interface Offline {
   progress: number;
   /** A newer version is complete and starts as soon as the game does. */
   update: boolean;
+  /** Checking the server is independent of whether the current offline copy is complete. */
+  check?: 'checking' | 'downloading' | 'current' | 'failed';
   /** Opened from its icon, not in a browser. */
   app: boolean;
   /** Who puts the icon there: the browser, once asked, or the player, through a menu or in the iPhone's three steps. `done`: it is on its way. */
@@ -171,10 +173,12 @@ export interface UiCallbacks {
   onCloseShop(): void;
   onEndDay(): void;
   onPhotoMode(on: boolean): void;
+  onRadio(): void;
   /** Takes the picture that is on screen, without the interface. Null when none came out. */
   onSnap(): Promise<Blob | null>;
-  /** Goes on with a download that broke off, puts the game on the home screen, or restarts it with the new version. */
-  onOffline(what: 'retry' | 'install' | 'update'): void;
+  onOffline(what: 'retry' | 'install' | 'update' | 'check'): void;
+  /** Only the bare title menu is safe to restart, not its save picker or driver editor. */
+  onTitleScreen(visible: boolean): void;
   sfx(name: SfxName): void;
   /** Whether a finger at this point of the window, give or take `r` pixels, has hold of the motocar and may turn the camera. */
   grabs(x: number, y: number, r: number): boolean;
@@ -224,6 +228,7 @@ export interface GameUi {
   hidePause(): void;
   /** The buttons of photo mode, however it was opened. A pause menu steps aside for them and comes back afterwards. */
   photoMode(on: boolean): void;
+  setRadio(on: boolean): void;
   showPhone(o: { offers: JobOffer[]; active: JobHud | null; money: number }): void;
   hidePhone(): void;
   showShop(s: ShopState): void;

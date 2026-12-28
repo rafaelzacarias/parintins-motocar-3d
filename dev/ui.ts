@@ -284,8 +284,10 @@ function scene(search: string) {
   const grabs = (_: number, y: number) => y > innerHeight / 2;
   // The game's part in photo mode; the painted street stands in for the 3D view.
   const onPhotoMode = (on: boolean) => (log.push(`onPhotoMode([${on}])`), ui.photoMode(on));
+  let radio = true;
+  const onRadio = () => ui.setRadio(radio = !radio);
   const onSnap = () => new Promise<Blob | null>((r) => cv.toBlob(r, 'image/jpeg', 0.9));
-  const cb = new Proxy({ grabs, onPhotoMode, onSnap } as Record<string, unknown>, { get: (o, k: string) => o[k] ?? ((...a: unknown[]) => void log.push(k === 'sfx' ? `sfx:${a[0] as SfxName}` : `${k}(${JSON.stringify(a)})`)) });
+  const cb = new Proxy({ grabs, onPhotoMode, onRadio, onSnap } as Record<string, unknown>, { get: (o, k: string) => o[k] ?? ((...a: unknown[]) => void log.push(k === 'sfx' ? `sfx:${a[0] as SfxName}` : `${k}(${JSON.stringify(a)})`)) });
   const ui: GameUi = createUi(document.body, L, cb as never, settings);
   Object.assign(w, { __ui: ui, __hud: hud, __log: log, __shop: shop, __boot: Date.now() - t0 });
 
@@ -487,6 +489,15 @@ async function check(): Promise<string[]> {
   // A menu left open would go on catching keys in the scenes to come.
   click('[data-a="continue"]');
 
+  scene('screen=settings&offline=app&save=1&lang=en');
+  click('[data-a="check"]');
+  ok('settings shows the installed version and requests a fresh check', document.querySelector('.st-version b')?.textContent?.includes('Version') && log().includes('onOffline(["check"])'));
+  ui().setOffline({ copy: 'ready', progress: 1, update: true, app: true, install: null });
+  ok('an update waits for the bare title', document.querySelector('.st-version [role="status"]')?.textContent?.includes('title screen') && log().at(-1) === 'onOffline(["check"])');
+  key('Escape');
+  ok('closing settings makes it safe to update', log().at(-1) === 'onTitleScreen([true])');
+  click('[data-a="continue"]');
+
   scene('screen=title&save=3');
   document.querySelector<HTMLElement>('[data-a="new"]')!.click();
   ok('with every slot taken a new game leads to the list', document.querySelector('.slots:not(.out)') && !document.querySelector('.team'));
@@ -622,6 +633,10 @@ async function check(): Promise<string[]> {
   poke('touchstart', 3, '.tb.camera');
   poke('touchend', 3, '.tb.camera');
   ok('small buttons work while a thumb is steering', touch.camera);
+  touch.camera = false;
+  poke('touchstart', 3, '.tb.radio');
+  poke('touchend', 3, '.tb.radio');
+  ok('radio toggles once while steering without changing the camera', document.querySelector('.tb.radio[aria-pressed="false"]') && touch.steer > 0 && !touch.camera);
   const slot = document.querySelector('.slot')!, travel = slot.clientHeight - slot.clientWidth;
   /** Pushes the gas up in small steps, so many times the length of its slot, and lets go. Nothing else may be pressed on the way. */
   const push = (times: number) => {
@@ -660,10 +675,19 @@ async function check(): Promise<string[]> {
   ok('one on the road does not', drag('body > canvas', 0, innerHeight * -0.06) === 0);
   ok('nor does a thumb that just missed the handlebar or a button in front of the motocar', drag('.steer', 0, above('.steer')) === 0 && drag('.tb.boost', 0, above('.tb.boost')) === 0);
   ok('nor one on the dial', drag('.hud .dial') === 0);
+  poke('touchstart', 3, '.tb.snapshot');
+  poke('touchend', 3, '.tb.snapshot');
+  ok('Photo frames the picture without switching the driving view', !touch.camera && !touch.active && document.querySelector('.photo:not(.out) .cam-shot'));
+  key('Escape');
+  ok('leaving Photo from the road goes right back to driving', touch.active && !ui().blocking);
   touch.cruise = true;
   poke('touchstart', 7, '.tb.throttle');
   ui().showPause({ jobs: 0, perfect: 0, earned: 0, distance: 0, bestCombo: 0, bestAir: 0, topSpeed: 0, smashed: 0, gas: 0, pax: 0, playSeconds: 0 });
   ok('a menu releases the controls', !touch.active && touch.steer === 0 && touch.throttle === 0 && !touch.cruise);
+  ok('the pause header keeps the radio state, with no Photo menu row', document.querySelector('.ps-col header .radio[aria-pressed="false"]') && !document.querySelector('.ps-col nav [data-a="photo"]'));
+  click('.ps-col .radio');
+  click('.ps-col [data-a="resume"]');
+  ok('the buttons follow the driver back from pause', document.querySelector('.minis .radio[aria-pressed="true"]') && touch.active);
   removeEventListener('keydown', game);
   return out;
 }

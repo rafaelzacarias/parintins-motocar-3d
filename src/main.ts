@@ -65,6 +65,7 @@ async function main() {
 
   const layout = new Layout();
   let game: Game | null = null;
+  let offline: OfflineCopy | null = null;
   const audio = createAudio();
   const pacer = new Pacer(isPhone());
   pacer.watchBattery();
@@ -123,16 +124,21 @@ async function main() {
     onRepair: () => game?.repair(),
     onCloseShop: () => void game?.closeShop(),
     onEndDay: () => void game?.endDay(),
-    onPhotoMode: (on) => game?.setPhoto(on),
+    onPhotoMode: (on) => {
+      if (on && !game?.paused) game?.action('photo');
+      else game?.setPhoto(on);
+    },
+    onRadio: () => game?.action('radio'),
     onSnap: () => engine.snap(),
     onOffline: (what) => void offline?.[what](),
+    onTitleScreen: (visible) => offline?.atTitle(visible),
     sfx: (n) => audio.play(n),
     grabs: (x, y, r) => !!game?.grabs((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2, (r / innerHeight) * 2),
   };
   const ui = createUi($('ui'), layout, cb, settings);
   ui.loading(0, '');
   // Not while developing, where files change all the time, nor inside somebody else's page, which would not open offline.
-  const offline = import.meta.env.PROD && isSecureContext && self === top ? new OfflineCopy((o) => ui.setOffline(o)) : null;
+  if (import.meta.env.PROD && isSecureContext && self === top) offline = new OfflineCopy((o) => ui.setOffline(o));
 
   // Every painted sign is drawn to a canvas while the world is built: the lettering must be ready first.
   const glyphs = 'AÁÂÃÇÉÊÍÓÔÕÚaáâãçéêíóôõúñ0123456789';

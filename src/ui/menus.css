@@ -154,7 +154,8 @@
 /* ---------------------------------------------------------------- pause */
 .pause { background: linear-gradient(90deg, #06140df2 0, #06140dcc 40%, #06140d99); animation: in-fade .2s; }
 .ps-col { position: absolute; left: max(3.4rem, env(safe-area-inset-left)); top: 50%; transform: translateY(-50%); }
-.ps-h { font: 400 2.35rem/1 var(--disp); color: var(--gold); -webkit-text-stroke: .42rem var(--ink); paint-order: stroke fill; text-shadow: .08rem .24rem 0 var(--ink); margin-bottom: 1.5rem; }
+.ps-col header { display: flex; align-items: center; justify-content: space-between; gap: .6rem; width: 24rem; margin-bottom: 1.3rem; }
+.ps-h { font: 400 2rem/1.08 var(--disp); color: var(--gold); -webkit-text-stroke: .42rem var(--ink); paint-order: stroke fill; text-shadow: .08rem .24rem 0 var(--ink); text-wrap: balance; }
 .ps-card { position: absolute; right: max(4rem, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%) rotate(1.2deg); width: 27.5rem; max-height: 88vh; display: flex; flex-direction: column; border-radius: .4rem 2rem .4rem 2rem; padding: 1.3rem 1.5rem 1.3rem; animation: ps-in .5s var(--spring); }
 @keyframes ps-in { from { transform: translateY(-50%) translateX(4rem) rotate(6deg); opacity: 0; } }
 .ps-top { display: flex; align-items: flex-end; gap: 1rem; border-bottom: .2rem solid #2b1d10; padding-bottom: .5rem; }
@@ -176,6 +177,11 @@
 .st-row { display: grid; grid-template-columns: 17rem 1fr; align-items: center; gap: 1rem; padding: .44rem 0; border-bottom: .1rem dashed #2b1d1033; }
 .st-row > span { display: flex; align-items: center; gap: .7rem; font-size: 1.1rem; font-weight: 700; line-height: 1.1; }
 .st-row > span .ic { font-size: 1.4rem; }
+.st-version { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .6rem; padding: .9rem 0 .6rem; font-weight: 700; }
+.st-version b { font-variant-numeric: tabular-nums; }
+.st-version [role='status'] { width: 100%; color: var(--forest); }
+.st-version [role='status']:empty, .st-version .btn[hidden] { display: none; }
+.st-version .btn:disabled { opacity: .65; cursor: wait; }
 .seg { display: flex; background: #2b1d1026; border-radius: .4rem 1.2rem .4rem 1.2rem; padding: .2rem; gap: .15rem; justify-self: start; flex-wrap: wrap; }
 .mpui .seg button { padding: .44rem .95rem .4rem; font-weight: 700; font-size: 1rem; line-height: 1; border-radius: .3rem 1.050rem .3rem 1.050rem; color: #4a3521; }
 .mpui .seg button:hover { background: #fff8; }
@@ -260,8 +266,9 @@
   .difficulty .cf-card h2 { font-size: 1.35rem; }
   .difficulty .mode-list { gap: .6rem; margin: .7rem 0; }
   .mpui .mode-pick { padding: .55rem .8rem; }
-  .ps-h { font-size: 1.7rem; margin-bottom: .7rem; } .ps-col { left: max(1.8rem, env(safe-area-inset-left)); }
+  .ps-col header { width: 19rem; margin-bottom: .7rem; } .ps-h { font-size: 1.55rem; } .ps-col { left: max(1.8rem, env(safe-area-inset-left)); }
   .ps-card { width: 25rem; right: 2rem; padding: .9rem 1.2rem; } .ps-card dl > div { padding: .22rem .1rem; }
+  @media (max-width: 640px) { .ps-card { width: calc(100vw - 26rem); } }
   .sh-card header { padding-top: .6rem; padding-bottom: 1rem; } .sh-card h2 { font-size: 1.4rem; } .sh-card footer { padding: .5rem 1.2rem .8rem; }
   .ld-logo { width: 40vh; margin-top: .4rem; } .ld-logo { width: min(24rem, 60vw); } .ld-tip { height: auto; margin: .4rem 0 8rem; } .ld-road { height: 7.600rem; } .ld-car .mc { width: 8rem; } .tipcard p { font-size: 1rem; }
 }
@@ -287,7 +294,7 @@
   .hf-n { font-size: 2.3rem; } .hf-m { font-size: 1rem; margin: .2rem 0 .6rem; } .half .btn { font-size: 1rem; }
   .team header { top: 4.2rem; padding: .5rem 1.2rem .9rem; } .team h2 { font-size: 1.2rem; } .team header p { font-size: .85rem; }
   .ps-col { position: static; transform: none; padding: 2.4rem 1.4rem 0; display: grid; justify-items: center; }
-  .ps-h { font-size: 1.8rem; margin-bottom: 1rem; }
+  .ps-col header { width: min(24rem, 84vw); margin-bottom: 1rem; } .ps-h { font-size: 1.8rem; }
   .pause { overflow: auto; }
   .ps-card { position: static; transform: none; width: auto; margin: 1.4rem; max-height: none; animation: none; }
   .st-row { grid-template-columns: 1fr; gap: .35rem; } .st-list, .ct-list { padding: .4rem 1.2rem; }

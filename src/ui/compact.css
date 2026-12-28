@@ -5,6 +5,10 @@
 
 /* objective */
 .compact .h-tl { width: min(20rem, calc(50vw - var(--sl) - 7rem)); }
+.touching .h-tl { width: min(20rem, calc(50vw - var(--sl) - 10.7rem)); }
+@media (max-width: 740px) {
+  .touching .h-tl { width: calc(50vw - var(--sl) - 9.4rem); }
+}
 .compact .obj { gap: .6rem; min-height: 3.6rem; padding: .4rem .8rem .8rem 4.5rem; }
 .compact .obj::after { left: 4rem; height: .36rem; }
 .compact .med { width: 4.4rem; height: 4.4rem; margin-top: -2.4rem; }
@@ -12,6 +16,11 @@
 .compact .med .tm { min-width: 3.1rem; font-size: .9rem; }
 .compact .ot { font-size: .92rem; }
 .compact .om b { font-size: 1.4rem; } .compact .om small { font-size: .95rem; }
+@media (max-width: 680px) and (min-aspect-ratio: 1/1) {
+  .touching .obj { display: grid; gap: .15rem; padding-right: .4rem; }
+  .touching .om { text-align: left; }
+  .touching .om b { font-size: 1.05rem; }
+}
 .compact .od { display: none; }
 .compact .dare .ot { display: none; }
 .compact .dare .od { display: block; margin: 0; font-size: .95rem; font-weight: 800; line-height: 1.1; color: var(--gold); white-space: normal; text-wrap: balance; animation: in-left .4s var(--spring); }
@@ -35,6 +44,16 @@
 .compact .lv { gap: .4rem; width: 4.4rem; margin: 0; } .compact .lb { width: 1.45rem; height: 1.45rem; font-size: .84rem; } .compact .fb { height: .42rem; }
 /* What was just earned flashes over the level, not over the buttons next door. */
 .compact .floats { left: auto; right: .8rem; top: .5rem; } .compact .floats b { left: auto; right: 0; font-size: 1.15rem; }
+
+/* Keep the wallet clear of all five buttons, even next to a notch. */
+@media (max-width: 920px), (max-aspect-ratio: 1/1) {
+  .touching .purse { gap: .5rem; padding: .35rem .65rem; border-radius: .8rem .3rem .8rem .3rem; }
+  .touching .purse::after, .touching .mn .ic { display: none; }
+  .touching .pv { flex-direction: column; align-items: stretch; gap: .24rem; }
+  .touching .mv { font-size: 1.08rem; }
+  .touching .lv { width: 100%; gap: .3rem; }
+  .touching .lb { width: 1rem; height: 1rem; font-size: .7rem; }
+}
 
 /* combo: one line, the clock runs along its foot */
 .compact .h-tc { left: auto; right: var(--sr); top: calc(var(--st) + 3.5rem); transform: none; }
@@ -89,6 +108,7 @@
 @media (max-aspect-ratio: 1/1) {
   /* First row money and buttons, then objective and map side by side: the view starts right under them. */
   .compact .sky { display: none; }
+  .touching .pv { min-width: 4rem; }
   .compact .h-tl { top: calc(var(--st) + 3.9rem); width: min(20rem, calc(100vw - var(--sl) - var(--sr) - 9.2rem)); }
   /* A whole house on board, and still short of the map. */
   .compact .pips:has(> :nth-child(6)) { gap: .08rem; } .compact .pips:has(> :nth-child(6)) span { width: .8rem; height: 1.1rem; font-size: .64rem; border-radius: .2rem; }

@@ -158,11 +158,13 @@ describe('what the player is told', () => {
   /** The page's surroundings; `register` answers with `reg`, or never. */
   function start(o: { controller?: boolean; register?: () => Promise<object>; agent?: string } = {}) {
     const worker = (state: string) => Object.assign(new EventTarget(), { state, postMessage: vi.fn() });
-    const reg = Object.assign(new EventTarget(), { installing: null as ReturnType<typeof worker> | null, waiting: null as ReturnType<typeof worker> | null, active: null as ReturnType<typeof worker> | null, update: async () => undefined });
+    const reg = Object.assign(new EventTarget(), { installing: null as ReturnType<typeof worker> | null, waiting: null as ReturnType<typeof worker> | null, active: null as ReturnType<typeof worker> | null, update: vi.fn(async () => undefined) });
     const controller = o.controller ? worker('activated') : null;
     reg.active = controller;
     const register = vi.fn(o.register ?? (async () => reg));
     const sw = Object.assign(new EventTarget(), { controller, register }), win = new EventTarget(), reload = vi.fn(), session = new Map<string, string>();
+    const doc = Object.assign(new EventTarget(), { hidden: false });
+    vi.stubGlobal('document', doc);
     vi.stubGlobal('navigator', { userAgent: o.agent ?? 'Android', platform: '', maxTouchPoints: 5, serviceWorker: sw });
     vi.stubGlobal('matchMedia', () => ({ matches: false }));
     vi.stubGlobal('addEventListener', win.addEventListener.bind(win));
@@ -171,7 +173,7 @@ describe('what the player is told', () => {
     const seen: Offline[] = [];
     const copy = new OfflineCopy((s) => seen.push(s));
     return {
-      copy, reg, controller, register, win, reload, now: () => seen.at(-1)!,
+      copy, reg, controller, register, win, doc, reload, now: () => seen.at(-1)!,
       have: (have: number) => void sw.dispatchEvent(new MessageEvent('message', { data: { have } })),
       turn: (w: ReturnType<typeof worker>, state: string) => ((w.state = state), void w.dispatchEvent(new Event('statechange'))),
       /** A newer version comes in from the server. */
@@ -183,7 +185,11 @@ describe('what the player is told', () => {
         this.turn(w, 'installed');
         return w;
       },
-      take: () => void sw.dispatchEvent(new Event('controllerchange')),
+      take() {
+        reg.active = sw.controller = worker('activated');
+        reg.waiting = null;
+        sw.dispatchEvent(new Event('controllerchange'));
+      },
     };
   }
 
@@ -218,24 +224,79 @@ describe('what the player is told', () => {
     expect([s.register.mock.calls.length, s.now().copy]).toEqual([2, 'ready']);
   });
 
-  it('a new version takes over behind the loading screen, but not twice in a row nor in the middle of a game', async () => {
+  it('checks on resume, coalesces concurrent checks and allows a manual retry without losing the offline copy', async () => {
+    const s = start({ controller: true, agent: 'iPhone' });
+    s.have(1);
+    await later();
+    s.reg.update.mockClear().mockRejectedValueOnce(new Error('no signal'));
+    s.doc.hidden = true;
+    s.doc.dispatchEvent(new Event('visibilitychange'));
+    expect(s.reg.update).not.toHaveBeenCalled();
+    s.doc.hidden = false;
+    s.doc.dispatchEvent(new Event('visibilitychange'));
+    s.win.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+    expect(s.reg.update).toHaveBeenCalledOnce();
+    await later();
+    expect(s.now()).toMatchObject({ check: 'failed', copy: 'ready' });
+    await s.copy.check();
+    expect(s.now()).toMatchObject({ check: 'current', copy: 'ready' });
+  });
+
+  it('also repairs missing offline files when checking from settings', async () => {
+    const s = start({ controller: true });
+    s.have(-1);
+    await later();
+    expect(s.now().copy).toBe('failed');
+    s.controller!.postMessage.mockClear();
+    await s.copy.check();
+    expect(s.controller!.postMessage).toHaveBeenCalledWith('check');
+    s.have(1);
+    expect(s.now().copy).toBe('ready');
+  });
+
+  it('reports a failed upgrade separately from a working copy and retries on reconnect', async () => {
+    const s = start({ controller: true });
+    await later();
+    s.have(1);
+    const w = s.reg.installing = Object.assign(new EventTarget(), { state: 'installing', postMessage: vi.fn() });
+    s.reg.dispatchEvent(new Event('updatefound'));
+    expect(s.now().check).toBe('downloading');
+    s.reg.installing = null;
+    s.turn(w, 'redundant');
+    expect(s.now()).toMatchObject({ check: 'failed', copy: 'ready', update: false });
+    s.win.dispatchEvent(new Event('online'));
+    await later();
+    expect(s.now().check).toBe('current');
+  });
+
+  it('a new version takes over behind the loading screen, but not twice in a row', async () => {
     const s = start({ controller: true });
     await later();
     expect(s.arrive().postMessage).toHaveBeenCalledWith('restart');
     s.take();
     expect(s.reload).toHaveBeenCalledTimes(1);
     expect(s.arrive().postMessage).not.toHaveBeenCalled();
+  });
 
+  it('waits for the bare title, including if the player leaves it during activation', async () => {
     const g = start({ controller: true });
     await later();
     g.copy.settled();
     const w = g.arrive();
     expect([g.now().update, w.postMessage.mock.calls.length]).toEqual([true, 0]);
     g.copy.update();
+    g.copy.atTitle(true);
+    g.copy.atTitle(false);
+    await later();
+    expect(w.postMessage).not.toHaveBeenCalled();
+    g.copy.atTitle(true);
+    await later();
     expect(w.postMessage).toHaveBeenCalledWith('restart');
-    // Meanwhile another window started it: all that is left to do is to load it.
-    g.reg.waiting = null;
-    g.copy.update();
+    g.copy.atTitle(false);
+    g.take();
+    expect(g.reload).not.toHaveBeenCalled();
+    g.copy.atTitle(true);
+    await later();
     expect(g.reload).toHaveBeenCalledTimes(1);
   });
 });

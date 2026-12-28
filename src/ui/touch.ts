@@ -18,7 +18,10 @@ const MISS = 44;
 export class Touch {
   readonly pad: TouchPad = { active: false, steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false, horn: false, cruise: false, looking: false, lookX: 0, lookY: 0, action: false, phone: false, pause: false, camera: false };
   readonly root: HTMLElement;
-  private thumbs = new Thumbs(this.pad, () => this.measure(), (x, y) => !this.missed(x, y) && this.grabs(x, y, TIP));
+  readonly tools: HTMLElement;
+  private minis: HTMLElement;
+  private radioOn = true;
+  private thumbs = new Thumbs(this.pad, () => this.measure(), (x, y) => !this.missed(x, y) && this.cb.grabs(x, y, TIP));
   private fingers: Finger[] = [];
   private mouse: Finger | null = null;
   private slot: HTMLElement;
@@ -28,14 +31,21 @@ export class Touch {
   private reach = 0;
   private shut = false;
 
-  constructor(private grabs: UiCallbacks['grabs']) {
+  constructor(private cb: UiCallbacks) {
     const hold = (k: Pedal, ic: string, s: StrKey) => html`<button type="button" class="tb ${k}" data-hold="${k}" aria-label="${t(s)}" tabindex="-1">${icon(ic)}</button>`;
-    const tap = (k: Tap, ic: string, s: StrKey) => html`<button type="button" class="tb mini ${k}" data-tap="${k}" aria-label="${t(s)}" tabindex="-1">${icon(ic)}</button>`;
+    const tap = (k: Tap, ic: string, s: StrKey) => html`<button type="button" class="tb mini ${k}" data-tap="${k}" aria-label="${t(s)}" tabindex="-1">${icon(ic)}${k === 'camera' && html`<b></b>`}</button>`;
     this.root = el(html`<div class="touch"><div class="steer" data-hold="steer" aria-label="${t('tcSteer')}"><i class="st-l">${icon('chev')}</i><i class="st-r">${icon('chev')}</i><b class="knob">${wheelArt()}</b></div>
       <div class="pedals"><div class="slot" data-hold="throttle"><i class="lk">${icon('unlock')}${icon('chev')}</i><button type="button" class="tb throttle" aria-label="${t('tcGas')}" tabindex="-1">${icon('plus')}${icon('lock')}</button></div>${hold('horn', 'horn', 'tcHorn')}${hold('boost', 'guarana', 'tcBoost')}${hold('handbrake', 'brakes', 'tcHand')}${hold('brake', 'minus', 'tcBrake')}</div>
-      <div class="minis">${tap('camera', 'tourist', 'tcCam')}${tap('phone', 'phone', 'tcPhone')}${tap('pause', 'pause', 'tcPause')}</div>
+      <div class="minis">${tap('camera', 'view', 'tcCam')}${tap('phone', 'phone', 'tcPhone')}${tap('pause', 'pause', 'tcPause')}</div>
       <div class="rotate">${icon('rotate')}<span>${t('rotate')}</span></div></div>`);
     const r = this.root, st = $(r, '.steer'), knob = $(r, '.knob'), gas = $(r, '.tb.throttle');
+    this.minis = $(r, '.minis');
+    this.tools = el(html`<div class="quick-tools">
+      <button type="button" class="tb mini snapshot" data-a="photo" aria-keyshortcuts="F">${icon('camera')}<b></b></button>
+      <button type="button" class="tb mini radio" data-a="radio" aria-keyshortcuts="T">${icon('radio')}<b></b></button>
+    </div>`);
+    this.minis.prepend(this.tools);
+    this.relabel();
     this.slot = $(r, '.slot');
     this.down = [['steer', bindClass(st, 'down')], ...PEDALS.map((k): [Control, (on: boolean) => void] => [k, bindClass($(r, `.tb.${k}`), 'down')])];
     this.show = {
@@ -50,7 +60,27 @@ export class Touch {
   relabel() {
     const l: Record<string, StrKey> = { throttle: 'tcGas', brake: 'tcBrake', handbrake: 'tcHand', boost: 'tcBoost', horn: 'tcHorn', camera: 'tcCam', phone: 'tcPhone', pause: 'tcPause' };
     for (const k in l) $(this.root, `.tb.${k}`).setAttribute('aria-label', t(l[k]));
+    $(this.root, '.camera b').textContent = t('viewLabel');
+    const photo = $(this.tools, '.snapshot');
+    photo.title = `${t('photo')} (F)`;
+    photo.setAttribute('aria-label', t('photo'));
+    $(photo, 'b').textContent = t('photoLabel');
+    $(this.tools, '.radio b').textContent = t('radio');
+    this.setRadio(this.radioOn);
     $(this.root, '.rotate span').textContent = t('rotate');
+  }
+
+  setRadio(on: boolean) {
+    this.radioOn = on;
+    const button = $(this.tools, '.radio');
+    button.setAttribute('aria-pressed', String(on));
+    button.title = `${t(on ? 'radioOff' : 'radioOn')} (T)`;
+  }
+
+  /** The same two buttons move back from the pause header when the road is visible. */
+  showTools(live: boolean) {
+    if (live && this.tools.parentElement !== this.minis) this.minis.prepend(this.tools);
+    this.root.classList.toggle('live', live);
   }
 
   setActive(on: boolean) {
@@ -157,14 +187,17 @@ export class Touch {
       this.draw();
     });
 
-    const minis = $(r, '.minis');
-    const button = (n: Element | null) => n?.closest<HTMLElement>('[data-tap]');
+    const button = (n: Element | null) => n?.closest<HTMLElement>('[data-tap], [data-a]');
     const tap = (b?: HTMLElement | null) => {
-      if (b) this.pad[b.dataset.tap as Tap] = true;
+      if (b?.dataset.a === 'photo') this.cb.onPhotoMode(true);
+      else if (b?.dataset.a === 'radio') this.cb.onRadio();
+      else if (b?.dataset.tap) this.pad[b.dataset.tap as Tap] = true;
     };
-    minis.addEventListener('click', (e) => tap(button(e.target as Element)));
+    // Enter still belongs to the road after a mouse click on the radio.
+    this.minis.addEventListener('mousedown', (e) => e.preventDefault());
+    this.minis.addEventListener('click', (e) => tap(button(e.target as Element)));
     // Browsers only make clicks for a lone finger, and here a thumb is usually steering.
-    minis.addEventListener('touchend', (e) => {
+    this.minis.addEventListener('touchend', (e) => {
       e.preventDefault();
       for (const f of Array.from(e.changedTouches)) {
         const b = button(f.target as Element);

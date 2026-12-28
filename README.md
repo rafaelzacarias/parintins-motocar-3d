@@ -33,9 +33,9 @@ Vai pegar avião, barco ou ramal sem sinal? Abre o jogo antes, com internet, e t
 
 No iPhone o app tem garagem própria: os jogos salvos no Safari continuam no Safari, e o app começa vazio.
 
-**Versão nova:** o jogo sempre abre a cópia do aparelho e procura novidade por trás. Se ela chega durante o carregamento, entra sozinha. Se chega depois, a tela inicial mostra **Atualizar o jogo**.
+**Versão nova:** o jogo procura atualizações ao abrir, ao voltar do segundo plano e quando a internet volta. A nova versão entra no carregamento ou na tela inicial, nunca no meio de um frete. Pra conferir a versão instalada ou tentar de novo, vá ao fim de **Ajustes → Buscar atualização**.
 
-*Open the game once while you are online and press **Play offline** on the title screen (about 51 MB including the 20 radio tracks). On Android, **Install** does the rest. On an iPhone, use Share → Add to Home Screen, then open the game from its new icon **while still online** until it says **Ready to fly**: the app does not share downloads or saved games with Safari. New versions arrive in the background.*
+*Open the game once while you are online and press **Play offline** on the title screen (about 51 MB including the 20 radio tracks). On Android, **Install** does the rest. On an iPhone, use Share → Add to Home Screen, then open the game from its new icon **while still online** until it says **Ready to fly**: the app does not share downloads or saved games with Safari. Updates are checked on launch, resume and reconnect. They apply during loading or at the title screen. Find the installed build and **Check for updates** at the bottom of **Settings**.*
 
 ## Como funciona / The loop
 
@@ -138,7 +138,7 @@ No celular e no tablet os botões aparecem na tela, e a interface fica enxuta pa
 
 Arrasta o dedo no motocar para olhar em volta. Soltou, a câmera volta para o caminho. No resto da tela o dedo não mexe na câmera: errar o guidão não tira teu olho da rua. No modo foto e na oficina, arrasta em qualquer lugar.
 
-**Fotos:** em **Pausa → Modo foto** (ou F), arrasta para enquadrar e toca no botão vermelho. A foto sai nítida, sem os botões nem os sinais dos fretes, e fica guardada no aparelho: a miniatura ao lado abre o álbum. **Compartilhar** abre a lista de apps do próprio celular, com WhatsApp, Instagram e, no iPhone, *Salvar Imagem*, que põe a foto na galeria. No Android quem faz isso é **Baixar**, no álbum. Limpar os dados do navegador apaga o álbum também, então manda antes as que tu quer guardar. *(Pause → Photo mode, or F: drag to frame, press the red button. Pictures leave out the buttons and the job markers, and stay on the device. Share opens the phone's own share sheet; on Android, Download in the album puts them in the gallery. Clearing the browser's data clears the album.)*
+**Fotos:** toca na câmera **Foto** (ou F), arrasta para enquadrar e toca no botão vermelho. O olho **Visão** só troca a câmera de direção. A foto sai nítida, sem os botões nem os sinais dos fretes, e fica guardada no aparelho: a miniatura ao lado abre o álbum. **Compartilhar** abre a lista de apps do próprio celular, com WhatsApp, Instagram e, no iPhone, *Salvar Imagem*, que põe a foto na galeria. No Android quem faz isso é **Baixar**, no álbum. Limpar os dados do navegador apaga o álbum também, então manda antes as que tu quer guardar. *(Tap **Photo** or press F, drag to frame, then press the red button. The **View** eye only changes the driving view. Pictures leave out the buttons and the job markers, and stay on the device. Share opens the phone's own share sheet; on Android, Download in the album puts them in the gallery. Clearing the browser's data clears the album.)*
 
 ![Modo foto com o celular em pé, o álbum com os botões de compartilhar, baixar e apagar, e o modo foto com o celular deitado](docs/fotos.jpg)
 
@@ -146,7 +146,7 @@ Arrasta o dedo no motocar para olhar em volta. Soltou, a câmera volta para o ca
 
 **Rádio (T):** são 20 toadas do Bumbá Rush, só a base instrumental, dois minutos de cada. Toca uma do Garantido, uma do Caprichoso, e só repete depois de tocar todas. A cada troca aparecem o título e os compositores. Na oficina, as caixas maiores dão mais corpo ao baixo e aos tambores. Desliga o rádio na porta de um curral: ainda dá pra ouvir a Batucada do Garantido ou a Marujada de Guerra do Caprichoso. Os ensaios fazem parte dos **Efeitos**, não das **Toadas** do rádio.
 
-*Radio (T): 20 two-minute instrumental backing tracks from Bumbá Rush. The two bois alternate in a fresh shuffle each round. The title and songwriters appear briefly when a track starts.*
+Toca em **Rádio** na rua ou na pausa pra ligar ou desligar. *Tap **Radio** while driving or paused to switch it on or off. The two bois alternate in a fresh shuffle of 20 instrumental tracks from Bumbá Rush. The title and songwriters appear briefly when a track starts.*
 
 Cansou o dedão? Empurra o acelerador para cima até o cadeado e solta: ele fica travado. Um toque nele ou no freio destrava.
 

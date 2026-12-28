@@ -44,7 +44,7 @@ export function createUi(root: HTMLElement, layout: Layout, cb: UiCallbacks, set
 
   const base = new CityBase(layout, coarse.matches ? 1.3 : 1.7);
   const hud = new Hud(base, layout, (text, ic) => overlays.toast(text, ic));
-  const touch = new Touch(cb.grabs);
+  const touch = new Touch(cb);
   host.append(hud.root, touch.root);
   touch.bindHud(hud.root);
 
@@ -69,7 +69,7 @@ export function createUi(root: HTMLElement, layout: Layout, cb: UiCallbacks, set
   const loading = new Loading(stage);
   const offline = new OfflineScreen(stage);
   const title = new Title(stage, () => settingsScreen.open(), () => controls.open(), offline);
-  const pause = new Pause(stage, () => settingsScreen.open(), () => controls.open(), () => hud.last?.fuel ?? 1);
+  const pause = new Pause(stage, () => settingsScreen.open(), () => controls.open(), () => hud.last?.fuel ?? 1, touch.tools);
   const photo = new PhotoMode(stage);
   const phone = new Phone(stage, base, layout, () => hud.last);
   const shop = new Shop(stage);
@@ -82,13 +82,15 @@ export function createUi(root: HTMLElement, layout: Layout, cb: UiCallbacks, set
     const want = m === 'on' || (m === 'auto' && sawTouch);
     host.classList.toggle('touching', want);
     stage.compact = hud.compact = host.classList.toggle('compact', want || small.matches);
-    const live = want && !stage.blocking && !cinema && hudOn;
-    touch.setActive(live);
-    touch.root.classList.toggle('on', live);
+    const live = !stage.blocking && !cinema && hudOn;
+    touch.showTools(live);
+    touch.setActive(want && live);
+    touch.root.classList.toggle('on', want && live);
   };
   const syncHud = () => {
     // The phone leaves the left half of the HUD on screen; everything else owns the view.
     const open = host.dataset.open ?? '';
+    cb.onTitleScreen(open === 'title');
     host.dataset.hud = cinema || (open !== '' && open !== 'phone') ? 'off' : 'on';
     syncTouch();
   };
@@ -137,10 +139,14 @@ export function createUi(root: HTMLElement, layout: Layout, cb: UiCallbacks, set
       title.show(o);
       loading.hide();
     },
-    setOffline: (o) => offline.set(o),
+    setOffline(o) {
+      offline.set(o);
+      settingsScreen.setOffline(o);
+    },
     setDriver,
     showPause: (s) => pause.show(s),
     hidePause: () => pause.hide(),
+    setRadio: (on) => touch.setRadio(on),
     photoMode(on) {
       // One always opens before the other closes: in between, the thumbs would get their pedals back.
       if (on) photo.show();
