@@ -32,26 +32,29 @@ export const INK = /* glsl */ `
       vec3 inked(vec4 colour, vec2 uv, float depth) {
         // 1 - depth is proportional to 1 / distance, which is linear across any flat surface: its second difference
         // vanishes inside a face and jumps where something stands in front of something else.
-        vec2 q = vec2(uStep.x, -uStep.y);
         float c = 1.0 - depth;
-        vec4 n = vec4(inkNear(uv + uStep), inkNear(uv - uStep), inkNear(uv + q), inkNear(uv - q));
         float k = 1.0 / max(c, 1e-7);
+        float fade = smoothstep(-110.0, -25.0, -cameraNear * k);
+        // Even beyond the fade, heal cracks where all four neighbours are closer. One miss rules that out.
+        float crackAt = c * 1.03 + 1e-6;
+        float first = inkNear(uv + uStep);
+        if (fade == 0.0 && first < crackAt) return colour.rgb;
+        vec2 q = vec2(uStep.x, -uStep.y);
+        vec4 n = vec4(first, inkNear(uv - uStep), inkNear(uv + q), inkNear(uv - q));
+        if (min(min(n.x, n.y), min(n.z, n.w)) >= crackAt) return min(texture2D(inputBuffer, uv + uStep).rgb, vec3(48.0));
         // Small steps get a thin line on their far side; a silhouette against something distant also gets one on its own
         // side, which doubles its weight.
         float line = max(
           smoothstep(0.02, 0.07, (max(n.x + n.y, n.z + n.w) - 2.0 * c) * k),
           smoothstep(0.3, 0.55, (2.0 * c - min(n.x + n.y, n.z + n.w)) * k));
-        line *= smoothstep(110.0, 25.0, cameraNear * k);
+        line *= fade;
+        if (line == 0.0) return colour.rgb;
         // Both sides have a say: what this pixel shows, and the nearest thing around it.
         vec2 at = n.x > max(n.y, max(n.z, n.w)) ? uStep : n.y > max(n.z, n.w) ? -uStep : n.z > n.w ? q : -q;
         line *= min(1.0, min(colour.a, texture2D(inputBuffer, uv + at).a));
-        // Everything around it is closer: a hairline crack between two tiles. Heal it instead of inking it. The sky is at
-        // zero, and so is everything around it: the margin keeps it from counting as one big crack.
-        float crack = step(c * 1.03 + 1e-6, min(min(n.x, n.y), min(n.z, n.w)));
-        vec3 base = crack > 0.5 ? min(texture2D(inputBuffer, uv + uStep).rgb, vec3(48.0)) : colour.rgb;
         // Blue-black on anything bright, and always darker than what it outlines, so it never glows at night.
-        vec3 ink = min(vec3(0.008, 0.009, 0.018), base * 0.4);
-        return mix(base, ink, line * (1.0 - crack));
+        vec3 ink = min(vec3(0.008, 0.009, 0.018), colour.rgb * 0.4);
+        return mix(colour.rgb, ink, line);
       }`;
 
 export class InkEffect extends Effect {

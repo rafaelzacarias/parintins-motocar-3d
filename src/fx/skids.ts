@@ -166,9 +166,13 @@ out float vAlpha, vDist;
 flat out float vSeed;
 
 void main() {
+  float age = mod(uClock - aInfo.x + CLOCK, CLOCK);
+  if (age >= HOLD + FADE) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    return;
+  }
   float e = position.y * 0.5 + 0.5;
   vec3 p = mix(aFrom.xyz, aTo.xyz, e), side = mix(aSideA.xyz, aSideB.xyz, e) * 1.2;
-  float age = mod(uClock - aInfo.x + CLOCK, CLOCK);
   vDist = distance(cameraPosition, p);
   // Far marks stay a pixel wide and fade instead of breaking into dashes.
   float thin = min(1.0, length(side) / (fxPixel(vDist) * 0.8));
@@ -188,6 +192,7 @@ in float vAlpha, vDist;
 flat in float vSeed;
 
 void main() {
+  if (vAlpha == 0.0) discard;
   float grain = fxNoise(vec2(vUv.x * 3.5 + vSeed, vUv.y * 1.5)) * 0.55 + fxNoise(vec2(vUv.x * 8.0 + vSeed, vUv.y * 6.0)) * 0.45;
   float across = abs(vUv.x);
   float edge = 1.0 - smoothstep(0.55, 1.0, across + (grain - 0.5) * 0.3);

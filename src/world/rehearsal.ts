@@ -6,6 +6,7 @@ import { smoothstep, TAU } from '../core/math';
 import { Batcher } from '../gfx/batcher';
 import { boiCostume, boiGeometry, boiHead, HEAD_ON_BODY, tripaLeg } from '../gfx/boi';
 import { mat, matClone } from '../gfx/materials';
+import type { Visibility } from '../gfx/visibility';
 import { MIKES, MIKES_Z, PALCO_Z, STAGE_H } from './arena/currais';
 import { alongPoly, CURB_H, type Layout } from './layout';
 import { groundY } from './streets/ground';
@@ -94,9 +95,13 @@ function band(team: Team, count: number, street: boolean) {
     new THREE.MeshBasicMaterial({ color: 0x09091b, opacity: 0.42, transparent: true, depthWrite: false }), count + 1);
   shadow.name = 'footprints';
   const meshes = [drums, sticks, snares, shakers, blocks, harnesses, shadow];
+  const formation = street
+    ? new THREE.Sphere(new THREE.Vector3(0, 1, -1.5), 5.5)
+    : new THREE.Sphere(new THREE.Vector3(0, 1, 0), 9.5);
   for (const m of meshes) {
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    m.frustumCulled = false;
+    // The performers stay in formation. Bound all poses, including the boi's moving footprint.
+    m.boundingSphere = street && m === shadow ? new THREE.Sphere(new THREE.Vector3(), 9) : formation;
     group.add(m);
   }
   const base = new THREE.Matrix4(), pose = new THREE.Matrix4(), tip = new THREE.Vector3();
@@ -105,6 +110,10 @@ function band(team: Team, count: number, street: boolean) {
     shadow.setMatrixAt(i, pose.makeScale(w, 1, d).setPosition(x, y + 0.028, z));
   return {
     group,
+    setGround(y: number) {
+      formation.center.y = 1 + y;
+      shadow.boundingSphere!.center.y = 1 + y;
+    },
     begin(night: number) {
       if (!street) finish.color.setScalar(1 + night * 2.7);
       for (const m of meshes) m.count = 0;
@@ -190,7 +199,7 @@ function dancingOx(team: Team) {
   };
 }
 
-function ensemble(team: Team, people: PeopleSystem, street: boolean) {
+function ensemble(team: Team, people: PeopleSystem, street: boolean, visibility?: Visibility) {
   const group = new THREE.Group(), count = street ? 16 : 18, drums = band(team, count, street);
   const boi = street ? dancingOx(team) : null;
   group.name = `${street ? 'ensaio' : 'palco'}-${team}`;
@@ -204,6 +213,7 @@ function ensemble(team: Team, people: PeopleSystem, street: boolean) {
     show(x: number, y: number, z: number, heading: number) {
       group.position.set(x, y, z);
       group.rotation.y = heading;
+      if (street) drums.setGround(groundY(x, z));
       group.updateMatrix();
       group.visible = true;
       for (let i = 0; i < count; i++) {
@@ -239,6 +249,9 @@ function ensemble(team: Team, people: PeopleSystem, street: boolean) {
         const z = 5 + Math.sin(beat * TAU / 8) * 0.85;
         boi.ox.position.set(x, groundY(group.position.x + x * cos + z * sin, group.position.z - x * sin + z * cos), z);
       }
+      const { x, y, z } = group.position;
+      drums.group.visible = street || !visibility?.hidden(x - 9, y - 0.1, z - 3, x + 9, y + 2.5, z + 3);
+      if (!drums.group.visible) return;
       drums.begin(ctx.night);
       for (let i = 0; i < count; i++) {
         const h = players[i];
@@ -251,7 +264,7 @@ function ensemble(team: Team, people: PeopleSystem, street: boolean) {
 }
 
 /** Lazily build each side once. Release the actors back to the town on departure. */
-export function createRehearsals(layout: Layout, people: PeopleSystem): WorldModule {
+export function createRehearsals(layout: Layout, people: PeopleSystem, visibility?: Visibility): WorldModule {
   const group = new THREE.Group();
   const stages = (['garantido', 'caprichoso'] as const).map(team => {
     const yard = layout.place(`curral_${team}`);
@@ -263,7 +276,7 @@ export function createRehearsals(layout: Layout, people: PeopleSystem): WorldMod
         return;
       }
       if (!stage) {
-        stage = ensemble(team, people, false);
+        stage = ensemble(team, people, false, visibility);
         group.add(stage.group);
       }
       if (!stage.group.visible) stage.show(yard.x, yard.y + CURB_H + STAGE_H, z, 0);

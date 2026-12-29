@@ -9,6 +9,8 @@ import type { Input } from '../core/input';
 import { clamp, damp } from '../core/math';
 import { Rng } from '../core/rng';
 import { createFx } from '../fx';
+import { SlicedMesh } from '../gfx/slices';
+import { Visibility } from '../gfx/visibility';
 import type { World } from '../game/ports';
 import { Physics } from '../physics/physics';
 import type { GameUi } from '../ui/contracts';
@@ -16,6 +18,7 @@ import { createCargo, updateCargo } from '../vehicle/cargo';
 import { createMotocar } from '../vehicle/model';
 import { STOCK } from '../vehicle/tune';
 import { createArena, createCurrais } from '../world/arena';
+import { insideHall } from '../world/arena/currais';
 import { Atmosphere, createWater, Rain } from '../world/atmosphere';
 import { createBuildings } from '../world/buildings';
 import { createCityLandmarks } from '../world/landmarks/city';
@@ -63,6 +66,9 @@ function avenueCrowd(layout: Layout): CrowdPoint[] {
 
 export async function buildWorld(engine: Engine, layout: Layout, ui: GameUi, input: Input, audio: AudioSystem, step: (progress: number, key: string) => void): Promise<Built> {
   const { scene, renderer, camera, quality } = engine;
+  const outside = 1;
+  const yards = layout.places.filter(p => p.kind === 'curral');
+  camera.layers.enable(outside);
   const updates: ((c: FrameCtx) => void)[] = [];
   /** Everything but animals, people and vehicles. */
   const still: THREE.Object3D[] = [];
@@ -76,10 +82,16 @@ export async function buildWorld(engine: Engine, layout: Layout, ui: GameUi, inp
   await mark('physics');
   const physics = await Physics.create();
   physics.addGround(layout);
+  const visibility = new Visibility();
   const add = (m: WorldModule, name: string) => {
     m.group.name = name;
     scene.add(m.group);
     if (name !== 'fauna') still.push(m.group);
+    const exterior = ['streets', 'buildings', 'river', 'places', 'parked', 'arena'].includes(name);
+    m.group.traverse(o => {
+      if (o instanceof SlicedMesh) o.visibility = visibility;
+      if (exterior && o instanceof THREE.Mesh) o.layers.set(outside);
+    });
     if (m.colliders.length) physics.addStatic(m.colliders);
     if (m.update) updates.push((c) => m.update!(c));
     return m;
@@ -87,6 +99,8 @@ export async function buildWorld(engine: Engine, layout: Layout, ui: GameUi, inp
 
   await mark('sky');
   const atmosphere = new Atmosphere(renderer, scene, quality);
+  // The camera may not see outdoors, but outside objects still cast shadows.
+  atmosphere.sun.shadow.camera.layers.enable(outside);
   scene.add(atmosphere.group);
   await mark('river');
   const water = createWater();
@@ -96,7 +110,7 @@ export async function buildWorld(engine: Engine, layout: Layout, ui: GameUi, inp
   const streets = createStreets(layout, quality);
   add(streets, 'streets');
   await mark('houses');
-  add(createBuildings(layout, quality), 'buildings');
+  add(createBuildings(layout, quality, visibility), 'buildings');
   await mark('arena');
   const arena = createArena(layout, quality);
   add(arena, 'arena');
@@ -114,7 +128,7 @@ export async function buildWorld(engine: Engine, layout: Layout, ui: GameUi, inp
   const fauna = createFauna(layout, quality);
   add(fauna, 'fauna');
   await mark('people');
-  const people = createPeople(quality);
+  const people = createPeople(quality, visibility);
   people.group.name = 'people';
   scene.add(people.group);
   const parade = avenueCrowd(layout);
@@ -133,7 +147,7 @@ export async function buildWorld(engine: Engine, layout: Layout, ui: GameUi, inp
     peds.useCrowd(points, () => crowd.visible, true);
     return crowd;
   }), 'street-events');
-  add(createRehearsals(layout, people), 'ensaios');
+  add(createRehearsals(layout, people, visibility), 'ensaios');
   peds.useStatues(currais.colliders);
   atmosphere.onLightning = (delay) => void setTimeout(() => audio.play('thunder', { gain: 0.9 - Math.min(0.5, delay * 0.12) }), delay * 1000);
   await mark('traffic');
@@ -184,6 +198,9 @@ export async function buildWorld(engine: Engine, layout: Layout, ui: GameUi, inp
   const sunDir = new THREE.Vector3();
   let excitement = 0;
   const update = (c: FrameCtx) => {
+    if (yards.some(y => insideHall(c.camera, y))) camera.layers.disable(outside);
+    else camera.layers.enable(outside);
+    visibility.update(c.camera);
     peds.density = (1 - c.rain * 0.6) * (0.75 + c.festival * 0.5);
     for (const u of updates) u(c);
     sunDir.copy(atmosphere.sun.position).sub(atmosphere.sun.target.position).normalize();

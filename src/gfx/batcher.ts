@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { packGeometry, type SoupPart } from './geometry';
 import { flatColor, mat, type MatName } from './materials';
 import { prepare, SlicedMesh } from './slices';
+import type { Visibility } from './visibility';
 
 export type V3 = [number, number, number];
 
@@ -62,6 +63,7 @@ class Bucket {
 }
 
 export class Batcher {
+  occluders?: Visibility;
   private buckets = new Map<string, Bucket>();
   private m = new THREE.Matrix4();
   private stack: THREE.Matrix4[] = [];
@@ -182,6 +184,13 @@ export class Batcher {
     if (o.color2 !== undefined) this.tint(o.color2);
     this.vert(B, c[0], c[1], c[2], nx, ny, nz, u1, v1);
     this.vert(B, d[0], d[1], d[2], nx, ny, nz, u0, v1);
+    if (this.occluders && flatColor(name)) {
+      const p = B.pos, j = 3 * i;
+      if (p[j + 1] === p[j + 4] && p[j + 7] === p[j + 10] &&
+          p[j] === p[j + 9] && p[j + 2] === p[j + 11] && p[j + 3] === p[j + 6] && p[j + 5] === p[j + 8]) {
+        this.occluders.addWall(p[j], p[j + 2], p[j + 3], p[j + 5], p[j + 1], p[j + 7]);
+      }
+    }
     this.tri(B, i, i + 1, i + 2);
     this.tri(B, i, i + 2, i + 3);
     return this;
@@ -298,8 +307,8 @@ export class Batcher {
     }
     for (let i = 0; i < seg; i++) {
       const k = base + i * 2;
-      this.tri(B, k, k + 1, k + 2);
-      this.tri(B, k + 2, k + 1, k + 3);
+      if (r0 !== 0) this.tri(B, k, k + 1, k + 2);
+      if (r1 !== 0) this.tri(B, k + 2, k + 1, k + 3);
     }
     const cap = (cy: number, r: number, up: number) => {
       const c0 = this.vert(B, x, cy, z, 0, up, 0, 0, 0);
@@ -346,8 +355,9 @@ export class Batcher {
     for (let j = 0; j < rows; j++) for (let i = 0; i < seg; i++) {
       const a = base + j * (seg + 1) + i;
       const b = a + seg + 1;
-      this.tri(B, a, a + 1, b);
-      this.tri(B, b, a + 1, b + 1);
+      // Each pole is a single point. Keep both triangles at the equator of a dome.
+      if (j > 0) this.tri(B, a, a + 1, b);
+      if (o.half || j < rows - 1) this.tri(B, b, a + 1, b + 1);
     }
     return this;
   }
@@ -453,10 +463,10 @@ export class Batcher {
   }
 
   /** Creates the meshes, named `chunk|material`. The batcher can be discarded afterwards. */
-  build(o: { cast?: boolean | ((m: MatName) => boolean); receive?: boolean } = {}): THREE.Group {
+  build(o: { cast?: boolean | ((m: MatName) => boolean); receive?: boolean; directional?: boolean } = {}): THREE.Group {
     const group = new THREE.Group();
     const add = (chunk: string, name: MatName, parts: SoupPart[], cast: boolean) => {
-      const mesh = new SlicedMesh(prepare(packGeometry(parts, name !== 'flat')), mat(name));
+      const mesh = new SlicedMesh(prepare(packGeometry(parts, name !== 'flat'), o.directional && name === 'flat'), mat(name));
       mesh.name = `${chunk}|${name}`;
       mesh.castShadow = cast;
       mesh.receiveShadow = o.receive ?? true;

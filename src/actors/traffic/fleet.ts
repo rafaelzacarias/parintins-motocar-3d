@@ -43,7 +43,7 @@ export class Batch {
     mesh.name = name;
     // Instances are culled one by one while filling.
     mesh.frustumCulled = false;
-    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.receiveShadow = true;
     mesh.matrixAutoUpdate = false;
     mesh.count = 0;
     mesh.visible = false;
@@ -74,6 +74,7 @@ export class Batch {
 
   end() {
     this.mesh.count = this.n;
+    this.mesh.castShadow = this.casters > 0;
     this.mesh.visible = this.n > 0;
     if (!this.n) return;
     for (const a of this.all) {

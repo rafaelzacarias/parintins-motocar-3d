@@ -210,6 +210,13 @@ void main() {
   } else {
     if (t < 0.0) return;
     int j = i - TRAIL - 1, n = STARS - TRAIL - 1;
+    float life = uRight[s].w * (0.72 + 0.34 * dieA.z), x = t / life;
+    if (x >= 1.0) return;
+    // A dark glitter tick hides the entire ribbon, not just its head.
+    power = (1.0 + 0.8 * exp(-t * 6.0)) * (1.0 - smoothstep(0.6, 1.0, x));
+    float tick = fract(sin(dot(vec2(floor(t * 16.0 + dieB.z * 8.0), float(j)), vec2(12.9898, 78.233))) * 43758.547);
+    power *= mix(1.0, step(0.45, tick) * 1.9, smoothstep(0.42, 0.7, x));
+    if (power == 0.0) return;
     float f = (float(j) + 0.5) / float(n);
     float y = 1.0 - 2.0 * f, a = float(j) * 2.3999632, q = sqrt(max(0.0, 1.0 - y * y));
     vec3 dir = vec3(q * cos(a), y, q * sin(a));
@@ -249,8 +256,6 @@ void main() {
       trail = 0.95;
     }
 
-    float life = uRight[s].w * (0.72 + 0.34 * dieA.z), x = t / life;
-    if (x >= 1.0) return;
     vec3 v0 = dir * speed * R * drag;
     float then = max(t - back * min(trail, t), 0.0);
     p = uBurst[s].xyz + flight(v0, then, drag, gravity);
@@ -259,10 +264,6 @@ void main() {
 
     tint = mix(vec3(1.0, 0.95, 0.85), tint, smoothstep(0.0, 0.1, x));
     tint = mix(tint, late, smoothstep(0.55, 0.92, x) * 0.75);
-    // Bright opening, long hold, then a crackle of glitter.
-    power = (1.0 + 0.8 * exp(-t * 6.0)) * (1.0 - smoothstep(0.6, 1.0, x));
-    float tick = fract(sin(dot(vec2(floor(t * 16.0 + dieB.z * 8.0), float(j)), vec2(12.9898, 78.233))) * 43758.547);
-    power *= mix(1.0, step(0.45, tick) * 1.9, smoothstep(0.42, 0.7, x));
     width = R * 0.034;
   }
 

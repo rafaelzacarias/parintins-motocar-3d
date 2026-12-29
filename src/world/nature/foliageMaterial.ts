@@ -58,10 +58,13 @@ uniform float uRain;
 /** Leaves right in front of the lens dissolve instead of blocking the view of the road. */
 const LENS_FADE = /* glsl */ `
 #include <alphatest_fragment>
+bool lensFade = false;
 if (vFol.y > 0.02) {
   float near = length(vViewPosition);
-  if (near < 2.8 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > (near - 0.6) / 2.2) discard;
+  lensFade = near < 2.8;
+  if (lensFade && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > (near - 0.6) / 2.2) discard;
 }
+diffuseColor.rgb *= vLeafTint * (1.0 - 0.2 * uRain);
 `;
 
 const uniforms = { uTime: G.uTime, uWind: G.uWind, uRain: G.uRain, uEye };
@@ -97,10 +100,9 @@ export function foliageMaterials(quality: Quality, fade = 0): FoliageMaterials {
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAGMENT_PARS}`)
       .replace('#include <alphatest_fragment>', LENS_FADE)
-      .replace('#include <color_fragment>', 'diffuseColor.rgb *= vLeafTint * (1.0 - 0.2 * uRain);')
       .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal);')
       .replace('#include <emissivemap_fragment>', 'toonOcclusion = vFol.x;')
-      .replace('#include <dithering_fragment>', inkShare(`vFol.y > 0.02 && length(vViewPosition) < 2.8 ? 0.0 : ${fade ? 0.2 : 0.55}`));
+      .replace('#include <dithering_fragment>', inkShare(`lensFade ? 0.0 : ${fade ? 0.2 : 0.55}`));
   };
   color.customProgramCacheKey = () => `foliage${fade}`;
 

@@ -100,14 +100,18 @@ attribute vec2 aSeed;
 uniform float uTime, uNight, uRain, uScale;
 varying float vGlow;
 void main() {
+  // A zero point size can still rasterize one pixel; clip fully dark points instead.
+  gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  gl_PointSize = 1.0;
+  float beat = fract(uTime * (0.16 + 0.05 * sin(aSeed.x * 5.0)) + aSeed.x);
+  float pulse = smoothstep(0.0, 0.09, beat) * smoothstep(0.5, 0.16, beat);
+  if (pulse == 0.0) return;
   float t = uTime * 0.4 + aSeed.x * 9.0;
   vec3 p = position + vec3(sin(t * 1.1) * 0.9 + sin(t * 2.7) * 0.3, aSeed.y + sin(t * 1.7) * 0.32, cos(t * 0.9 + 1.0) * 0.9);
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   float d = -mv.z;
-  // Slow pulse with long dark pauses, out of step with the neighbours.
-  float beat = fract(uTime * (0.16 + 0.05 * sin(aSeed.x * 5.0)) + aSeed.x);
-  float pulse = smoothstep(0.0, 0.09, beat) * smoothstep(0.5, 0.16, beat);
   vGlow = pulse * smoothstep(0.45, 0.85, uNight) * (1.0 - uRain) * (1.0 - smoothstep(46.0, 78.0, d));
+  if (vGlow == 0.0) return;
   gl_Position = projectionMatrix * mv;
   gl_PointSize = vGlow > 0.004 ? clamp(uScale * 0.42 / max(d, 0.5), 3.0, 64.0) : 0.0;
 }`,
