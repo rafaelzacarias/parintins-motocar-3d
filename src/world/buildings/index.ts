@@ -2,12 +2,12 @@
 import * as THREE from 'three';
 import type { Quality, WorldModule } from '../../core/contracts';
 import { Rng } from '../../core/rng';
-import { Batcher } from '../../gfx/batcher';
+import type { Batcher } from '../../gfx/batcher';
 import type { Block, Layout } from '../layout';
 import { createSignMaterial } from './art';
 import { archHouse, eaveHouse, gatedHouse, modernHouse, rawHouse, rowHouse, timberHouse } from './houses';
 import { segGround } from './fronts';
-import { bx, CHUNK, Kit } from './kit';
+import { bx, Kit } from './kit';
 import { shedShop, shop } from './shops';
 import { planBlock, type Site } from './site';
 import { balconyHouse, galleryHouse, shopHouse, SignDeck, type Signs, stairHouse, terraceHouse } from './sobrados';
@@ -61,11 +61,11 @@ function choose(list: Option[], s: Site, b: Block, last: string[]): Option {
 const DETAIL_RADIUS: Record<Quality, number> = { low: 45, medium: 60, high: 95, ultra: 150 };
 
 export function createBuildings(layout: Layout, quality: Quality): WorldModule {
-  const k = new Kit(), ground = new Batcher(CHUNK * 2), deck = new SignDeck(new Rng(layout.seed + 99));
+  const k = new Kit(), deck = new SignDeck(new Rng(layout.seed + 99));
   for (const block of layout.blocks) {
     if (block.kind !== 'houses' && block.kind !== 'commerce') continue;
     const plan = planBlock(layout, block);
-    yardGround(ground, plan);
+    yardGround(k.base, plan);
     closeBlock(k, plan);
     yardLife(k, plan, layout);
     const last: string[] = [];
@@ -87,10 +87,11 @@ export function createBuildings(layout: Layout, quality: Quality): WorldModule {
     for (const m of g.children) (m as THREE.Mesh).material = paint;
     return g;
   };
-  const base = k.base.build({ cast: (m) => m !== 'windowDark' && m !== 'tileWall' });
+  // The yard and the tile work both use the wet flat shader and receive but never cast shadows.
+  const base = k.base.build({ cast: (m) => m !== 'windowDark' && m !== 'tileWall' && m !== 'grass' && m !== 'dirt' });
   const det = k.det.build({ cast: (m) => m === 'fabric' });
   const mural = atlas(k.mural);
-  group.add(ground.build({ cast: false }), base, atlas(k.board), det, mural);
+  group.add(base, atlas(k.board), det, mural);
 
   // Detail visibility per chunk, by distance from the camera to the chunk's box.
   const chunks = new Map<string, { box: THREE.Box3; meshes: THREE.Object3D[] }>();
