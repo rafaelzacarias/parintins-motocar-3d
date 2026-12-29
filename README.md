@@ -1,5 +1,7 @@
 # Motocar Parintins
 
+**Jogar agora / Play now:** [motocar.bumbarush.com](https://motocar.bumbarush.com/)
+
 Um jogo de direção 3D arcade na ilha que se divide em duas todo mês de junho. Teu avô te dá um triciclo: faz três fretes no pedal pra ganhar a chave do motocar. Depois, entrega gás de cozinha, leva a galera pro Bumbódromo, monta a tua máquina e vira o motocarreiro que carrega o Boi pra arena na noite do Festival.
 
 *A 3D arcade driving game set in a stylised Parintins, the Amazon island that splits into red and blue every June. Complete three jobs on Grandpa's pedal tricycle to earn the keys to his motocar. Deliver propane, drive fans to the Bumbódromo, upgrade your machine and become the driver who carries the Ox into the arena on Festival night. Fully playable in English and Portuguese.*
@@ -8,7 +10,7 @@ Um jogo de direção 3D arcade na ilha que se divide em duas todo mês de junho.
 
 ## Jogar / Play
 
-**Direto no navegador / In your browser:** https://rafaelzacarias.github.io/parintins-motocar-3d/ (atualizado a cada push na `main`)
+### Rodar localmente / Run locally
 
 Para rodar localmente, precisa de [Node.js](https://nodejs.org) 20.19 ou mais novo e um navegador com WebGL 2.
 
@@ -134,7 +136,9 @@ A ilha repara: é curumim ou cunhantã, motocarreiro ou motocarreira, Rei ou Rai
 | Tirar foto, no modo foto | Espaço | A |
 | Pausa | Esc | Start |
 
-No celular e no tablet os botões aparecem na tela, e a interface fica enxuta para deixar a rua livre: avisos curtos no canto, um de cada vez.
+No celular e no tablet os botões aparecem na tela. Com o celular em pé, o guidão fica acima do velocímetro. Pra deixar os controles do teu jeito, vai em **Ajustes → Posição dos botões → Ajustar botões**, arrasta cada um e toca em **Salvar**. O jogo guarda uma posição pra tela em pé e outra pra tela deitada.
+
+*In portrait mode, the steering control sits above the speedometer. Open **Settings → Button layout → Move buttons**, drag the controls and tap **Save**. Portrait and landscape layouts are saved separately.*
 
 Arrasta o dedo no motocar para olhar em volta. Soltou, a câmera volta para o caminho. No resto da tela o dedo não mexe na câmera: errar o guidão não tira teu olho da rua. No modo foto e na oficina, arrasta em qualquer lugar.
 
@@ -161,7 +165,7 @@ TypeScript, [three.js](https://threejs.org), [Rapier](https://rapier.rs) e Vite.
 | Pasta | Conteúdo |
 | --- | --- |
 | `src/world` | Planta da cidade (`layout.ts`), relevo, ruas, casas, marcos, rio, céu e floresta |
-| `src/gfx` | O visual de gibi: luz chapada (`toon.ts`), contorno a nanquim (`ink.ts`), paleta (`materials.ts`), o construtor de malhas, os dois bois (`boi.ts` em 3D, `boiface.ts` em desenho) e o rosto de todo mundo (`face.ts`), com as medidas dos retratos. O que poupa a placa de vídeo: malhas que só desenham o trecho visível (`slices.ts`) e a sombra da cidade guardada entre um quadro e outro (`shadows.ts`) |
+| `src/gfx` | O visual de gibi: luz chapada (`toon.ts`), contorno a nanquim (`ink.ts`), paleta (`materials.ts`), os dois bois (`boi.ts` e `boiface.ts`) e os rostos (`face.ts`). Visibilidade (`visibility.ts`), recorte de malhas (`slices.ts`) e sombras (`shadows.ts`) |
 | `src/vehicle` | Física do motocar (`sim.ts`), ajuste das peças (`tune.ts`), carga solta (`cargobay.ts`), as opções do motorista (`look.ts`) e modelos |
 | `src/actors` | Trânsito, pedestres e torcida |
 | `src/game` | Fretes, cardápio (`goods.ts`), mudanças (`moves.ts`), economia, história, ciclo do dia. Balanceamento em `data.ts` e `tune.ts`. As falas: fregueses (`cast.ts`), despedidas (`farewells.ts`) e rua (`chatter.ts`) |
@@ -169,6 +173,14 @@ TypeScript, [three.js](https://threejs.org), [Rapier](https://rapier.rs) e Vite.
 | `src/core` | O que todo o resto usa: renderização (`engine.ts`), ritmo dos quadros (`pace.ts`), controles, idioma e matemática |
 | `src/ui`, `src/audio`, `src/fx` | Interface, rádio, som sintetizado e efeitos |
 | `dev/` | Bancadas para ver cada módulo isolado, por exemplo `/dev/motocar.html` |
+
+### Renderização no celular / Mobile rendering
+
+Quando a câmera enquadra só o palco dentro do curral, o jogo deixa de desenhar a rua lá fora. Virou a câmera pra uma abertura? A rua volta a aparecer. Pela cidade, o jogo usa as paredes opacas pra descobrir o que está escondido, sem tapar portas nem janelas. As sombras são calculadas à parte: até uma árvore fora da tela pode fazer sombra no caminho.
+
+*The renderer skips scenery hidden behind solid walls. On devices with `WEBGL_multi_draw`, it can draw several visible sections of a mesh in one call. Other devices use ordinary WebGL 2 draws. Both paths preserve the same visual detail.*
+
+### Testes / Tests
 
 ```bash
 npm test            # física, fretes e um robô que joga a campanha inteira sem abrir o navegador
