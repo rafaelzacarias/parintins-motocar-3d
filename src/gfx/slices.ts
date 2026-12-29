@@ -146,17 +146,24 @@ interface MultiDraw {
 /** A mesh made by `packGeometry`, drawn only as far as it is in view. Tests boxes, where three.js would test one big ball. */
 export class SlicedMesh extends THREE.Mesh {
   visibility?: Visibility;
+  private cameraRevision = -1;
+  private cameraVisible = false;
   run: Run = { start: 0, count: Infinity };
   /** Shadows are culled after the picture but drawn before it: its run waits here in the meantime. */
   private kept: Run = { start: 0, count: Infinity };
 
   override intersectsFrustum(f: THREE.Frustum): boolean {
     const g = this.geometry, s = g.userData.slices as Slices | null, bounds = g.userData.bounds as number[];
-    localise(f, this.matrixWorld);
     // The sun's parallel planes require their own visibility, never the camera's.
     const parallel = f.planes[0].normal.dot(f.planes[1].normal) < -0.999999;
     const world = this.visibility && this.matrixWorld.equals(identity);
     const view = world && !parallel ? this.visibility : undefined;
+    if (!parallel) {
+      if (view && this.cameraRevision === view.revision) return this.cameraVisible;
+      this.cameraRevision = view?.revision ?? -1;
+      this.cameraVisible = false;
+    }
+    localise(f, this.matrixWorld);
     rejected = world && parallel && s?.facing && !Array.isArray(this.material) &&
       this.material.side === THREE.FrontSide && this.material.shadowSide === null ? lightFacing(f.planes[4].normal) : 0;
     if (!seen(bounds, 0, view)) return false;
@@ -168,6 +175,7 @@ export class SlicedMesh extends THREE.Mesh {
       while (!seen(s.box, (to - 1) * 6, view, s.facing?.[to - 1])) to--;
     }
     [this.run, this.kept] = [this.kept, this.run];
+    if (view) this.cameraVisible = true;
     this.run.start = s ? s.start[from] : 0;
     this.run.count = s ? s.start[to] - s.start[from] : Infinity;
     if (this.run.gaps) this.run.gaps.length = 0;

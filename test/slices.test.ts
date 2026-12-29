@@ -139,4 +139,32 @@ describe('sliced meshes', () => {
     m.onAfterShadow();
     expect(m.run).toEqual(picture);
   });
+
+  it('invalidates a cached rejection when the lens widens or the mesh moves', () => {
+    const b = new Batcher();
+    b.box('plaster', 6, 0, -10, 1, 2, 1);
+    const m = b.build().children[0] as SlicedMesh;
+    const cam = new THREE.PerspectiveCamera(25, 1, 0.1, 200);
+    const view = m.visibility = new Visibility();
+    const draw = () => {
+      cam.updateProjectionMatrix();
+      cam.updateMatrixWorld();
+      view.update(cam);
+      frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+      return m.intersectsFrustum(frustum);
+    };
+    expect(draw()).toBe(false);
+    const revision = view.revision;
+    expect(draw()).toBe(false);
+    expect(view.revision).toBe(revision);
+    cam.fov = 90;
+    expect(draw()).toBe(true);
+    expect(draw()).toBe(true);
+    m.position.z = 30;
+    m.updateMatrix();
+    m.updateMatrixWorld(true);
+    expect(draw()).toBe(false);
+    cam.position.z = 50;
+    expect(draw()).toBe(true);
+  });
 });

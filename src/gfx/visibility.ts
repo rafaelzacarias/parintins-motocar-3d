@@ -1,4 +1,4 @@
-import type { PerspectiveCamera } from 'three';
+import { Matrix4, type PerspectiveCamera } from 'three';
 
 interface Wall {
   ax: number; az: number; bx: number; bz: number;
@@ -13,6 +13,10 @@ const CELL = 32, REACH = 100;
 const key = (x: number, z: number) => x * 1024 + z;
 
 export class Visibility {
+  private pose = new Matrix4();
+  private projection = new Matrix4();
+  private dirty = true;
+  revision = 0;
   private cells = new Map<number, Wall[]>();
   private depth = new Float32Array(N);
   private bottom = new Float32Array(N);
@@ -27,6 +31,7 @@ export class Visibility {
   /** Authored, front-facing vertical rectangles only. Never substitute a collider for a wall. */
   addWall(ax: number, az: number, bx: number, bz: number, bottom: number, top: number) {
     if (top - bottom < 1.5 || (bx - ax) ** 2 + (bz - az) ** 2 < 4) return;
+    this.dirty = true;
     const wall = { ax, az, bx, bz, bottom, top };
     // Precompute the potentially visible facades for each street cell. A cell
     // straddling the plane must keep the wall, even if its centre is behind it.
@@ -44,6 +49,12 @@ export class Visibility {
   }
 
   update(camera: PerspectiveCamera) {
+    // Do not round the eye or FOV: even a small turn can expose a sliver of a doorway.
+    if (!this.dirty && this.pose.equals(camera.matrixWorld) && this.projection.equals(camera.projectionMatrix)) return;
+    this.pose.copy(camera.matrixWorld);
+    this.projection.copy(camera.projectionMatrix);
+    this.dirty = false;
+    this.revision++;
     const m = camera.matrixWorld.elements, len = Math.hypot(m[8], m[10]);
     this.active = false;
     this.x = m[12]; this.y = m[13]; this.z = m[14];
