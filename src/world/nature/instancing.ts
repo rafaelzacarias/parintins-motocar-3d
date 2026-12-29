@@ -9,6 +9,7 @@ export class PlantBatch {
   private readonly range = { start: 0, count: 0 };
   private n = 0;
   private casters = 0;
+  private readonly casts: boolean;
 
   constructor(shape: THREE.BufferGeometry, readonly capacity: number, mats: FoliageMaterials, o: { cast?: boolean; name?: string } = {}) {
     const g = new THREE.InstancedBufferGeometry();
@@ -25,7 +26,7 @@ export class PlantBatch {
     m.frustumCulled = false;
     m.matrixAutoUpdate = false;
     m.receiveShadow = true;
-    m.castShadow = o.cast ?? true;
+    this.casts = o.cast ?? true;
     m.customDepthMaterial = mats.depth;
     const shadowCount: number = shape.userData.shadowCount ?? Infinity;
     // Half of the leaf cards, and only plants near the camera, are enough for the shadow map.
@@ -76,6 +77,7 @@ export class PlantBatch {
 
   commit() {
     const g = this.mesh.geometry;
+    this.mesh.castShadow = this.casts && this.casters > 0;
     g.instanceCount = this.n;
     this.mesh.visible = this.n > 0;
     if (!this.n) return;

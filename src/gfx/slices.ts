@@ -103,6 +103,15 @@ export function slice(pos: Float32Array, idx: Uint16Array | Uint32Array, directi
 
 const planes = new Float64Array(24);
 const identity = new THREE.Matrix4();
+let rejected = 0;
+
+/** The directional shadow pass draws back faces. The far plane points back
+ * towards the light, so a whole cone facing that way cannot write depth. */
+function lightFacing({ x, y, z }: THREE.Vector3) {
+  const edge = SLOPE * Math.max(Math.abs(x), Math.abs(y), Math.abs(z));
+  const mask = (v: number, axis: number) => Math.abs(v) > edge ? 1 << (3 + (v > 0 ? axis : -axis)) : 0;
+  return mask(x, 1) | mask(y, 2) | mask(z, 3);
+}
 
 /** Moves the planes of the frustum into the frame of the mesh, which is cheaper than moving every box out of it. */
 function localise(f: THREE.Frustum, m: THREE.Matrix4) {
@@ -114,6 +123,7 @@ function localise(f: THREE.Frustum, m: THREE.Matrix4) {
 }
 
 function seen(b: ArrayLike<number>, o: number, view?: Visibility, facing = 0): boolean {
+  if (rejected & (1 << (facing + 3))) return false;
   if (facing && view && view.backFacing(b, o, facing, SLOPE)) return false;
   for (let i = 0; i < 24; i += 4) {
     const x = planes[i], y = planes[i + 1], z = planes[i + 2];
@@ -144,8 +154,11 @@ export class SlicedMesh extends THREE.Mesh {
     const g = this.geometry, s = g.userData.slices as Slices | null, bounds = g.userData.bounds as number[];
     localise(f, this.matrixWorld);
     // The sun's parallel planes require their own visibility, never the camera's.
-    const view = this.visibility && f.planes[0].normal.dot(f.planes[1].normal) > -0.9999 &&
-      this.matrixWorld.equals(identity) ? this.visibility : undefined;
+    const parallel = f.planes[0].normal.dot(f.planes[1].normal) < -0.999999;
+    const world = this.visibility && this.matrixWorld.equals(identity);
+    const view = world && !parallel ? this.visibility : undefined;
+    rejected = world && parallel && s?.facing && !Array.isArray(this.material) &&
+      this.material.side === THREE.FrontSide && this.material.shadowSide === null ? lightFacing(f.planes[4].normal) : 0;
     if (!seen(bounds, 0, view)) return false;
     let from = 0, to = 1;
     if (s) {

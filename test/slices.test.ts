@@ -117,4 +117,26 @@ describe('sliced meshes', () => {
     }
     expect(skipped).toBeGreaterThan(1000);
   });
+
+  it('keeps the reverse faces for the sun even when they face away from the camera', () => {
+    const b = new Batcher(0);
+    for (let x = -9; x < 9; x++) for (let y = -8; y < 8; y++) b.box('plaster', x, y, 0, 0.8, 0.9, 1);
+    const m = b.build({ directional: true }).children[0] as SlicedMesh;
+    m.visibility = new Visibility();
+    const eye = new THREE.Vector3(0, 0, 50);
+    aim(eye, new THREE.Vector3());
+    m.visibility.update(camera);
+    expect(m.intersectsFrustum(frustum)).toBe(true);
+    const picture = { ...m.run };
+    const sun = new THREE.OrthographicCamera(-30, 30, 30, -30, 0.1, 100);
+    sun.position.copy(eye);
+    sun.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(sun.projectionMatrix, sun.matrixWorldInverse));
+    expect(m.intersectsFrustum(frustum)).toBe(true);
+    expect(m.run.start).toBe(0);
+    expect(picture.start).toBeGreaterThan(0);
+    expect(m.run.count).toBeLessThan(picture.start + picture.count);
+    m.onAfterShadow();
+    expect(m.run).toEqual(picture);
+  });
 });
