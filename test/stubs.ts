@@ -89,6 +89,7 @@ export async function makeWorld(log: string[] = []): Promise<World> {
     layout, physics, people, dynamic: new THREE.Group(), camera: new THREE.PerspectiveCamera(),
     fx: noop<FxSystem>({ group: new THREE.Group() }), audio: noop<AudioSystem>({ nowPlaying: null, musicBeat: undefined }, ['unlock']),
     ui: noop<GameUi>({ blocking: false, touch: { active: false } as GameUi['touch'], toast: (t: string) => void log.push(`toast ${t}`), jobResult: (r) => void log.push(`${r.ok ? 'OK' : 'FAIL'} ${r.kind} ${r.stars}* R$${r.total} fame ${r.fame} | ${r.comment}`), levelUp: (l) => void log.push(`LEVEL ${l.level} ${l.title}`), pop: () => {},
+      request: async () => false,
       dialogue: async (lines, vars) => { for (const l of lines) log.push(`SAYS ${tr((typeof l.who === 'string' ? SPEAKERS[l.who] : l.who).name)}: ${tr(l.text, vars)}`); } } as Partial<GameUi>, ['chapter', 'summary', 'ending', 'fade']),
     input: { drive: { steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false }, horn: false, lookBack: false, interactHeld: false, lookX: 0, lookY: 0, looking: false, usingPad: false, cruise: false, rumble() {} },
     model: stubMotocar(), makeMotocar: stubMotocar, makeCargo: () => new THREE.Object3D(), traffic: null, peds: null, props: null,

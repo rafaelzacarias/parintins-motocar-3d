@@ -92,6 +92,14 @@ export interface JobResult {
   comment: string;
 }
 
+export interface JobRequest {
+  name: string;
+  text: string;
+  yes: string;
+  no: string;
+  bonus: number;
+}
+
 export interface ShopState {
   money: number;
   level: number;
@@ -232,6 +240,9 @@ export interface GameUi {
   setRadio(on: boolean): void;
   showPhone(o: { offers: JobOffer[]; active: JobHud | null; money: number }): void;
   hidePhone(): void;
+  /** A message during a ride. Back, dismissal or a replacement request all mean no. */
+  request(o: JobRequest): Promise<boolean>;
+  hideRequest(): void;
   showShop(s: ShopState): void;
   hideShop(): void;
   /** Resolves when the player advances past the last line. */
@@ -249,6 +260,8 @@ export interface GameUi {
   toast(text: string, icon?: string, minor?: boolean): void;
   /** A voice without a body (the radio), bottom centre. Pure flavour: the compact layout has no room for it. People use `HudState.speech`. */
   say(name: string, text: string, color?: string): void;
+  /** A short, non-blocking Rádio Alvorada update, including on compact displays. */
+  bulletin(text: string): void;
   countdown(n: number | 'go'): void;
   /** Full-screen fade to black (1) or back (0). */
   fade(to: 0 | 1, seconds: number): Promise<void>;

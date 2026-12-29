@@ -127,6 +127,7 @@ export const STR = {
   street: T('Parintins · AM', 'Parintins · AM'),
   // phone
   phone: T('Zap do Frete', 'Zap do Frete'),
+  bonus: T('Bônus', 'Bonus'),
   phoneSub: T('{n} fretes na praça', '{n} jobs around town'),
   phoneSub0: T('Nenhum frete na praça', 'No jobs around town'),
   tabJobs: T('Fretes', 'Jobs'),

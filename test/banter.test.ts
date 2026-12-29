@@ -18,7 +18,7 @@ import { makeWorld, startMotocar } from './stubs';
 const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
 
 describe('what gets said', () => {
-  const { STREET, DODGED, HONKED, SMASHED } = chatter;
+  const { DODGED, HONKED, SMASHED } = chatter;
 
   it('in the street fits two lines of a balloon on a phone, in both languages', () => {
     expect(STREET_LINES.length).toBeGreaterThan(200);
@@ -39,7 +39,7 @@ describe('what gets said', () => {
         kind, doing: d, team: kind === 'fan' ? 'garantido' : null, side: kind === 'fan' ? 'theirs' : null, place: '', hour, rain, flood: rain, speed, drift: false, boost: false, wreck: false, dry: false,
         flashy: false, wears: [], loud: false, famous: false, loose: false, runaway: null, load: null, riders: false, job: null, racing: false,
       };
-      for (const rules of [STREET, DODGED, HONKED, SMASHED]) expect(deck.draw(rules, m), `${kind} ${d} ${hour}h`).toBeTruthy();
+      for (const rules of [...Object.values(chatter.AMBIENT), DODGED, HONKED, SMASHED]) expect(deck.draw(rules, m), `${kind} ${d} ${hour}h`).toBeTruthy();
     }
   });
 
@@ -51,6 +51,16 @@ describe('what gets said', () => {
     expect(order.slice(3)).toEqual(order.slice(0, 3));
     const rules: Rule<null>[] = [{ w: 1000, when: () => true, say }, { w: 1, when: () => true, say: [{ pt: 'novidade', en: 'news' }] }];
     expect(deck.draw(rules, null)!.pt).toBe('novidade');
+  });
+
+  it('rotates exhausted incident and cargo lines even when one rule heavily outweighs the rest', () => {
+    const deck = new Deck(new Rng(4));
+    const rules: Rule<null>[] = [
+      { w: 100, when: () => true, say: [{ pt: 'A caixa!', en: 'The crate!' }] },
+      { w: 1, when: () => true, say: [{ pt: 'Opa!', en: 'Hey!' }, { pt: 'Cuidado!', en: 'Careful!' }] },
+    ];
+    const said = Array.from({ length: 12 }, () => deck.draw(rules, null)!.pt);
+    for (let i = 0; i < 10; i++) expect(new Set(said.slice(i, i + 3)).size).toBe(3);
   });
 });
 
@@ -83,6 +93,10 @@ async function town() {
   const run = (seconds: number) => { for (let t = 0; t < seconds; t += STEP) g.fixed({ steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false }); };
   const until = (ok: () => boolean) => { for (let t = 0; t < 10 && !ok(); t += 0.1) run(0.1); };
   const voice = () => { g.frame(STEP, 1); return g.banter.hud(w.camera); };
+  const overhear = () => {
+    for (let t = 0; t < 180 && !g.banter.hud(w.camera); t += 0.5) g.banter.step(0.5);
+    return voice()!;
+  };
   const person = (dx: number, dz: number, kind: PersonKind = 'man', team: Team | null = null): PersonHandle =>
     ({ id: 1, look: { seed: 1, kind, team }, pos: new THREE.Vector3(s.x + dx, g.sim.pos.y, s.z + dz), heading: 0, anim: 'idle', speed: 0, visible: true, matrix: null });
   g.board.clear();
@@ -90,7 +104,7 @@ async function town() {
   // The camera takes its place behind the motocar.
   g.rig.snap(g.sim);
   for (let i = 0; i < 60; i++) g.frame(1 / 30, 1);
-  return { g, w, street, run, until, voice, person };
+  return { g, w, street, run, until, voice, person, overhear };
 }
 
 describe('Rádio Alvorada', () => {
@@ -130,6 +144,132 @@ describe('Rádio Alvorada', () => {
 });
 
 describe('street talk', () => {
+  it('rotates local event lines and gives the horn its own replies', async () => {
+    const { g, street, person, voice } = await town();
+    const who = person(2, 7);
+    street.near = { who, team: null, doing: 'stand' };
+    for (const kind of Object.keys(chatter.EVENT_TALK) as (keyof typeof chatter.EVENT_TALK)[]) {
+      g.w.layout.streetEvent = { kind, x: who.pos.x, z: who.pos.z };
+      const lines = chatter.EVENT_TALK[kind];
+      const heard = new Set<string>();
+      for (const _ of lines.street) {
+        g.banter.hush(0);
+        g.banter.step(1);
+        heard.add(voice()!.text);
+      }
+      expect(heard).toEqual(new Set(lines.street.map(l => tr(l))));
+      g.banter.hush(12);
+      g.banter.step(10);
+      street.events.emit('cheer', { who, team: null, pos: who.pos });
+      expect(lines.horn.map(l => tr(l))).toContain(voice()!.text);
+    }
+  });
+
+  it('matches the host curral, and stops event chatter outside the gathering or after it ends', async () => {
+    const { g, street, person, voice } = await town();
+    const who = person(-3, 7, 'fan', 'caprichoso');
+    street.near = { who, team: 'caprichoso', doing: 'dance' };
+    const event = { kind: 'rehearsal', x: who.pos.x, z: who.pos.z, team: 'caprichoso' } as const;
+    g.w.layout.streetEvent = event;
+    const visit = () => {
+      g.banter.hush(0);
+      g.banter.step(1);
+      return voice()?.text;
+    };
+    const local = [...chatter.EVENT_TALK.rehearsal.street, ...chatter.CURRAL_TALK.caprichoso].map(l => tr(l));
+    expect(new Set(local.map(visit))).toEqual(new Set(local));
+    g.w.layout.streetEvent = { ...event, x: event.x + 100 };
+    for (let i = 0; i < 16; i++) expect(local).not.toContain(visit());
+    g.w.layout.streetEvent = null;
+    for (let i = 0; i < 16; i++) expect(local).not.toContain(visit());
+  });
+
+  it('spends silent opportunities too, and leaves the gameplay dice alone even with cargo aboard', async () => {
+    const { g, w, street, person } = await town();
+    const who = person(-4, 9);
+    street.near = { who, team: null, doing: 'stand' };
+    g.bay.load('botijao', who.pos, 7);
+    const gameplay = vi.spyOn(g.rng, 'next');
+    const genres = new Map<string, string>();
+    for (const [tone, rules] of Object.entries(chatter.AMBIENT)) {
+      for (const r of rules) for (const line of r.say) genres.set(tr(line, g.vars()), tone);
+    }
+    const sample = (n: number) => {
+      const count: Record<string, number> = { silence: 0, ordinary: 0, context: 0, joke: 0 };
+      const start = street.asked;
+      let since = Infinity;
+      for (let t = 0; t < n * 20 && street.asked < start + n; t += 0.5) {
+        const before = street.asked;
+        g.banter.step(0.5);
+        since += 0.5;
+        if (street.asked === before) continue;
+        expect(since).toBeGreaterThanOrEqual(5);
+        since = 0;
+        const speech = g.banter.hud(w.camera);
+        count[speech ? genres.get(speech.text)! : 'silence']++;
+        who.look.seed++;
+      }
+      expect(street.asked - start).toBe(n);
+      return count;
+    };
+    const calm = sample(2000);
+    for (const [key, ratio] of Object.entries({ silence: 0.55, ordinary: 0.25, context: 0.15, joke: 0.05 })) {
+      expect(Math.abs(calm[key] / 2000 - ratio), key).toBeLessThan(0.035);
+    }
+    g.sim.speed = 18;
+    const fast = sample(400);
+    expect(fast.silence).toBeGreaterThan(300);
+    expect(fast.joke, 'fast-specific lines still get a turn').toBeGreaterThan(0);
+    g.sim.speed = 7;
+    g.sim.pose.steer = 0.4;
+    expect(sample(400).silence).toBeGreaterThan(340);
+    expect(gameplay).not.toHaveBeenCalled();
+  });
+
+  it('recognises a friendly face by seed, but leaves busy gestures and conversations alone', async () => {
+    const { g, w, street, person } = await town();
+    const who = person(-4, 9);
+    street.near = { who, team: null, doing: 'stand' };
+    const encounter = () => {
+      g.banter.hush(0);
+      g.banter.step(1);
+      return g.banter.hud(w.camera);
+    };
+    for (let seed = 1; seed <= 100; seed++) {
+      who.look.seed = seed;
+      if (!encounter() && who.anim === 'wave') break;
+    }
+    expect(who.anim).toBe('wave');
+    const again = person(2, 5);
+    again.look.seed = who.look.seed;
+    street.near.who = again;
+    for (let i = 0; i < 20; i++) if (!encounter()) break;
+    expect(again.anim).toBe('wave');
+    again.anim = 'sit';
+    street.near.doing = 'sit';
+    for (let i = 0; i < 20; i++) encounter();
+    expect(again.anim).toBe('sit');
+    street.near.doing = 'chat';
+    const neighbours = chatter.AMBIENT.ordinary.filter((r) => r.when({ doing: 'chat' } as Moment) && !r.when({ doing: 'walk' } as Moment)).flatMap((r) => r.say.map((t) => tr(t)));
+    expect(Array.from({ length: 40 }, () => encounter()?.text).some((line) => line && neighbours.includes(line))).toBe(true);
+    expect(again.anim).toBe('talk');
+  });
+
+  it('reserves personal calls for the right customer, and never throttles a pickup like street talk', async () => {
+    const { g, w, person } = await town();
+    const wait: chatter.Wait = { kind: 'pax', load: null, keep: null, late: false };
+    const name = 'Tia Nazaré', at = person(-4, 9).pos;
+    const personal = chatter.HAIL.filter((r) => r.when(wait, name) && !r.when(wait, 'Professor Bosco')).flatMap((r) => r.say.map((t) => tr(t)));
+    const call = (speaker: string) => {
+      g.banter.hush(30);
+      expect(g.banter.draw({ name: speaker, at, up: 2 }, chatter.HAIL, wait)).toBe(true);
+      return g.banter.hud(w.camera)!.text;
+    };
+    const other = Array.from({ length: 20 }, () => call('Professor Bosco'));
+    expect(other.some((s) => personal.includes(s))).toBe(false);
+    expect(personal).toContain(call(name));
+  });
+
   it('offers remarks about the driver alongside passenger boarding lines', async () => {
     const { g, w, until } = await town();
     g.progress.wear({ ...g.progress.s.look, hat: 'palha' });
@@ -144,30 +284,27 @@ describe('street talk', () => {
   });
 
   it('starts when somebody gets close, ends by itself and leaves room to breathe', async () => {
-    const { street, run, until, voice, person } = await town();
+    const { street, run, until, voice, person, overhear } = await town();
     run(6);
     expect(voice(), 'an empty street is silent').toBeNull();
     // Heading 0 looks south; west is on the right.
     street.near = { who: person(-4, 9), team: null, doing: 'stand' };
-    run(1);
-    const first = voice()!;
+    const first = overhear();
     expect(first.text).not.toBe('');
     expect(first.name, 'a stranger has no name').toBe('');
     expect(first.x > 0.5 && first.x < 1 && first.y > 0 && first.y < 1, `${first.x} ${first.y}`).toBe(true);
     until(() => !voice());
     const asked = street.asked;
-    run(3);
+    run(5);
     expect(street.asked, 'nobody is bothered during the pause').toBe(asked);
-    until(() => !!voice());
-    expect(voice()?.id).toBe(first.id + 1);
+    expect(overhear().id).toBe(first.id + 1);
   });
 
   it('follows the speaker out of the picture, on the side where they went by', async () => {
-    const { street, run, voice, person } = await town();
+    const { street, voice, person, overhear } = await town();
     const who = person(-4, 9);
     street.near = { who, team: null, doing: 'stand' };
-    run(3);
-    const { id } = voice()!;
+    const { id } = overhear();
     who.pos.z -= 40;
     expect(voice()).toMatchObject({ id, x: 1.2 });
     who.pos.x += 8;
@@ -175,10 +312,9 @@ describe('street talk', () => {
   });
 
   it('gives way to whoever just jumped for their life, and does not talk over them', async () => {
-    const { g, street, run, voice, person } = await town();
+    const { g, street, run, voice, person, overhear } = await town();
     street.near = { who: person(-4, 9), team: null, doing: 'stand' };
-    run(3);
-    const chat = voice()!;
+    const chat = overhear();
     const kid = person(2, 5, 'kid');
     street.events.emit('dodge', { who: kid, pos: kid.pos, team: null });
     const alarm = voice()!;

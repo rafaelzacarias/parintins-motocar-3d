@@ -209,6 +209,7 @@ class People implements PeopleStage, Stage {
   }
 
   private clip(p: Person, time: number): number {
+    if (p.look.drum) return CLIP_ID[p.look.drum];
     if (p.receiving) return CLIP_ID.receive;
     const d = p.d;
     const pick = (l: readonly ClipName[], every: number) => l[Math.floor(hash(p.r1, Math.floor(time / every + p.r2 * 9)) * l.length)];
@@ -377,7 +378,7 @@ class People implements PeopleStage, Stage {
     f[o + 24] = d.head;
     f[o + 25] = d.shoulder;
     f[o + 26] = p.solid;
-    f[o + 27] = 0;
+    f[o + 27] = p.look.onStage ? 1 : 0;
     f[o + 28] = d.lo;
     f[o + 29] = hi;
     f[o + 30] = d.skinLit;

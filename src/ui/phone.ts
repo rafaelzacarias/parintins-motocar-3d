@@ -3,9 +3,9 @@ import { JOBS } from '../game/data';
 import type { JobOffer } from '../game/types';
 import type { Layout } from '../world/layout';
 import { badge, BigMap, type CityBase, hexOf, lum, PLACE_COLOR } from './citymap';
-import type { HudState, JobHud } from './contracts';
+import type { HudState, JobHud, JobRequest } from './contracts';
 import { motocarSvg } from './art';
-import { $, clock, dist, el, html, money, type Raw } from './dom';
+import { $, clock, dist, el, html, money, signed, type Raw } from './dom';
 import { KEEP_KEYS, t, type StrKey } from './i18n';
 import { icon, PLACE_ICON } from './icons';
 import { actions, type Stage } from './stage';
@@ -29,6 +29,7 @@ export class Phone {
   private map: BigMap;
   private ro: ResizeObserver | null = null;
   private hot: string | null = null;
+  private dismissRequest?: () => void;
 
   constructor(private stage: Stage, base: CityBase, private layout: Layout, private hud: () => HudState | null) {
     this.map = new BigMap(base, layout);
@@ -57,6 +58,41 @@ export class Phone {
 
   relang() {
     if (this.s) this.render();
+  }
+
+  request(o: JobRequest): Promise<boolean> {
+    this.hideRequest();
+    return new Promise((done) => {
+      const n = el(html`<section class="scr confirm request">
+        <div class="rq-card" role="alertdialog" aria-modal="true" aria-labelledby="rq-app rq-sender" aria-describedby="rq-message">
+          <header class="ph-head"><span class="ph-av">${motocarSvg('mc')}</span><h2 id="rq-app">${t('phone')}</h2></header>
+          <div class="ph-body scroll">
+            <div class="rq-bubble"><h3 id="rq-sender">${o.name}</h3>
+              <div id="rq-message"><p>${o.text}</p>
+                ${o.bonus > 0 && html`<b class="rq-bonus">${icon('coin')}${t('bonus')} ${signed(o.bonus)}</b>`}
+              </div>
+            </div>
+          </div>
+          <footer><button class="btn wood" data-a="no">${o.no}</button><button class="btn" data-a="yes">${o.yes}</button></footer>
+        </div></section>`);
+      const end = (yes: boolean, silent = false) => {
+        if (this.dismissRequest !== dismiss) return;
+        this.dismissRequest = undefined;
+        this.stage.unmount('request', true);
+        if (!silent) this.stage.sfx(yes ? 'uiSelect' : 'uiBack');
+        done(yes);
+      };
+      const dismiss = () => end(false, true);
+      const no = () => end(false);
+      this.dismissRequest = dismiss;
+      actions(n, { no, yes: () => end(true) });
+      // The interact key or boost button may still be down when this arrives.
+      this.stage.mount('request', n, { back: no, initial: '[data-a="no"]' });
+    });
+  }
+
+  hideRequest() {
+    this.dismissRequest?.();
   }
 
   private close = () => {

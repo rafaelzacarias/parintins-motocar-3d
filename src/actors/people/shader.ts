@@ -48,7 +48,7 @@ uniform float uTime;
 varying vec4 vRest;
 varying vec2 vSt;
 flat varying vec4 vPk, vF0, vF1;
-flat varying float vSolid;
+flat varying float vSolid, vStage;
 #endif
 vec3 pplPos, pplNor;
 
@@ -163,6 +163,7 @@ bool people() {
   vRest = vec4(position - vec3(0., onHead ? ${f(RIG.headY)} : 0., 0.), aFem.w);
   vSt = aCode.zw;
   vSolid = iBody.z;
+  vStage = iBody.w;
   float skin = iMask.z, hair = iMask.w, shirt = iCol.x, lower = iCol.y, accent = iCol.z, shoe = iCol.w;
   vec3 c = vec3(accent, shirt, slot == ${f(S.cap)} ? hair : lower);
   if (slot == ${f(S.skin)}) c = vec3(skin, accent, hair);
@@ -189,7 +190,7 @@ export const fragmentPars = /* glsl */ `
 varying vec4 vRest;
 varying vec2 vSt;
 flat varying vec4 vPk, vF0, vF1;
-flat varying float vSolid;
+flat varying float vSolid, vStage;
 uniform float uTime, uNight;
 vec3 pGlow = vec3(0.);
 // Metres of the rest pose covered by one pixel.

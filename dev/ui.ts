@@ -1,7 +1,8 @@
 /**
  * Interface bench with mock data; no WebGL.
  *   /dev/ui.html?screen=hud|title|offline|loading|slots|erase|team|side|look|difficulty|overwrite|phone|map|see|active|help|pause|settings|controls|photo|album|shop|paint
- *               |horn|extras|mirror|summary|dialogue|outro|farewell|speech|ending|result|fail|levelup|chapter|feedback|touch|art|cast|wardrobe
+ *               |horn|extras|mirror|summary|dialogue|outro|farewell|speech|ending|result|fail|levelup|chapter|feedback|touch|request|bulletin|art|cast|wardrobe
+ *   screen=request&touch=1&job=pax&bonus=25 or screen=bulletin&touch=1&job=fish; &text=... overrides either message.
  *   screen=farewell &who=0..27 &cross=1; screen=speech &x=0..1 &y=0..1 (where the head is) &name=... &text=... &aboard=1
  *   &lang=pt|en &night=1 &save=0..3 (games saved) &sex=f &part=hair|wear (of the mirror) &static=1 (freeze the fake drive) &job=gas|pax|fish|lanche|flau|race|none &menu=1 (offers from the menu) &combo=3 &warn=fuel &prompt=1
  *   &offline=get|half|fail|no|ask|menu|iphone|done|app|app-get|app-fail|new (playing without internet; the title mentions it only with this)
@@ -323,6 +324,12 @@ function scene(search: string) {
     },
     hud: () => {},
     touch: () => {},
+    request: () => void ui.request({
+      name: q.get('name') ?? 'Tia Nazaré',
+      text: q.get('text') ?? (pt ? 'Maninho, dá pra passar no porto antes do curral? Minha irmã acabou de chegar de barco!' : 'Can we swing by the port before rehearsal? My sister just got off the boat!'),
+      yes: pt ? 'Bora lá!' : 'Let’s go!', no: pt ? 'Hoje não' : 'Not today', bonus: Number(q.get('bonus') ?? 25),
+    }).then((yes) => log.push(`request(${yes})`)),
+    bulletin: () => ui.bulletin(q.get('text') ?? (pt ? 'Acabou de encostar o barco de Maués. Tem gente atrás de carona no porto!' : 'The boat from Maués just docked. Folks at the port need a ride!')),
     phone: () => ui.showPhone({ offers, active: null, money: hud.money }),
     map: () => (show.phone(), click('[data-t="map"]')),
     see: () => (show.phone(), click('[data-a="see"]')),
@@ -529,6 +536,46 @@ async function check(): Promise<string[]> {
   key('Enter');
   await tick();
   ok('dialogue resolves after the last line', done && !ui().blocking);
+
+  const headline = 'VIZINHO TOCA “PERRECHEIRO” 40 VEZES; RUA JÁ SABE DE COR';
+  void ui().chapter('Dia 12', headline, 'Motocarreiro do Festival');
+  const title = document.querySelector<HTMLElement>('.chapter .ch-t')!;
+  const words = [...title.children];
+  ok('day headlines wrap between whole words and fit the banner', title.textContent === headline
+    && words.map(word => word.textContent).join(' ') === headline
+    && words.every(word => word.firstElementChild && (word.firstElementChild as HTMLElement).offsetTop === (word.lastElementChild as HTMLElement).offsetTop)
+    && title.scrollWidth <= title.clientWidth + 1);
+
+  scene('screen=request&touch=1&static=1');
+  const request = { name: 'Tia Nazaré', text: 'Passa no porto?', yes: 'Bora!', no: 'Hoje não', bonus: 0 };
+  key('KeyD', true);
+  key('Space', true);
+  ok('a surprise request releases the pedals and held keys cannot accept', ui().blocking && !ui().touch.active && at().a === 'no');
+  key('Escape');
+  await tick();
+  ok('Escape declines and restores driving', log().includes('request(false)') && !ui().blocking && ui().touch.active);
+  const first = ui().request(request);
+  const second = ui().request(request);
+  key('ArrowRight');
+  key('Enter');
+  await tick();
+  ok('only the current request can be accepted', !ui().blocking && !(await first) && await second);
+  const cancel = ui().request(request);
+  ui().hideRequest();
+  ok('reset dismisses the request immediately', !ui().blocking && !document.querySelector('.request') && !(await cancel));
+
+  scene('screen=bulletin&touch=1&static=1');
+  const newsVisible = () => document.querySelector<HTMLElement>('.bulletin')!.offsetWidth > 0;
+  ok('a compact radio update keeps the controls live', newsVisible() && ui().touch.active && !ui().blocking);
+  const road = w.__hud as HudState;
+  road.prompt = { key: 'E', text: 'Abastecer', act: true };
+  ui().setHud(road);
+  ok('a button prompt takes priority over the radio', !newsVisible());
+  road.prompt = null;
+  ui().setHud(road);
+  ui().cinema(true);
+  ui().cinema(false);
+  ok('cutscenes clear the previous radio update', !newsVisible());
 
   scene('screen=shop&static=1');
   key('ArrowDown');
@@ -763,7 +810,7 @@ async function main() {
   if (!location.search) {
     const bar = document.createElement('div');
     bar.style.cssText = 'position:fixed;z-index:99;right:0;top:0;width:96px;display:grid;gap:2px;padding:4px;background:#000c;font:12px sans-serif';
-    for (const k of 'title offline loading slots erase team side look difficulty overwrite hud touch phone map see active help pause settings controls photo album shop paint horn extras mirror dialogue farewell speech chapter result fail levelup feedback count summary ending art cast wardrobe'.split(' ')) {
+    for (const k of 'title offline loading slots erase team side look difficulty overwrite hud touch request bulletin phone map see active help pause settings controls photo album shop paint horn extras mirror dialogue farewell speech chapter result fail levelup feedback count summary ending art cast wardrobe'.split(' ')) {
       const b = document.createElement('button');
       b.textContent = k;
       b.onclick = () => scene(`screen=${k}`);

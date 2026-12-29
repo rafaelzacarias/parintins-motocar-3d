@@ -1,7 +1,7 @@
 /** Concrete utility poles, their gloriously messy cables, and the street lamps they carry. */
 import { hash, Rng } from '../../core/rng';
 import type { Batcher } from '../../gfx/batcher';
-import { CURB_H, type P2, type RoadEdge, alongPoly } from '../layout';
+import { CURB_H, ENSAIO_END, SIDEWALK_W, type P2, type RoadEdge, alongPoly } from '../layout';
 import { teamBias } from '../terrain';
 import { groundY } from './ground';
 import { BLACK, type Kit, colors, standY, wire } from './kit';
@@ -77,7 +77,7 @@ function settle(k: Kit, x: number, z: number, edgeId: number): Pole | null {
   const edge = k.layout.edges[edgeId];
   if (edge.length < 20) return null;
   const hit = k.layout.nearestEdge(x, z, (e) => e.id === edgeId);
-  const off = edge.width / 2 + 0.55;
+  const off = edge.width / 2 + (k.layout.rehearsalEdges.has(edgeId) ? SIDEWALK_W - 0.3 : 0.55);
   for (const d of [0, 2, -2, 4, -4, 7, -7, 10, -10, 13, -13, 17, -17]) {
     const s = hit.s + d;
     if (s < 10 || s > edge.length - 10) continue;
@@ -247,6 +247,17 @@ export function lightAvenue(k: Kit) {
 
 /** Street trees and waiting passengers keep their spots. */
 export function reserveSpots(k: Kit) {
+  // Both sidewalks beside the ensaio must stay clear of carts, benches and other props.
+  for (const id of k.layout.rehearsalEdges) {
+    const e = k.layout.edges[id];
+    for (let i = -ENSAIO_END - 6; i <= ENSAIO_END + 6; i++) {
+      const p = alongPoly(e.pts, e.length / 2 + i);
+      for (const side of [-1, 1]) {
+        const off = side * (e.width / 2 + 1.05);
+        k.occ.add(p.x - p.dz * off, p.z + p.dx * off, 0.94);
+      }
+    }
+  }
   for (const t of k.layout.trees) k.occ.add(t.x, t.z, 0.7);
   for (const h of k.layout.hails) k.occ.add(h.px, h.pz, 0.8);
 }

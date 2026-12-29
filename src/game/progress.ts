@@ -5,6 +5,7 @@ import { defaultLook, type DriverLook, fixLook } from '../vehicle/look';
 import { STOCK, statsFor, tuneFor, type Tune } from '../vehicle/tune';
 import type { AccessoryId, PaintId } from '../vehicle/contracts';
 import { ACCESSORIES, DIFFICULTY, HORNS, LEVELS, MAX_LEVEL, PAINTS, PROLOGUE, TEAM_INFO, UPGRADES } from './data';
+import { historyForDay } from './history';
 import type { Difficulty, LifeStats, SaveData, UpgradeId, VehicleStats } from './types';
 
 /** How many games fit on one device. */
@@ -27,7 +28,7 @@ const freshNews = () => ({ great: 0, ok: 0, bad: 0 });
 export function newSave(team: Team, look: DriverLook = defaultLook(team), difficulty: Difficulty = 'normal'): SaveData {
   return {
     v: 1, team, look, difficulty, day: 1, money: 40, fame: 0, level: 1, storyDone: 0, pedalDone: 0, loadout: { ...STOCK, team }, ownedPaints: ['ferrugem'], ownedHorns: ['bibi'], ownedAccessories: [],
-    fuel: 0.85, health: 1, feathers: [], stats: freshStats(), newsRead: freshNews(), finished: false, hints: [],
+    fuel: 0.85, health: 1, feathers: [], stats: freshStats(), newsRead: freshNews(), history: historyForDay(undefined, 1), finished: false, hints: [],
   };
 }
 

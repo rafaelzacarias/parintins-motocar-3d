@@ -1,13 +1,13 @@
 /** Thin Rapier wrapper: static world, ray queries, contact reporting, fixed stepping. */
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { ColliderSpec, Surface } from '../core/contracts';
-import { BOUNDS, type Layout, CURB_H } from '../world/layout';
+import { alongPoly, BOUNDS, type Layout, CURB_H, ENSAIO_END } from '../world/layout';
 import { terrainHeight, terrainNormal } from '../world/terrain';
 
 export { RAPIER };
 
 /** Collision groups. */
-export const GROUP = { TERRAIN: 1, STATIC: 2, PLAYER: 4, TRAFFIC: 8, PROP: 16, CARGO: 32, RIVAL: 64 } as const;
+export const GROUP = { TERRAIN: 1, STATIC: 2, PLAYER: 4, TRAFFIC: 8, PROP: 16, CARGO: 32, RIVAL: 64, BARRIER: 128 } as const;
 /** Packs membership + filter for Rapier. */
 export const groups = (member: number, filter: number) => ((member & 0xffff) << 16) | (filter & 0xffff);
 
@@ -55,6 +55,8 @@ export class Physics {
   private ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
   private listeners: ((c: Contact) => void)[] = [];
   private layout: Layout | null = null;
+  private closedEdge?: number;
+  private barrier?: RAPIER.Collider;
 
   static async create(): Promise<Physics> {
     ready ??= RAPIER.init();
@@ -202,7 +204,28 @@ export class Physics {
     };
   }
 
+  /** The boi and crowd occupy the whole fenced strip. Never tie collision to camera distance. */
+  private syncBarrier() {
+    const layout = this.layout, e = layout?.streetEvent;
+    const edge = e?.kind === 'rehearsal' ? e.edge : undefined;
+    if (edge === this.closedEdge) return;
+    this.closedEdge = edge;
+    if (this.barrier) {
+      this.info.delete(this.barrier.handle);
+      this.world.removeCollider(this.barrier, true);
+      this.barrier = undefined;
+    }
+    if (!layout || edge === undefined) return;
+    const block = layout.edges[edge], mid = alongPoly(block.pts, block.length / 2);
+    this.barrier = this.addStatic([{
+      kind: 'box', half: [block.width / 2, 1.1, ENSAIO_END + 0.08],
+      pos: [mid.x, layout.groundAt(mid.x, mid.z).y + 0.8, mid.z],
+      rotY: Math.atan2(mid.dx, mid.dz), surface: 'metal', tag: 'rehearsal',
+    }], GROUP.BARRIER)[0];
+  }
+
   step() {
+    this.syncBarrier();
     this.world.step(this.queue);
     this.queue.drainContactForceEvents((e) => {
       const a = this.world.getCollider(e.collider1());

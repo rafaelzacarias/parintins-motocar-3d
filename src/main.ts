@@ -58,6 +58,7 @@ async function main() {
 
   const params = new URLSearchParams(location.search);
   const manual = params.get('dev') === 'manual';
+  const viva = (import.meta.env.DEV || import.meta.env.MODE === 'viva') && params.get('dev') === 'viva';
   let settings: Settings = loadSettings();
   if (params.get('q')) settings = { ...settings, quality: params.get('q') as Settings['quality'] };
   if (params.get('lang')) settings = { ...settings, lang: params.get('lang') as Settings['lang'] };
@@ -138,7 +139,7 @@ async function main() {
   const ui = createUi($('ui'), layout, cb, settings);
   ui.loading(0, '');
   // Not while developing, where files change all the time, nor inside somebody else's page, which would not open offline.
-  if (import.meta.env.PROD && isSecureContext && self === top) offline = new OfflineCopy((o) => ui.setOffline(o));
+  if (import.meta.env.PROD && !viva && isSecureContext && self === top) offline = new OfflineCopy((o) => ui.setOffline(o));
 
   // Every painted sign is drawn to a canvas while the world is built: the lettering must be ready first.
   const glyphs = 'AÁÂÃÇÉÊÍÓÔÕÚaáâãçéêíóôõúñ0123456789';
@@ -154,6 +155,7 @@ async function main() {
   });
 
   const built: Built = await buildWorld(engine, layout, ui, input, audio, (p, key) => ui.loading(p, tr(LOADING[key] ?? { pt: '', en: '' })));
+  if (viva) built.world.store = null;
   game = new Game(built.world, analytics.capture);
   const g = game;
   applySettings(settings);
@@ -228,7 +230,10 @@ async function main() {
   present(1 / 60, false);
   await engine.preload().catch(() => {});
   ui.loading(1, '');
-  g.toTitle();
+  if (import.meta.env.DEV || import.meta.env.MODE === 'viva') {
+    if (viva) (await import('../dev/viva')).openViva(g);
+    else g.toTitle();
+  } else g.toTitle();
   offline?.settled();
   analytics.capture('game_loaded');
 

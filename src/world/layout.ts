@@ -148,6 +148,17 @@ export interface GroundHit {
 }
 
 export const SIDEWALK_W = 2.6;
+/** Half of the protected stretch between the two street rehearsal gates. */
+export const ENSAIO_END = 18;
+
+/** Local coordinates in the fenced part of a rehearsal block. Across is positive to the right. */
+export function rehearsalZone(edge: RoadEdge, x: number, z: number) {
+  const p = alongPoly(edge.pts, edge.length / 2);
+  const along = (x - p.x) * p.dx + (z - p.z) * p.dz;
+  const across = (z - p.z) * p.dx - (x - p.x) * p.dz;
+  return { along, across };
+}
+
 export const CURB_H = 0.14;
 /** Planted median of Av. Amazonas; it stops MEDIAN_GAP metres short of each junction. */
 export const MEDIAN_W = 2.4;
@@ -378,6 +389,14 @@ export interface Route {
 }
 
 export class Layout {
+  /** Temporary local activity. A closed block is still accessible to its residents. */
+  streetEvent: {
+    kind: 'rehearsal' | 'procession' | 'boat' | 'football' | 'heat' | 'friday';
+    x: number;
+    z: number;
+    edge?: number;
+    team?: Team;
+  } | null = null;
   nodes: RoadNode[] = [];
   edges: RoadEdge[] = [];
   blocks: Block[] = [];
@@ -386,6 +405,7 @@ export class Layout {
   shops: Shop[] = [];
   trees: TreeSpot[] = [];
   poles: PoleSpot[] = [];
+  readonly rehearsalEdges = new Set<number>();
   /** Sidewalk spots where passengers wait. */
   hails: (Stop & { px: number; pz: number })[] = [];
   bumps: Bump[] = [];
@@ -401,6 +421,9 @@ export class Layout {
     this.indexEdges();
     this.buildBlocks();
     this.buildPlaces(PLACE_SEEDS);
+    for (const place of this.places) if (place.kind === 'curral') {
+      this.rehearsalEdges.add(this.nearestEdge(place.stop.x, place.stop.z).edge);
+    }
     this.buildLots();
     this.buildStreetSlots();
     this.addParish();
@@ -782,15 +805,16 @@ export class Layout {
     for (const e of this.edges) {
       if (!e.city) continue;
       const poleSide = rng.sign();
-      const off = e.width / 2 + 0.55;
-      const place = (s: number, side: number) => {
+      const rehearsal = this.rehearsalEdges.has(e.id);
+      const place = (s: number, side: number, margin = 0.55) => {
         const p = alongPoly(e.pts, s);
+        const off = e.width / 2 + margin;
         return { x: p.x - p.dz * side * off, z: p.z + p.dx * side * off, p };
       };
       const n = Math.max(1, Math.round((e.length - 24) / 30));
       for (let i = 0; i <= n; i++) {
         const s = 12 + ((e.length - 24) * i) / n;
-        const q = place(s, poleSide);
+        const q = place(s, poleSide, rehearsal ? SIDEWALK_W - 0.3 : 0.55);
         this.poles.push({ x: q.x, z: q.z, heading: headingOf(q.p.dz * poleSide, -q.p.dx * poleSide), edge: e.id });
       }
       if (e.median) {
@@ -804,7 +828,8 @@ export class Layout {
           if (side === poleSide && Math.abs(((s - 12) % ((e.length - 24) / n)) - (e.length - 24) / n / 2) > ((e.length - 24) / n) * 0.3) continue;
           const q = place(s, side);
           if (nearPlaceStop(q.x, q.z, 13) || rng.chance(e.surface === 'dirt' ? 0.35 : 0.25)) continue;
-          this.trees.push({ x: q.x, z: q.z, kind: rng.chance(0.5) ? 'small' : rng.chance(0.6) ? 'mango' : 'palm', scale: rng.range(0.75, 1.1), seed: rng.int(1, 1e9) });
+          const tree: TreeSpot = { x: q.x, z: q.z, kind: rng.chance(0.5) ? 'small' : rng.chance(0.6) ? 'mango' : 'palm', scale: rng.range(0.75, 1.1), seed: rng.int(1, 1e9) };
+          if (!rehearsal || Math.abs(s - e.length / 2) > ENSAIO_END + 7) this.trees.push(tree);
         }
         if (e.length > 40 && rng.chance(0.75)) {
           const s = rng.range(18, e.length - 18);
@@ -1023,7 +1048,7 @@ export class Layout {
   }
 
   /** A* over the public road graph. */
-  private streetRoute(ax: number, az: number, bx: number, bz: number): Route {
+  private streetRoute(ax: number, az: number, bx: number, bz: number, closed = this.streetEvent?.edge ?? -1): Route {
     const A = this.nearestEdge(ax, az);
     const B = this.nearestEdge(bx, bz);
     const pts: RoutePoint[] = [{ x: A.x, z: A.z }];
@@ -1041,7 +1066,11 @@ export class Layout {
     };
     const eA = this.edges[A.edge];
     const eB = this.edges[B.edge];
-    if (A.edge === B.edge) {
+    // Cut the block at its middle, not at both ends: keep the actual driveway or
+    // kerb as the endpoint, reached from its own side of the gathering.
+    const access = (e: RoadEdge, a: number, b: number) =>
+      e.id === closed && (a - e.length / 2) * (b - e.length / 2) < 0 ? Infinity : Math.abs(a - b);
+    if (A.edge === B.edge && (Math.abs(A.s - B.s) < 8 || access(eA, A.s, B.s) < Infinity)) {
       slice(eA, A.s, B.s);
     } else {
       const cost = (e: RoadEdge) => e.length * (e.surface === 'dirt' ? 1.15 : e.surface === 'wood' ? 1.4 : 1) * (e.name === 'Pista de Pouso' ? 1.1 : 1);
@@ -1049,12 +1078,12 @@ export class Layout {
       const from = new Int32Array(this.nodes.length).fill(-1);
       const via = new Int32Array(this.nodes.length).fill(-1);
       const open = new Set<number>();
-      g[eA.a] = A.s;
-      g[eA.b] = Math.min(g[eA.b], eA.length - A.s);
-      open.add(eA.a);
-      open.add(eA.b);
+      g[eA.a] = access(eA, A.s, 0);
+      g[eA.b] = access(eA, A.s, eA.length);
+      if (g[eA.a] < Infinity) open.add(eA.a);
+      if (g[eA.b] < Infinity) open.add(eA.b);
       const H = (n: number) => Math.hypot(this.nodes[n].x - B.x, this.nodes[n].z - B.z);
-      const endCost = (n: number) => (n === eB.a ? B.s : n === eB.b ? eB.length - B.s : Infinity);
+      const endCost = (n: number) => (n === eB.a ? access(eB, B.s, 0) : n === eB.b ? access(eB, B.s, eB.length) : Infinity);
       let goal = -1, goalCost = Infinity;
       while (open.size) {
         let u = -1, f = Infinity;
@@ -1064,12 +1093,14 @@ export class Layout {
         const ec = g[u] + endCost(u);
         if (ec < goalCost) { goalCost = ec; goal = u; }
         for (const id of this.nodes[u].edges) {
+          if (id === closed) continue;
           const e = this.edges[id];
           const v = e.a === u ? e.b : e.a;
           const c = g[u] + cost(e);
           if (c < g[v] - 1e-6) { g[v] = c; from[v] = u; via[v] = id; open.add(v); }
         }
       }
+      if (goal < 0 && closed >= 0) return this.streetRoute(ax, az, bx, bz, -1);
       if (goal >= 0) {
         const chain: number[] = [goal];
         while (from[chain[0]] >= 0) chain.unshift(from[chain[0]]);

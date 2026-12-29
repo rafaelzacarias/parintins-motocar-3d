@@ -179,6 +179,14 @@ node tools/shot.mjs --url /dev/map.html --out mapa.png   # captura de tela sem p
 
 O Pages só publica se passarem os testes e a comparação de FPS com a última versão publicada da `main`. O Chrome percorre a orla do Mercado de dia e a rua do Zeca Xibelão à noite, com trânsito e pedestres, em qualidade baixa a 640 × 360. Cada trecho usa a mediana de três medições. Se cair mais de 15%, a ordem das versões é invertida e a média das duas rodadas decide. O CI usa WebGL por software, não mede o FPS de um iPhone. Para rodar localmente, use o Chrome instalado ou defina `CHROME_PATH`.
 
+### Parintins Viva · teste local / Local scenarios
+
+Ensaios: [Garantido e Batucada](http://localhost:5173/?dev=viva&ensaio=garantido) · [Caprichoso e Marujada de Guerra](http://localhost:5173/?dev=viva&ensaio=caprichoso). Alterne entre **Palco** e **Rua** e toque em **Ritmistas** para ver os surdos, as caixinhas, os rocás e as palminhas de perto. **Dirigir** devolve o guidão em frente à barreira. Com o boi na rua, passe pelo lado, junto ao muro. O volume do ensaio fica em **Efeitos**.
+
+Com `npm run dev`, abra [o seletor de cenas](http://localhost:5173/?dev=viva). Escolha um pedido do Zap, um evento na rua ou um reencontro. Para os pedidos no caminho, saia do embarque e dirija uns 40 m. Recarregue para escolher outra cena. A prévia não lê nem altera as vagas de jogo salvo. Para servir a prévia a partir de `dist`, use `npm run build -- --mode viva`; a compilação normal não inclui o seletor.
+
+*Run `npm run dev` and open `/?dev=viva`. Pick a request, a street event or a returning customer. Drive about 40 m after pickup for mid-trip requests. Reload to choose another scene. The picker uses no save slots and is excluded from normal releases.*
+
 ### Métricas de uso / Usage analytics
 
 Em **Ajustes → Métricas de uso**, dá pra desligar o envio de eventos ao PostHog. O jogo respeita o Do Not Track e não grava sessões, fotos ou o conteúdo dos jogos salvos. O PostHog usa um identificador local do navegador.

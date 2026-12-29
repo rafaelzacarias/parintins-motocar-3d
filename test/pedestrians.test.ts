@@ -145,6 +145,24 @@ describe('pedestrians', () => {
     expect(peds.engage(pos, 0, 0, 1)).not.toBeNull();
   });
 
+  it('lets a visible event crowd call across a barricade and answer the horn without a nearby walker', () => {
+    const city = new Layout(), peds = new Pedestrians(city, fakePeople().people, 'low', 5);
+    const pos = new THREE.Vector3(0, 0, -200), vel = new THREE.Vector3();
+    const point = { x: 3, y: 1, z: -185, heading: 0 };
+    const replies: number[] = [];
+    peds.events.on('cheer', ({ who }) => replies.push(who.pos.z));
+    peds.useCrowd([point], () => !!city.streetEvent, true);
+    peds.step(DT, { pos, vel, honking: true });
+    expect(replies).toEqual([]);
+    peds.step(DT, { pos, vel, honking: false });
+    city.streetEvent = { kind: 'procession', x: point.x, z: point.z };
+    peds.step(DT, { pos, vel, honking: true });
+    expect(replies).toEqual([point.z]);
+    expect(peds.engage(pos, 0, 0, 1)).toBeNull();
+    for (let i = 0; i < 7 / DT; i++) peds.step(DT, { pos, vel, honking: false });
+    expect(peds.engage(pos, 0, 0, 1)?.who.pos.z).toBe(point.z);
+  });
+
   it.each(['low', 'high'] as const)('nobody lines up around the boi of a curral: visitors move about and take pictures (%s)', (quality) => {
     const { colliders, gatherings } = createCurrais(layout, quality);
     for (const id of ['curral_garantido', 'curral_caprichoso']) {

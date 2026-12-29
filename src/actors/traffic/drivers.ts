@@ -50,10 +50,12 @@ export class Drivers {
     const segs = this.net.segs;
     const g = segs[seg];
     if (g.conn) return g.to;
+    const closed = this.net.layout.streetEvent?.edge;
     const here = Math.hypot(g.x[g.n] - this.hubX, g.z[g.n] - this.hubZ);
     let sum = 0, pick = g.next[0];
     for (let i = 0; i < g.next.length; i++) {
       const out = segs[segs[g.next[i]].to];
+      if (out.edge === closed) continue;
       const w = g.weight[i] * (Math.hypot(out.x[out.n] - this.hubX, out.z[out.n] - this.hubZ) < here ? 1.5 : 1);
       sum += w;
       if (this.rng.next() * sum < w) pick = g.next[i];
@@ -74,10 +76,20 @@ export class Drivers {
   think(v: Vehicle, dt: number) {
     const segs = this.net.segs;
     const g = segs[v.seg];
+    const closed = this.net.layout.streetEvent?.edge;
+    // Rethink a planned turn, but never switch paths in the middle of a crossing.
+    // Vehicles already committed to the block roll out slowly.
+    if (closed !== undefined && !g.conn && segs[v.n2].edge === closed && v.resv !== v.n1) {
+      v.n1 = this.choose(v.seg);
+      v.n2 = segs[v.n1].to;
+      v.reqT = -1;
+      v.denied = false;
+    }
     const n1 = segs[v.n1];
     const k = v.spec;
     const rem = g.len - v.s;
     let want = v.cruise * g.speed * (1 - 0.18 * this.rain);
+    if (g.edge === closed || n1.edge === closed) want = Math.min(want, 4);
     if (v.yieldT > 0) want *= 0.5;
     want = Math.min(want, speedLimit(g, v.s), Math.sqrt(n1.vlim[0] ** 2 + 4.4 * Math.max(0, rem)));
 

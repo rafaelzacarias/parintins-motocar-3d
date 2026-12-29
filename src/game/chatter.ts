@@ -9,12 +9,17 @@ import type { AccessoryId, CargoKind } from '../vehicle/contracts';
 import type { DriverLook } from '../vehicle/look';
 import type { Moment } from './banter';
 import type { Rule } from './deck';
+import type { Gathering } from './streetLife';
 import type { JobKind, Keep } from './types';
 
 const T = (pt: string, en: string): Txt => ({ pt, en });
 
 export const PAX = {
   board: [
+    T('Peraí, deixa eu sentar.', 'One second, let me sit down.'),
+    T('Pronto, pode ir.', 'All set. Let’s go.'),
+    T('Vou aqui na ponta, tá?', 'I’ll take the end seat, okay?'),
+    T('Tem espaço pra sacola?', 'Room for my bag?'),
     T('Bora, man{o|a}! Já tô atrasado!', "Let's go, {man|girl}! I'm already late!"),
     T('Pisa fundo que a toada já começou!', 'Floor it, the toada already started!'),
     T('Vai com emoção ou sem emoção? COM!', 'With thrills or without? WITH!'),
@@ -22,6 +27,8 @@ export const PAX = {
     T('Tem troco pra cem?', 'Got change for a hundred?'),
   ],
   thrill: [
+    T('Gostei dessa curva!', 'Nice turn!'),
+    T('Agora sim, pegou vento.', 'Now we’ve got a breeze.'),
     T('ÉGUA! Faz de novo!', 'WHOA! Do it again!'),
     T('Isso é motocar ou foguete?!', 'Is this a motocar or a rocket?!'),
     T('Chibata, man{o|a}!', 'Awesome, {man|girl}!'),
@@ -29,6 +36,8 @@ export const PAX = {
     T('Meu chapéu! ...deixa, vai embora!', 'My hat! ...forget it, keep going!'),
   ],
   crash: [
+    T('Vai com calma, por favor.', 'Easy, please.'),
+    T('Tá todo mundo bem?', 'Everyone okay?'),
     T('Tu é les{o|a}, é?!', 'Are you nuts?!'),
     T('Olha a parede, criatura!', 'Watch the wall, you creature!'),
     T('Isso vai sair da gorjeta!', "That's coming out of your tip!"),
@@ -410,8 +419,118 @@ const wears = (...some: AccessoryId[]) => (m: Moment) => some.some((a) => m.wear
 const BOI: CargoKind[] = ['boiGarantido', 'boiCaprichoso'];
 const FLOATS: CargoKind[] = ['alegoriaOnca', 'alegoriaArara', 'alegoriaCobra'];
 
-/** Small talk of whoever the motocar gets close to. */
-export const STREET: Rule<Moment>[] = [
+/** Fragments of the conversation already going on between neighbours. */
+const ordinary: Rule<Moment>[] = [
+  on(32, (m) => m.doing === 'chat',
+    T('E a tua irmã, já chegou?', 'So, is your sister here yet?'),
+    T('...aí eu deixei a chave com ela.', '...so I left her the key.'),
+    T('Mana, tu trouxe a vasilha?', 'Sis, did you bring the bowl?'),
+    T('Te espero lá no portão, então.', 'I’ll wait by the gate, then.'),
+    T('Não, foi na outra terça.', 'No, the Tuesday before that.'),
+    T('Pergunta pra ele se vai também.', 'Ask him if he’s coming too.'),
+    T('Pois é. Aí a gente foi a pé.', 'Right. So we walked.'),
+    T('Tu quer com farinha ou sem?', 'Want farinha with that or not?'),
+    T('Deixa um pouco pra tua vó.', 'Save some for your gran.'),
+    T('O barco da tua mãe chega que horas?', 'When does your mum’s boat get in?')),
+  on(10, (m) => m.trait === 'gossip',
+    T('Soube quem voltou pra ilha?', 'Heard who’s back on the island?'),
+    T('A filha da comadre passou na UEA.', 'My friend’s daughter got into UEA.'),
+    T('Tão dizendo que ela vai casar.', 'Word is she’s getting married.'),
+    T('A casa da esquina já tem dono.', 'Someone bought the corner house.')),
+  on(10, (m) => m.trait === 'impatient',
+    T('Mas cadê esse povo?', 'Where is everybody?'),
+    T('Já tô de saída.', 'I’m on my way out.'),
+    T('Bora, que já deu a hora.', 'Come on, it’s time.')),
+  on(10, (m) => m.trait === 'fanatic',
+    T('Hoje tem ensaio?', 'Rehearsal today?'),
+    T('Tô aprendendo a toada nova.', 'I’m learning the new toada.'),
+    T('Já separei minha camisa do boi.', 'Got my ox jersey ready.')),
+  on(10, (m) => m.trait === 'friendly',
+    T('Vai com Deus, viu?', 'God bless you, okay?'),
+    T('Tudo bem lá em casa?', 'Everyone well at home?'),
+    T('Manda um abraço pro pessoal.', 'Say hi to everyone for me.')),
+  on(10, (m) => m.trait === 'quiet',
+    T('Oi.', 'Hi.'), T('Tudo certo.', 'All good.'), T('Até.', 'See you.')),
+  on(10, (m) => m.trait === 'comedian',
+    T('Depois te conto o resto.', 'I’ll tell you the rest later.'),
+    T('Quem foi que inventou essa?', 'Who came up with that one?'),
+    T('Eu ri foi muito.', 'I had a good laugh.')),
+  on(12, (m) => !!m.familiar && m.doing !== 'chat',
+    T('Olha aí, de volta!', 'Hey, you’re back!'),
+    T('Oi de novo, parente.', 'Hello again, cousin.'),
+    T('Deu tudo certo lá?', 'Did it all work out?')),
+  on(2, () => true,
+    T('E aí, tudo bem?', 'Hey, how are you?'),
+    T('Até mais tarde.', 'See you later.'),
+    T('Pois não?', 'Can I help?'),
+    T('Oi, maninh{o|a}.', 'Hi, friend.'),
+    T('Já vou indo.', 'I’m heading off.'),
+    T('Um abraço, viu?', 'Take care, okay?'),
+    T('Deixa pra amanhã.', 'It can wait till tomorrow.'),
+    T('Tá bom, combinado.', 'Okay, it’s a deal.')),
+];
+
+/** Observations, rather than punchlines, about what is actually happening. */
+const context: Rule<Moment>[] = [
+  on(2, (m) => !night(m) && m.hour < 11,
+    T('Bom dia. Já tomou café?', 'Morning. Had breakfast?'),
+    T('Ainda tem pão quente.', 'There’s still warm bread.'),
+    T('O café tá fresquinho.', 'The coffee’s fresh.')),
+  on(2, (m) => m.hour >= 11 && !night(m),
+    T('Boa tarde, parente.', 'Afternoon, cousin.'),
+    T('Daqui a pouco eu vou pra orla.', 'I’ll head to the waterfront soon.'),
+    T('Hoje eu fico até mais tarde.', 'I’m staying a little later today.')),
+  on(2, night,
+    T('Boa noite. Vai com cuidado.', 'Good night. Take care.'),
+    T('Já acenderam as luzes da praça.', 'The square’s lit up now.'),
+    T('Bora pra casa, que já escureceu.', 'Let’s head home. It’s dark out.')),
+  on(6, (m) => m.rain,
+    T('Recolhe a roupa, mana!', 'Bring the washing in, sis!'),
+    T('Vou esperar estiar aqui mesmo.', 'I’ll wait till the rain passes.'),
+    T('Te achega aqui debaixo do toldo.', 'Come under the awning.')),
+  on(9, (m) => m.flood,
+    T('A valeta tá cheia até o tucupi!', 'The gutter’s full again.'),
+    T('Vai pela beiradinha, que alagou.', 'Keep to the edge. It’s flooded.')),
+  on(7, (m) => m.drift || m.speed > 11 || m.boost,
+    T('Vai com calma na curva.', 'Easy round the bend.'),
+    T('Devagar, tem gente passando.', 'Slow down, people are crossing.')),
+  on(8, (m) => m.wreck,
+    T('É melhor passar lá no Zeca.', 'Better stop by Zeca’s.'),
+    T('Confere esse motor depois.', 'Check that engine later.')),
+  on(9, (m) => m.dry, T('Acabou a gasolina?', 'Out of petrol?')),
+  on(12, (m) => m.loose,
+    T('Ei! Caiu coisa tua lá atrás!', 'Hey! You dropped something back there!'),
+    T('Ô! Teu frete ficou no meio da rua!', 'Oi! Half your load’s still in the street!')),
+  on(6, (m) => m.doing === 'cross',
+    T('Peraí, deixa eu passar.', 'Hang on, let me cross.'),
+    T('Já tô saindo da rua.', 'I’m nearly across.')),
+  on(6, (m) => m.doing === 'play',
+    T('Toca aqui! Tô livre!', 'Pass it here! I’m open!'),
+    T('Agora é tua vez no gol.', 'Your turn in goal now.')),
+  on(6, (m) => m.doing === 'photo',
+    T('Chega mais perto dela.', 'Stand closer to her.'),
+    T('Mais uma, vai. Olha pra cá.', 'One more. Look this way.')),
+  on(6, (m) => m.kind === 'vendor',
+    T('Quer que eu separe o teu?', 'Want me to put yours aside?'),
+    T('Já já eu vejo o troco.', 'I’ll check the change in a minute.')),
+  on(6, (m) => m.kind === 'tourist',
+    T('Qual é a rua do porto?', 'Which street leads to the port?'),
+    T('Vamos andando até a praça?', 'Shall we walk to the square?')),
+  on(6, (m) => m.doing === 'sit' && !m.rain,
+    T('Senta aqui um tiquinho.', 'Sit here for a bit.'),
+    T('Tem lugar do meu lado.', 'There’s a seat next to me.')),
+  on(6, at('porto', 'francesa'),
+    T('Tu vai pegar o recreio?', 'Catching the riverboat?'),
+    T('Tô esperando a lancha.', 'I’m waiting for the speedboat.')),
+  on(6, at('mercado', 'banca', 'peixaria'),
+    T('Ainda tem tambaqui?', 'Any tambaqui left?'),
+    T('A farinha tá quanto hoje?', 'How much is farinha today?')),
+  on(6, (m) => m.kind === 'fan' && m.team === 'garantido', ...CHANTS.garantido),
+  on(6, (m) => m.kind === 'fan' && m.team === 'caprichoso', ...CHANTS.caprichoso),
+];
+
+/** The old street patter still has its turn, just not at every corner. */
+const joke: Rule<Moment>[] = [
   // ---- the time of day
   on(2, (m) => grown(m) && m.hour < 10,
     T('Tu acordou ou varou a noite no ensaio?', 'Up early or still up from rehearsal?'),
@@ -435,20 +554,21 @@ export const STREET: Rule<Moment>[] = [
     T('Hora boa de ficar de bubuia.', 'Perfect time to just float about.')),
   on(3, (m) => grown(m) && night(m),
     T('O último que sair apaga a lua, viu?', 'Last one out, switch off the moon!'),
-    T('Já passou das nove ou é só minha fome?', 'Is it past nine or am I just hungry?'),
+    T('Já deu nove ou eu que tô na broca?', 'Is it past nine or am I just hungry?'),
     T('Se assoviarem, deixa a Matinta no vácuo!', 'Hear a whistle? Don’t answer Matinta!'),
     T('Essa hora só tu e os carapanãs.', "At this hour it's just you and the bugs."),
     T('Moço de chapéu pedindo carona? Não para!', "A man in a hat wants a lift? Don't stop!"),
     T('Boa noite! Cuidado com a Cobra Grande.', 'Good night! Mind the Great Snake.'),
     T('Baixa esse farol, parente! Não vejo nada.', "Dip those lights, cousin! I can't see a thing.")),
-  on(1, grown,
+  on(4, (m) => grown(m) && !!m.familiar,
     T('Tu vai ou tu vem? Já te vi três vezes!', 'Coming or going? That’s three times now!'),
+    T('Espia só, lá vai {ele|ela} de novo.', 'Look at that, there {he|she} goes again.'),
+    T('Tu passa mais aqui que carapanã!', 'You come by more often than mosquitoes!')),
+  on(1, grown,
     T('Me leva ali? É ali depois de bem longe.', 'Take me just over there? Past far away.'),
     T('Ei, parente! Avisa lá que eu já saí!', 'Hey, cousin! Tell them I’ve already left!'),
     T('A tua buzina é o relógio aqui de casa.', 'We set our clocks by your horn.'),
     T('Se vir minha mãe, tu não me viu!', 'If you see Mum, you never saw me!'),
-    T('Espia só, lá vai {ele|ela} de novo.', 'Look at that, there {he|she} goes again.'),
-    T('Tu passa mais aqui que carapanã!', 'You come by more often than mosquitoes!'),
     T('Buzina lá em casa e diz que eu já vou!', "Honk at my place and say I'm coming!"),
     T('Vai pra onde, parente? Me leva!', 'Where to, cousin? Take me with you!'),
     T('Eita, que hoje tem frete!', 'Well, somebody has work today!')),
@@ -457,7 +577,7 @@ export const STREET: Rule<Moment>[] = [
   on(9, (m) => grown(m) && m.rain,
     T('Logo hoje que eu lavei a rede!', 'Just when I’d washed my hammock!'),
     T('Olha o toró! Deixei o colchão no sol!', 'Downpour! My mattress is out in the sun!'),
-    T('Quem foi que assobiou pra essa chuva?', 'Who whistled up all this rain?'),
+    T('Quem foi que assobiou pra chamar esse toró?', 'Who whistled up all this rain?'),
     T('Que toró! Te abriga, les{o|a}!', 'What a downpour! Take cover, silly!'),
     T('Troca esse motocar por uma canoa!', 'Swap that motocar for a canoe!'),
     T('Tá chovendo até dentro de casa!', "It's raining even inside my house!"),
@@ -544,9 +664,6 @@ export const STREET: Rule<Moment>[] = [
     T('Aumenta, que essa eu sei cantar!', 'Turn it up, I know this one!'),
     T('Volta um tiquinho, perdi o refrão!', 'Back up a bit, I missed the chorus!'),
     T('Teu grave tá batendo no meu arroz!', 'Your bass is making my rice jump!')),
-  on(9, (m) => grown(m) && m.loose && !m.runaway,
-    T('Ei! Caiu coisa tua lá atrás!', 'Hey! You dropped something back there!'),
-    T('Ô! Teu frete ficou no meio da rua!', 'Oi! Half your load’s still in the street!')),
   on(18, (m) => !!m.runaway,
     T('Frete agora faz a entrega sozinho?', 'Does the cargo deliver itself now?'),
     T('Corre! Ele é mais ligeiro que tu!', 'Run! It is faster than you are!'),
@@ -772,8 +889,6 @@ export const STREET: Rule<Moment>[] = [
     T('Hoje até o pneu vai cantar pro {boi}!', 'Even the tyres sing for {boi} today!'),
     T('É dos nossos! Buzina aí!', "You're one of ours! Honk!"),
     T('Tem sangue {cor} até o tucupi!', 'That one bleeds {cor}!')),
-  on(8, (m) => m.kind === 'fan' && m.team === 'garantido', ...CHANTS.garantido),
-  on(8, (m) => m.kind === 'fan' && m.team === 'caprichoso', ...CHANTS.caprichoso),
   on(10, (m) => m.doing === 'dance' && m.side !== 'theirs',
     T('Desce e dança! Dois pra lá, dois pra cá!', 'Come and dance! Two steps left, two right!'),
     T('Faz o passinho com o guidão, vai!', 'Do the dance with your handlebars!'),
@@ -890,8 +1005,135 @@ export const STREET: Rule<Moment>[] = [
     T('Tu viu uma orelha de onça por aí?', 'Seen a jaguar ear lying around?')),
 ];
 
+export const AMBIENT = { ordinary, context, joke };
+export const STREET = [...ordinary, ...context, ...joke];
+
+/** Conversations within earshot of a gathering. The horn gets a reply of its own. */
+export const EVENT_TALK: Record<Gathering, { street: Txt[]; horn: Txt[] }> = {
+  procession: {
+    street: [
+      T('Tô pagando promessa aqui, parente.', 'I’m here to keep a promise, friend.'),
+      T('A vela é minha. A promessa é da mamãe.', 'My candle. Mum’s promise.'),
+      T('Segura a vela, escapou minha chinela.', 'Hold my candle while I tie my sandal.'),
+      T('Vim agradecer pela saúde lá de casa.', 'I’m giving thanks for my family’s health.'),
+      T('Prometi ir a pé. Voltar já é outra prosa.', 'I vowed to walk there. Not back.'),
+      T('Devagar, que a vovó vem ali atrás.', 'Slow down, Grandma’s just behind us.'),
+      T('Jurei vir descalço. Esqueci do asfalto!', 'I vowed to go barefoot. Forgot the asphalt!'),
+      T('Vai na sombra, que a vela já tá mole.', 'Stay in the shade. The candle’s gone soft.'),
+    ],
+    horn: [
+      T('É procissão, não é carreata!', 'It’s a procession, not a motorcade!'),
+      T('Buzina baixinho, tô no meio da reza.', 'Honk softly, I’m halfway through a prayer.'),
+      T('Guarda essa buzina pro amém!', 'Save that horn for the amen!'),
+    ],
+  },
+  boat: {
+    street: [
+      T('Mãe! Tô aqui, do lado do gelo!', 'Mum! Over here, by the ice!'),
+      T('A mala já desceu. Cadê o dono, hein?', 'The suitcase is off. Where’s the owner?'),
+      T('Alguém viu uma rede verde no recreio?', 'Anyone see a green hammock on the boat?'),
+      T('Uma sacolinha, ela disse. Espia o freezer!', 'She said one little bag. She meant a freezer.'),
+      T('Cuidado com a farinha na prancha!', 'Mind the farinha on the gangplank!'),
+      T('Vim buscar um primo. Desceram oito.', 'I came for one cousin. Eight got off.'),
+      T('O peixe veio no gelo. Eu vim no sol.', 'The fish rode on ice. I rode in the sun.'),
+      T('É aquela caixa de isopor com meu nome!', 'That’s my cooler, the one with my name on it!'),
+    ],
+    horn: [
+      T('É o recreio apitando ou é tu?', 'Was that the boat or you?'),
+      T('Cabe eu, duas malas e um cacho de banana?', 'Room for me, two bags and some bananas?'),
+      T('Peraí, ainda nem desatei a rede!', 'Hang on! My hammock’s still tied up!'),
+    ],
+  },
+  football: {
+    street: [
+      T('Foi mão! E ele nem era o goleiro!', 'Handball! And he wasn’t even the keeper!'),
+      T('Quem levou a bola? É do meu irmão!', 'Who took the ball? It’s my brother’s!'),
+      T('A trave era a chinela. Ele mudou de lugar!', 'That flip-flop was the post. He moved it!'),
+      T('O juiz é meu tio. Também achei pênalti.', 'The ref’s my uncle. Still a penalty.'),
+      T('Quanto foi? Deixa disso. Tu viu meu gol?', 'The score? Let’s talk about my goal instead.'),
+      T('Domingo tem revanche aqui na Baixa.', 'Rematch here in the Baixa on Sunday.'),
+      T('Tu viu a defesa? Foi de olho fechado!', 'Did you see that save? My eyes were shut!'),
+      T('Diz lá em casa que eu fiz dois. Não diz onde.', 'Tell Mum I scored twice. Don’t say which end.'),
+    ],
+    horn: [
+      T('Já acabou, juiz! Pode ir pra casa!', 'It’s over, ref! Go home!'),
+      T('Apita agora que eu já tomei o gol!', 'Now you blow the whistle? They scored!'),
+      T('Dá pra levar o time? O técnico vai a pé.', 'Can you take the team? Coach can walk.'),
+    ],
+  },
+  heat: {
+    street: [
+      T('É aqui o fim da fila do gelo?', 'Is this the end of the ice queue?'),
+      T('Guarda minha vez. A sombra mudou de lado!', 'Save my spot. The shade moved!'),
+      T('Comprei gelo. Cheguei em casa com água.', 'Bought ice. Got home with water.'),
+      T('Me vê dois sacos, um é pra abraçar.', 'Two bags of ice. One’s for hugging.'),
+      T('A sombra da mangueira tá até o tucupi!', 'Even the shade under the mango tree’s full.'),
+      T('O flau virou suco antes da primeira mordida!', 'My ice pop turned to juice before one bite!'),
+      T('Não senta no banco sem testar com a mão!', 'Feel that seat before you sit on it!'),
+      T('Abre só uma frestinha do isopor pra cá.', 'Crack that cooler open my way, please.'),
+    ],
+    horn: [
+      T('Buzina não, abana!', 'Don’t honk, fan me!'),
+      T('Se a buzina soprasse vento, até ia.', 'If only that horn blew cool air.'),
+      T('Com buzina ou sem, o fim da fila é lá!', 'Horn or no horn, the queue starts back there!'),
+    ],
+  },
+  rehearsal: {
+    street: [
+      T('É do refrão, gente! Do refrão!', 'From the chorus, folks! The chorus!'),
+      T('Canta baixo que eu tô tirando a segunda.', 'Sing softer, I’m working out the harmony.'),
+      T('Quem pegou a outra baqueta?', 'Who’s got my other drumstick?'),
+      T('O surdo parou. Meu peito ainda tá batendo.', 'The drum stopped. My chest didn’t.'),
+      T('Me adiantei e mais dois foram na minha!', 'I came in early. Now three of us do.'),
+      T('Só vim espiar. Já me deram um tambor.', 'Just came to watch. They gave me a drum.'),
+      T('A última, né? Tu disse isso três toadas atrás.', 'Last one? You said that three songs ago.'),
+      T('Do começo de novo? Agora é que é bom!', 'From the top again? Now you’re talking!'),
+    ],
+    horn: [
+      T('Tu entrou um tempo antes, parente!', 'You came in a beat early, friend!'),
+      T('Faz duas curtas que eu encaixo no refrão!', 'Two short honks! I’ll fit them in the chorus!'),
+      T('Anota aí: buzina em dó maior.', 'Write that down: horn in C major.'),
+    ],
+  },
+  friday: {
+    street: [
+      T('Se a mamãe ligar, eu já tô na esquina.', 'If Mum calls, I’m just round the corner.'),
+      T('Era só passar no curral e dar um oi...', 'I was only stopping by to say hello…'),
+      T('Segura meu lugar que eu vou buscar a turma.', 'Save my spot. I’m getting the gang.'),
+      T('Amanhã eu pego cedo. Nem me lembra!', 'I work tomorrow. Tonight I forgot.'),
+      T('Avisa a mana que a gente tá no portão!', 'Tell Sis we’re by the gate!'),
+      T('Saí pra comprar pão. Olha onde eu vim dar.', 'I went out for bread. Look where I ended up.'),
+      T('Vim de chinela nova. Já tá na mão.', 'Wore my new sandals. Already carrying them.'),
+      T('Quem disse que ia cedo já tá puxando a fila!', 'Guess who wanted to leave early? Our leader!'),
+    ],
+    horn: [
+      T('Se for pra ir embora, nem ouvi!', 'If that’s my ride home, I heard nothing!'),
+      T('Passa de novo depois de mais uma toada!', 'Come back after one more song!'),
+      T('Essa é a senha! Abre o portão!', 'That’s the password! Open the gate!'),
+    ],
+  },
+};
+
+export const CURRAL_TALK: Record<Team, Txt[]> = {
+  garantido: [
+    T('A Batucada começou. Lá se foi minha voz!', 'The Batucada started. There goes my voice!'),
+    T('Na Baixa, até o portão bate no ritmo!', 'Even the gates in the Baixa keep the beat!'),
+    T('Pintei um coração e manchei a camisa toda.', 'Painted one heart. Dyed my whole shirt red.'),
+  ],
+  caprichoso: [
+    T('Escuta a Marujada dobrando ali!', 'Hear the Marujada double up on the beat!'),
+    T('Minha estrela saiu torta. Tá dançando!', 'My star came out crooked. It’s dancing!'),
+    T('Lá no Zeca, até quem varre dança.', 'At Zeca’s even the broom keeps time.'),
+  ],
+};
+
 /** Somebody had to jump out of the way. */
 export const DODGED: Rule<Moment>[] = [
+  on(5, () => true,
+    T('Cuidado!', 'Watch out!'),
+    T('Ei! Freia!', 'Hey! Brake!'),
+    T('Devagar aí!', 'Slow down!'),
+    T('Quase me pegou!', 'You nearly hit me!')),
   on(3, grown,
     T('Telezé?!', 'Are you nuts?!'),
     T('Te orienta, motocar!', 'Get a grip, motocar!'),
@@ -920,6 +1162,10 @@ export const DODGED: Rule<Moment>[] = [
 
 /** Somebody answers the horn. */
 export const HONKED: Rule<Moment>[] = [
+  on(4, () => true,
+    T('Opa!', 'Hey!'),
+    T('Oi, tudo bom?', 'Hi, all good?'),
+    T('Já te vi!', 'I see you!')),
   on(3, grown,
     T('Fala, motocar!', 'Hey, motocar!'),
     T('Já ouvi, parente!', 'I heard you, cousin!'),
@@ -938,6 +1184,9 @@ export const HONKED: Rule<Moment>[] = [
 /** Something on the pavement got flattened. */
 export const SMASHED: Rule<Moment>[] = [
   on(2, () => true,
+    T('Cuidado com as coisas!', 'Watch the stuff!'),
+    T('Vai devagar aí.', 'Easy there.'),
+    T('Opa, caiu!', 'Oh, down it goes!'),
     T('Esbandalhou tudo!', 'You wrecked the lot!'),
     T('E quem vai juntar isso, hein?', "And who's picking that up, eh?"),
     T('Deixa, eu nem gostava mesmo.', 'Leave it, I never liked it anyway.')),
@@ -952,21 +1201,43 @@ type OnWheels = Partial<Record<TrafficKind, Txt[]>> & { any: Txt[] };
 const MIRROR = [T('Meu retrovisor, maninh{o|a}!', 'My mirror, friend!')];
 
 /** Colleagues who come the other way. */
-export const COLLEAGUES: Partial<Record<TrafficKind, Txt[]>> = {
-  motocar: [
-    T('Fala, colega! Bom frete!', 'Hey, colleague! Good load to you!'),
-    T('Tem lombada nova lá na frente!', "There's a new speed bump up ahead!"),
-    T('Hoje tá bom de passageiro, viu?', 'Plenty of passengers about today, eh?'),
-  ],
-  tricycle: [
-    T('Troco a tua gasolina pela minha perna!', "I'll swap your petrol for my legs!"),
-    T('O meu não gasta nada. Só eu.', 'Mine burns no fuel. It only burns me.'),
-  ],
+export const COLLEAGUES: Partial<Record<TrafficKind, Record<keyof typeof AMBIENT, Txt[]>>> = {
+  motocar: {
+    ordinary: [
+      T('Fala, colega! Bom frete!', 'Hey, mate! Have a good run!'),
+      T('Até mais, parente.', 'See you, cousin.'),
+      T('Opa, tudo certo?', 'Hey, all good?'),
+    ],
+    context: [
+      T('Tem lombada nova lá na frente!', "There's a new speed bump up ahead!"),
+      T('Hoje tá bom de passageiro, viu?', 'Plenty of passengers about today, eh?'),
+    ],
+    joke: [
+      T('A gente se vê no posto. De novo!', 'See you at the pump. Again!'),
+      T('Guarda um frete pra mim, {patrão|patroa}!', 'Save a job for me, boss!'),
+    ],
+  },
+  tricycle: {
+    ordinary: [
+      T('Bom trabalho, colega.', 'Have a good shift, mate.'),
+      T('Te vejo na praça.', 'See you at the square.'),
+      T('Até a volta!', 'See you on the way back!'),
+    ],
+    context: [
+      T('Vou pegar a rua de baixo.', 'I’ll take the lower road.'),
+      T('Hoje a perna tá pesada.', 'My legs feel heavy today.'),
+    ],
+    joke: [
+      T('Troco a tua gasolina pela minha perna!', "I'll swap your petrol for my legs!"),
+      T('O meu não gasta nada. Só eu.', 'Mine burns no fuel. It only burns me.'),
+    ],
+  },
 };
 
 /** The motocar just shaved past. */
 export const SCRAPED: OnWheels = {
   any: [
+    T('Deixa um espacinho!', 'Give me some room!'), T('Olha o lado!', 'Watch your side!'),
     T('Nem triscou, parente!', 'Not even a scratch, cousin!'), T('Tirou tinta, hein?', 'That took some paint off, eh?'), T('Passou raspando, {seu pávulo|sua pávula}!', 'Cutting it fine, show-off!'),
     T('Senti até o vento, parente!', 'I felt the breeze, cousin!'),
   ],
@@ -982,6 +1253,7 @@ export const SCRAPED: OnWheels = {
 /** The motocar ran into them. */
 export const HIT: OnWheels = {
   any: [
+    T('Freia!', 'Brake!'), T('Bateu! Tá tudo bem?', 'You hit me! Everyone okay?'), T('Presta atenção!', 'Pay attention!'),
     T('Olha já! E quem paga isso?', 'Oh, lovely! And who pays for this?'), T('Isso vai sair do teu frete!', "That's coming out of your fare!"), T('Desce aí, que eu quero conversar!', 'Get down here, I want a word!'),
     T('Foi sem querer? Diz que foi!', 'Was that an accident? Say it was!'), T('Acabou de sair da oficina!', 'It just left the workshop!'),
   ],
@@ -1010,10 +1282,30 @@ export interface Wait {
   late: boolean;
 }
 const waits = (w: number, when: (j: Wait) => boolean, ...say: Txt[]): Rule<Wait> => ({ w, when, say });
+const calls = (name: string | Txt, ...say: Txt[]): Rule<Wait> => ({
+  w: 24, when: (j, speaker) => !j.late && (typeof name === 'string' ? speaker === name : speaker === name.pt || speaker === name.en), say,
+});
 
 /** The supplier, or whoever wants a ride, sees it coming. */
 export const HAIL: Rule<Wait>[] = [
+  calls('Tia Nazaré',
+    T('Aqui, meu bem. Trouxe a cuia.', 'Here, dear. Got my bowl.'),
+    T('Encosta aqui, meu bem. Tô pronta.', 'Pull up here, dear. I’m ready.')),
+  calls(T('Capitão Jaraqui', 'Captain Jaraqui'),
+    T('Tripulação, embarque por aqui!', 'Crew, board over here!'),
+    T('Encosta aqui no meu cais!', 'Pull up at my dock!')),
+  calls('Dona Marlene',
+    T('Aqui! Depois te conto quem ligou.', 'Here! I’ll tell you who called later.'),
+    T('Encosta. Tenho novidade!', 'Pull up. I’ve got news!')),
+  calls('Professor Bosco',
+    T('Aqui! Presença confirmada.', 'Here! Attendance confirmed.'),
+    T('Pontual. Vale um ponto.', 'On time. One extra mark.')),
+  calls('Seu Manduca',
+    T('Aqui! Hoje a vara fica em casa.', 'Here! Leaving my fishing rod at home.'),
+    T('Encosta que eu conto da pescaria.', 'Pull up. I’ll tell you about the catch.')),
   waits(2, () => true,
+    T('Pode parar aqui.', 'You can stop here.'),
+    T('Aqui na sombra, por favor.', 'Here in the shade, please.'),
     T('Aqui, motocar! Aqui, ó!', 'Over here, motocar! Here!'),
     T('Encosta aqui, maninh{o|a}!', 'Pull up right here, friend!'),
     T('De tanto acenar já troquei de braço!', 'Over here! I’ve worn out one arm waving!'),
@@ -1072,6 +1364,9 @@ export const HAIL: Rule<Wait>[] = [
 /** Parting advice while the bed is being loaded. */
 export const LOADING: Rule<Wait>[] = [
   waits(1, () => true,
+    T('Deixa que eu seguro essa ponta.', 'I’ll hold this end.'),
+    T('Confere a corda antes de sair.', 'Check the rope before you leave.'),
+    T('Pronto. Boa viagem!', 'All set. Safe trip!'),
     T('Vai com Deus e devagar na lombada!', 'Go with God, and easy on the bumps!'),
     T('Amarra de novo. Esse nó eu conheço!', 'Tie it again. I know that knot!'),
     T('Vai com jeito, que eu sei onde tu mora!', 'Easy now, I know where you live!'),
@@ -1195,7 +1490,33 @@ export const LOADING: Rule<Wait>[] = [
 
 /** The customer sees it coming. */
 export const AWAITED: Rule<Wait>[] = [
+  calls('Dona Socorro',
+    T('Aqui, meu bem! O limão já tá cortado.', 'Here, dear! Lime’s already sliced.'),
+    T('Encosta aqui. Já lavei a tábua.', 'Pull up here. I washed the chopping board.')),
+  calls('Seu Zeca',
+    T('Aqui! Depois eu olho esse motor.', 'Here! I’ll check that engine later.'),
+    T('Desliga aí que eu ouço um barulho.', 'Switch it off. I hear something.')),
+  calls('Tia Nazaré',
+    T('Aqui, meu bem. Deixei café pra ti.', 'Here, dear. Saved you some coffee.'),
+    T('Encosta aqui. Já botei a mesa.', 'Pull up here. I’ve set the table.')),
+  calls('Mestre Jair',
+    T('Aqui! Cuidado com o acabamento.', 'Here! Mind the paintwork.'),
+    T('Abre o portão, turma do galpão!', 'Workshop crew, open the gate!')),
+  calls(T('Vovô', 'Grandpa'),
+    T('Aqui, {meu neto|minha neta}. Vem pela sombra.', 'Here, kiddo. Stay in the shade.'),
+    T('Chega mais. Vou te ajudar a descer.', 'Come closer. I’ll help you unload.')),
+  calls(T('Pajé Uirá', 'Shaman Uirá'),
+    T('Aqui. Devagar com as penas.', 'Over here. Easy with the feathers.'),
+    T('Um passo de cada vez, no compasso.', 'One step at a time, to the beat.')),
+  calls('Dona Neuza',
+    T('Aqui, {meu filho|minha filha}. Deus te abençoe.', 'Over here, dear. God bless you.'),
+    T('Chegou! Já fez tua oração?', 'Here you are! Said your prayers?')),
+  calls('Dona Rosilda',
+    T('Aqui! Tu já almoçou?', 'Over here! Have you had lunch?'),
+    T('Encosta. Separei tua marmita.', 'Pull up. I packed you some lunch.')),
   waits(3, (j) => !j.late,
+    T('Pode deixar aqui na porta.', 'Leave it here at the door.'),
+    T('Chegou. Já vou abrir.', 'You’re here. I’ll open up.'),
     T('É aqui! Aqui, ó!', "It's here! Right here!"),
     T('Olha {ele|ela} aí! Eu falei que vinha!', 'There {he|she} is! I told you {he|she} would come!'),
     T('Reconheci pelo pó-pó-pó!', 'I knew that putt-putt-putt!'),

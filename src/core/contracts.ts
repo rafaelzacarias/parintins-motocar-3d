@@ -66,11 +66,15 @@ export interface WorldModule {
 export type PersonAnim = 'idle' | 'walk' | 'run' | 'sit' | 'hold' | 'wave' | 'cheer' | 'dance' | 'talk' | 'panic' | 'carry' | 'photo' | 'pose' | 'selfie';
 export type PersonKind = 'man' | 'woman' | 'kid' | 'elder' | 'tourist' | 'fan' | 'worker' | 'vendor';
 
+export type Percussion = 'surdo' | 'caixa' | 'rocar' | 'palminha';
+
 export interface PersonLook {
   seed: number;
   kind?: PersonKind;
   /** Fans wear their boi's colours. */
   team?: Team | null;
+  drum?: Percussion;
+  onStage?: boolean;
 }
 
 export interface PersonHandle {

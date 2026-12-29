@@ -15,6 +15,13 @@
 .on-air b { display: block; color: var(--gold); font: 400 .9rem/1.12 var(--disp); }
 .on-air small { display: block; margin-top: .12rem; font-size: .91rem; line-height: 1.1; text-wrap: balance; }
 
+/* News gives way to the driver’s next action and to voices on the street. */
+.bulletin { margin-top: .65rem; padding: .45rem .95rem .6rem; background: #091c16eb; border-radius: var(--leaf); border-left: .22rem solid var(--gold); font-size: 1.12rem; line-height: 1.14; text-wrap: pretty; animation: in-fade .25s; }
+.bulletin b { display: flex; align-items: center; gap: .4rem; margin-bottom: .24rem; font: 400 .85rem/1.1 var(--disp); color: var(--gold); --ia: var(--gold); --ib: var(--ink); --ic: var(--paper); }
+.bulletin .ic { font-size: 1.4em; }
+.mpui:has(.prompt:not(.hide), .say:not(.hide), .chat:not(.hide), .toast, .result, .lvlup, .chapter, .count:not(:empty)) .bulletin { display: none; }
+.h-tl:has(.bulletin:not(.hide)) .on-air { display: none; }
+
 /* objective */
 .obj { display: flex; align-items: center; gap: .8rem; min-height: 4.4rem; padding: .55rem 1.1rem 1rem 5.5rem; margin-left: .3rem; }
 .obj::after { content: ''; position: absolute; left: 4.9rem; right: .9rem; bottom: .16rem; height: .46rem; background: var(--band) 0 0 / auto 100% repeat-x; border-radius: 0 0 1rem 0; opacity: .95; }

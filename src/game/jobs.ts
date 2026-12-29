@@ -24,6 +24,8 @@ export interface StopPlan extends Stop {
   items: number;
   /** Sightseeing stop: everyone gets off for a photo. */
   photo?: boolean;
+  /** A passenger gets out briefly and comes back, without ending the fare. */
+  errand?: boolean;
   /** A motorcade arch is crossed in motion, without a handover. */
   via?: boolean;
 }
@@ -97,7 +99,7 @@ const inTown = (g: Good) => g.from.filter((id) => groupOf(id) < 0);
 const pace = (level: number) => 7.6 + level * 0.28;
 let serial = 1;
 
-const lotStop = (L: Layout, l: Lot, items = 0): StopPlan => ({
+export const lotStop = (L: Layout, l: Lot, items = 0): StopPlan => ({
   ...l.stop, label: L.lotAddress(l), px: l.x + Math.sin(l.heading) * 1.5, pz: l.z + Math.cos(l.heading) * 1.5, items,
 });
 
@@ -107,7 +109,7 @@ function jobStop(L: Layout, id: string) {
   return p.driveIn ?? p.stop;
 }
 
-function placeStop(L: Layout, id: string, items = 0): StopPlan {
+export function placeStop(L: Layout, id: string, items = 0): StopPlan {
   const shop = L.shops.find((q) => q.id === id);
   if (shop) return { ...lotStop(L, shop.lot, items), place: id };
   const p = L.place(id);
@@ -129,7 +131,7 @@ function lotNear(c: JobContext, x: number, z: number, min: number, max: number, 
   return list.length ? c.rng.pick(list) : c.rng.pick(c.layout.lots);
 }
 
-function measure(L: Layout, from: Stop, plan: Stop[], speed: number) {
+export function measure(L: Layout, from: Pick<Stop, 'x' | 'z'>, plan: Stop[], speed: number) {
   let d = 0, access = 0, a = from;
   for (const b of plan) {
     const { length, points } = L.route(a.x, a.z, b.x, b.z);
@@ -526,6 +528,39 @@ export function jobFrom(c: JobContext, id: string): Job | null {
   if (!work.length) return null;
   const w = c.rng.pick(work);
   return typeof w === 'string' ? rollJob(c, w, null, id) : rollGood(c, w, id);
+}
+
+/** A short-lived, better-paid call from wherever the island has gathered. */
+export function eventJob(c: JobContext, event: NonNullable<Layout['streetEvent']>): Job {
+  const { kind, team } = event;
+  const club = `curral_${team ?? c.team}`;
+  const ordinary = (id: string) => rollGood(c, GOODS.find(g => g.id === id)!);
+  let job: Job;
+  switch (kind) {
+    case 'rehearsal':
+      job = ordinary(team === 'garantido' ? 'batucada' : 'marujada');
+      break;
+    case 'heat':
+      job = c.level >= JOBS.ice.level ? ordinary('gelo') : ordinary('agua');
+      break;
+    case 'procession': {
+      const n = Math.min(c.tune.slots, 3);
+      job = finish(c, 'bebida', {
+        client: c.rng.pick(CLIENTS), title: tr(T('Água pra procissão', 'Water for the procession')),
+        pickup: placeStop(c.layout, 'goela'), plan: [placeStop(c.layout, 'catedral', n)],
+        load: Array<CargoKind>(n).fill('galao'), tags: [TAG.rolls], payMul: 1, fameMul: 1, timeMul: 1.15,
+      }, null);
+      break;
+    }
+    default: {
+      const source = kind === 'football' ? 'campinho' : kind === 'boat' ? 'porto' : club;
+      job = c.level >= JOBS.pax.level ? rollJob(c, 'pax', null, source) : jobFrom(c, source)!;
+      break;
+    }
+  }
+  job.pay += 20;
+  job.tags.unshift(tr(T('chamada especial', 'special call')));
+  return job;
 }
 
 /** Keeps a varied board: every unlocked kind shows up, near and far. */

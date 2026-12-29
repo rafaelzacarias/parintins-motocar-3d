@@ -3,6 +3,8 @@ import type { Lang, Txt } from '../core/lang';
 import type { Saver } from '../core/pace';
 import type { AccessoryId, CargoKind, Loadout, PaintId } from '../vehicle/contracts';
 import type { DriverLook } from '../vehicle/look';
+import type { CityHistory } from './history';
+import type { RequestKind } from './requests';
 
 export type JobKind = 'gas' | 'express' | 'feira' | 'bebida' | 'fish' | 'ice' | 'lanche' | 'pax' | 'acai' | 'race' | 'tourist' | 'move' | 'float' | 'boi';
 
@@ -139,6 +141,9 @@ export interface SaveData {
   look: DriverLook;
   day: number;
   newsRead: { great: number; ok: number; bad: number };
+  history?: CityHistory;
+  frontPage?: Txt;
+  lastRequest?: RequestKind;
   money: number;
   fame: number;
   level: number;

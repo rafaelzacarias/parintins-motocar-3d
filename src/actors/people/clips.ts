@@ -3,6 +3,7 @@
  * them into a half-float texture (x = time, y = clip * ROWS + joint) that the vertex shader reads.
  */
 import * as THREE from 'three';
+import type { Percussion } from '../../core/contracts';
 import { clamp, lerp, smoothstep as ss } from '../../core/math';
 import { J, Pose, RECEIVE, RIG, ROWS, type Side, type V3 } from './rig';
 
@@ -188,6 +189,45 @@ function dance(p: Pose, phase: number, style: 0 | 1) {
     }
   }
   p.face = [1 + 0.25 * hit, 0.9, 0.35, 1];
+}
+
+/** The sticks follow the same stroke as the baked hands. Zero is contact with the skin. */
+export function drumLift(beat: number, side: Side, roll: boolean) {
+  const phase = beat * (roll ? 2 : 1);
+  return Math.pow(0.5 + 0.5 * side * Math.cos(Math.PI * phase), 0.65) * (roll ? 0.68 : 1);
+}
+
+/** Centre of the rocar frame or a wooden palminha, shared with the instrument renderer. */
+export function percussionGrip(beat: number, side: Side, rocar: boolean, out: THREE.Vector3) {
+  const swing = Math.sin(Math.PI * beat);
+  if (rocar) {
+    return out.set(0.052 * swing + side * 0.215, 1.27 + 0.09 * Math.sin(TAU * beat) + 0.055 * swing,
+      0.422 + 0.046 * Math.cos(TAU * beat * 2));
+  }
+  const gap = 0.5 - 0.5 * Math.cos(beat * TAU * 2);
+  return out.set(side * (0.024 + 0.19 * gap), 1.19 + 0.105 * swing, 0.41 - 0.06 * gap);
+}
+
+const grip = new THREE.Vector3();
+function percussion(p: Pose, t: number, instrument: Percussion) {
+  const sway = S(t), dip = 0.5 + 0.5 * C(t, 2);
+  p.hips(0.025 * sway, -0.04 - 0.045 * dip, 0, 0, 3 * sway, -2 * sway);
+  p.spine(4 + 4 * dip, -6 * sway, 3 * sway);
+  p.head(-3 + 6 * dip, 9 * sway, 0);
+  for (const s of [1, -1] as const) {
+    const step = Math.max(0, s * sway);
+    p.foot(s, s * 0.16, RIG.ankleY + 0.09 * step, 0.08 * step, 10 * step, 12);
+    if (instrument === 'rocar' || instrument === 'palminha') {
+      const shake = instrument === 'rocar';
+      const { x, y, z } = percussionGrip(2 * t, s, shake, grip);
+      p.reach(s, [x + s * (shake ? 0.03 : 0.075), y - 0.02, z - 0.068], [s, -0.6, -0.2],
+        [shake ? -s * 0.35 : 0, 0.25, 1], [-s, 0, 0], shake ? 85 : 34, true);
+    } else {
+      const lift = drumLift(2 * t, s, instrument === 'caixa');
+      p.reach(s, [s * 0.24, 1.03 + 0.3 * lift, 0.255], [s, -0.8, -0.25], [-s * 0.2, 0.1, 1], [-s, -0.5, 0], 80, true);
+    }
+  }
+  p.face = [0.4 + 0.6 * dip, 0.95, 0.18, 1];
 }
 
 const SEAT_Y = RIG.seat - RIG.hipY;
@@ -424,6 +464,10 @@ export const CLIPS = {
   } },
   danceF: { beats: 4, pose: (p, t) => dance(p, t, 0) },
   danceM: { beats: 4, pose: (p, t) => dance(p, t, 1) },
+  surdo: { beats: 2, pose: (p, t) => percussion(p, t, 'surdo') },
+  caixa: { beats: 2, pose: (p, t) => percussion(p, t, 'caixa') },
+  rocar: { beats: 2, pose: (p, t) => percussion(p, t, 'rocar') },
+  palminha: { beats: 2, pose: (p, t) => percussion(p, t, 'palminha') },
   talkA: { dur: 5.2, pose(p, t) {
     settle(p, t, 0.7);
     p.head(1 + 5 * S(t, 3) * S(t, 1, 0.1), 7 * S(t, 2, 0.4), 4 * S(t, 1, 0.3));

@@ -71,6 +71,8 @@
 .compact .tip .key.word { width: auto; padding: 0 .7rem; } .compact .tip .key.word::before { inset: .16rem 0; } .compact .tip .key.word b { font-size: .8rem; }
 
 /* news */
+.compact .bulletin { width: min(22rem, 37vw - var(--sl)); margin-top: .45rem; padding: .35rem .7rem .5rem; font-size: max(13px, 1rem); }
+.compact .bulletin b { font-size: .8rem; }
 .compact .toasts { bottom: auto; top: calc(var(--st) + 9.2rem); }
 .compact .on-air { gap: .4rem; margin-top: .45rem; padding: .28rem .65rem; }
 .compact .on-air b { font-size: .8rem; }
@@ -113,6 +115,7 @@
   /* A whole house on board, and still short of the map. */
   .compact .pips:has(> :nth-child(6)) { gap: .08rem; } .compact .pips:has(> :nth-child(6)) span { width: .8rem; height: 1.1rem; font-size: .64rem; border-radius: .2rem; }
   .compact .result { top: calc(var(--st) + 8.2rem); }
+  .compact .bulletin { width: 100%; }
   .compact:not([data-open~='shop']) .toasts { top: calc(var(--st) + 13rem); max-width: 19rem; }
   .compact .h-tc { top: calc(var(--st) + 13rem); } .compact .combo .cl { display: none; }
   .compact .tip, .compact .lvlup { top: calc(var(--st) + 15.4rem); }

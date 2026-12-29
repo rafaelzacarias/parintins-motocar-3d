@@ -368,22 +368,20 @@ function skirt(team: Team): BoiPart[] {
   return parts;
 }
 
-/** The dancer from the hips down, caught in mid-step. */
-function dancer(team: Team): BoiPart[] {
-  const k = BOI[team], parts: BoiPart[] = [];
-  for (const [s, z] of [[1, 0.15], [-1, -0.13]] as const) {
-    const foot: V3 = [s * 0.19, 0.09, MID + z];
-    const leg = sweep([[s * 0.09, 0.86, MID], [s * 0.13, 0.64, MID + z * 0.4 + 0.02], [s * 0.168, 0.4, MID + z * 0.8 + 0.05], [s * 0.185, 0.2, MID + z], foot], (t) => 0.108 - 0.038 * smoothstep(0, 0.85, t) + 0.006 * Math.sin(t * 26) * t, 9, 14);
-    parts.push({ stuff: 'dancer', geo: leg, paint: () => k.trousers });
-    // White trainers on a coloured sole, toes turned out a little.
-    const shoe = (y: number, w: number, h: number, l: number) => new THREE.SphereGeometry(1, 12, 8).scale(w * 1.15, h * 1.1, l * 1.1).rotateY(s * 0.22).translate(foot[0] + s * 0.012, y, foot[2] + 0.055);
-    parts.push({ stuff: 'dancer', geo: shoe(0.062, 0.054, 0.05, 0.128), paint: () => k.shoe }, { stuff: 'dancer', geo: shoe(0.026, 0.06, 0.026, 0.138), paint: () => k.band });
-  }
-  return parts;
+/** Separate shoes and trouser legs let the tripa step underneath the skirt. */
+export function tripaLeg(team: Team, s: 1 | -1): BoiPart[] {
+  const k = BOI[team], z = s === 1 ? 0.15 : -0.13;
+  const foot: V3 = [s * 0.19, 0.09, MID + z];
+  const leg = sweep([[s * 0.09, 0.86, MID], [s * 0.13, 0.64, MID + z * 0.4 + 0.02], [s * 0.168, 0.4, MID + z * 0.8 + 0.05], [s * 0.185, 0.2, MID + z], foot], (t) => 0.108 - 0.038 * smoothstep(0, 0.85, t) + 0.006 * Math.sin(t * 26) * t, 9, 14);
+  const shoe = (y: number, w: number, h: number, l: number) => new THREE.SphereGeometry(1, 12, 8).scale(w * 1.15, h * 1.1, l * 1.1).rotateY(s * 0.22).translate(foot[0] + s * 0.012, y, foot[2] + 0.055);
+  return [
+    { stuff: 'dancer', geo: leg, paint: () => k.trousers },
+    { stuff: 'dancer', geo: shoe(0.062, 0.054, 0.05, 0.128), paint: () => k.shoe },
+    { stuff: 'dancer', geo: shoe(0.026, 0.06, 0.026, 0.138), paint: () => k.band },
+  ];
 }
 
-/** Everything below the head: hide, tail, skirt and dancer. `cell` is in metres. */
-export function boiBody(team: Team, cell = 0.05): BoiPart[] {
+export function boiCostume(team: Team, cell = 0.05): BoiPart[] {
   const k = BOI[team];
   const tail: V3[] = [[0, 1.09, -0.67], [0, 1.09, -0.75], [0.004, 0.97, -0.86], [0.01, 0.8, -0.94], [0.016, 0.64, -0.99]];
   const tuft: V3[] = [[0.015, 0.67, -0.98], [0.018, 0.56, -1.015], [0.02, 0.43, -1.05]];
@@ -391,8 +389,13 @@ export function boiBody(team: Team, cell = 0.05): BoiPart[] {
     { stuff: 'hide', geo: meshSdf(bodyField, [-0.5, 0.62, -0.9], [0.5, 1.85, 0.75], cell), paint: (_x, y) => mix(k.hide, k.shade, 0.7 * smoothstep(1.04, 0.86, y)) },
     { stuff: 'hide', geo: sweep(tail, (t) => 0.034 * (1 - t) ** 1.4 + 0.017, 8, 16), paint: () => k.hide },
     { stuff: 'hide', geo: sweep(tuft, (t) => 0.018 + 0.036 * t, 8, 6), paint: () => k.tuft },
-    ...skirt(team), ...dancer(team),
+    ...skirt(team),
   ];
+}
+
+/** Everything below the head: hide, tail, skirt and dancer. `cell` is in metres. */
+export function boiBody(team: Team, cell = 0.05): BoiPart[] {
+  return [...boiCostume(team, cell), ...tripaLeg(team, 1), ...tripaLeg(team, -1)];
 }
 
 // ------------------------------------------------------------ for plain vertex-coloured batches

@@ -4,7 +4,7 @@ import type { Rng } from '../core/rng';
 
 /** Lines for a certain kind of moment. */
 export interface Rule<M> {
-  when(m: M): boolean;
+  when(m: M, speaker?: string): boolean;
   /** How well they suit it, compared with the other rules that apply. */
   w: number;
   say: readonly Txt[];
@@ -30,12 +30,14 @@ export class Deck {
   }
 
   /** A line for this moment. A rule that has nothing new to say leaves the word to the others. */
-  draw<M>(rules: readonly Rule<M>[], m: M): Txt | null {
-    const fit = rules.filter((r) => r.when(m));
+  draw<M>(rules: readonly Rule<M>[], m: M, speaker?: string): Txt | null {
+    const fit = rules.filter((r) => r.when(m, speaker));
+    if (!fit.length) return null;
     const news = fit.filter((r) => r.say.some(this.fresh));
-    const from = news.length ? news : fit;
-    let t = this.rng.next() * from.reduce((s, r) => s + r.w, 0);
-    for (const r of from) if ((t -= r.w) < 0) return this.pick(r.say);
+    // Once exhausted, rotate the whole pool, not just the high-weight one-liner about that same crate.
+    if (!news.length) return this.pick(fit.flatMap((r) => r.say));
+    let t = this.rng.next() * news.reduce((s, r) => s + r.w, 0);
+    for (const r of news) if ((t -= r.w) < 0) return this.pick(r.say);
     return null;
   }
 }

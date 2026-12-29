@@ -144,15 +144,18 @@ export class RideFeedback {
     const lake = 1 - smoothstep(1, 1.9, Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz));
     const water = Math.max(1 - smoothstep(10, 110, z - bankZ(x)), smoothstep(-85, 0, x - lagoonX(z)) * 0.75, lake);
     const hall = layout.place('bumbodromo'), team = x < 0 ? 'garantido' : 'caprichoso';
-    const yard = layout.place(`curral_${team}`), near = 1 - smoothstep(32, 127, Math.hypot(x - yard.x, z - yard.z));
-    const rehearsal = clamp(g.night * 0.8 + g.festival * 0.4);
+    const event = layout.streetEvent;
+    const band = event?.kind === 'rehearsal' && event.team === team ? event : null;
+    const yard = layout.place(`curral_${team}`), source = band ?? yard;
+    const near = 1 - smoothstep(32, 127, Math.hypot(x - source.x, z - source.z));
+    const rehearsal = band ? 1 : clamp(g.night * 0.8 + g.festival * 0.4);
     const stands = 1 - smoothstep(65, 200, Math.hypot(x - hall.x, z - hall.z));
     const avenue = 1 - smoothstep(12, 60, Math.hypot(x, z - clamp(z, 194, 408)));
     const crowd = Math.max(near * (0.27 + 0.62 * rehearsal), stands * clamp(g.festival * 1.2), avenue * 0.78 * clamp(g.festival * 1.7 - 0.5));
     audio.ambience({
       river: water, forest: Math.max(1 - town, smoothstep(380, 520, Math.abs(x)) * 0.6),
       city: town * (1 - 0.65 * water), crowd, night: g.night, rain: g.lookRain, wind: 0.24 + 0.5 * g.lookRain,
-      boats: river.boats, curral: near ? { team, x: yard.x, z: yard.z - 21, near, rehearsal } : undefined,
+      boats: river.boats, curral: near ? { team, x: source.x, z: source.z - (band ? 0 : 21), near, rehearsal } : undefined,
       traffic: active ? { vehicles: traffic?.list() ?? [], velocity: g.sim.vel, rival: g.runner?.rival } : undefined,
     });
   }

@@ -13,7 +13,8 @@ import { createCityLandmarks } from '../src/world/landmarks/city';
 import { createRiverLandmarks } from '../src/world/landmarks/river';
 import { createVegetation } from '../src/world/nature';
 import { PropSystem } from '../src/world/props';
-import { Layout, alongPoly, pointInPoly } from '../src/world/layout';
+import { ENSAIO_END, Layout, alongPoly, pointInPoly, rehearsalZone } from '../src/world/layout';
+import { streetEvent } from '../src/world/streetEvent';
 import { SHOPS } from '../src/world/shops';
 import { createStreets } from '../src/world/streets';
 import { buildStreetArt } from '../src/world/streets/art';
@@ -75,6 +76,37 @@ describe('the assembled city', () => {
       check(px, pz, 0, 'client');
     }
     expect(obstructions).toEqual([]);
+  }, 60_000);
+
+  it('stops the motocar at either rehearsal gate but lets it drive beside the walls', async () => {
+    const { layout, physics } = await city();
+    const sim = new MotocarSim(physics, tuneFor({ ...STOCK, team: 'garantido' }));
+    for (const team of ['garantido', 'caprichoso'] as const) {
+      const event = layout.streetEvent = streetEvent(layout, 'rehearsal', team);
+      const road = layout.edges[event.edge!], mid = alongPoly(road.pts, road.length / 2);
+      physics.step();
+      for (const dir of [-1, 1]) {
+        const run = (offset: number) => {
+          const x = mid.x - dir * (ENSAIO_END + 6) * mid.dx - offset * mid.dz;
+          const z = mid.z - dir * (ENSAIO_END + 6) * mid.dz + offset * mid.dx;
+          sim.teleport(x, layout.groundAt(x, z).y, z, Math.atan2(dir * mid.dx, dir * mid.dz));
+          let furthest = -Infinity;
+          for (let t = 0; t < 7 && furthest < ENSAIO_END + 2; t += STEP) {
+            sim.step({ steer: 0, throttle: 1, brake: 0, handbrake: false, boost: false });
+            physics.step();
+            sim.after();
+            const { along } = rehearsalZone(road, sim.pos.x, sim.pos.z);
+            furthest = Math.max(furthest, dir * along);
+          }
+          return furthest;
+        };
+        const gate = run(0);
+        expect(gate).toBeGreaterThan(-ENSAIO_END - 2);
+        expect(gate).toBeLessThan(-ENSAIO_END);
+        expect(run(dir * (road.width / 2 + 1.05)), `${team}, side ${dir}`).toBeGreaterThan(ENSAIO_END);
+      }
+    }
+    sim.dispose();
   }, 60_000);
 
   it('keeps every house inside its block', () => {

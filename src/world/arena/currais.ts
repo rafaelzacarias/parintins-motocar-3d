@@ -20,14 +20,10 @@ const HALL: Record<Team, [number, number][]> = {
   caprichoso: [[-31, 5.6], [-24, 9.2], [-17, 6.9], [-11.5, 10.6], [-6, 9.4], [0, 15.4], [6, 9.4], [11.5, 10.6], [17, 6.9], [24, 9.2], [31, 5.6]],
 };
 const HALL_Z: [number, number] = [-27, 1.5];
-const STAGE_H = 1.3;
-/** Two rows of drums on the stage, every third one a big surdo, and the microphones in front of them. */
-const DRUMS = Array.from({ length: 18 }, (_, k) => {
-  const r = k < 9 ? 0 : 1, i = k % 9;
-  return { x: -7.2 + i * 1.8 + r * 0.7, z: HALL_Z[0] + 3.8 + r * 1.7, big: (i + r) % 3 === 0 };
-});
-const MIKES = [-4.5, -1.5, 1.5, 4.5];
-const MIKES_Z = HALL_Z[0] + 8.3;
+export const STAGE_H = 1.3;
+export const PALCO_Z = HALL_Z[0] + 4.5;
+export const MIKES = [-6.6, -2.55, 2.55, 6.6];
+export const MIKES_Z = HALL_Z[0] + 8.3;
 
 export function buildCurral(site: Site, team: Team): Turnout {
   const { p, near, ground } = site;
@@ -152,9 +148,6 @@ function gather(site: Site, team: Team, M: number, counters: Spot[], tables: Spo
     }
   };
 
-  // On stage: the Batucada or the Marujada behind its drums, singers at the microphones.
-  for (const d of DRUMS) put(d.x, STAGE_H, d.z - (d.big ? 0.85 : 0.65), 0);
-  for (const x of MIKES) put(x, STAGE_H, MIKES_Z - 0.45, 0);
   // The dancers rehearse in staggered rows, facing the street.
   for (let r = 0; r < 5; r++) for (let i = 0; i < 6; i++) put((i - 2.5) * 2.3 + (r % 2 ? 0.55 : -0.55), 0, -11 + r * 2.1, rng.range(-0.12, 0.12));
   // A few wave people in from the gate. Whoever is around the boi moves about: see Pedestrians.useStatues().
@@ -344,23 +337,16 @@ function hall(p: Parts, team: Team, main: number, deep: number, hot: number) {
     speaker(b, [k * 10.2, 8.2, sz + 3.4], 0, 6);
     b.box('plastic', k * 12.9, 0, sz + 3.6, 1.5, 2.4, 1.2, { color: 0x15161a });
   }
-  drums(p, main);
+  microphones(p);
   p.solids.box(0, 0, sz, 23, 1.3, 9, 0, 'wood');
   p.solids.box(0, 0, Z0 - 0.1, 61, 8, 0.8);
   doorway(p, [16.6 * (red ? 1 : -1), 0, Z0 + 0.12], 0, 2, 2.7, null);
 }
 
-/** Rows of festival drums and a mike line. */
-function drums(p: Parts, main: number) {
+function microphones(p: Parts) {
   const { b } = p;
   const y = STAGE_H;
   b.at(0, 0, 0);
-  for (const { x: X, z: Z, big } of DRUMS) {
-    const R = big ? 0.55 : 0.36, h = big ? 0.72 : 0.5, base = y + (big ? 0.1 : 0.42);
-    b.cyl('metalPaint', X, base, Z, R, R, h, 14, { color: main, caps: false }).cyl('plastic', X, base + h, Z, R * 0.98, R * 0.98, 0.03, 14, { color: 0xfaf3e4 });
-    b.cyl('metalPaint', X, base + h - 0.06, Z, R + 0.03, R + 0.03, 0.09, 14, { color: HUE.gold }).cyl('metalPaint', X, base, Z, R + 0.03, R + 0.03, 0.08, 14, { color: HUE.gold });
-    for (let k = 0; k < 3; k++) b.tube('metal', [X, base, Z], [X + Math.cos(k * 2.09) * R * 0.9, y, Z + Math.sin(k * 2.09) * R * 0.9], 0.02, 4);
-  }
   for (const x of MIKES) b.cyl('metal', x, y, MIKES_Z, 0.16, 0.12, 0.05, 8).cyl('metal', x, y, MIKES_Z, 0.018, 0.018, 1.5, 5).sphere('rubber', x, y + 1.55, MIKES_Z + 0.04, 0.06, 0.06, 0.09, 7);
 }
 

@@ -239,7 +239,7 @@ export const STORY: StoryMission[] = [
       { who: 'zeca', text: T('O Festival tá chegando. Quem tiver fama leva o {boi} pra arena. Quem não tem, assiste.', 'The Festival is coming. Whoever earns the fame carries {boi} into the arena. Everyone else watches.') },
       { who: 'zeca', text: T('Entra no pátio do depósito e pega os botijões na plataforma. Devagar nas lombadas!', 'Drive into the depot yard and pick up the canisters at the loading bay. Easy on the speed bumps!') },
     ],
-    outro: [{ who: 'zeca', text: T('Égua, chegou inteiro! Toma tua parte. Junta grana e melhora essa máquina na oficina.', 'Égua, it arrived in one piece! Here is your cut. Save up and upgrade this machine at the shop.') }] },
+    outro: [{ who: 'zeca', text: T('Égua, chegou inteiro! Toma tua parte. Vai juntando uns trocados pra gente dar um trato nessa máquina.', 'Égua, it arrived in one piece! Here is your cut. Save up and upgrade this machine at the shop.') }] },
   { id: 's2', kind: 'fish', level: 2, title: T('Pirarucu do almoço', 'Lunchtime pirarucu'), pay: 110, fame: 40,
     brief: [
       { who: 'socorro', text: T('{Meu filho|Minha filha}, desce a rampa do porto. Tem um pirarucu do teu tamanho lá no flutuante!', 'Honey, head down the port ramp. There’s a pirarucu your size waiting on the floating dock!') },

@@ -143,7 +143,12 @@ export class Dialogue {
 /** Cinematic chapter card; never blocks the simulation. */
 export async function chapterCard(root: HTMLElement, kicker: string, title: string, sub?: string): Promise<void> {
   root.querySelectorAll('.chapter').forEach((n) => n.remove());
-  const n = el(html`<div class="chapter" role="status"><i class="ch-swash"></i><div class="ch-in"><span class="ch-k">${icon('feather')}${kicker}</span><b class="ch-t paint">${[...title].map((c, i) => html`<span style="--i:${i}">${c === ' ' ? ' ' : c}</span>`)}</b>${sub ? html`<span class="ch-s">${sub}</span>` : ''}</div></div>`);
+  const headline = Array.from(title.matchAll(/\S+|\s+/g), (part) => {
+    const word = part[0];
+    if (!word.trim()) return word;
+    return html`<span>${[...word].map((c, i) => html`<span style="--i:${part.index + i}">${c}</span>`)}</span>`;
+  });
+  const n = el(html`<div class="chapter" role="status"><i class="ch-swash"></i><div class="ch-in"><span class="ch-k">${icon('feather')}${kicker}</span><b class="ch-t paint">${headline}</b>${sub ? html`<span class="ch-s">${sub}</span>` : ''}</div></div>`);
   root.append(n);
   await wait(3300 + Math.min(1200, title.length * 22));
   n.classList.add('bye');

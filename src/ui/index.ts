@@ -79,12 +79,14 @@ export function createUi(root: HTMLElement, layout: Layout, cb: UiCallbacks, set
   const summary = new Summary(stage);
   const ending = new Ending(stage);
 
+  const driving = () => !stage.blocking && !cinema && hudOn;
   const syncTouch = () => {
     const m = stage.settings.touch;
     const want = stage.has('layout') || m === 'on' || (m === 'auto' && sawTouch);
     host.classList.toggle('touching', want);
     stage.compact = hud.compact = host.classList.toggle('compact', want || small.matches);
-    const live = !stage.blocking && !cinema && hudOn;
+    const live = driving();
+    if (!live) hud.hideBulletin();
     touch.showTools(live);
     touch.setActive(want && live);
     touch.root.classList.toggle('on', want && live);
@@ -138,6 +140,7 @@ export function createUi(root: HTMLElement, layout: Layout, cb: UiCallbacks, set
     },
     showTitle(o) {
       pause.hide();
+      phone.hideRequest();
       phone.hide();
       shop.hide();
       overlays.clear();
@@ -151,7 +154,10 @@ export function createUi(root: HTMLElement, layout: Layout, cb: UiCallbacks, set
     setDriver,
     showPause: (s) => pause.show(s),
     hidePause: () => pause.hide(),
-    setRadio: (on) => touch.setRadio(on),
+    setRadio(on) {
+      touch.setRadio(on);
+      if (!on) hud.hideBulletin();
+    },
     photoMode(on) {
       // One always opens before the other closes: in between, the thumbs would get their pedals back.
       if (on) photo.show();
@@ -160,6 +166,8 @@ export function createUi(root: HTMLElement, layout: Layout, cb: UiCallbacks, set
     },
     showPhone: (o) => phone.show(o),
     hidePhone: () => phone.hide(),
+    request: (o) => phone.request(o),
+    hideRequest: () => phone.hideRequest(),
     showShop: (s) => shop.show(s),
     hideShop: () => shop.hide(),
     dialogue(lines, vars) {
@@ -169,6 +177,7 @@ export function createUi(root: HTMLElement, layout: Layout, cb: UiCallbacks, set
     },
     chapter: (k, t, s) => {
       overlays.clear();
+      hud.hideBulletin();
       return chapterCard(host, k, t, s);
     },
     jobResult: (r) => void overlays.result(r),
@@ -178,6 +187,9 @@ export function createUi(root: HTMLElement, layout: Layout, cb: UiCallbacks, set
     pop: (t, tone) => overlays.pop(t, tone),
     toast: (t, i, minor) => overlays.toast(t, i, minor),
     say: (n, t, c) => overlays.say(n, t, c),
+    bulletin(text) {
+      if (driving()) hud.bulletin(text);
+    },
     countdown: (n) => overlays.countdown(n),
     fade: (to, s) => overlays.fade(to, s),
     cinema(on) {

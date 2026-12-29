@@ -5,7 +5,7 @@ import { Rng } from '../src/core/rng';
 import { CLIENTS, TOURISTS } from '../src/game/cast';
 import { JOBS, SPEAKERS, STORY, type Line } from '../src/game/data';
 import { Deck } from '../src/game/deck';
-import { lastWords } from '../src/game/farewells';
+import { lastWords, type Parting } from '../src/game/farewells';
 import { Game } from '../src/game/game';
 import { GOODS } from '../src/game/goods';
 import { makeJob, type Job } from '../src/game/jobs';
@@ -63,6 +63,19 @@ async function driver(level = 8) {
 }
 
 describe('the last word', () => {
+  it('acknowledges missing, late and damaged cargo even when four stars would earn praise', () => {
+    const deck = new Deck(new Rng(13));
+    const p: Parting = {
+      kind: 'move', good: MOVES[1], client: CLIENTS[0], medicine: false, place: '', happy: true, perfect: false,
+      lost: false, late: false, early: false, rain: false, night: false, contrary: false, famous: true, finished: false,
+    };
+    for (let n = 0; n < 6; n++) {
+      expect(lastWords(deck, { ...p, lost: true }).en).toMatch(/missing/);
+      expect(lastWords(deck, { ...p, late: true }).pt).toMatch(/Demorou|depois da hora/);
+      expect(lastWords(deck, { ...p, condition: 0.7 }).en).toMatch(/load/);
+    }
+  });
+
   it('fits the panel, whoever says it, in both languages', () => {
     expect(LAST_WORDS.flatMap((l) => [...heard(l, 'm'), ...heard(l, 'f')]).filter((s) => s.length < 20 || s.length > 130 || /[{|}]/.test(s))).toEqual([]);
   });
@@ -70,11 +83,13 @@ describe('the last word', () => {
   it('is never written in vain: there is a job for each of them', () => {
     const deck = new Deck(new Rng(5)), rng = new Rng(6), flip = () => rng.chance(0.5), said = new Set<Txt>(), { places } = new Layout();
     for (const kind of KINDS) for (const good of [null, ...GOODS.filter((g) => g.kind === kind), ...(kind === 'move' ? MOVES : [])]) for (let i = 0; i < 400; i++) {
+      // A late passenger talks about the clock. Give each landmark on-time arrivals too.
+      const onTime = kind === 'pax' && i < 4 * places.length;
       said.add(lastWords(deck, {
         kind, good, client: rng.pick(kind === 'tourist' ? TOURISTS : CLIENTS), medicine: kind === 'express' && flip(),
-        // Visit every passenger destination even as the set of landmarks grows.
-        place: kind === 'pax' ? places[i % places.length].id : flip() ? rng.pick(places).id : '', happy: flip(),
-        perfect: flip(), lost: flip(), late: flip(), early: flip(), rain: flip(), night: flip(), contrary: flip(), famous: flip(), finished: flip(),
+        place: kind === 'pax' ? places[i % places.length].id : flip() ? rng.pick(places).id : '', happy: onTime || flip(),
+        perfect: flip(), lost: kind !== 'pax' && kind !== 'tourist' && kind !== 'race' && flip(),
+        condition: rng.chance(0.1) ? 0.6 : 1, late: !onTime && flip(), early: flip(), rain: flip(), night: flip(), contrary: flip(), famous: flip(), finished: flip(),
       }));
     }
     expect(LAST_WORDS.filter((l) => !said.has(l))).toEqual([]);

@@ -23,7 +23,7 @@ export function peopleMaterials(data: THREE.DataTexture): { main: THREE.MeshStan
       .replace('#include <common>', `#include <common>\n${fragmentPars}`)
       .replace('#include <color_fragment>', 'pPx = max(length(dFdx(vRest.xyz)), length(dFdy(vRest.xyz)));\npaintPeople(diffuseColor.rgb);')
       // A little street light at night, so nobody turns into a silhouette.
-      .replace('#include <emissivemap_fragment>', 'toonOcclusion = vRest.w;\ntotalEmissiveRadiance += pGlow + diffuseColor.rgb * uNight * vec3(.05, .043, .036);')
+      .replace('#include <emissivemap_fragment>', 'toonOcclusion = vRest.w;\ntotalEmissiveRadiance += pGlow + diffuseColor.rgb * uNight * (vec3(.05, .043, .036) + vStage * vec3(.45, .39, .35));')
       .replace('#include <dithering_fragment>', `${inkShare('vSolid < 1. ? 0. : 1.')}\nif (dissolve(gl_FragCoord.xy) >= vSolid) discard;`);
   };
   main.customProgramCacheKey = () => 'people';

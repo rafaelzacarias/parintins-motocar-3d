@@ -1,5 +1,6 @@
 /** Driving HUD. `update` runs every frame: it compares values and touches the DOM only when they change. */
-import { getLang } from '../core/lang';
+import { getLang, tr } from '../core/lang';
+import { SPEAKERS } from '../game/data';
 import type { Layout } from '../world/layout';
 import { Balloon } from './balloon';
 import { CityBase, hexOf, lum, MiniMap } from './citymap';
@@ -42,6 +43,7 @@ export class Hud {
   private streetAt = 0;
   private song: HudState['nowPlaying'];
   private creditUntil = 0;
+  private bulletinTimer = 0;
   private warn: HudState['warning'] = null;
   private promptKey = '';
   private promptIcon = '';
@@ -70,6 +72,7 @@ export class Hud {
           <div class="jr rc"><span class="pl"><b></b><small></small></span><span class="gt"></span><span class="bar"><i></i></span></div>
         </div>
         <div class="on-air hide" role="status" aria-atomic="true">${icon('sound')}<span><b></b><small></small></span></div>
+        <aside class="bulletin hide" role="status" aria-atomic="true"><b>${icon('radio')}<span></span></b><p></p></aside>
       </div>
       <div class="h-tc">
         <div class="warn hide" role="status"><span class="wi"></span><b></b></div>
@@ -130,6 +133,7 @@ export class Hud {
     $(r, '.jp small').textContent = t('payNow');
     $(r, '.gh').textContent = t('goals');
     $(r, '.sign small').textContent = t('street');
+    $(r, '.bulletin span').textContent = tr(SPEAKERS.radio.name);
     for (const b of [this.n.dd, this.n.mv, this.n.jp, this.n.cp]) b.reset();
     this.stopsSig = [];
     this.stopsKind = '';
@@ -355,6 +359,21 @@ export class Hud {
       }
     }
     this.n.credit(!song || now >= this.creditUntil);
+  }
+
+  bulletin(text: string) {
+    this.hideBulletin();
+    const n = $(this.root, '.bulletin');
+    $(n, 'p').textContent = text;
+    n.classList.remove('hide');
+    this.bulletinTimer = window.setTimeout(() => this.hideBulletin(), 2500 + text.length * 48);
+  }
+
+  hideBulletin() {
+    if (!this.bulletinTimer) return;
+    clearTimeout(this.bulletinTimer);
+    this.bulletinTimer = 0;
+    $(this.root, '.bulletin').classList.add('hide');
   }
 
   private warning(w: HudState['warning']) {

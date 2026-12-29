@@ -97,24 +97,23 @@ describe('the island paper', () => {
     expect(papers.sort()).toEqual(NEWS.ok.map((t) => tr(t)).sort());
   });
 
-  it('keeps each group’s place through a change of fortune and a reload', async () => {
+  it('carries a real front page through a reload without eating into the quiet-day rotation', async () => {
     const { g } = await resume(OLD_SAVE);
     const papers: string[] = [], mornings: string[] = [];
     g.w.ui.chapter = async (_, title) => { mornings.push(title); };
     g.w.ui.summary = async ({ headline }) => { papers.push(headline); };
-    const finish = async (stars: number) => {
-      Object.assign(g['stats'], { jobs: 1, stars });
-      await g.endDay();
-    };
-    await finish(5);
-    await finish(1);
+    g.history.today.crashes = 4;
+    await g.endDay();
+    expect(papers[0]).toContain('4');
+    expect(g.history.events.at(-1)).toEqual({ day: 2, event: 'crash' });
     g.toTitle();
     g.continueGame();
     await flush();
-    await finish(1);
-    await finish(5);
-    expect(papers).toEqual([NEWS.great[0], NEWS.bad[0], NEWS.bad[1], NEWS.great[1]].map((t) => tr(t)));
-    expect(mornings).toEqual(NEWS.ok.slice(1, 6).map((t) => tr(t)));
+    expect(mornings).toEqual([papers[0], papers[0]]);
+    expect(g.history.today.crashes).toBe(0);
+    await g.endDay();
+    expect(papers[1]).toBe(tr(NEWS.ok[1]));
+    expect(mornings[2]).toBe(tr(NEWS.ok[2]));
   });
 });
 

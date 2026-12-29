@@ -95,7 +95,7 @@ export class Pedestrians {
   private readonly rings: Ring[];
   private readonly scenes: Scene[] = [];
   /** Crowds drawn by the graphics card: they cannot turn or wave at anybody, but they can shout. */
-  private readonly crowds: { points: CrowdPoint[]; there: () => boolean }[] = [];
+  private readonly crowds: { points: CrowdPoint[]; there: () => boolean; event: boolean }[] = [];
   private crowdQuiet = 0;
   private readonly rng: Rng;
   private readonly max: number;
@@ -336,8 +336,8 @@ export class Pedestrians {
   }
 
   /** People drawn as a crowd who speak up like anybody else. `there`: they have all turned up. */
-  useCrowd(points: CrowdPoint[], there: () => boolean) {
-    this.crowds.push({ points, there });
+  useCrowd(points: CrowdPoint[], there: () => boolean, event = false) {
+    this.crowds.push({ points, there, event });
   }
 
   // ---------------------------------------------------------------- population
@@ -411,6 +411,11 @@ export class Pedestrians {
     return { who: p.h, team: p.team, doing: p.mode === 'play' || p.mode === 'cross' ? p.mode : strolling ? 'walk' : (DOING[p.anim] ?? 'stand') };
   }
 
+  private spectator(c: CrowdPoint): Bystander {
+    const team = c.team ?? null;
+    return { team, doing: 'dance', who: { id: -1, look: { seed: 0, kind: 'fan', team }, pos: new THREE.Vector3(c.x, c.y, c.z), heading: c.heading, anim: 'cheer', speed: 0, visible: true, matrix: null } };
+  }
+
   /**
    * Whoever the driver is closing in on and has not spoken lately. They turn towards the motocar and then have nothing to
    * add for a while. The faster it goes the further ahead, or it would be gone before anybody opens their mouth. `wide` is
@@ -433,11 +438,11 @@ export class Pedestrians {
     if (!best) {
       if (this.crowdQuiet > 0) return null;
       let c: CrowdPoint | null = null;
-      for (const k of this.crowds) if (k.there()) for (const q of k.points) if (closer(q.x, q.z)) c = q;
+      // A call from the gathering carries past the trestles to the approaching driver.
+      for (const k of this.crowds) if (k.there()) for (const q of k.points) if (closer(q.x, q.z, k.event ? 18 : REACH)) c = q;
       if (!c) return null;
       this.crowdQuiet = CROWD_SPOKEN;
-      const team = c.team ?? null;
-      return { team, doing: 'dance', who: { id: -1, look: { seed: 0, kind: 'fan', team }, pos: new THREE.Vector3(c.x, c.y, c.z), heading: c.heading, anim: 'cheer', speed: 0, visible: true, matrix: null } };
+      return this.spectator(c);
     }
     best.quiet = SPOKEN;
     const said = this.bystander(best);
@@ -547,6 +552,19 @@ export class Pedestrians {
   private honk(pos: THREE.Vector3) {
     this.honkT = 1.7;
     let shouts = 0;
+    if (this.layout.streetEvent && this.crowdQuiet <= 0) {
+      let closest: CrowdPoint | undefined, distance = 24;
+      for (const k of this.crowds) if (k.event && k.there()) for (const q of k.points) {
+        const d = Math.hypot(q.x - pos.x, q.z - pos.z);
+        if (d < distance) { closest = q; distance = d; }
+      }
+      if (closest) {
+        const { who, team } = this.spectator(closest);
+        this.events.emit('cheer', { who, team, pos: who.pos });
+        this.crowdQuiet = CROWD_SPOKEN;
+        shouts++;
+      }
+    }
     for (const p of this.list) {
       const dx = pos.x - p.h.pos.x, dz = pos.z - p.h.pos.z;
       if (dx * dx + dz * dz > 24 * 24 || p.greet > 0 || p.mode === 'dodge' || p.mode === 'recover' || p.mode === 'cross') continue;

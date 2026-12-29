@@ -23,6 +23,8 @@ import { createRiverLandmarks } from '../world/landmarks/river';
 import type { Layout } from '../world/layout';
 import { createFauna, createTerrain, createVegetation } from '../world/nature';
 import { PropSystem } from '../world/props';
+import { createRehearsals } from '../world/rehearsal';
+import { createStreetEvents } from '../world/streetEvent';
 import { createStreets } from '../world/streets';
 import { LampPool } from './lamps';
 
@@ -126,6 +128,12 @@ export async function buildWorld(engine: Engine, layout: Layout, ui: GameUi, inp
   peds.useBenches(streets.colliders);
   // With part of a crowd still missing, the voice could come from an empty spot.
   for (const { h, talk } of crowds) if (talk) peds.useCrowd(talk, () => h.visible && h.density > 0.98);
+  add(createStreetEvents(layout, (points) => {
+    const crowd = people.addCrowd(points, { near: true });
+    peds.useCrowd(points, () => crowd.visible, true);
+    return crowd;
+  }), 'street-events');
+  add(createRehearsals(layout, people), 'ensaios');
   peds.useStatues(currais.colliders);
   atmosphere.onLightning = (delay) => void setTimeout(() => audio.play('thunder', { gain: 0.9 - Math.min(0.5, delay * 0.12) }), delay * 1000);
   await mark('traffic');

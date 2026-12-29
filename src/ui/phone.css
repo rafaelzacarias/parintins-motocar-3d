@@ -104,6 +104,24 @@
 .mpui.mapping .hud { opacity: 0; }
 .mpui[data-open~='phone'] .h-tr, .mpui[data-open~='phone'] .h-br, .mpui[data-open~='phone'] .h-tc, .mpui[data-open~='phone'] .h-bc { opacity: 0; transition: opacity .2s; }
 
+/* An incoming message: the same Zap header, without the job board. */
+.request { padding: var(--st) var(--sr) var(--sb) var(--sl); z-index: 7; }
+.rq-card {
+  display: flex; flex-direction: column; width: min(30rem, 100%); min-width: 0; max-height: calc(100vh - var(--st) - var(--sb));
+  border: .3rem solid var(--ink); border-radius: 1.7rem; background: var(--forest); box-shadow: .4rem .55rem 0 #0007;
+  animation: in-up .32s var(--out); overflow-wrap: anywhere;
+}
+.rq-card .ph-head { padding: .65rem 1.15rem .95rem; border-radius: 1.35rem 1.35rem 0 0; }
+.rq-card .ph-body { flex: 0 1 auto; padding: 1rem 1.25rem 1rem 1.65rem; }
+.rq-bubble { position: relative; padding: .8rem 1rem; border-radius: 0 1.1rem 1.1rem; background: #fffaf0; box-shadow: .12rem .2rem 0 #4a352133; }
+.rq-bubble::before { content: ''; position: absolute; top: 0; right: 100%; border: .42rem solid transparent; border-top-color: #fffaf0; border-right-color: #fffaf0; }
+.rq-bubble h3 { font: 400 1.05rem/1.1 var(--disp); color: #12613e; }
+.rq-bubble p { margin-top: .35rem; font-size: max(16px, 1.18rem); text-wrap: pretty; }
+.rq-bubble .rq-bonus { display: inline-flex; align-items: center; gap: .35rem; margin-top: .6rem; padding: .26rem .65rem .26rem .35rem; border-radius: .4rem .9rem .4rem .9rem; background: #ffebac; color: #623700; font: 400 1rem/1 var(--disp); }
+.rq-bonus .ic { font-size: 1.35rem; }
+.rq-card footer { display: grid; grid-template-columns: 1fr 1fr; gap: 1.15rem; padding: .9rem 1.2rem 1.3rem; }
+.rq-card .btn { min-height: 44px; white-space: normal; text-align: center; padding: .7rem .55rem; text-wrap: balance; }
+
 @media (max-height: 520px) {
   .phone { top: .5rem; bottom: .5rem; width: 31rem; right: max(1rem, env(safe-area-inset-right)); }
   .phone.wide { width: calc(100vw - 2rem - env(safe-area-inset-right)); }

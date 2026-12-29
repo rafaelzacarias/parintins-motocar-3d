@@ -271,6 +271,20 @@ export function design(look: PersonLook): Design {
       const t = team ?? 'garantido';
       const white = 0xf4efe4;
       const main = TEAM_COLOR[t];
+      if (look.drum || look.onStage) {
+        // Match the wrist targets and the separately instanced instruments.
+        scale = arms = legs = 1;
+        shoulder = 0;
+        shirt = look.drum ? main : white;
+        accent = main;
+        lower = look.drum ? white : main;
+        shoe = white;
+        pattern = 2;
+        hat = look.drum === 'surdo' ? 'cap' : 'band';
+        add('pants', 'ankles', 'shoe', 'sleeve');
+        paint = r.pick([1, 2, 3]);
+        break;
+      }
       const inTeam = r.chance(0.62);
       shirt = inTeam ? main : white;
       accent = main;

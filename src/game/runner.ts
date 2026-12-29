@@ -13,7 +13,9 @@ import { AWAITED, BAIL, CHANTS, DELIVERY, HAIL, LOADING, PAX, remarks, REQUESTS,
 import { JOBS, TEAM_INFO } from './data';
 import { ZAP } from './farewells';
 import type { Game } from './game';
-import type { Job, StopPlan } from './jobs';
+import { measure, type Job, type StopPlan } from './jobs';
+import { rememberCustomer } from './history';
+import { requestFor, type Request, type RequestKind } from './requests';
 import { Rival } from './rival';
 
 export type Phase = 'go' | 'load' | 'run' | 'drop' | 'photo' | 'countdown' | 'race' | 'over';
@@ -27,6 +29,10 @@ const TX = {
   boarding: T('Embarcando...', 'Boarding...'),
   dropping: T('Descarregando...', 'Unloading...'),
   photo: T('Hora da foto!', 'Photo time!'),
+  errand: T('Espere o passageiro voltar', 'Wait for your passenger'),
+  extra: T('Extra do Zap', 'Zap bonus'),
+  tipTime: T('Gorjeta: {n}s', 'Tip: {n}s'),
+  missedTip: T('Sem gorjeta. O frete continua!', 'No tip. The job is still on!'),
   deliver: T('Entregue em {p}', 'Deliver to {p}'),
   take: T('Leve até {p}', 'Take them to {p}'),
   tour: T('Próxima parada: {p}', 'Next stop: {p}'),
@@ -101,8 +107,16 @@ export class Runner {
   private dareCd = 7;
   private dareCash = 0;
   private tauntT = 6;
+  crashes = 0;
+  deciding = false;
+  private rolled = false;
+  private changed = false;
+  private request: Request | null = null;
+  private bonus = 0;
+  private tipTime?: number;
+  private detourGrace = 0;
 
-  constructor(private g: Game, readonly job: Job) {
+  constructor(private g: Game, readonly job: Job, private preview?: RequestKind) {
     this.timeLeft = job.time;
     g.stunts.style = 0;
     g.cabin.calm = job.kind === 'tourist';
@@ -163,10 +177,18 @@ export class Runner {
     const going = this.phase === 'go';
     // Nobody waits where a ride ends.
     const voice = going || this.client ? this.voice : null;
+    if (voice && !this.job.story && (this.job.riders.length ? going : !going && this.idx === this.job.plan.length - 1 && !p?.who)) {
+      const greeting = rememberCustomer(this.g.history, this.job);
+      if (greeting && this.g.banter.say(voice, tr(greeting, this.g.vars()))) {
+        this.hailed = true;
+        return;
+      }
+    }
     this.hailed = d < HERE || !voice || this.g.banter.draw(voice, going ? HAIL : AWAITED, this.wait);
   }
 
   dispose() {
+    if (this.deciding) this.g.w.ui.hideRequest();
     if (this.client) this.g.doorsteps.leave(this.client);
     this.client = null;
     this.rival?.dispose();
@@ -201,7 +223,13 @@ export class Runner {
       // Hard deadlines never expire during a forced photo or handover.
       const timed = this.phase === 'run' || (!hard && this.phase === 'drop');
       if (timed) this.timeLeft -= dt;
-      if (j.decay) this.fresh = clamp(this.fresh - j.decay * dt * (g.night > 0.5 && j.keep === 'cold' ? 0.6 : 1));
+      if (this.detourGrace > 0) this.detourGrace -= dt;
+      else if (j.decay) this.fresh = clamp(this.fresh - j.decay * dt * (g.night > 0.5 && j.keep === 'cold' ? 0.6 : 1));
+      if (this.tipTime !== undefined && (this.phase === 'run' || this.idx < j.plan.length - 1) && (this.tipTime -= dt) <= 0) {
+        this.bonus = 0;
+        this.tipTime = undefined;
+        g.w.ui.toast(tr(TX.missedTip), 'clock');
+      }
       if (this.timeLeft <= 0 && (!hard || timed)) {
         this.late += dt;
         if (!this.warned) {
@@ -217,7 +245,7 @@ export class Runner {
         if (g.bay.items.every((i) => i.fixed) && g.bay.items.length && g.bay.integrity < 0.12) return this.fail(tr(TX.ruined), ZAP.lost);
       }
       if (j.riders.length && g.cabin.mood <= 0.02) return this.fail(tr(TX.mood));
-      if (this.phase === 'run' && j.riders.length && j.kind !== 'tourist') this.stepDare(dt);
+      if (this.phase === 'run' && j.riders.length && j.kind !== 'tourist' && !this.hasRequest) this.stepDare(dt);
       this.chatT -= dt;
       if (this.chatT < 0 && j.riders.length) {
         this.chatT = 14 + Math.random() * 9;
@@ -251,6 +279,11 @@ export class Runner {
         // Whatever got knocked off meanwhile is picked up like any other loose cargo, not waited for.
         const ready = j.riders.length ? !g.cabin.boarding : !g.bay.items.some((i) => i.state === 'transit');
         if (ready && this.t > 0.6) {
+          if (!this.rolled && g.progress.s.storyDone > 0 && !g.pedaling && !this.changed) {
+            this.rolled = true;
+            this.request = requestFor(j, { layout: g.w.layout, slots: g.sim.tune.slots, untilRain: g.untilRain, last: g.progress.s.lastRequest }, this.preview);
+            if (this.request && ['extra', 'rain', 'boat'].includes(this.request.kind)) return void this.ask(this.request);
+          }
           g.sim.locked = false;
           this.phase = 'run';
           this.t = 0;
@@ -273,6 +306,9 @@ export class Runner {
       case 'run': {
         const p = j.plan[this.idx];
         if (!p) return this.complete();
+        if (this.request && !g.bay.loose.length && this.t >= 3 && dist2(g.sim.pos.x, g.sim.pos.z, j.pickup.x, j.pickup.z) > 38) {
+          return void this.ask(this.request);
+        }
         if (this.motorcade) {
           this.motorcade.step(dt, g.sim.pos);
           g.sim.speedCap = this.motorcade.regrouping ? 6 : 8.3;
@@ -286,9 +322,12 @@ export class Runner {
         const r = j.kind === 'boi' && this.idx === j.plan.length - 1 ? 9 : ZONE_R;
         // Whatever was just picked up is still in the air, and counts as delivered too.
         if (this.inZone(p, r) && Math.abs(g.sim.speed) < ZONE_SPEED && !g.bay.items.some((i) => i.state === 'loose' || i.state === 'transit')) {
-          this.phase = p.photo ? 'photo' : 'drop';
+          this.phase = p.photo || p.errand ? 'photo' : 'drop';
           this.t = 0;
-          if (p.photo) {
+          if (p.errand) {
+            g.sim.locked = true;
+            g.cabin.photo(p.px, p.pz);
+          } else if (p.photo) {
             if (j.riders.length) {
               g.cabin.photo(p.px, p.pz);
               if (this.voice) g.banter.say(this.voice, j.epilogue === 'bingao' ? [p.place === 'bumbodromo'
@@ -344,6 +383,63 @@ export class Runner {
         this.stepRace(dt);
         break;
     }
+  }
+
+  get condition() {
+    return this.handed.length ? this.handed.reduce((sum, value) => sum + value, 0) / this.handed.length : this.g.bay.integrity;
+  }
+
+  get hasRequest() {
+    return !!this.request || this.changed;
+  }
+
+  allowDetour(seconds: number) {
+    this.changed = true;
+    this.job.time += seconds;
+    this.timeLeft += seconds;
+    this.detourGrace += seconds;
+  }
+
+  private async ask(request: Request) {
+    const { g, job } = this;
+    this.request = null;
+    this.changed = true;
+    this.deciding = true;
+    g.progress.s.lastRequest = request.kind;
+    g.w.audio.play('phone');
+    const { text, bonus, yes, no } = request;
+    const accept = await g.w.ui.request({ name: job.client, text, bonus, yes, no });
+    this.deciding = false;
+    if (g.runner !== this) return;
+    if (!accept) {
+      if (request.neighbour) {
+        job.plan[0] = request.neighbour;
+        this.toNext();
+      }
+      return;
+    }
+    const { pos } = g.sim, L = g.w.layout;
+    const original = measure(L, pos, job.plan, 6);
+    const next = measure(L, pos, request.plan, 6);
+    const extra = request.plan.length - job.plan.length;
+    const travel = Math.ceil(Math.max(0, next.travel - original.travel) + 9 * extra);
+    // Missing the optional tip must leave time to complete the regular fare.
+    const cushion = request.limit ? request.limit + 15 - this.timeLeft : 0;
+    this.allowDetour(Math.max(travel, Math.ceil(cushion)));
+    job.plan = request.plan;
+    job.stops = job.plan.length;
+    job.distance += next.dist - original.dist;
+    job.to = job.plan.at(-1)!.label;
+    this.bonus = bonus;
+    this.tipTime = request.limit;
+    if (request.kind === 'extra') {
+      const p = job.pickup, item = job.load[0];
+      g.bay.load(item, new THREE.Vector3(p.px, g.groundY(p.px, p.pz) + 0.7, p.pz), this.seed++ * 7 + job.seed);
+      job.load.push(item);
+      job.cargo[0].n++;
+    }
+    if (this.phase === 'run') this.toNext();
+    g.w.audio.play('jobAccept');
   }
 
   /** Look back along Nações Unidas so the driver sees the procession arrive at the church. */
@@ -591,7 +687,7 @@ export class Runner {
       if (j.load.length) {
         const total = j.load.length;
         const lost = total - this.delivered;
-        const cond = this.handed.length ? this.handed.reduce((a, b) => a + b, 0) / this.handed.length : 0;
+        const cond = this.handed.length ? this.condition : 0;
         if (lost > 0) {
           lines.push({ label: tr(TX.lost), amount: -Math.round((pay * 0.9 * lost) / total) });
           stars -= Math.min(3, lost);
@@ -623,6 +719,7 @@ export class Runner {
       if (style >= 2) lines.push({ label: tr(TX.show), amount: Math.round(style) });
       const home = g.team === 'garantido' ? g.sim.pos.x < -60 : g.sim.pos.x > 60;
       if (home && stars >= 4) lines.push({ label: tr(TX.home), amount: Math.round(pay * 0.08) });
+      if (this.bonus && this.delivered >= j.load.length) lines.push({ label: tr(TX.extra), amount: this.bonus });
     }
     stars = clamp(stars, 1, 5);
     const total = Math.max(3, lines.reduce((s, l) => s + l.amount, 0));
@@ -638,7 +735,7 @@ export class Runner {
     const total = j.load.length;
     return {
       kind: j.kind, icon: this.icon, title: j.title, client: j.client, timeLeft: this.phase === 'go' || this.phase === 'load' ? j.time : Math.max(0, this.timeLeft), timeTotal: j.time,
-      pay: Math.round(j.pay * (this.late > 0 ? 0.6 : 1)),
+      pay: Math.round(j.pay * (this.late > 0 ? 0.6 : 1)) + this.bonus,
       stops: j.plan.map((p, i) => ({ label: p.label, done: i < this.idx })),
       cargo: total ? { total, aboard: this.phase === 'go' ? 0 : g.bay.aboard.length, delivered: this.delivered, integrity: this.phase === 'go' ? 1 : g.bay.items.length ? g.bay.integrity : 1 } : null,
       mood: j.riders.length ? g.cabin.mood : null,
@@ -660,13 +757,13 @@ export class Runner {
       case 'go': return { title: j.kind === 'race' ? tr(TX.goRace) : tr(TX.goPick, { p: j.pickup.label }), detail: `${j.title} · ${j.client}`, drop: false };
       case 'load': return { title: tr(j.riders.length ? TX.boarding : TX.loading), detail: j.title, drop: false };
       case 'drop': return { title: tr(this.motorcade ? TX.welcome : TX.dropping), detail: p?.label ?? '', drop: true };
-      case 'photo': return { title: tr(TX.photo), detail: p?.label ?? '', drop: true };
+      case 'photo': return { title: tr(p?.errand ? TX.errand : TX.photo), detail: p?.label ?? '', drop: true };
       case 'countdown':
       case 'race': return { title: tr(TX.gate), detail: j.client, drop: true };
       default:
         return {
           title: tr(j.kind === 'tourist' ? TX.tour : j.riders.length ? TX.take : p?.photo || j.kind === 'boi' ? TX.parade : TX.deliver, { p: p?.label ?? '' }),
-          detail: j.kind === 'boi' ? tr(TX.boi) : this.dare ? tr(TX.asked, { t: `${this.dare.text} (${Math.ceil(this.dare.t)}s)` }) : j.client, drop: true, dare: !!this.dare,
+          detail: j.kind === 'boi' ? tr(TX.boi) : this.tipTime ? tr(TX.tipTime, { n: Math.ceil(this.tipTime) }) : this.dare ? tr(TX.asked, { t: `${this.dare.text} (${Math.ceil(this.dare.t)}s)` }) : j.client, drop: true, dare: !!(this.dare || this.tipTime),
         };
     }
   }

@@ -14,7 +14,7 @@ import { defaultLook, type DriverLook } from '../vehicle/look';
 import { MotocarSim } from '../vehicle/sim';
 import { PEDAL_TUNE, STOCK } from '../vehicle/tune';
 import type { Place } from '../world/layout';
-import { BOUNDS } from '../world/layout';
+import { BOUNDS, ENSAIO_END } from '../world/layout';
 import { WATER_Y } from '../world/terrain';
 import { Banter } from './banter';
 import { Cabin } from './cabin';
@@ -27,7 +27,10 @@ import { Doorsteps } from './doorsteps';
 import { lastWords } from './farewells';
 import { DayGoals } from './goals';
 import { GOODS } from './goods';
-import { JobBoard, makeJob, type Job, type JobContext } from './jobs';
+import { headline, historyForDay, radioNews, recordJob, recordLoss, rememberCustomer, storyOutro } from './history';
+import type { RequestKind } from './requests';
+import { JobBoard, lockReason, makeJob, measure, type Job, type JobContext } from './jobs';
+import { gatheringAt, StreetLife, type Gathering } from './streetLife';
 import type { Track, World } from './ports';
 import { newSave, Progress } from './progress';
 import { Runner } from './runner';
@@ -59,7 +62,7 @@ const TX = {
   river: T('Resgatado do rio! O boto mandou lembrança', 'Fished out of the river! The dolphin says hi'),
   late: T('Fim do expediente!', 'End of the working day!'),
   lastChance: T('Cancela em {n}s', 'Cancels in {n}s'),
-  storm: T('Lá vem temporal! Cuidado com a pista molhada', 'Storm coming! Watch the wet road'),
+  storm: T('Lá vem toró! Vai devagar que a pista fica lisa', 'Storm coming! Watch the wet road'),
   feather: T('Pena encontrada! {n}/{m}', 'Feather found! {n}/{m}'),
   feathersAll: T('Todas as penas! Pintura Ouro liberada', 'All feathers found! Gold paint unlocked'),
   unlock: T('Novo frete: {t}', 'New job: {t}'),
@@ -102,6 +105,7 @@ export class Game {
   readonly stunts = new Stunts();
   readonly rig: CameraRig;
   readonly board = new JobBoard();
+  readonly streets: StreetLife;
   readonly rng = new Rng((Date.now() & 0xffffff) | 1);
   /** The street talks a lot more than people say goodbye: each remembers its own lines. */
   readonly goodbyes = new Deck(this.rng);
@@ -116,6 +120,7 @@ export class Game {
   raceLosses = 0;
   nearMisses = 0;
   private bulletin = 0;
+  private nextReport = 0;
   readonly tutorial = new Tutorial(this);
 
   hour = 16.7;
@@ -162,6 +167,7 @@ export class Game {
   private fuelStops: Place[];
 
   constructor(readonly w: World, private track: Track = () => {}) {
+    this.streets = new StreetLife(w.layout);
     this.progress = new Progress(w.store);
     this.sim = new MotocarSim(w.physics, this.progress.tune);
     this.bay = new CargoBay(w.physics, w.model.bed, w.dynamic, w.makeCargo);
@@ -182,6 +188,14 @@ export class Game {
 
   get team(): Team {
     return this.progress.s.team;
+  }
+  get history() {
+    const s = this.progress.s;
+    return s.history ??= historyForDay(undefined, s.day);
+  }
+
+  get untilRain() {
+    return (this.storm.at - this.hour) * HOUR_S;
   }
   get boiName() {
     return TEAM_INFO[this.team].name;
@@ -254,6 +268,8 @@ export class Game {
       this.stunts.crash(s);
       if (s > 2.6) {
         this.stats.crashes++;
+        if (this.runner) this.runner.crashes++;
+        else if (this.mode === 'drive') this.history.today.crashes++;
         if (!this.pedaling) this.progress.s.health = clamp(this.progress.s.health - (s - 2.6) * 0.0105 * this.progress.rules.damage);
         if (e.tag === 'rival') this.runner?.bump();
       }
@@ -284,6 +300,7 @@ export class Game {
       if (item.kind === 'engradado') audio.play('bottles', { pos: this.sim.pos, gain: clamp(speed * 0.6, 0.25, 1) });
     });
     this.bay.events.on('drop', (e) => {
+      if (this.runner) recordLoss(this.history, e.item.kind);
       const { burst, mass, spills } = CARGO[e.item.kind];
       if (e.item.kind === 'botijao') audio.play('cargoDrop', { pos: e.pos });
       else if (e.item.kind === 'engradado') audio.play('glass', { pos: e.pos, gain: 0.7 });
@@ -423,6 +440,8 @@ export class Game {
   // ------------------------------------------------------------ flow
 
   toTitle() {
+    this.streets.reset();
+    if (this.w.traffic) this.w.traffic.density = 1;
     this.mode = 'title';
     this.raceLosses = 0;
     this.paused = false;
@@ -589,10 +608,8 @@ export class Game {
     this.story = m ? makeJob(this.jobContext(), m.kind, m) : null;
   }
 
-  private nextHeadline(group: keyof typeof NEWS) {
-    const lines = NEWS[group];
-    const index = this.progress.s.newsRead[group]++;
-    return lines[index % lines.length];
+  private cityNews() {
+    return NEWS.ok[this.progress.s.newsRead.ok++ % NEWS.ok.length];
   }
 
   async startDay() {
@@ -607,6 +624,8 @@ export class Game {
     this.applyLoadout();
     this.rig.shift = this.rig.lift = 0;
     this.hour = DAY_START;
+    this.streets.reset();
+    if (this.w.traffic) this.w.traffic.density = 1;
     this.flood = 0;
     this.festivalNight = false;
     this.festival = 0;
@@ -614,6 +633,8 @@ export class Game {
     this.storm = s.day > 1 && this.rng.chance(0.42) ? { at: this.rng.range(11.5, 16), len: this.rng.range(1.6, 2.6) } : { at: 99, len: 0 };
     this.stormWarned = false;
     this.bulletin = 0;
+    this.nextReport = 0;
+    s.history = historyForDay(s.history, s.day);
     this.goals.roll(s, this.rng);
     for (const f of this.feathers) f.taken = s.feathers.includes(f.id);
     this.board.clear();
@@ -626,7 +647,7 @@ export class Game {
     ui.cinema(true);
     void ui.fade(0, 0.8);
     const first = this.pedaling && s.pedalDone === 0;
-    const headline = first ? TX.headline1 : this.pedaling ? this.mission!.title : this.nextHeadline('ok');
+    const headline = first ? TX.headline1 : this.pedaling ? this.mission!.title : s.frontPage ?? this.cityNews();
     if (!this.pedaling) this.progress.save();
     await ui.chapter(tr(TX.day, { n: s.day }), tr(headline), this.pedaling ? this.pedalTitle : tr(this.progress.title));
     this.busy = false;
@@ -698,11 +719,11 @@ export class Game {
   // ------------------------------------------------------------ jobs
 
   acceptById(id: string) {
-    const job = this.story?.id === id ? this.story : this.board.offers.find((o) => o.id === id);
+    const job = this.offersForPhone().find(o => o.id === id);
     if (job) void this.accept(job);
   }
 
-  async accept(job: Job, briefed = false) {
+  async accept(job: Job, briefed = false, preview?: RequestKind) {
     if (this.runner || this.busy) return;
     if ((this.pedaling || job.story) && job.storyId !== this.mission?.id) return;
     if (job.locked) {
@@ -712,10 +733,19 @@ export class Game {
     }
     if (job.story && !briefed) {
       this.busy = true;
-      await this.talk(this.mission!.brief);
+      const { brief } = this.mission!;
+      const speaker = brief.find(({ who }) => typeof who === 'string' &&
+        (SPEAKERS[who].name.pt === job.client || SPEAKERS[who].name.en === job.client));
+      const greeting = !this.pedaling && speaker && rememberCustomer(this.history, job);
+      await this.talk(greeting && speaker ? [{ who: speaker.who, text: greeting }, ...brief] : brief);
       this.busy = false;
     }
+    if (job.story || job.kind === 'race') {
+      this.streets.clear();
+      if (this.w.traffic) this.w.traffic.density = 1;
+    }
     if (job.story) this.story = null;
+    else if (job === this.streets.offer) this.streets.offer = null;
     else this.board.take(job.id);
     if (job.epilogue === 'bingao') this.hour = Math.max(this.hour, 18.5);
     if (job.kind === 'boi') {
@@ -725,7 +755,11 @@ export class Game {
       this.hour = Math.max(this.hour, 19.3);
       this.tuneRadio(0.8);
     }
-    this.runner = new Runner(this, job);
+    this.runner = new Runner(this, job, preview);
+    if (this.w.layout.streetEvent?.edge !== undefined) {
+      const extra = measure(this.w.layout, job.pickup, job.plan, 6).dist - job.distance;
+      if (extra > 0) this.runner.allowDetour(Math.ceil(extra / 6) + 5);
+    }
     this.track('job_started', this.jobInfo(job));
     this.w.audio.play('jobAccept');
     this.w.ui.hidePhone();
@@ -757,7 +791,7 @@ export class Game {
     const happy = job.kind === 'race' ? r.place === 1 : res.stars >= 4;
     const text = lastWords(this.goodbyes, {
       kind: job.kind, good: job.good ?? job.move, client: local, medicine: job.load[0] === 'remedio', place: p?.place ?? '', happy, perfect: res.stars === 5,
-      lost: r.delivered < job.load.length, late: r.late > 0, early: r.timeLeft > job.time * 0.5, rain: this.rain > 0.35, night: this.night > 0.5,
+      lost: r.delivered < job.load.length, condition: r.condition, late: r.late > 0, early: r.timeLeft > job.time * 0.5, rain: this.rain > 0.35, night: this.night > 0.5,
       contrary: !!p && Math.abs(p.x) > 60 && p.x < 0 !== (this.team === 'garantido'), famous: s.level >= 5, finished: s.finished,
     });
     const who = look ? { name: local?.name ?? job.client, look, color: tint(look), cross: !happy } : 'rival';
@@ -781,6 +815,8 @@ export class Game {
     const { ui, audio, fx } = this.w;
     const s = this.progress.s;
     const { job, host } = r;
+    const facts = { delivered: r.delivered, late: r.late, condition: r.condition, place: r.place, rain: this.rain > 0.35, hour: this.hour, crashed: r.crashes };
+    recordJob(this.history, job, res, facts);
     this.track(res.ok ? 'job_completed' : r.abandoned ? 'job_abandoned' : 'job_failed', {
       ...this.jobInfo(job), stars: res.stars, payout: res.total, late: r.late > 0,
     });
@@ -807,7 +843,8 @@ export class Game {
       audio.play('jobDone');
       audio.play('cash');
       fx.emit('confetti', new THREE.Vector3(this.sim.pos.x, this.sim.pos.y + 2.2, this.sim.pos.z), { n: 20 + res.stars * 14, team: this.team });
-      const mission = job.story ? this.mission : null;
+      const current = job.story ? this.mission : null;
+      const mission = current && { ...current, outro: storyOutro(current, res, facts) };
       if (mission?.pedal) s.pedalDone++;
       else if (job.story) s.storyDone++;
       if (mission?.kind === 'boi') return void this.finale(res, mission);
@@ -1042,6 +1079,8 @@ export class Game {
 
   /** Upgrades may have unlocked offers that were rolled earlier. */
   private relock() {
+    const special = this.streets.offer;
+    if (special) special.locked = lockReason(special.kind, id => this.progress.tier(id));
     this.board.offers = this.board.offers.filter((o) => !o.locked);
     this.board.refill(this.jobContext());
   }
@@ -1061,11 +1100,14 @@ export class Game {
     const upkeep = Math.min(s.money, 6 + s.level * 4);
     s.money -= upkeep;
     const avg = this.stats.jobs ? this.stats.stars / this.stats.jobs : 0;
-    const news = avg >= 4.2 ? 'great' : this.stats.crashes > 9 || (this.stats.jobs && avg < 2.8) ? 'bad' : 'ok';
+    const fallback = NEWS.ok[s.newsRead.ok % NEWS.ok.length];
+    const paper = headline(this.history, this.stats.crashes, fallback);
+    if (paper === fallback) s.newsRead.ok++;
+    s.frontPage = paper === fallback ? undefined : paper;
     const sum: DaySummary = {
       day: s.day, jobs: this.stats.jobs, avgStars: avg, earned: this.stats.earned, tips: this.stats.tips, fuelCost: Math.round(this.stats.fuel), repairCost: this.stats.repair, upkeep,
       goals: this.goals.list(), net: Math.round(this.stats.earned - this.stats.fuel - this.stats.repair - upkeep), money: s.money, bestCombo: this.stats.combo, fameGained: this.stats.fame,
-      headline: tr(this.nextHeadline(news)),
+      headline: tr(paper, this.vars()),
     };
     this.track('day_completed', { ...this.playInfo(), jobs: sum.jobs, earned: sum.earned, crashes: this.stats.crashes });
     s.day++;
@@ -1087,7 +1129,9 @@ export class Game {
     this.w.input.cruise = false;
     if (water) this.sim.locked = true;
     void this.w.ui.fade(1, 0.25).then(() => {
-      const e = this.w.layout.nearestEdge(x, z, (r) => r.surface !== 'wood' || !water);
+      const L = this.w.layout, event = L.streetEvent;
+      const closed = event?.kind === 'rehearsal' && dist2(x, z, event.x, event.z) < ENSAIO_END + 4 ? event.edge : undefined;
+      const e = L.nearestEdge(x, z, (r) => r.id !== closed && (r.surface !== 'wood' || !water));
       const h = headingOf(e.dx, e.dz);
       const flip = Math.cos(h - this.sim.heading) < 0;
       this.w.traffic?.clearAround(e.x, e.z, 14);
@@ -1126,6 +1170,7 @@ export class Game {
 
   action(a: Action, inMenu = false) {
     const { ui } = this.w;
+    if (this.runner?.deciding) return;
     if (a === 'pause') {
       if (this.photo) return this.setPhoto(false);
       if (this.paused) return this.resume();
@@ -1186,7 +1231,7 @@ export class Game {
   }
 
   private offersForPhone(): Job[] {
-    return [...(this.story ? [this.story] : []), ...this.board.offers];
+    return [...(this.story ? [this.story] : []), ...(this.streets.offer ? [this.streets.offer] : []), ...this.board.offers];
   }
 
   pause() {
@@ -1221,7 +1266,9 @@ export class Game {
   /** Offer the GPS leads to when nothing is active. */
   get suggestion(): Job | null {
     if (this.story && !this.story.locked) return this.story;
-    let best: Job | null = null, cost = Infinity;
+    const call = this.streets.offer;
+    let best = call && !call.locked ? call : null;
+    let cost = best ? dist2(best.x, best.z, this.sim.pos.x, this.sim.pos.z) - best.pay * 0.8 : Infinity;
     for (const o of this.board.offers) {
       if (o.locked) continue;
       const c = dist2(o.x, o.z, this.sim.pos.x, this.sim.pos.z) - o.pay * 0.8;
@@ -1275,6 +1322,8 @@ export class Game {
         const g = this.w.layout.place('oficina');
         if (!this.pedaling) put('garage', g.stop.x, g.stop.z, 'garage', 0xffb52e);
         for (const o of this.board.offers) put(o.id, o.x, o.z, o.icon, o.locked ? 0x8a8f98 : JOBS[o.kind].color);
+        const call = this.streets.offer;
+        if (call) put(call.id, call.x, call.z, call.icon, call.locked ? 0x8a8f98 : 0xffc21c);
         if (this.story) put(this.story.id, this.story.x, this.story.z, 'star', 0xffd23c, { beam: true, radius: 5 });
       } else if (r.phase === 'race' || r.phase === 'countdown') {
         const gates = r.job.gates;
@@ -1296,6 +1345,7 @@ export class Game {
 
   /** One 1/60 s tick. */
   fixed(input = this.w.input.drive) {
+    if (this.runner?.deciding) return;
     const dt = STEP;
     const w = this.w;
     const live = this.mode === 'drive' || this.mode === 'cut';
@@ -1356,7 +1406,17 @@ export class Game {
       if (this.radio && this.hour - slot.hour < 0.4 && this.runner?.phase !== 'race') {
         const line = slot.lines[(s.day - 1) % slot.lines.length];
         w.ui.say(tr(SPEAKERS.radio.name), tr(line), SPEAKERS.radio.color);
+        this.nextReport = 7;
       }
+    }
+    this.nextReport -= dt;
+    if (this.nextReport <= 0 && this.radio && !this.pedaling && !this.busy && !w.ui.blocking && this.runner?.phase !== 'race') {
+      const report = radioNews(this.history, this.bay.runaway?.kind === 'botijao');
+      if (report) {
+        this.tutorial.hush(7);
+        w.ui.bulletin(tr(report, this.vars()));
+      }
+      this.nextReport = report ? 30 : 0.5;
     }
 
     // Fuel, distance, records.
@@ -1385,6 +1445,10 @@ export class Game {
     this.routeT -= dt;
     if (this.routeT <= 0) {
       this.routeT = 0.5;
+      if (!this.busy && !this.pedaling && s.storyDone > 0 && !this.runner?.deciding) {
+        const wet = this.rain > 0.1 || (this.untilRain < 20 && this.untilRain > -this.storm.len * HOUR_S);
+        this.updateStreets(gatheringAt(s.day, this.hour, wet));
+      }
       this.refreshRoute();
       if (!this.pedaling && this.board.update(0.5, this.jobContext)) this.syncMarkers();
     }
@@ -1397,6 +1461,24 @@ export class Game {
     }
   }
 
+  updateStreets(kind: Gathering | null) {
+    const { layout, traffic, ui } = this.w;
+    const was = layout.streetEvent;
+    const notice = this.streets.update(this.progress.s.day, kind, this.team, this.runner, this.jobContext);
+    const event = layout.streetEvent;
+    if (traffic) traffic.density = event && dist2(event.x, event.z, this.sim.pos.x, this.sim.pos.z) < 150 ? 1.23 : 1;
+    if (was === event) return;
+    if (notice) {
+      this.tutorial.hush(7);
+      if (this.radio) ui.bulletin(notice);
+      else if (event?.edge !== undefined) ui.toast(notice, 'flag');
+      this.nextReport = 9;
+    }
+    this.refreshRoute(true);
+    this.syncMarkers();
+    this.findZone();
+  }
+
   private findZone() {
     this.zone = null;
     if (this.busy) return;
@@ -1404,7 +1486,7 @@ export class Game {
     const near = (x: number, z: number, r = 5.4) => dist2(p.x, p.z, x, z) < r;
     if (!this.pedaling) for (const f of this.fuelStops) if (near(f.stop.x, f.stop.z, 6) && this.progress.s.fuel < 0.985) { this.zone = { kind: 'fuel', place: f }; return; }
     if (this.runner) return;
-    const list = this.story ? [this.story, ...this.board.offers] : this.board.offers;
+    const list = this.offersForPhone();
     for (const o of list) if (near(o.x, o.z)) { this.zone = { kind: 'offer', job: o }; return; }
     const g = this.w.layout.place('oficina').stop;
     if (!this.pedaling && near(g.x, g.z)) this.zone = { kind: 'garage' };
@@ -1635,6 +1717,8 @@ export class Game {
 
   private fillBlips(out: HudState['map']['blips']) {
     out.length = 0;
+    const event = this.w.layout.streetEvent;
+    if (event) out.push({ x: event.x, z: event.z, icon: event.edge !== undefined ? 'flag' : 'star', color: event.edge !== undefined ? 0xff5a3c : 0xffc21c });
     if (!this.pedaling) for (const p of this.fuelStops) out.push({ x: p.stop.x, z: p.stop.z, icon: 'fuel', color: 0x5fe08a });
     const r = this.runner;
     if (r) {
@@ -1646,6 +1730,8 @@ export class Game {
       const g = this.w.layout.place('oficina').stop;
       if (!this.pedaling) out.push({ x: g.x, z: g.z, icon: 'garage', color: 0xffb52e, major: true });
       for (const o of this.board.offers) out.push({ x: o.x, z: o.z, icon: o.icon, color: o.locked ? 0x8a8f98 : JOBS[o.kind].color });
+      const call = this.streets.offer;
+      if (call) out.push({ x: call.x, z: call.z, icon: call.icon, color: call.locked ? 0x8a8f98 : 0xffc21c, major: true });
       if (this.story) out.push({ x: this.story.x, z: this.story.z, icon: 'star', color: 0xffd23c, major: true });
     }
   }

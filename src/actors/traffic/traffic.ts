@@ -6,7 +6,7 @@ import { angleDiff, clamp, damp, smoothstep, wrapAngle } from '../../core/math';
 import { Rng } from '../../core/rng';
 import { GROUP, groups, RAPIER, type Physics, STEP } from '../../physics/physics';
 import { MOTOCAR } from '../../vehicle/spec';
-import { pointInPoly, type Layout, type Place } from '../../world/layout';
+import { ENSAIO_END, pointInPoly, type Layout, type Place } from '../../world/layout';
 import { Drivers } from './drivers';
 import { axis, clearance, separation } from './geom2d';
 import { HATCHBACK, KINDS, MAX_VEHICLES, MINIBUS, MOTORBIKE, POPULATION, TRICYCLE } from './kinds';
@@ -147,7 +147,7 @@ export class Traffic {
     }
     const jam = this.net.segs[this.drivers.jamLane];
     const leftArea = jam && Math.hypot(jam.x[jam.n] - this.px, jam.z[jam.n] - this.pz) > SIGHT;
-    if (this.time >= this.jamChange || leftArea) this.changeJam();
+    if (this.time >= this.jamChange || leftArea || (jam && jam.edge === this.layout.streetEvent?.edge)) this.changeJam();
     this.populate(jumped);
     for (const v of this.active) if (v.touch > 0) this.touched(v);
     if (player.honking) this.heardHorn(player, player.hornPower);
@@ -219,7 +219,7 @@ export class Traffic {
     for (const [id, n] of arriving) {
       const lane = this.net.segs[id];
       if (n < 2 || lane.dirt || lane.len < 40 || !this.layout.edges[lane.edge].city) continue;
-      if (lane.edge === this.lastJamEdge || this.stopEdges.has(lane.edge)) continue;
+      if (lane.edge === this.lastJamEdge || lane.edge === this.layout.streetEvent?.edge || this.stopEdges.has(lane.edge)) continue;
       const x = lane.x[lane.n], z = lane.z[lane.n];
       const d = Math.hypot(x - this.px, z - this.pz);
       if (d < 24 || d > 155) continue;
@@ -250,8 +250,18 @@ export class Traffic {
   }
 
   private populate(fresh: boolean) {
+    const event = this.layout.streetEvent;
+    const closed = event?.kind === 'rehearsal' ? event.edge : undefined;
     for (let i = this.active.length - 1; i >= 0; i--) {
       const v = this.active[i];
+      // Lane followers are kinematic. Retire those caught by a new gate, not drivers already past it.
+      if (closed !== undefined) {
+        const lane = this.net.segs[v.seg];
+        if (lane.edge === closed && v.s < lane.len / 2 + ENSAIO_END + v.spec.hl) {
+          this.remove(i);
+          continue;
+        }
+      }
       const d = Math.hypot(v.x - this.px, v.z - this.pz);
       if (d > GONE || v.gone || (v.wait > 25 && d > 40 && !this.visible(v.x, v.z))) this.remove(i);
     }
@@ -273,6 +283,7 @@ export class Traffic {
     const feeder = this.jamSpots.pop();
     const local = rush > 0 && this.rng.chance(rush * 0.4);
     const spot = feeder ?? this.rng.pick(local ? this.arenaSpots : this.net.spots);
+    if (this.net.segs[spot.seg].edge === this.layout.streetEvent?.edge) return false;
     const d = Math.hypot(spot.x - this.px, spot.z - this.pz);
     if (d < (fresh ? 24 : NEAR) || d > FAR) return false;
     if (this.rival && Math.hypot(spot.x - this.rival.pos.x, spot.z - this.rival.pos.z) < 24) return false;

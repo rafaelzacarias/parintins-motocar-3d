@@ -1,6 +1,6 @@
 /** Bandeirinhas: zig-zag strings of paper flags, painted posts, cloth banners and strings of bulbs. */
 import { hash, Rng } from '../../core/rng';
-import { type RoadEdge, alongPoly } from '../layout';
+import { type RoadEdge, SIDEWALK_W, alongPoly } from '../layout';
 import { teamBias } from '../terrain';
 import { BLACK, type Kit, colors, standY, wire } from './kit';
 import { type Rgb, rgb } from './meshbuf';
@@ -85,7 +85,7 @@ interface Support {
 }
 
 function supports(k: Kit, e: RoadEdge, f: Festoon) {
-  const off = e.width / 2 + 0.6;
+  const off = e.width / 2 + (k.layout.rehearsalEdges.has(e.id) ? SIDEWALK_W - 0.12 : 0.6);
   const station = (s: number): Station => ({ s, ...alongPoly(e.pts, s) });
   const poles = k.layout.poles.filter((p) => p.edge === e.id);
   // Supports along both curbs: existing poles where possible, painted posts elsewhere.
