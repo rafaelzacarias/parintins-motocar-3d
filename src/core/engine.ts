@@ -3,6 +3,7 @@ import { BlendFunction, BloomEffect, Effect, EffectAttribute, EffectPass, SMAAEf
 import * as THREE from 'three';
 import '../gfx/fog';
 import { INK, InkEffect } from '../gfx/ink';
+import { SlicedMesh } from '../gfx/slices';
 import '../gfx/toon';
 import type { Quality } from './contracts';
 import { clamp, damp } from './math';
@@ -155,6 +156,7 @@ export class Engine {
   constructor(host: HTMLElement, quality: Quality | 'auto') {
     this.renderer = new THREE.WebGLRenderer({ powerPreference: 'high-performance', antialias: false, stencil: false, depth: false });
     const r = this.renderer;
+    SlicedMesh.enable(r);
     host.appendChild(r.domElement);
     this.quality = quality === 'auto' ? detectQuality(r.getContext()) : quality;
     const t = TIERS[this.quality];

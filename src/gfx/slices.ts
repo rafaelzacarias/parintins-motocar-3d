@@ -1,7 +1,7 @@
 /**
  * Merged city geometry comes in few, large meshes, and most of a large mesh is usually out of sight. Its triangles are sorted
  * along a curve that keeps neighbours together, so that whatever is in view lies in one short run of the index buffer. The
- * mesh then draws only that run: far fewer triangles, not a single draw call more.
+ * mesh then draws that run, splitting it only at gaps large enough to justify another submission.
  */
 import * as THREE from 'three';
 
@@ -103,11 +103,12 @@ function seen(b: ArrayLike<number>, o: number): boolean {
 interface Run {
   start: number;
   count: number;
+  gaps?: number[];
 }
 
 /** A mesh made by `packGeometry`, drawn only as far as it is in view. Tests boxes, where three.js would test one big ball. */
 export class SlicedMesh extends THREE.Mesh {
-  private run: Run = { start: 0, count: Infinity };
+  run: Run = { start: 0, count: Infinity };
   /** Shadows are culled after the picture but drawn before it: its run waits here in the meantime. */
   private kept: Run = { start: 0, count: Infinity };
 
@@ -125,7 +126,37 @@ export class SlicedMesh extends THREE.Mesh {
     [this.run, this.kept] = [this.kept, this.run];
     this.run.start = s ? s.start[from] : 0;
     this.run.count = s ? s.start[to] - s.start[from] : Infinity;
+    if (this.run.gaps) this.run.gaps.length = 0;
+    // The first and last cells are visible. A bend in the Hilbert curve can hide the middle.
+    const min = 3500 * 3;
+    if (s && to - from > 2 && this.run.count > min) {
+      for (let i = from + 1; i < to - 1;) {
+        if (seen(s.box, i * 6)) { i++; continue; }
+        const start = s.start[i++];
+        while (i < to - 1 && !seen(s.box, i * 6)) i++;
+        if (s.start[i] - start >= min) (this.run.gaps ??= []).push(start, s.start[i]);
+      }
+    }
     return true;
+  }
+
+  /** Submit disjoint ranges in the original order, for both the camera and the shadow pass. */
+  static enable(renderer: THREE.WebGLRenderer) {
+    const draw = renderer.renderBufferDirect;
+    renderer.renderBufferDirect = function (camera, scene, geometry, material, object, group) {
+      const run = object instanceof SlicedMesh ? object.run : null;
+      if (!run?.gaps?.length || group || !object.frustumCulled) {
+        return draw.call(this, camera, scene, geometry, material, object, group);
+      }
+      let first = run.start;
+      for (let i = 0; i <= run.gaps.length; i += 2) {
+        const end = run.gaps[i] ?? run.start + run.count;
+        geometry.setDrawRange(first, end - first);
+        draw.call(this, camera, scene, geometry, material, object, group);
+        first = run.gaps[i + 1];
+      }
+      geometry.setDrawRange(run.start, run.count);
+    };
   }
 
   override onBeforeRender() {

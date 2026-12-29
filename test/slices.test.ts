@@ -39,8 +39,15 @@ describe('sliced meshes', () => {
       const on = mesh.intersectsFrustum(frustum);
       mesh.onBeforeRender();
       const { start, count } = g.drawRange;
-      if (on) drawn += count;
-      for (let t = 0; t < idx.count; t += 3) if (visible(t)) expect(on && t >= start && t < start + count).toBe(true);
+      const gaps = mesh.run.gaps ?? [];
+      if (on) {
+        drawn += count;
+        for (let i = 0; i < gaps.length; i += 2) drawn -= gaps[i + 1] - gaps[i];
+      }
+      for (let t = 0; t < idx.count; t += 3) if (visible(t)) {
+        expect(on && t >= start && t < start + count).toBe(true);
+        for (let i = 0; i < gaps.length; i += 2) expect(t < gaps[i] || t >= gaps[i + 1]).toBe(true);
+      }
       mesh.onAfterRender();
     }
     expect(drawn / views).toBeLessThan(idx.count * 0.6);
