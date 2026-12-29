@@ -19,7 +19,8 @@ function drumKit(team: Team) {
   const b = new Batcher(0);
   const red = team === 'garantido', color = main(team);
   const radius = 0.278, top = 0.86, depth = 0.46, z = 0.42;
-  b.cyl('matte', 0, top - depth, z, radius, radius, depth, 16, { color, bottomCap: true });
+  // The upper rim already caps the shell under the drumhead.
+  b.cyl('matte', 0, top - depth, z, radius, radius, depth, 16, { color, bottomCap: true, caps: false });
   for (const y of [top - depth, top - 0.042]) {
     b.cyl('matte', 0, y, z, 0.293, 0.293, 0.042, 16, { color: GOLD });
     b.cyl('matte', 0, y + 0.012, z, 0.296, 0.296, 0.018, 16, { color: IVORY });

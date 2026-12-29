@@ -298,8 +298,8 @@ export class Batcher {
     }
     for (let i = 0; i < seg; i++) {
       const k = base + i * 2;
-      this.tri(B, k, k + 1, k + 2);
-      this.tri(B, k + 2, k + 1, k + 3);
+      if (r0 !== 0) this.tri(B, k, k + 1, k + 2);
+      if (r1 !== 0) this.tri(B, k + 2, k + 1, k + 3);
     }
     const cap = (cy: number, r: number, up: number) => {
       const c0 = this.vert(B, x, cy, z, 0, up, 0, 0, 0);
@@ -346,8 +346,9 @@ export class Batcher {
     for (let j = 0; j < rows; j++) for (let i = 0; i < seg; i++) {
       const a = base + j * (seg + 1) + i;
       const b = a + seg + 1;
-      this.tri(B, a, a + 1, b);
-      this.tri(B, b, a + 1, b + 1);
+      // Each pole is a single point. Keep both triangles at the equator of a dome.
+      if (j > 0) this.tri(B, a, a + 1, b);
+      if (o.half || j < rows - 1) this.tri(B, b, a + 1, b + 1);
     }
     return this;
   }
