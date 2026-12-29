@@ -9,7 +9,7 @@ import type { AccessoryId, CargoKind, Load, Loadout, MotocarPose } from '../src/
 import { defaultLook, type DriverLook, HAIRS, HATS, LOOKS, SEXES, TOPS, BOTTOMS } from '../src/vehicle/look';
 import { createMotocar } from '../src/vehicle/model';
 import { ACCESSORY_PARTS } from '../src/vehicle/model/accessories';
-import { Kit, LAYERS } from '../src/vehicle/model/kit';
+import { circle, Kit, LAYERS } from '../src/vehicle/model/kit';
 import { lash } from '../src/vehicle/model/lashing';
 import { tailgateSlogan } from '../src/vehicle/model/paint';
 import { BODY_PARTS, WHEEL_PARTS } from '../src/vehicle/model/parts';
@@ -51,6 +51,36 @@ const dressed: Loadout[] = [];
 for (const bed of [0, 1, 2, 3]) for (const canopy of [0, 1, 2, 3]) for (const straps of [0, 3]) for (const sound of [0, 3]) dressed.push({ ...STOCK, bed, canopy, straps, sound, accessories: ALL });
 
 describe('motocar model', () => {
+  it('drops only collapsed pole triangles, leaving complete outward-facing ellipsoid bands', () => {
+    for (const [from, to, triangles] of [[0, Math.PI, 48], [0, 2, 56], [1, Math.PI, 56], [1, 2, 64]]) {
+      const { solid: c } = new Kit().ball(0, 0, 0, 1, 2, 1, { seg: 8, rows: 4, from, to }).build();
+      expect(c.idx.length / 3).toBe(triangles);
+      expect(new Set(c.idx).size).toBe(c.n);
+      const point = (i: number) => new THREE.Vector3().fromArray(c.pos, c.idx[i] * 3);
+      for (let i = 0; i < c.idx.length; i += 3) {
+        const a = point(i);
+        expect(point(i + 1).sub(a).cross(point(i + 2).sub(a)).dot(a)).toBeGreaterThan(1e-6);
+      }
+    }
+  });
+
+  it('shares smooth plate walls but splits creases and the UV wrap', () => {
+    const plate = (crease: number) => new Kit().plate(circle(1, 16), 0.005, { crease }).build().solid;
+    const smooth = plate(0.72), hard = plate(0);
+    expect(smooth.n).toBeLessThan(hard.n);
+    expect(smooth.idx.length).toBe(hard.idx.length);
+    const seam = Array.from({ length: smooth.n }, (_, i) => i).filter((i) => smooth.nor[i * 3 + 2] === 0 && smooth.pos[i * 3] === 1 && smooth.pos[i * 3 + 2] < 0);
+    expect(seam).toHaveLength(2);
+    expect(smooth.uv[seam[1] * 2] - smooth.uv[seam[0] * 2]).toBeGreaterThan(6);
+  });
+
+  it('keeps only the exposed foot cap when a pipe ends inside a fitting', () => {
+    const { solid: c } = new Kit().pipe([[0, 0, 0], [0, 1, 0]], 0.02, { sides: 8, caps: 'start' }).build();
+    const y = Array.from(c.idx, (i) => c.nor[i * 3 + 1]);
+    expect(y.filter((v) => v === -1)).toHaveLength(8 * 3);
+    expect(y).not.toContain(1);
+  });
+
   it('uses every tailgate phrase once per bed before starting over', () => {
     for (const [bed, count] of [7, 8, 8, 8].entries()) {
       const cycle = Array.from({ length: count }, (_, i) => tailgateSlogan(bed, i + 1));

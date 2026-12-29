@@ -160,7 +160,8 @@ function rack(k: Kit, l: Loadout) {
     const at = (y: number) => s * (x0 + flare * Math.max(0, (y - 0.3) / (top - 0.3)));
     for (const z of zs) {
       k.use(S.steel, 0x8e9399);
-      k.pipe([[s * (W + 0.028), Y0 + 0.06, z], [s * (W + 0.034), Y0 + 0.3, z], [at(0.36), Y0 + 0.37, z], [at(top), Y0 + top, z]], 0.0145, { bend: 0.03, sides: 8, caps: true });
+      // The top is enclosed by the yellow fitting on the same rigid post.
+      k.pipe([[s * (W + 0.028), Y0 + 0.06, z], [s * (W + 0.034), Y0 + 0.3, z], [at(0.36), Y0 + 0.37, z], [at(top), Y0 + top, z]], 0.0145, { bend: 0.03, sides: 8, caps: 'start' });
       k.use(S.coat, 0xffc21c).lathe([at(top), Y0 + top - 0.01, z], [0, 1, 0], [[0.0165, 0], [0.0185, 0.004], [0.0185, 0.024], [0.012, 0.032], [0, 0.033]], { seg: 10 });
     }
     const slats: readonly (readonly [number, number])[] = [[0.435, 0xc98f4e], [0.525, 0xb97f43], [0.615, 0xc98f4e]];

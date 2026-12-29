@@ -526,7 +526,7 @@ export class Kit {
   }
 
   /** Round tube along explicit points (parallel-transported, so it never twists). */
-  path(pts: readonly THREE.Vector3[], r: number | ((t: number) => number), o: { sides?: number; loop?: boolean; caps?: boolean } = {}): this {
+  path(pts: readonly THREE.Vector3[], r: number | ((t: number) => number), o: { sides?: number; loop?: boolean; caps?: boolean | 'start' } = {}): this {
     const n = pts.length, sides = cap(o.sides ?? 8, typeof r === 'number' ? r : Math.max(r(0), r(0.5), r(1))), count = o.loop ? n + 1 : n;
     const tan = pts.map((_, i) => {
       const a = o.loop ? pts[(i + n - 1) % n] : pts[Math.max(0, i - 1)], b = o.loop ? pts[(i + 1) % n] : pts[Math.min(n - 1, i + 1)];
@@ -560,7 +560,7 @@ export class Kit {
       const a = base + i * (sides + 1) + j, b = a + sides + 1;
       this.face(a, a + 1, b + 1, b);
     }
-    if (o.caps && !o.loop) for (const end of [0, n - 1]) {
+    if (o.caps && !o.loop) for (const end of o.caps === 'start' ? [0] : [0, n - 1]) {
       const p = pts[end], t = tan[end], d = end ? 1 : -1;
       const c0 = this.vert(p.x, p.y, p.z, t.x * d, t.y * d, t.z * d, 0, 0);
       const R = typeof r === 'number' ? r : r(end ? 1 : 0);
@@ -576,7 +576,7 @@ export class Kit {
   }
 
   /** Bent steel tube: straight runs with rounded corners. */
-  pipe(pts: readonly V3[], r: number, o: { bend?: number; sides?: number; loop?: boolean; caps?: boolean } = {}): this {
+  pipe(pts: readonly V3[], r: number, o: { bend?: number; sides?: number; loop?: boolean; caps?: boolean | 'start' } = {}): this {
     return this.path(fillet(pts, o.bend ?? 0.045, o.loop, r < 0.01 ? 0.75 : 0.42), r, o);
   }
 
@@ -639,15 +639,22 @@ export class Kit {
     rings.forEach((r, ri) => {
       const segs = profileSegs(r, true, o.crease ?? 0.72), I = ins[ri], n = r.length;
       let e = 0;
+      let last: number[] | undefined;
       for (let i = 0; i < n; i++) {
         const j = (i + 1) % n;
-        if (Math.hypot(r[j][0] - r[i][0], r[j][1] - r[i][1]) <= 1e-6) continue;
-        const g = segs[e++];
+        if (Math.hypot(r[j][0] - r[i][0], r[j][1] - r[i][1]) <= 1e-6) {
+          last = undefined;
+          continue;
+        }
+        const prev = segs[e - 1], g = segs[e++];
         const col = (p: P2, q: P2, m: P2, u: number) => b === 0 ? [this.vert(p[0], p[1], -t / 2, m[0], m[1], 0, u, 0), this.vert(p[0], p[1], t / 2, m[0], m[1], 0, u, t)] : [
           this.vert(q[0], q[1], -t / 2, 0, 0, -1, u, 0), this.vert(p[0], p[1], -t / 2 + b, m[0], m[1], 0, u, b),
           this.vert(p[0], p[1], t / 2 - b, m[0], m[1], 0, u, t - b), this.vert(q[0], q[1], t / 2, 0, 0, 1, u, t)];
-        const A = col(r[i], I[i], g.na, g.l0), B = col(r[j], I[j], g.nb, g.l1);
+        // Adjacent smooth edges share a column, but not across a crease, skipped point or UV seam.
+        const A = last && prev.nb[0] === g.na[0] && prev.nb[1] === g.na[1] ? last : col(r[i], I[i], g.na, g.l0);
+        const B = col(r[j], I[j], g.nb, g.l1);
         for (let k = 0; k < A.length - 1; k++) this.face(A[k], B[k], B[k + 1], A[k + 1]);
+        last = B;
       }
     });
     return this;
@@ -714,18 +721,21 @@ export class Kit {
   /** Ellipsoid, or the band of it between polar angles `from`..`to` (0 = top). */
   ball(x: number, y: number, z: number, rx: number, ry = rx, rz = rx, o: { seg?: number; rows?: number; from?: number; to?: number } = {}): this {
     const seg = cap(o.seg ?? 14, Math.max(rx, ry, rz)), rows = o.rows ?? Math.max(4, Math.round(seg * 0.55)), f = o.from ?? 0, t = o.to ?? Math.PI;
-    const base = this.cur.n;
+    // At each pole one triangle per cell collapses. Keep each surviving triangle's own pole UV.
+    const north = f === 0, south = t === Math.PI;
+    const base = this.cur.n - (north ? 1 : 0);
     for (let j = 0; j <= rows; j++) {
       const p = f + ((t - f) * j) / rows, sp = Math.sin(p), cp = Math.cos(p);
-      for (let i = 0; i <= seg; i++) {
+      const first = north && j === 0 ? 1 : 0, last = south && j === rows ? seg - 1 : seg;
+      for (let i = first; i <= last; i++) {
         const a = (i / seg) * Math.PI * 2, nx = sp * Math.sin(a), nz = sp * Math.cos(a);
         this.vert(x + nx * rx, y + cp * ry, z + nz * rz, nx / rx, cp / ry, nz / rz, a * rx, p * ry);
       }
     }
     for (let j = 0; j < rows; j++) for (let i = 0; i < seg; i++) {
       const a = base + j * (seg + 1) + i, b = a + seg + 1;
-      this.tri(a, b, a + 1);
-      this.tri(a + 1, b, b + 1);
+      if (!north || j > 0) this.tri(a, b, a + 1);
+      if (!south || j < rows - 1) this.tri(a + 1, b, b + 1);
     }
     return this;
   }
