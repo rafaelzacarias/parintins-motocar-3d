@@ -128,7 +128,7 @@ export async function buildWorld(engine: Engine, layout: Layout, ui: GameUi, inp
   const fauna = createFauna(layout, quality);
   add(fauna, 'fauna');
   await mark('people');
-  const people = createPeople(quality);
+  const people = createPeople(quality, visibility);
   people.group.name = 'people';
   scene.add(people.group);
   const parade = avenueCrowd(layout);
@@ -147,7 +147,7 @@ export async function buildWorld(engine: Engine, layout: Layout, ui: GameUi, inp
     peds.useCrowd(points, () => crowd.visible, true);
     return crowd;
   }), 'street-events');
-  add(createRehearsals(layout, people), 'ensaios');
+  add(createRehearsals(layout, people, visibility), 'ensaios');
   peds.useStatues(currais.colliders);
   atmosphere.onLightning = (delay) => void setTimeout(() => audio.play('thunder', { gain: 0.9 - Math.min(0.5, delay * 0.12) }), delay * 1000);
   await mark('traffic');

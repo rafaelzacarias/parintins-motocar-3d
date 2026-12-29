@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import type { CrowdHandle, CrowdPoint, FrameCtx, PeopleSystem, PersonHandle, PersonLook, Quality } from '../../core/contracts';
 import { angleDiff, clamp, damp, headingOf } from '../../core/math';
 import { hash } from '../../core/rng';
+import type { Visibility } from '../../gfx/visibility';
 import { body } from './body';
 import { CLIP_ID, CLIP_LIST, type ClipName, danceStep } from './clips';
 import { CloseUps, type Stage } from './closeups';
@@ -140,7 +141,7 @@ class People implements PeopleStage, Stage {
   private ids = 0;
   private beat = 0;
 
-  constructor(private quality: Quality) {
+  constructor(private quality: Quality, private visibility?: Visibility) {
     this.group.name = 'people';
     models ??= [buildGeometry(everyone, 0.82, true), buildGeometry(everyone, 0.34, false)];
     const mats = (this.mats = peopleMaterials(this.tex));
@@ -203,9 +204,18 @@ class People implements PeopleStage, Stage {
     this.animate(p, ctx.dt, ctx.time, ctx.player);
     if (this.rows >= POOL) return;
     p.near = fine;
-    (fine ? this.fansNear! : this.fansFar!).add(this.rows);
-    if (dist < CROWD_SHADOW[this.quality] && p.solid > 0.5) this.caster.add(this.rows);
+    const shadow = dist < CROWD_SHADOW[this.quality] && p.solid > 0.5;
+    if (!this.behindWall(p)) (fine ? this.fansNear! : this.fansFar!).add(this.rows);
+    else if (!shadow) return;
+    if (shadow) this.caster.add(this.rows);
     this.write(p, this.rows++, ctx.time);
+  }
+
+  private behindWall(p: Person) {
+    if (p.matrix || !this.visibility) return false;
+    // Include a lifted flag, extended arms and feet in mid-stride.
+    const { x, y, z } = p.pos;
+    return this.visibility.hidden(x - 2, y - 0.45, z - 2, x + 2, y + 3.8, z + 2);
   }
 
   private clip(p: Person, time: number): number {
@@ -267,7 +277,8 @@ class People implements PeopleStage, Stage {
       if (!frustum.intersectsSphere(ball)) continue;
       p.near = dist < nearD * (p.near ? 1.08 : 1);
       if (this.rows >= POOL) continue;
-      (p.near ? this.near : this.far).add(this.rows);
+      if (!this.behindWall(p)) (p.near ? this.near : this.far).add(this.rows);
+      else if (dist >= shadowD) continue;
       if (dist < shadowD) this.caster.add(this.rows);
       this.write(p, this.rows++, time);
     }
@@ -394,6 +405,6 @@ class People implements PeopleStage, Stage {
   }
 }
 
-export function createPeople(quality: Quality): PeopleStage {
-  return new People(quality);
+export function createPeople(quality: Quality, visibility?: Visibility): PeopleStage {
+  return new People(quality, visibility);
 }
