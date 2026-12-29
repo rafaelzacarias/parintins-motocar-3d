@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { packGeometry, type SoupPart } from './geometry';
 import { flatColor, mat, type MatName } from './materials';
 import { prepare, SlicedMesh } from './slices';
+import type { Visibility } from './visibility';
 
 export type V3 = [number, number, number];
 
@@ -62,6 +63,7 @@ class Bucket {
 }
 
 export class Batcher {
+  occluders?: Visibility;
   private buckets = new Map<string, Bucket>();
   private m = new THREE.Matrix4();
   private stack: THREE.Matrix4[] = [];
@@ -182,6 +184,13 @@ export class Batcher {
     if (o.color2 !== undefined) this.tint(o.color2);
     this.vert(B, c[0], c[1], c[2], nx, ny, nz, u1, v1);
     this.vert(B, d[0], d[1], d[2], nx, ny, nz, u0, v1);
+    if (this.occluders && flatColor(name)) {
+      const p = B.pos, j = 3 * i;
+      if (p[j + 1] === p[j + 4] && p[j + 7] === p[j + 10] &&
+          p[j] === p[j + 9] && p[j + 2] === p[j + 11] && p[j + 3] === p[j + 6] && p[j + 5] === p[j + 8]) {
+        this.occluders.addWall(p[j], p[j + 2], p[j + 3], p[j + 5], p[j + 1], p[j + 7]);
+      }
+    }
     this.tri(B, i, i + 1, i + 2);
     this.tri(B, i, i + 2, i + 3);
     return this;

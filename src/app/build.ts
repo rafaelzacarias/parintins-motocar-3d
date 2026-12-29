@@ -9,6 +9,8 @@ import type { Input } from '../core/input';
 import { clamp, damp } from '../core/math';
 import { Rng } from '../core/rng';
 import { createFx } from '../fx';
+import { SlicedMesh } from '../gfx/slices';
+import { Visibility } from '../gfx/visibility';
 import type { World } from '../game/ports';
 import { Physics } from '../physics/physics';
 import type { GameUi } from '../ui/contracts';
@@ -76,10 +78,12 @@ export async function buildWorld(engine: Engine, layout: Layout, ui: GameUi, inp
   await mark('physics');
   const physics = await Physics.create();
   physics.addGround(layout);
+  const visibility = new Visibility();
   const add = (m: WorldModule, name: string) => {
     m.group.name = name;
     scene.add(m.group);
     if (name !== 'fauna') still.push(m.group);
+    m.group.traverse(o => { if (o instanceof SlicedMesh) o.visibility = visibility; });
     if (m.colliders.length) physics.addStatic(m.colliders);
     if (m.update) updates.push((c) => m.update!(c));
     return m;
@@ -96,7 +100,7 @@ export async function buildWorld(engine: Engine, layout: Layout, ui: GameUi, inp
   const streets = createStreets(layout, quality);
   add(streets, 'streets');
   await mark('houses');
-  add(createBuildings(layout, quality), 'buildings');
+  add(createBuildings(layout, quality, visibility), 'buildings');
   await mark('arena');
   const arena = createArena(layout, quality);
   add(arena, 'arena');
@@ -184,6 +188,7 @@ export async function buildWorld(engine: Engine, layout: Layout, ui: GameUi, inp
   const sunDir = new THREE.Vector3();
   let excitement = 0;
   const update = (c: FrameCtx) => {
+    visibility.update(c.camera);
     peds.density = (1 - c.rain * 0.6) * (0.75 + c.festival * 0.5);
     for (const u of updates) u(c);
     sunDir.copy(atmosphere.sun.position).sub(atmosphere.sun.target.position).normalize();

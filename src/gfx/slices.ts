@@ -4,6 +4,7 @@
  * mesh then draws that run, splitting it only at gaps large enough to justify another submission.
  */
 import * as THREE from 'three';
+import type { Visibility } from './visibility';
 
 /** Edge of a slice on the ground, metres. */
 const CELL = 16;
@@ -81,6 +82,7 @@ export function slice(pos: Float32Array, idx: Uint16Array | Uint32Array): Slices
 }
 
 const planes = new Float64Array(24);
+const identity = new THREE.Matrix4();
 
 /** Moves the planes of the frustum into the frame of the mesh, which is cheaper than moving every box out of it. */
 function localise(f: THREE.Frustum, m: THREE.Matrix4) {
@@ -91,13 +93,13 @@ function localise(f: THREE.Frustum, m: THREE.Matrix4) {
   }
 }
 
-function seen(b: ArrayLike<number>, o: number): boolean {
+function seen(b: ArrayLike<number>, o: number, view?: Visibility): boolean {
   for (let i = 0; i < 24; i += 4) {
     const x = planes[i], y = planes[i + 1], z = planes[i + 2];
     // The corner furthest along the normal: when even that one is behind the plane, so is everything else.
     if (x * b[o + (x > 0 ? 3 : 0)] + y * b[o + (y > 0 ? 4 : 1)] + z * b[o + (z > 0 ? 5 : 2)] + planes[i + 3] < 0) return false;
   }
-  return true;
+  return !view?.hidden(b[o], b[o + 1], b[o + 2], b[o + 3], b[o + 4], b[o + 5]);
 }
 
 interface Run {
@@ -112,6 +114,7 @@ interface MultiDraw {
 
 /** A mesh made by `packGeometry`, drawn only as far as it is in view. Tests boxes, where three.js would test one big ball. */
 export class SlicedMesh extends THREE.Mesh {
+  visibility?: Visibility;
   run: Run = { start: 0, count: Infinity };
   /** Shadows are culled after the picture but drawn before it: its run waits here in the meantime. */
   private kept: Run = { start: 0, count: Infinity };
@@ -119,13 +122,16 @@ export class SlicedMesh extends THREE.Mesh {
   override intersectsFrustum(f: THREE.Frustum): boolean {
     const g = this.geometry, s = g.userData.slices as Slices | null, bounds = g.userData.bounds as number[];
     localise(f, this.matrixWorld);
-    if (!seen(bounds, 0)) return false;
+    // The sun's parallel planes require their own visibility, never the camera's.
+    const view = this.visibility && f.planes[0].normal.dot(f.planes[1].normal) > -0.9999 &&
+      this.matrixWorld.equals(identity) ? this.visibility : undefined;
+    if (!seen(bounds, 0, view)) return false;
     let from = 0, to = 1;
     if (s) {
       to = s.start.length - 1;
-      while (from < to && !seen(s.box, from * 6)) from++;
+      while (from < to && !seen(s.box, from * 6, view)) from++;
       if (from === to) return false;
-      while (!seen(s.box, (to - 1) * 6)) to--;
+      while (!seen(s.box, (to - 1) * 6, view)) to--;
     }
     [this.run, this.kept] = [this.kept, this.run];
     this.run.start = s ? s.start[from] : 0;
@@ -135,9 +141,9 @@ export class SlicedMesh extends THREE.Mesh {
     const min = 384 * 3;
     if (s && to - from > 2 && this.run.count > min) {
       for (let i = from + 1; i < to - 1;) {
-        if (seen(s.box, i * 6)) { i++; continue; }
+        if (seen(s.box, i * 6, view)) { i++; continue; }
         const start = s.start[i++];
-        while (i < to - 1 && !seen(s.box, i * 6)) i++;
+        while (i < to - 1 && !seen(s.box, i * 6, view)) i++;
         if (s.start[i] - start >= min) (this.run.gaps ??= []).push(start, s.start[i]);
       }
     }

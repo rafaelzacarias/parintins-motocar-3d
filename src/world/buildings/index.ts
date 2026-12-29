@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Quality, WorldModule } from '../../core/contracts';
 import { Rng } from '../../core/rng';
 import type { Batcher } from '../../gfx/batcher';
+import type { Visibility } from '../../gfx/visibility';
 import type { Block, Layout } from '../layout';
 import { createSignMaterial } from './art';
 import { archHouse, eaveHouse, gatedHouse, modernHouse, rawHouse, rowHouse, timberHouse } from './houses';
@@ -60,8 +61,9 @@ function choose(list: Option[], s: Site, b: Block, last: string[]): Option {
 
 const DETAIL_RADIUS: Record<Quality, number> = { low: 45, medium: 60, high: 95, ultra: 150 };
 
-export function createBuildings(layout: Layout, quality: Quality): WorldModule {
+export function createBuildings(layout: Layout, quality: Quality, occluders?: Visibility): WorldModule {
   const k = new Kit(), deck = new SignDeck(new Rng(layout.seed + 99));
+  k.base.occluders = occluders;
   for (const block of layout.blocks) {
     if (block.kind !== 'houses' && block.kind !== 'commerce') continue;
     const plan = planBlock(layout, block);
