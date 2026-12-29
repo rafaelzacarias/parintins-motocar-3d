@@ -81,6 +81,7 @@ class SpeedEffect extends Effect {
       void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor){
         vec2 d = uv - vec2(0.5, 0.46);
         float r = smoothstep(0.16, 0.8, length(d * vec2(1.25, 1.0)));
+        if (r == 0.0) { outputColor = inputColor; return; }
         vec2 s = d * uAmount * r * 0.085;
         vec3 c = inputColor.rgb;
         for (int i = 1; i < 7; i++) c += texture2D(inputBuffer, uv - s * (float(i) / 6.0)).rgb;
