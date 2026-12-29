@@ -33,7 +33,7 @@ export const MOVES: Move[] = [
     good: [T('Tudo o que eu tenho na vida, e chegou inteiro!', 'Everything I own, and all in one piece!')],
     bad: [T('Eu já tinha pouco. Agora eu tenho história.', 'I had little to begin with. Now I have a story.')],
     bye: [
-      T('Minha vida inteira cabe nesta calçada e ainda sobra lugar pra visita. Volta sábado, que a rede já vai tá armada!', 'My whole life fits on this pavement, with room for guests. Come back on Saturday: the hammock will be up!'),
+      T('Minha vida inteira cabe nesta calçada e ainda sobra lugar pra visita. Volta sábado, que a rede já vai tá atada!', 'My whole life fits on this pavement, with room for guests. Come back on Saturday: the hammock will be up!'),
       T('Minha mãe chorou quando eu saí. Depois pediu o ventilador de volta. Se ela perguntar, tu não me viu.', 'My mum cried when I left. Then she asked for her fan back. If she calls, you never saw me.'),
     ],
     sorry: [T('Saí de casa com pouca coisa e cheguei com menos. Nesse ritmo, semana que vem eu moro numa sacola.', 'I left home with very little and got here with less. At this rate, next week I live in a carrier bag.')],

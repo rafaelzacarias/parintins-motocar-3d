@@ -240,7 +240,7 @@ export function radioNews(history: CityHistory, rollingGas: boolean): Txt | null
   if (rollingGas && !aired.includes('rolling')) return air('rolling',
     'Arreda, minha gente! Tem botijão de gás rolando no meio da rua!', 'Watch the road! A gas canister is rolling loose. Give it room!');
   if (d.delivered.arena && !aired.includes('arena')) return air('arena',
-    'Pode soltar a toada, Parintins! O boi já chegou de motocar à arena!', 'Strike up the toada, Parintins! The motocar brought the ox to the arena!');
+    'Pode soltar a toada, Parintins! O boi já tá na arena, e chegou foi de motocar!', 'Strike up the toada, Parintins! The motocar brought the ox to the arena!');
   if (d.wins && !aired.includes('won')) return air('won',
     'Deu motocar no racha! Vale uma volta olímpica na velocidade do recreio.', 'The motocar won the race! How about a victory lap at riverboat speed?');
   if (d.perfect >= 3 && !aired.includes('stars')) return air('stars',
@@ -250,8 +250,8 @@ export function radioNews(history: CityHistory, rollingGas: boolean): Txt | null
   if (d.nightPerfect && !aired.includes('night')) return air('night',
     'Cinco estrelas no turno da noite! Nem precisa de luneta.', 'Five stars on the night shift! No telescope needed.');
   if (d.crashes >= 3 && !aired.includes('crash')) return air('crash',
-    'Já deu três batidas ou mais. Pé leve, que a oficina não dá desconto por quantidade!', 'Three crashes or more already. Easy now, the garage doesn’t do bulk discounts!');
+    'Já são três batidas, por baixo. Pé leve, que a oficina não dá desconto por quantidade!', 'Three crashes already, at the very least. Easy now, the garage doesn’t do bulk discounts!');
   if (d.delivered.float && !aired.includes('float')) return air('float',
-    'Uma alegoria de motocar! Imagina a largura da faixa que ela pediu.', 'A festival float delivered by motocar! Imagine the width of the lane it needed.');
+    'Passou uma alegoria de motocar! Teve poste que encolheu a barriga.', 'A festival float went by on a motocar! Some lampposts had to suck in their bellies.');
   return null;
 }

@@ -12,12 +12,12 @@ const REPLIES: Record<Reaction, Txt> = {
   failed: T('Da outra vez não deu certo. Bora tentar de novo?', 'It didn’t work out last time. Shall we try again?'),
   beaten: T('Bora tirar a diferença daquela corrida?', 'Ready to make up for that last race?'),
   short: T('Da última vez faltou coisa. Hoje eu vou conferir, viu?', 'Something was missing last time. I’ll be counting today!'),
-  damaged: T('Lembra da carga amassada? Hoje vai de leve nas curvas, viu?', 'Remember that battered load? Easy on the corners today.'),
+  damaged: T('Lembra da carga amassada? Pois hoje vai de leve nas curvas.', 'Remember that battered load? Easy on the corners today.'),
   late: T('Da outra vez tu atrasou. Hoje eu trouxe o relógio!', 'You were late last time. Today I brought my watch!'),
-  rough: T('Ainda tô lembrando do aperreio da outra vez. Vai com calma, viu?', 'I remember that last job. Take a bit more care this time, eh?'),
+  rough: T('Ainda tô lembrando do aperreio da outra vez. Vai com calma!', 'I remember that last job. Take a bit more care this time!'),
   good: T('Olha já quem vem aí! Gostei do teu frete da outra vez.', 'You again! I liked your work last time.'),
   trusted: T('Já te indiquei pra meio mundo! Tu já é de casa.', 'I’m running out of compliments. You’re family now!'),
-  redeemed: T('Depois daquele aperreio, tu se garantiu. Já peguei confiança de novo!', 'You made up for that rough start. I trust you again!'),
+  redeemed: T('Tu te garantiu no último frete. Já peguei confiança de novo!', 'You proved yourself on that last job. I trust you again!'),
 };
 
 type Voice = Record<'bad' | 'good' | 'trusted' | 'redeemed', Txt>;
@@ -25,7 +25,7 @@ const VOICES: Record<string, Voice> = {
   avo: {
     bad: T('Quando eu errava o frete, voltava e fazia direito. Bora?', 'When I got a job wrong, I went back and put it right. Ready?'),
     good: T('Conheço essa mão no guidão. Puxou ao avô!', 'I know that grip on the bars. Just like Grandpa!'),
-    trusted: T('Já posso armar minha rede. Tu dá conta dos fretes!', 'Time to hang up my hammock. You’ve got the jobs covered!'),
+    trusted: T('Já posso atar minha rede. Tu dá conta dos fretes!', 'Time to hang up my hammock. You’ve got the jobs covered!'),
     redeemed: T('Errou, voltou e acertou. Isso é que me dá orgulho.', 'You slipped up, came back and got it right. That makes me proud.'),
   },
   zeca: {
@@ -38,7 +38,7 @@ const VOICES: Record<string, Voice> = {
     bad: T('Da última vez quase queimei o alho de nervoso. Juízo!', 'Nearly burnt the garlic worrying last time. Easy now!'),
     good: T('Gostei do teu frete. Tu vai querer farinha na tua caldeirada?', 'Nice work last time. Want farinha with yours?'),
     trusted: T('Já sei até o tamanho da tua cuia. Hoje é de casa!', 'I even know your bowl size now. This one’s on the house!'),
-    redeemed: T('Aquele aperreio passou. Acertou o ponto no último frete!', 'All is forgiven. You got the recipe right last time!'),
+    redeemed: T('Aquilo já passou. No último frete tu acertou até o sal!', 'All is forgiven. Last time you even got the salt right!'),
   },
   nazare: {
     bad: T('Já me deu um susto. Dois, só se for no ensaio!', 'One scare was enough. Save the next one for rehearsal!'),
@@ -54,12 +54,12 @@ const VOICES: Record<string, Voice> = {
   },
   pajé: {
     bad: T('Até a pena mais leve sente o baque. Vai com calma.', 'Even the lightest feather feels a jolt. Go gently.'),
-    good: T('A mata lembra de quem passa com cuidado.', 'The forest remembers those who tread softly.'),
+    good: T('Da outra vez tu veio no compasso. Vamos de novo?', 'Last time you kept to the beat. Shall we go again?'),
     trusted: T('Tua mão já conhece o peso de cada pena.', 'Your hands know the weight of every feather by now.'),
     redeemed: T('No último frete, tua mão voltou a ser leve como pena.', 'On that last run your touch was feather-light again.'),
   },
   capitao: {
-    bad: T('Menos banzeiro dessa vez, marujada!', 'A little less swell this time, crew!'),
+    bad: T('Da outra vez foi muito banzeiro. Hoje eu quero rio liso!', 'Too many waves last time. Today I want smooth water!'),
     good: T('Boa travessia aquela! Vamos largar as amarras?', 'Fine crossing last time! Ready to cast off?'),
     trusted: T('Já posso te entregar o leme do recreio!', 'I’d trust you at the helm of my riverboat now!'),
     redeemed: T('Depois do banzeiro, uma travessia bonita. Assim dá gosto!', 'A fine crossing after those rough waters. That’s the spirit!'),
@@ -83,10 +83,10 @@ const VOICES: Record<string, Voice> = {
     redeemed: T('AGORA SIM! Depois do último serviço até baixei o tom.', 'THAT’S BETTER! After the last job I even toned it down.'),
   },
   'Dona Marlene': {
-    bad: T('A vizinhança ainda comenta aquele aperreio. Capricha!', 'The neighbours still talk about that mishap. Make this one count!'),
+    bad: T('Lá na rua ainda falam daquela tua leseira. Capricha!', 'My street still talks about that blunder of yours. Make this one count!'),
     good: T('Contei na janela como tu trabalha bem. Já te ligaram?', 'Told the street what a good job you did. Has anyone called?'),
     trusted: T('Já virei tua propaganda de janela em janela!', 'I’m your very own advertising service, window to window!'),
-    redeemed: T('Tu se garantiu no último serviço. Já espalhei a notícia!', 'You made good on that last job. I’ve spread the word!'),
+    redeemed: T('Tu acertou a mão no último serviço. Já corrigi a fofoca!', 'You got it right last time. I’ve corrected the gossip!'),
   },
   Klaus: {
     bad: T('Da outra vez foi muita aventura. Hoje só passeio, bitte!', 'Last time was quite an adventure. Just a tour today, bitte!'),
@@ -156,8 +156,8 @@ export function storyOutro(mission: StoryMission, result: JobResult, facts: JobF
       break;
     case 's2':
       if (late) return replace(T('O peixe atrasou, o freguês não! Me ajuda a pôr a mesa pra caldeirada.', 'The fish is late, the customers aren’t! Help me set the table for the stew.'));
-      if (damaged) return replace(T('Espia esse pirarucu! Quem corta o peixe aqui sou eu, viu?', 'Look at that pirarucu! I’m the one who cuts up the fish around here!'));
-      if (result.stars < 5) return replace(T('Peixe não gosta de passeio, viu? Na próxima, direto pra cá!', 'Fish don’t care for sightseeing. Straight here next time!'));
+      if (damaged) return replace(T('Espia esse pirarucu! Quem trata o peixe aqui sou eu, viu?', 'Look at that pirarucu! I’m the one who cleans the fish around here!'));
+      if (result.stars < 5) return replace(T('Peixe não gosta de passeio! Na próxima, direto pra cá!', 'Fish don’t care for sightseeing. Straight here next time!'));
       break;
     case 's3':
       if (late) return replace(T('Atrasou! Escuta {banda}. Vou ter que dançar duas toadas de uma vez!', 'We’re late! Hear {banda}? I’ll have to dance to two songs at once!'));

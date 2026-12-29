@@ -236,7 +236,7 @@ export const STORY: StoryMission[] = [
   { id: 's1', kind: 'gas', level: 1, title: T('O primeiro gás', 'First gas run'), pay: 60, fame: 46,
     brief: [
       { who: 'zeca', text: T('{Curumim|Cunhantã}, esse motocar era do teu avô. Tá velho, mas tem alma.', "Kid, this motocar was your grandpa's. She's old, but she's got soul.") },
-      { who: 'zeca', text: T('O Festival tá chegando. Quem tiver fama leva o {boi} pra arena. Quem não tem, assiste.', 'The Festival is coming. Whoever earns the fame carries {boi} into the arena. Everyone else watches.') },
+      { who: 'zeca', text: T('O Festival tá chegando. Quem tiver fama leva o {boi} pra arena. Quem não tiver, vê da arquibancada.', 'The Festival is coming. Whoever earns the fame carries {boi} into the arena. Everyone else watches from the stands.') },
       { who: 'zeca', text: T('Entra no pátio do depósito e pega os botijões na plataforma. Devagar nas lombadas!', 'Drive into the depot yard and pick up the canisters at the loading bay. Easy on the speed bumps!') },
     ],
     outro: [{ who: 'zeca', text: T('Égua, chegou inteiro! Toma tua parte. Vai juntando uns trocados pra gente dar um trato nessa máquina.', 'Égua, it arrived in one piece! Here is your cut. Save up and upgrade this machine at the shop.') }] },
@@ -254,10 +254,10 @@ export const STORY: StoryMission[] = [
     outro: [{ who: 'nazare', text: T('Chegamos com emoção! Escuta {banda}: a galera já tá cantando teu nome.', 'What a ride! Hear {banda}? The crowd is already singing your name.') }] },
   { id: 's4', kind: 'race', level: 4, title: T('O contrário', 'The other side'), pay: 200, fame: 55,
     brief: [
-      { who: 'rival', text: T('Então é tu {o motocar|a motocarreira} do {boi}? Ouvi dizer que freia com o chinelo.', 'So you are the {boi} driver? I heard you brake with your flip-flop.') },
+      { who: 'rival', text: T('Então é tu {o motocar|a motocarreira} do {boi}? Ouvi dizer que tu freia com a chinela.', 'So you are the {boi} driver? I heard you brake with your flip-flop.') },
       { who: 'rival', text: T('Uma volta pela cidade. Quem perder lava o motocar do outro.', 'One lap around town. Loser washes the winner’s motocar.') },
     ],
-    outro: [{ who: 'rival', text: T('Tá, tá... corre muito. Mas na arena quem ganha é o meu boi!', "Fine, fine... you're quick. But in the arena, my ox wins!") }] },
+    outro: [{ who: 'rival', text: T('Tá, tá... tu te garante. Mas na arena quem ganha é o meu boi!', "Fine, fine... you've got what it takes. But in the arena, my ox wins!") }] },
   { id: 's5', kind: 'tourist', level: 5, title: T('Chegou o recreio', 'The riverboat is in'), pay: 230, fame: 60,
     brief: [
       { who: 'capitao', text: T('Dezoito horas de rio! Desce a rampa do porto e vira à esquerda. A turma tá do lado do barco.', 'Eighteen hours on the river! Drive down the port ramp and turn left. My passengers are beside the boat.') },
@@ -288,7 +288,7 @@ export const STORY: StoryMission[] = [
   { id: 's9', kind: 'float', epilogue: 'arara', level: 8, title: T('A segunda vida da arara', 'The macaw’s second act'), pay: 480, fame: 85,
     brief: [
       { who: 'pajé', text: T('Tu achou que o trabalho acabava quando o boi saía? Agora a gente desmonta um mundo inteiro!', 'Thought we were done when the ox left? Now we take a whole world apart!') },
-      { who: 'pajé', text: T('Busca a arara no Bumbódromo. Faz uma parada na Praça dos Bois pra criançada ver e leva ela inteira pro galpão do {boi}.', 'Pick up the macaw at the Bumbódromo. Stop at Praça dos Bois for the kids to see her, then take her intact to the {boi} workshop.') },
+      { who: 'pajé', text: T('Busca a arara no Bumbódromo. Faz uma parada na Praça dos Bois pra curuminzada ver e leva ela inteira pro galpão do {boi}.', 'Pick up the macaw at the Bumbódromo. Stop at Praça dos Bois for the kids to see her, then take her intact to the {boi} workshop.') },
       { who: 'avo', text: T('Guarda bem essas penas. O que sobrou da arena vai virar brinquedo na oficina de artesanato.', 'Mind those feathers. The craft workshop is turning leftovers from the arena into toys.') },
     ],
     outro: [

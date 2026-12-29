@@ -89,12 +89,12 @@ export const GOODS: Good[] = [
     titles: [T('Farinha pro mês (ou pra semana)', 'A month of farinha (or a week)')],
     from: ['mercado', 'francesa', 'porto', 'aninga'], to: ['house', 'house', 'sobrado', 'peixaria', 'mercado'], n: [2, 4], stops: 2, reach: [90, 320], far: 1000, tags: ['heavy'], pay: 1.08, fame: 1,
     good: [T('Da ovinha! Agora o almoço pode existir.', 'The pearly kind! Now lunch can exist.'), T('Crocante. Quase perdi um dente. Perfeita!', 'Crunchy. Nearly lost a tooth. Perfect!')],
-    bad: [T('Meia saca ficou pros pombos, foi?', 'Did the pigeons get half the sack?')],
+    bad: [T('Meia saca ficou pras galinhas da rua, foi?', 'Did the street hens get half the sack?')],
     bye: [
       T('Casa sem farinha não é casa, é só parede. Agora sim: chama o povo pro almoço!', "A home without farinha is just walls. Now we're talking: call everyone to lunch!"),
       T('Do Uarini, da ovinha, sem faltar um grão. Eu contei. ...Tá, não contei, mas senti.', "From Uarini, the pearly kind, not a grain missing. I counted. ...Fine, I didn't, but I can feel it."),
     ],
-    sorry: [T('Com esse rastro de farinha na rua ninguém mais se perde. João e Maria iam gostar de ti.', 'With that trail of farinha down the road nobody will ever get lost. Hansel and Gretel would love you.')],
+    sorry: [T('Com esse rastro de farinha na rua, nem o Curupira consegue fazer alguém se perder.', 'With that trail of farinha down the road, not even the Curupira could get anybody lost.')],
   },
   {
     id: 'frutas', kind: 'feira', cargo: 'frutas', name: T('Frutas da terra', 'Local fruit'),
@@ -158,7 +158,7 @@ export const GOODS: Good[] = [
     bad: [T('Eu pedi uma grade, veio um mosaico.', 'I ordered a crate and got a mosaic.')],
     // The driver is a kid: the beer belongs to the grown-ups, and everybody says so.
     bye: [
-      T('Chama Penúltima porque a última ninguém nunca viu. Pra ti tem guaraná, viu? Quem dirige só bebe guaraná!', "It's called Penúltima, “last but one”: nobody has ever seen the last. There's guaraná for you! Drivers only drink guaraná."),
+      T('Chama Penúltima porque a última ninguém nunca viu. Pra ti tem guaraná, que quem dirige só bebe guaraná!', "It's called Penúltima, “last but one”: nobody has ever seen the last. There's guaraná for you! Drivers only drink guaraná."),
       T('Contei as tampinhas duas vezes e deu número diferente. Agora vai, {curumim|cunhantã}, que essa festa é de gente velha!', 'I counted the caps twice and got two different numbers. Now off you go, kid, this is a party for old people!'),
     ],
     sorry: [T('A rua tá cheirando a Festival e esta grade tá leve demais. Nem precisa explicar: eu ouvi daqui.', 'The road smells like the Festival and this crate is far too light. No need to explain: I heard it from here.')],
@@ -173,9 +173,9 @@ export const GOODS: Good[] = [
     bad: [T('Veio pulando desde a cidade, né? Deixa longe da galinha.', 'Bounced all the way from town, did it? Keep it away from the hens.')],
     bye: [
       T('Aqui o gás só vem quando quer. Hoje quis, e em boa companhia. Leva uma galinha! ...Tá, leva um ovo.', 'Out here the gas comes when it feels like it. Today it did, in good company. Take a hen! ...Fine, take an egg.'),
-      T('Eu nasci vermelho, mas fogo de fogão eu prefiro azul. Não conta pra ninguém!', 'I was born red, but I like my stove flame blue. Not a word to anybody!'),
+      T('Meu sangue é vermelho, mas fogo de fogão eu prefiro azul. Não conta pra ninguém!', 'My blood runs red, but I like my stove flame blue. Not a word to anybody!'),
     ],
-    sorry: [T('Com essa estrada e essa tua pressa, o botijão chegou mais cansado que eu. Vou armar uma rede pra ele.', "With that road and your hurry, the canister got here more tired than I am. I'll hang up a hammock for it.")],
+    sorry: [T('Com essa estrada e essa tua pressa, o botijão chegou mais cansado que eu. Vou atar uma rede pra ele.', "With that road and your hurry, the canister got here more tired than I am. I'll hang up a hammock for it.")],
   },
 
   // ---- parcels with a story
@@ -231,10 +231,10 @@ export const GOODS: Good[] = [
     id: 'uniforme', kind: 'express', cargo: 'mala', name: T('Uniforme do time', 'Team kit'),
     titles: [T('Onze pares de meião (cuidado)', 'Eleven pairs of football socks (careful)'), T('Roupa suja se lava longe', 'Dirty laundry gets washed far away')],
     from: ['campinho'], to: ['house', 'house', 'sobrado'], n: [1, 2], reach: [220, 560], tags: ['urgent'], pay: 1.1, fame: 1.1, time: 0.95,
-    good: [T('Deixa aí fora. MAIS longe. Obrigada!', 'Leave it outside. FURTHER. Thank you!')],
+    good: [T('Deixa aí fora. MAIS longe. Mais! Aí, pronto.', 'Leave it outside. FURTHER. Further! There, perfect.')],
     bad: [T('Demorou tanto que o meião veio andando.', 'You took so long the socks walked here.')],
     bye: [
-      T('Onze camisas, onze meiões e nenhum gol. Vou lavar com sal grosso, que isso aí é azar.', "Eleven shirts, eleven pairs of socks and not one goal. I'll wash them in rock salt: that is bad luck."),
+      T('Onze camisas, onze meiões e nenhum gol. Vou lavar com sal grosso, que esse time tá é panema.', "Eleven shirts, eleven pairs of socks and not one goal. I'll wash them in rock salt: this team is jinxed."),
       T('Tu trouxe isso nesse calor sem tampar o nariz? Vou te indicar pra uma medalha.', "You drove that here in this heat without holding your nose? I'm putting you up for a medal."),
     ],
     sorry: [T('O cheiro já veio do campinho. A marca de pneu na camisa dez, não.', "The smell came from the pitch. The tyre mark on the number ten shirt didn't.")],
@@ -294,7 +294,7 @@ export const GOODS: Good[] = [
     titles: [T('Tambaqui fresco', 'Fresh tambaqui'), T('Jaraqui pro almoço', 'Jaraqui for lunch')],
     from: ['mercado', 'francesa', 'porto', 'cantagalo'], to: ['peixaria', 'shop', 'sobrado'], n: [2, 5], reach: [200, 460], keep: 'fresh', decay: 0.009, tags: ['fresh'], pay: 1.18, fame: 1.15,
     bye: [
-      T('Espia o olho desse peixe: tá mais acordado que eu! Vai pra brasa com limão e respeito.', "Look at that eye: this fish is more awake than I'm! Onto the coals, with lime and respect."),
+      T('Espia o olho desse peixe: tá mais acordado que eu! Vai pra brasa com limão e respeito.', "Look at that eye: this fish is more awake than I am! Onto the coals, with lime and respect."),
       T('Quem come jaraqui não sai mais daqui. Quem entrega ligeiro assim, então, já pode pedir o título de eleitor.', 'Eat jaraqui and you never leave, they say. Deliver it this fast and you may as well register to vote.'),
     ],
     sorry: [

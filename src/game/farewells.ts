@@ -48,9 +48,9 @@ export const ENDINGS: Record<Exclude<JobKind, 'boi'>, Ending> = {
   gas: {
     bye: [
       T('O feijão já tava me xingando, maninh{o|a}! Entra, que o primeiro prato é teu.', 'The beans were starting to insult me, friend! Come in, the first plate is yours.'),
-      T('O gás acabou bem no meio do bolo. Tu salvou o bolo, a festa e a paz desta casa.', 'The gas ran out halfway through the cake. You saved the cake, the party and the peace of this house.'),
-      T('Segura só mais um tiquinho. Se esse botijão pega a ladeira, janta lá na casa de baixo.', 'Hang on to it a second. If that canister finds the slope it’ll have supper at the house downhill.'),
-      T('Três dias de pão com ovo frio! Hoje tem peixada. Passa às oito, que eu guardo a cabeça pra ti.', "Three days of bread and cold eggs! Tonight there's fish stew. Come at eight, I'll save you the head."),
+      T('O gás acabou com o bolo de macaxeira no forno. Tu salvou o bolo, a festa e a paz desta casa.', 'The gas ran out with the cassava cake in the oven. You saved the cake, the party and the peace of this house.'),
+      T('Segura só mais um tiquinho. Se esse botijão pega embalo, hoje ele janta na beira do rio.', 'Hang on to it a second. If that canister gets going, it’ll be having supper by the river tonight.'),
+      T('Três dias de pão com ovo frio! Hoje tem caldeirada. Passa às oito, que a cabeça do tambaqui é tua.', "Three days of bread and cold eggs! Tonight there's fish stew. Come at eight, the tambaqui's head is yours."),
     ],
     sorry: [
       T('Esse botijão tem mais amassado que a minha vida. Vou deixar ele descansar lá fora. Bem lá fora.', "This canister has more dents than my life story. I'll let it rest outside. Far outside."),
@@ -81,7 +81,7 @@ export const ENDINGS: Record<Exclude<JobKind, 'boi'>, Ending> = {
   },
   fish: {
     bye: [T('Saiu do rio, subiu no motocar e já vai pra panela. Esse conheceu a cidade toda!', 'Out of the river, onto a motocar and into the pot. This one got to see the whole town!')],
-    sorry: [T('Vou botar bastante limão, bastante coentro e não vou falar nada pra visita.', "I'll add plenty of lime, plenty of coriander and not a word to my guests.")],
+    sorry: [T('Vou caprichar no limão e no cheiro-verde. Pra visita, eu não falo é nada.', "I'll go heavy on the lime and the fresh herbs. As for my guests, I'm not saying a word.")],
   },
   ice: {
     bye: [T('Gelo de verdade! Aqui isso é artigo de luxo, maninh{o|a}. Vou servir em taça.', "Actual ice! Around here that's a luxury, friend. I'll be serving it in a crystal glass.")],
@@ -97,7 +97,7 @@ export const ENDINGS: Record<Exclude<JobKind, 'boi'>, Ending> = {
   },
   pax: {
     bye: [
-      T('Cheguei sem chinelo, sem voz e sem medo de mais nada. Amanhã no mesmo horário?', 'I arrived with no flip-flops, no voice and no fear of anything ever again. Same time tomorrow?'),
+      T('Cheguei sem chinela, sem voz e sem medo de mais nada. Amanhã no mesmo horário?', 'I arrived with no flip-flops, no voice and no fear of anything ever again. Same time tomorrow?'),
       T('Guarda esse banco pra mim amanhã. Eu venho mesmo que não precise ir a lugar nenhum.', "Save me that seat tomorrow. I'll come even if I have nowhere to go."),
       T('Se perguntarem do meu cabelo, foi o vento. Se insistirem, foi tu.', 'If they ask about my hair, it was the wind. If they insist, it was you.'),
     ],
@@ -151,7 +151,7 @@ export const ENDINGS: Record<Exclude<JobKind, 'boi'>, Ending> = {
 
 export const MEDICINE: Ending = {
   bye: [
-    T('Remédio na mão, paciente no leito e tu de chinelo. {Herói|Heroína} não usa capa mesmo.', "Medicine in hand, patient in bed and you in flip-flops. It's true that heroes don't wear capes."),
+    T('Remédio na mão, paciente no leito e tu de chinela. {Herói|Heroína} não usa capa mesmo.', "Medicine in hand, patient in bed and you in flip-flops. It's true that heroes don't wear capes."),
     T('A enfermeira mandou um abraço. O doutor mandou tu ir mais devagar. Fica só com o abraço.', 'The nurse sends you a hug. The doctor says to slow down. Just take the hug.'),
   ],
   sorry: [T('A bula manda agitar antes de usar, mas não precisava ser pela ilha inteira.', 'The label does say to shake before use, but not across the whole island.')],
@@ -165,15 +165,15 @@ export const ARRIVALS: Record<string, Txt[]> = {
   hospital: [T('Eu vim só visitar um compadre. Mas, depois daquela curva, vou aproveitar e medir a pressão.', 'I only came to visit a friend. But after that corner, I may as well have my blood pressure taken.')],
   praca_cristo: [T('Domingo tu me acha aqui: pipoca, vento do rio e briga por um banco na sombra.', "You'll find me here on Sunday: popcorn, a breeze off the river and a fight for a bench in the shade.")],
   praca_bois: [T('Nesta praça eu aprendi a dançar, a cantar toada e a fugir da minha mãe. Nessa ordem.', 'In this square I learned to dance, to sing toadas and to run from my mother. In that order.')],
-  curral_garantido: [T('Tá ouvindo o tambor? Meu pé já desceu do motocar. O resto vai atrás.', 'Hear that drum? My feet have already left the motocar. The rest of me is following.')],
-  curral_caprichoso: [T('Tá ouvindo o tambor? Meu quadril chegou primeiro que eu.', 'Hear that drum? My hips got here before I did.')],
+  curral_garantido: [T('Escuta a Batucada! Meu pé já desceu do motocar. O resto vai atrás.', 'Listen to the Batucada! My feet have already left the motocar. The rest of me is following.')],
+  curral_caprichoso: [T('Ouviu a Marujada? Meu quadril chegou primeiro que eu.', 'Hear the Marujada? My hips got here before I did.')],
   bumbodromo: [T('Quando eu entro aqui eu esqueço a conta, a dor nas costas e o nome do meu chefe.', 'When I walk in here I forget the bills, my bad back and the name of my boss.')],
   aeroporto: [T('Eu tinha medo de avião. Depois dessa corrida, vou dormir o voo inteiro.', "I used to be scared of flying. After this ride, I'll sleep through the whole flight.")],
   francesa: [T('Agora é rabeta até a outra beira. Depois de ti, banzeiro nenhum me assusta.', "Now it's a canoe to the other shore. After you, no wave on this river can scare me.")],
-  campinho: [T('Hoje tem pelada! Se perguntarem, eu sou o craque que chegou de fora.', "There's a kickabout today! If anybody asks, I'm the star signing from out of town.")],
-  cantagalo: [T('Só saio dessa água quando o dedo enrugar. Se ligarem do trabalho, eu tô no médico.', "I'm not leaving that water until my fingers wrinkle. If work calls, I'm at the doctor's.")],
+  campinho: [T('Hoje tem pelada! Se perguntarem, eu sou o reforço que veio de Barreirinha.', "There's a kickabout today! If anybody asks, I'm the new signing from Barreirinha.")],
+  cantagalo: [T('Só saio dessa água de dedo todo engilhado. Se ligarem do trabalho, eu tô no médico.', "I'm not leaving that water until my fingers wrinkle. If work calls, I'm at the doctor's.")],
   aninga: [T('Aqui o celular não pega, mas a rede pega a gente. Volto segunda. Ou na outra.', 'Phones catch nothing out here, but hammocks catch you. Back on Monday. Or the one after.')],
-  parananema: [T('Tá sentindo? É a horta da minha mãe. Ela já sabe que eu cheguei e já separou a enxada.', 'Smell that? My mother’s vegetable garden. She knows I am here, and she has a hoe waiting for me.')],
+  parananema: [T('Tá sentindo? É a horta da minha mãe. Ela já sabe que eu cheguei e já amolou meu terçado.', 'Smell that? My mother’s vegetable garden. She knows I am here, and she has already sharpened my machete.')],
   macurany: [T('Vim ver a castanheira do meu avô. Tem mais de cem anos e nunca andou de motocar. Sorte dela.', 'I came to see my grandfather’s Brazil nut tree. Over a hundred years old, never been on a motocar. Lucky tree.')],
 };
 

@@ -29,7 +29,7 @@ const choices = {
   extra: T('Cabe mais um aí? É pra {name}. Espia o endereço: {place}.', 'One more for {name} at {place}. Can you fit that in?'),
   address: T('Olha a leseira, te mandei o endereço velho! É {place}. Tu leva lá? Senão, deixa com {name} no antigo.', 'Sent my old address! It’s {place} now. Can you bring it there? Otherwise leave it with {name} at the old place.'),
   rain: T('Tá armando um toró! Tu chega aqui em {n}s? Se der, tem um agrado pra ti.', 'Storm’s coming. There’s a tip if you beat the rain in {n}s. Deal?'),
-  boat: T('Meu recreio já vai sair! Tu me deixa no Porto em {n}s? Se der tempo, te pago um extra.', 'My riverboat leaves in {n}s! Could you take me straight to the port? I’ll tip if we make it.'),
+  boat: T('Meu recreio já apitou! Tu me deixa no Porto em {n}s? Se der tempo, te pago um extra.', 'My riverboat’s blown its whistle! Can you get me to the port in {n}s? I’ll tip if we make it.'),
 };
 
 export interface RequestContext {
