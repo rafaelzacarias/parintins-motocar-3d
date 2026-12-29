@@ -30,6 +30,31 @@ describe('sliced meshes', () => {
   const a = new THREE.Vector3();
   const visible = (t: number) => [0, 1, 2].some((j) => frustum.containsPoint(a.fromBufferAttribute(pos, idx.getX(t + j)).applyMatrix4(mesh.matrixWorld)));
 
+  it.each([false, true])('preserves authored index order across gaps (multi-draw: %s)', (multi) => {
+    const m = block(), geometry = m.geometry;
+    const draws: number[][] = [];
+    const ext = {
+      multiDrawElementsWEBGL(_: number, counts: Int32Array, _c: number, _t: number, offsets: Int32Array, _o: number, n: number) {
+        for (let i = 0; i < n; i++) draws.push([offsets[i] / geometry.index!.array.BYTES_PER_ELEMENT, counts[i]]);
+      },
+    };
+    const renderer = {
+      getContext: () => ({ getExtension: () => multi ? ext : null }),
+      info: { render: { triangles: 0 } },
+      renderBufferDirect() {
+        const { start, count } = geometry.drawRange;
+        if (count) draws.push([start, count]);
+      },
+    };
+    SlicedMesh.enable(renderer as unknown as THREE.WebGLRenderer);
+    m.run = { start: 3, count: 11994, gaps: [60, 120, 240, 11400] };
+    m.onBeforeRender();
+    const submit = renderer.renderBufferDirect as (...args: unknown[]) => void;
+    submit.call(renderer, camera, null, geometry, m.material, m, null);
+    expect(draws).toEqual(multi ? [[3, 57], [120, 120], [11400, 597]] : [[3, 237], [11400, 597]]);
+    expect(geometry.drawRange).toEqual({ start: 3, count: 11994 });
+  });
+
   it('draw everything in view and leave out much of the rest', () => {
     let drawn = 0;
     const views = 60;

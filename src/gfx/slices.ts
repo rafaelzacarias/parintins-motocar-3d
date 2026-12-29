@@ -106,6 +106,10 @@ interface Run {
   gaps?: number[];
 }
 
+interface MultiDraw {
+  multiDrawElementsWEBGL(mode: number, counts: Int32Array, offset: number, type: number, starts: Int32Array, start: number, n: number): void;
+}
+
 /** A mesh made by `packGeometry`, drawn only as far as it is in view. Tests boxes, where three.js would test one big ball. */
 export class SlicedMesh extends THREE.Mesh {
   run: Run = { start: 0, count: Infinity };
@@ -128,7 +132,7 @@ export class SlicedMesh extends THREE.Mesh {
     this.run.count = s ? s.start[to] - s.start[from] : Infinity;
     if (this.run.gaps) this.run.gaps.length = 0;
     // The first and last cells are visible. A bend in the Hilbert curve can hide the middle.
-    const min = 3500 * 3;
+    const min = 384 * 3;
     if (s && to - from > 2 && this.run.count > min) {
       for (let i = from + 1; i < to - 1;) {
         if (seen(s.box, i * 6)) { i++; continue; }
@@ -143,13 +147,40 @@ export class SlicedMesh extends THREE.Mesh {
   /** Submit disjoint ranges in the original order, for both the camera and the shadow pass. */
   static enable(renderer: THREE.WebGLRenderer) {
     const draw = renderer.renderBufferDirect;
+    const gl = renderer.getContext();
+    const multi: MultiDraw | null = gl.getExtension('WEBGL_multi_draw');
+    let offsets = new Int32Array(32), counts = new Int32Array(32);
     renderer.renderBufferDirect = function (camera, scene, geometry, material, object, group) {
       const run = object instanceof SlicedMesh ? object.run : null;
-      if (!run?.gaps?.length || group || !object.frustumCulled) {
+      if (!run?.gaps?.length || group || !object.frustumCulled || !geometry.index || (material as THREE.MeshBasicMaterial).wireframe) {
         return draw.call(this, camera, scene, geometry, material, object, group);
+      }
+      if (multi) {
+        const bytes = geometry.userData.indexBytes;
+        const n = run.gaps.length / 2 + 1;
+        if (n > counts.length) {
+          counts = new Int32Array(n * 2);
+          offsets = new Int32Array(n * 2);
+        }
+        let start = run.start, total = 0;
+        for (let i = 0; i < n; i++) {
+          offsets[i] = start * bytes;
+          counts[i] = (run.gaps[2 * i] ?? run.start + run.count) - start;
+          total += counts[i];
+          start = run.gaps[2 * i + 1];
+        }
+        // Three binds the shader, uniforms and VAO even for an empty range. Replace
+        // that empty submission with one multi-draw, keeping its single call in info.
+        geometry.setDrawRange(0, 0);
+        draw.call(this, camera, scene, geometry, material, object, group);
+        geometry.setDrawRange(run.start, run.count);
+        multi.multiDrawElementsWEBGL(gl.TRIANGLES, counts, 0, bytes === 2 ? gl.UNSIGNED_SHORT : gl.UNSIGNED_INT, offsets, 0, n);
+        this.info.render.triangles += total / 3;
+        return;
       }
       let first = run.start;
       for (let i = 0; i <= run.gaps.length; i += 2) {
+        if (i < run.gaps.length && run.gaps[i + 1] - run.gaps[i] < 3500 * 3) continue;
         const end = run.gaps[i] ?? run.start + run.count;
         geometry.setDrawRange(first, end - first);
         draw.call(this, camera, scene, geometry, material, object, group);
@@ -180,6 +211,7 @@ export class SlicedMesh extends THREE.Mesh {
 /** Prepares fresh geometry for a SlicedMesh. Call while its arrays are still there. */
 export function prepare(g: THREE.BufferGeometry): THREE.BufferGeometry {
   const { min, max } = g.boundingBox!;
+  g.userData.indexBytes = g.index!.array.BYTES_PER_ELEMENT;
   g.userData.bounds = [min.x - SLACK, min.y - SLACK, min.z - SLACK, max.x + SLACK, max.y + SLACK, max.z + SLACK];
   g.userData.slices = slice(g.getAttribute('position').array as Float32Array, g.index!.array as Uint16Array | Uint32Array);
   return g;
