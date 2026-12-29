@@ -1,6 +1,7 @@
 /** Renderer, post-processing chain, quality tiers and dynamic resolution. */
 import { BlendFunction, BloomEffect, Effect, EffectAttribute, EffectPass, SMAAEffect, SMAAPreset, ToneMappingEffect, ToneMappingMode } from 'postprocessing';
 import * as THREE from 'three';
+import type { RenderItem } from 'three/src/renderers/webgl/WebGLRenderLists.js';
 import '../gfx/fog';
 import { INK, InkEffect } from '../gfx/ink';
 import { SlicedMesh } from '../gfx/slices';
@@ -103,6 +104,15 @@ interface Tier {
 /** Pixels of a picture for keeps: Full HD, however little the game can afford from one frame to the next. */
 const PICTURE = 1920 * 1080;
 
+// With the 12 cm near plane these depth bands end at about 16 and 60 metres.
+// Fill depth around the vehicle first, without a shader switch for every object.
+const depthBand = (z: number) => z < 0.985 ? 0 : z < 0.996 ? 1 : 2;
+function frontToBack(a: RenderItem, b: RenderItem) {
+  return a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder ||
+    depthBand(a.z) - depthBand(b.z) || a.material.id - b.material.id ||
+    a.materialVariant - b.materialVariant || a.z - b.z || a.id - b.id;
+}
+
 export const TIERS: Record<Quality, Tier> = {
   low: { maxRatio: 1, smaa: SMAAPreset.LOW, lamps: 0 },
   medium: { maxRatio: 1.5, smaa: SMAAPreset.LOW, lamps: 2 },
@@ -157,6 +167,7 @@ export class Engine {
     this.renderer = new THREE.WebGLRenderer({ powerPreference: 'high-performance', antialias: false, stencil: false, depth: false });
     const r = this.renderer;
     SlicedMesh.enable(r);
+    r.setOpaqueSort(frontToBack);
     host.appendChild(r.domElement);
     this.quality = quality === 'auto' ? detectQuality(r.getContext()) : quality;
     const t = TIERS[this.quality];
