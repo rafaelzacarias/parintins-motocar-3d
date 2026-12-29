@@ -36,4 +36,19 @@ describe('solid wall visibility', () => {
     expect(v.hidden(-2, 0, -15, 2, 3, -12)).toBe(false);
     expect(v.hidden(-2, 0, -15, -1, 3, -12)).toBe(true);
   });
+
+  it('retains a facade across street cell boundaries, and clears it on a distant cut', () => {
+    const v = new Visibility(), cam = new PerspectiveCamera();
+    v.addWall(-40, -35, -24, -35, 0, 6);
+    for (const x of [-32.1, -31.9]) {
+      cam.position.set(x, 2, -30);
+      cam.updateMatrixWorld();
+      v.update(cam);
+      expect(v.hidden(-34, 0, -50, -30, 4, -45)).toBe(true);
+    }
+    cam.position.z = 500;
+    cam.updateMatrixWorld();
+    v.update(cam);
+    expect(v.hidden(-34, 0, -50, -30, 4, -45)).toBe(false);
+  });
 });

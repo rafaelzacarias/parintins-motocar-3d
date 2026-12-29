@@ -9,9 +9,11 @@ interface Wall {
 // counts only if one opaque wall covers its entire width, never by sampling its centre.
 const N = 256, SCALE = N / 4;
 const PAD = 0.025;
+const CELL = 32, REACH = 100;
+const key = (x: number, z: number) => x * 1024 + z;
 
 export class Visibility {
-  private walls: Wall[] = [];
+  private cells = new Map<number, Wall[]>();
   private depth = new Float32Array(N);
   private bottom = new Float32Array(N);
   private top = new Float32Array(N);
@@ -25,7 +27,20 @@ export class Visibility {
   /** Authored, front-facing vertical rectangles only. Never substitute a collider for a wall. */
   addWall(ax: number, az: number, bx: number, bz: number, bottom: number, top: number) {
     if (top - bottom < 1.5 || (bx - ax) ** 2 + (bz - az) ** 2 < 4) return;
-    this.walls.push({ ax, az, bx, bz, bottom, top });
+    const wall = { ax, az, bx, bz, bottom, top };
+    // Precompute the potentially visible facades for each street cell. A cell
+    // straddling the plane must keep the wall, even if its centre is behind it.
+    const nx = az - bz, nz = bx - ax;
+    const x0 = Math.floor((Math.min(ax, bx) - REACH) / CELL), x1 = Math.floor((Math.max(ax, bx) + REACH) / CELL);
+    const z0 = Math.floor((Math.min(az, bz) - REACH) / CELL), z1 = Math.floor((Math.max(az, bz) + REACH) / CELL);
+    for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) {
+      const farX = (x + (nx > 0 ? 1 : 0)) * CELL, farZ = (z + (nz > 0 ? 1 : 0)) * CELL;
+      if ((farX - ax) * nx + (farZ - az) * nz <= 0) continue;
+      const id = key(x, z);
+      let list = this.cells.get(id);
+      if (!list) this.cells.set(id, list = []);
+      list.push(wall);
+    }
   }
 
   update(camera: PerspectiveCamera) {
@@ -33,15 +48,17 @@ export class Visibility {
     this.active = false;
     if (len < 0.6 || camera.near > 0.25 || m[13] > 20) return;
     this.x = m[12]; this.y = m[13]; this.z = m[14];
+    const walls = this.cells.get(key(Math.floor(this.x / CELL), Math.floor(this.z / CELL)));
+    if (!walls) return;
     this.fx = -m[8] / len; this.fz = -m[10] / len;
     this.depth.fill(Infinity);
-    for (const w of this.walls) this.project(w);
+    for (const w of walls) this.project(w);
   }
 
   private project(w: Wall) {
     const ax = w.ax - this.x, az = w.az - this.z, bx = w.bx - this.x, bz = w.bz - this.z;
     const da = ax * this.fx + az * this.fz, db = bx * this.fx + bz * this.fz;
-    if (da < 1 || db < 1 || Math.min(da, db) > 100) return;
+    if (da < 1 || db < 1 || Math.min(da, db) > REACH) return;
     const a = (az * this.fx - ax * this.fz) / da, b = (bz * this.fx - bx * this.fz) / db;
     if (b <= a || b <= -2 || a >= 2) return;
     const lo = Math.max(0, Math.ceil((a + 2) * SCALE + 0.02));
