@@ -18,6 +18,7 @@ import { createCargo, updateCargo } from '../vehicle/cargo';
 import { createMotocar } from '../vehicle/model';
 import { STOCK } from '../vehicle/tune';
 import { createArena, createCurrais } from '../world/arena';
+import { insideHall } from '../world/arena/currais';
 import { Atmosphere, createWater, Rain } from '../world/atmosphere';
 import { createBuildings } from '../world/buildings';
 import { createCityLandmarks } from '../world/landmarks/city';
@@ -65,6 +66,9 @@ function avenueCrowd(layout: Layout): CrowdPoint[] {
 
 export async function buildWorld(engine: Engine, layout: Layout, ui: GameUi, input: Input, audio: AudioSystem, step: (progress: number, key: string) => void): Promise<Built> {
   const { scene, renderer, camera, quality } = engine;
+  const outside = 1;
+  const yards = layout.places.filter(p => p.kind === 'curral');
+  camera.layers.enable(outside);
   const updates: ((c: FrameCtx) => void)[] = [];
   /** Everything but animals, people and vehicles. */
   const still: THREE.Object3D[] = [];
@@ -83,7 +87,11 @@ export async function buildWorld(engine: Engine, layout: Layout, ui: GameUi, inp
     m.group.name = name;
     scene.add(m.group);
     if (name !== 'fauna') still.push(m.group);
-    m.group.traverse(o => { if (o instanceof SlicedMesh) o.visibility = visibility; });
+    const exterior = ['streets', 'buildings', 'river', 'places', 'parked', 'arena'].includes(name);
+    m.group.traverse(o => {
+      if (o instanceof SlicedMesh) o.visibility = visibility;
+      if (exterior && o instanceof THREE.Mesh) o.layers.set(outside);
+    });
     if (m.colliders.length) physics.addStatic(m.colliders);
     if (m.update) updates.push((c) => m.update!(c));
     return m;
@@ -91,6 +99,8 @@ export async function buildWorld(engine: Engine, layout: Layout, ui: GameUi, inp
 
   await mark('sky');
   const atmosphere = new Atmosphere(renderer, scene, quality);
+  // The camera may not see outdoors, but outside objects still cast shadows.
+  atmosphere.sun.shadow.camera.layers.enable(outside);
   scene.add(atmosphere.group);
   await mark('river');
   const water = createWater();
@@ -188,6 +198,8 @@ export async function buildWorld(engine: Engine, layout: Layout, ui: GameUi, inp
   const sunDir = new THREE.Vector3();
   let excitement = 0;
   const update = (c: FrameCtx) => {
+    if (yards.some(y => insideHall(c.camera, y))) camera.layers.disable(outside);
+    else camera.layers.enable(outside);
     visibility.update(c.camera);
     peds.density = (1 - c.rain * 0.6) * (0.75 + c.festival * 0.5);
     for (const u of updates) u(c);

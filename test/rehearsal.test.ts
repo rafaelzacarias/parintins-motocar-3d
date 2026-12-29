@@ -4,12 +4,32 @@ import type { FrameCtx, PersonHandle } from '../src/core/contracts';
 import { createRehearsals } from '../src/world/rehearsal';
 import { streetEvent } from '../src/world/streetEvent';
 import { alongPoly, ENSAIO_END } from '../src/world/layout';
-import { PALCO_Z } from '../src/world/arena/currais';
+import { insideHall, PALCO_Z } from '../src/world/arena/currais';
 import { GROUP, groups, RAPIER } from '../src/physics/physics';
 import { MOTOCAR } from '../src/vehicle/spec';
 import { makeWorld } from './stubs';
 
 describe.each(['garantido', 'caprichoso'] as const)('%s street ensaio', (team) => {
+  it('keeps the outside world in side, wide and elevated views of the hall', async () => {
+    const { layout } = await makeWorld(), yard = layout.place(`curral_${team}`);
+    const camera = new PerspectiveCamera(49, 16 / 9, 0.12, 4200);
+    camera.position.set(yard.x, yard.y + 5.7, yard.z - 9);
+    const inside = (x: number) => {
+      camera.lookAt(yard.x + x, yard.y + 2.45, yard.z + PALCO_Z);
+      camera.updateMatrixWorld();
+      return insideHall(camera, yard);
+    };
+    expect(inside(0)).toBe(true);
+    expect(inside(18)).toBe(false);
+    camera.aspect = 4;
+    camera.updateProjectionMatrix();
+    expect(inside(0)).toBe(false);
+    camera.aspect = 1;
+    camera.updateProjectionMatrix();
+    camera.position.y += 18;
+    expect(inside(0)).toBe(false);
+  });
+
   it('plays all four sections in time on stage and in the street and releases actors on departure', async () => {
     const { layout, people } = await makeWorld();
     const troupe = new Set<PersonHandle>(), spawn = people.spawn;

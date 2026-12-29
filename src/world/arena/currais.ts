@@ -1,4 +1,5 @@
 /** The two currais: rehearsal grounds with a great open hall, the boi on its pedestal and a street-party forecourt. */
+import { type PerspectiveCamera, Vector3 } from 'three';
 import * as THREE from 'three';
 import type { CrowdPoint, FrameCtx, Team } from '../../core/contracts';
 import type { Rng } from '../../core/rng';
@@ -10,6 +11,7 @@ import type { LightRig } from './lit';
 import { festivalOx, pedestalProfile } from './ox';
 import { bench, fence, kiosk, lampPost, palm, planter } from './plaza';
 import type { Site } from './site';
+import { CURB_H, type Place } from '../layout';
 
 /** Sections of the hall's front silhouette, west to east. */
 const HALL: Record<Team, [number, number][]> = {
@@ -24,6 +26,22 @@ export const STAGE_H = 1.3;
 export const PALCO_Z = HALL_Z[0] + 4.5;
 export const MIKES = [-6.6, -2.55, 2.55, 6.6];
 export const MIKES_Z = HALL_Z[0] + 8.3;
+
+const corner = new Vector3();
+
+/** From under the central roof, every view ray must meet the floor, roof or back
+ * wall before reaching either open side. Allow for the low eaves and wall seams. */
+export function insideHall(camera: PerspectiveCamera, yard: Place): boolean {
+  const p = camera.position, z = p.z - yard.z, h = p.y - yard.y - CURB_H;
+  if (Math.abs(p.x - yard.x) > 15 || z < HALL_Z[0] + 1 || z > HALL_Z[1] - 1 || h < 0.5 || h > 6.2) return false;
+  for (let x = -1; x <= 1; x += 2) for (let y = -1; y <= 1; y += 2) {
+    corner.set(x, y, 0).unproject(camera).sub(p);
+    if (corner.z >= 0) return false;
+    const backX = p.x - yard.x + corner.x * (HALL_Z[0] - 0.4 - z) / corner.z;
+    if (Math.abs(backX) > 29) return false;
+  }
+  return true;
+}
 
 export function buildCurral(site: Site, team: Team): Turnout {
   const { p, near, ground } = site;
