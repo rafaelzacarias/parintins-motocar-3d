@@ -319,11 +319,12 @@ void main() {
   if (s < 0.001) return;
 
   if (aPart < 0.5) {
+    strength *= 1.0 - smoothstep(110.0, 190.0, away);
+    if (strength == 0.0) return;
     vAt = feather ? position.xz : position.xz * (i0.w + 0.35);
     vec2 q = vAt * s * (feather ? 0.55 : 1.0);
     p += vec3(q.x, 0.055 + dot(i3.xy, q), q.y);
     bias = 0.12 + away * 0.018;
-    strength *= 1.0 - smoothstep(110.0, 190.0, away);
   } else {
     if (feather || i2.z < 0.01 || away < 32.0) return;
     vec3 f = cameraPosition - p;
@@ -352,6 +353,7 @@ void main() {
   vec3 tint = vColor.rgb;
   if (vState.x < -0.5) {
     float shadow = fxBelow(length(vAt), 0.55, 0.35);
+    if (shadow == 0.0) discard;
     gl_FragColor = fxOut(vec3(0.008, 0.006, 0.012), shadow * 0.36 * vFade, 0.0, vDist);
     return;
   }

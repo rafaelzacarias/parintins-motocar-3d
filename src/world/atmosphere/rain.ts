@@ -22,15 +22,19 @@ void main() {
 	// Wrap the volume around a point ahead of the eye, so few drops are spent behind it.
 	vec3 lo = uEye - BOX * 0.5;
 	p = lo + mod( p - lo, BOX );
-	vec3 dir = normalize( uFall );
 	vec3 toEye = p - cameraPosition;
 	float dist = length( toEye );
+	vFade = smoothstep( 0.6, 2.5, dist ) * smoothstep( 23.0, 13.0, dist );
+	if ( vFade == 0.0 ) {
+		gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
+		return;
+	}
+	vec3 dir = normalize( uFall );
 	vec3 side = normalize( cross( dir, toEye ) );
 	float width = max( 0.006, dist * 0.00075 );
 	float len = ( 0.55 + 0.5 * seed.w ) * ( 0.7 + 0.02 * dist );
 	p += side * position.x * width + dir * position.y * len;
 	vQuad = position.xy;
-	vFade = smoothstep( 0.6, 2.5, dist ) * smoothstep( 23.0, 13.0, dist );
 	gl_Position = projectionMatrix * viewMatrix * vec4( p, 1.0 );
 }
 `;
@@ -58,6 +62,7 @@ varying float vFade;
 varying float vRing;
 ${shoreGlsl}
 const float SPAN = 36.0;
+const float REACH = 19.0;
 void main() {
 	float t = uTime * ( 2.2 + seed.z ) + seed.w * 20.0;
 	float cycle = floor( t );
@@ -65,10 +70,16 @@ void main() {
 	vec2 p = fract( seed.xy + cycle * vec2( 0.618034, 0.414214 ) ) * SPAN;
 	vec2 lo = uEye.xz - SPAN * 0.5;
 	p = lo + mod( p - lo, SPAN );
+	// Outside the horizontal radius no ground height can bring a splash into range.
+	gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
+	vec2 offset = p - cameraPosition.xz;
+	if ( dot( offset, offset ) > REACH * REACH ) return;
 	float ground = shoreAt( p ).r;
 	// A third of the drops land at sidewalk height.
 	vec3 at = vec3( p.x, max( ground + ( seed.w > 0.66 ? 0.17 : 0.025 ), 0.025 ), p.y );
 	float dist = distance( at, cameraPosition );
+	vFade = smoothstep( 1.0, 3.0, dist ) * smoothstep( REACH, 11.0, dist );
+	if ( vFade == 0.0 ) return;
 	vRing = step( 0.5, seed.z );
 	if ( vRing > 0.5 ) {
 		at.xz += position.xy * mix( 0.04, 0.17, sqrt( vAge ) );
@@ -77,7 +88,6 @@ void main() {
 		at += right * position.x * 0.07 + vec3( 0.0, ( position.y * 0.5 + 0.5 ) * 0.13, 0.0 );
 	}
 	vQuad = position.xy;
-	vFade = smoothstep( 1.0, 3.0, dist ) * smoothstep( 19.0, 11.0, dist );
 	gl_Position = projectionMatrix * viewMatrix * vec4( at, 1.0 );
 }
 `;
@@ -100,6 +110,7 @@ void main() {
 		vec2 q = vec2( vQuad.x - lane * 0.62 * vAge, ( vQuad.y * 0.5 + 0.5 ) - rise );
 		a = smoothstep( 0.13, 0.03, length( q * vec2( 1.0, 0.6 ) ) );
 	}
+	if ( a == 0.0 ) discard;
 	gl_FragColor = vec4( uTint, a * ( 1.0 - vAge * vAge ) * vFade * uAlpha * 1.5 );
 	#include <tonemapping_fragment>
 	#include <colorspace_fragment>

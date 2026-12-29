@@ -309,12 +309,16 @@ void main() {
   // Clouds are cut out of a blurred level, where only the large lobes are left.
   vec4 tx = textureLod(uAtlas, at, cloud ? max(lod, CLOUD_LOD) : lod);
 
-  float w = max(fwidth(tx.a) * 0.8, 0.004);
-  float shape;
+  float shape = tx.a;
   if (cloud) shape = toonStep(mix(tx.a, tx.b, 0.4) - 0.27 - 0.5 * vBody.x);
   else {
-    shape = vCoin.x > 0.5 ? edge : mix(smoothstep(0.5 - w, 0.5 + w, tx.a), tx.a, vBody.z);
-    shape *= smoothstep(vBody.x - 0.03, vBody.x + 0.26, tx.b + 0.03 + 0.3 * step(vBody.x, 0.0));
+    if (vCoin.x > 0.5) shape = edge;
+    else if (vBody.z < 1.0) {
+      float w = max(fwidth(tx.a) * 0.8, 0.004);
+      shape = mix(smoothstep(0.5 - w, 0.5 + w, tx.a), tx.a, vBody.z);
+    }
+    // At zero erosion the entire density range passes, including empty texels.
+    if (vBody.x > 0.0) shape *= smoothstep(vBody.x - 0.03, vBody.x + 0.26, tx.b + 0.03);
   }
   float cover = shape * vTint.a;
   if (vCoin.w > 0.0) cover *= smoothstep(-0.02, vCoin.w, vPos.w);
