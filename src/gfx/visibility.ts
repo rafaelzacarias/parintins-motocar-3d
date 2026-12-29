@@ -46,8 +46,8 @@ export class Visibility {
   update(camera: PerspectiveCamera) {
     const m = camera.matrixWorld.elements, len = Math.hypot(m[8], m[10]);
     this.active = false;
-    if (len < 0.6 || camera.near > 0.25 || m[13] > 20) return;
     this.x = m[12]; this.y = m[13]; this.z = m[14];
+    if (len < 0.6 || camera.near > 0.25 || m[13] > 20) return;
     const walls = this.cells.get(key(Math.floor(this.x / CELL), Math.floor(this.z / CELL)));
     if (!walls) return;
     this.fx = -m[8] / len; this.fz = -m[10] / len;
@@ -75,6 +75,14 @@ export class Visibility {
       this.bottom[i] = floor;
       this.top[i] = roof;
     }
+  }
+
+  /** The most favourable corner must still face away, including the widest tilt in the cluster. */
+  backFacing(b: ArrayLike<number>, o: number, axis: number, slope: number) {
+    const x = this.x - b[o], y = this.y - b[o + 1], z = this.z - b[o + 2];
+    const u = this.x - b[o + 3], v = this.y - b[o + 4], w = this.z - b[o + 5];
+    const away = axis === 1 ? -x : axis === -1 ? u : axis === 2 ? -y : axis === -2 ? v : axis === 3 ? -z : w;
+    return away > slope * Math.max(x, y, z, -u, -v, -w);
   }
 
   /** Project an enclosing box, rounding outwards. Uncertain edges always draw. */

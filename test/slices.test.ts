@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Rng } from '../src/core/rng';
 import { Batcher } from '../src/gfx/batcher';
 import { SlicedMesh } from '../src/gfx/slices';
+import { Visibility } from '../src/gfx/visibility';
 
 const rng = new Rng(8);
 const camera = new THREE.PerspectiveCamera(62, 2.1, 0.1, 500);
@@ -91,5 +92,29 @@ describe('sliced meshes', () => {
     mesh.onAfterShadow();
     mesh.onBeforeRender();
     expect(g.drawRange).toEqual(picture);
+  });
+
+  it('drops only back-facing clusters, including at oblique angles', () => {
+    const b = new Batcher(0);
+    for (let i = 0; i < 500; i++) b.box('plaster', i % 20, 0, Math.floor(i / 20), 0.9, 3, 0.9, { rotY: i * 0.019, bottom: true });
+    const m = b.build({ directional: true }).children[0] as SlicedMesh;
+    m.visibility = new Visibility();
+    const g = m.geometry, s = g.userData.slices, n = g.getAttribute('normal');
+    let skipped = 0;
+    for (const eye of [new THREE.Vector3(-20, 2, -30), new THREE.Vector3(41, 8, 30)]) {
+      aim(eye, new THREE.Vector3(10, 1, 12));
+      m.visibility.update(camera);
+      expect(m.intersectsFrustum(frustum)).toBe(true);
+      for (let i = 0; i < s.facing.length; i++) {
+        if (!s.facing[i] || !m.visibility.backFacing(s.box, i * 6, s.facing[i], 0.12)) continue;
+        for (let t = s.start[i]; t < s.start[i + 1]; t += 3) {
+          const j = g.index!.getX(t);
+          const toEye = eye.clone().sub(a.fromBufferAttribute(g.getAttribute('position'), j));
+          expect(toEye.dot(a.fromBufferAttribute(n, j))).toBeLessThan(0);
+          skipped++;
+        }
+      }
+    }
+    expect(skipped).toBeGreaterThan(1000);
   });
 });

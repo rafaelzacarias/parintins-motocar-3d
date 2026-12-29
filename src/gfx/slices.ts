@@ -13,12 +13,29 @@ const MIN_TRIANGLES = 600;
 /** Room for what the vertex shaders move about: flags, banners. */
 const SLACK = 0.6;
 const SIDE = 64;
+const AREA = SIDE * SIDE;
+const SLOPE = 0.12;
 
 export interface Slices {
   /** First index of every slice, then the end of the last. */
   start: Uint32Array;
   /** Corners of every slice: min xyz, max xyz. */
   box: Float32Array;
+  /** 0 for mixed directions, otherwise the signed dominant axis (1 = X, 2 = Y, 3 = Z). */
+  facing?: Int8Array;
+}
+
+// Use winding rather than shading normals: bevels and smooth normals need not agree
+// with the face Three will actually cull. The two minor components bound the cone.
+function direction(p: Float32Array, a: number, b: number, c: number) {
+  const x = p[b] - p[a], y = p[b + 1] - p[a + 1], z = p[b + 2] - p[a + 2];
+  const u = p[c] - p[a], v = p[c + 1] - p[a + 1], w = p[c + 2] - p[a + 2];
+  const nx = y * w - z * v, ny = z * u - x * w, nz = x * v - y * u;
+  const ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz);
+  if (ay + az < SLOPE * ax) return nx > 0 ? 1 : -1;
+  if (ax + az < SLOPE * ay) return ny > 0 ? 2 : -2;
+  if (ax + ay < SLOPE * az) return nz > 0 ? 3 : -3;
+  return 0;
 }
 
 /** Position along a Hilbert curve through a SIDE x SIDE grid. */
@@ -39,7 +56,7 @@ function hilbert(x: number, y: number): number {
 }
 
 /** Sorts the triangles of `idx` in place. Null when the mesh is too small to bother. */
-export function slice(pos: Float32Array, idx: Uint16Array | Uint32Array): Slices | null {
+export function slice(pos: Float32Array, idx: Uint16Array | Uint32Array, directional = false): Slices | null {
   const n = idx.length / 3;
   if (n < MIN_TRIANGLES) return null;
   let x0 = Infinity, z0 = Infinity;
@@ -48,17 +65,20 @@ export function slice(pos: Float32Array, idx: Uint16Array | Uint32Array): Slices
     z0 = Math.min(z0, pos[i + 2]);
   }
   const cell = (v: number) => Math.min(SIDE - 1, Math.floor(v / CELL));
-  const key = new Uint16Array(n), size = new Uint32Array(SIDE * SIDE);
+  const key = new Uint16Array(n), size = new Uint32Array(AREA * (directional ? 7 : 1));
   for (let t = 0; t < n; t++) {
     const a = idx[t * 3] * 3, b = idx[t * 3 + 1] * 3, c = idx[t * 3 + 2] * 3;
     key[t] = hilbert(cell((pos[a] + pos[b] + pos[c]) / 3 - x0), cell((pos[a + 2] + pos[b + 2] + pos[c + 2]) / 3 - z0));
+    if (directional) key[t] += AREA * (3 + direction(pos, a, b, c));
     size[key[t]]++;
   }
   const start: number[] = [], slot = new Int32Array(size.length), next = new Uint32Array(size.length);
+  const facing: number[] = [];
   let at = 0;
   for (let k = 0; k < size.length; k++) {
     if (!size[k]) continue;
     slot[k] = start.length;
+    if (directional) facing.push(Math.floor(k / AREA) - 3);
     start.push(at * 3);
     next[k] = at;
     at += size[k];
@@ -78,7 +98,7 @@ export function slice(pos: Float32Array, idx: Uint16Array | Uint32Array): Slices
       }
     }
   }
-  return { start: Uint32Array.from([...start, at * 3]), box };
+  return { start: Uint32Array.from([...start, at * 3]), box, facing: directional ? Int8Array.from(facing) : undefined };
 }
 
 const planes = new Float64Array(24);
@@ -93,7 +113,8 @@ function localise(f: THREE.Frustum, m: THREE.Matrix4) {
   }
 }
 
-function seen(b: ArrayLike<number>, o: number, view?: Visibility): boolean {
+function seen(b: ArrayLike<number>, o: number, view?: Visibility, facing = 0): boolean {
+  if (facing && view && view.backFacing(b, o, facing, SLOPE)) return false;
   for (let i = 0; i < 24; i += 4) {
     const x = planes[i], y = planes[i + 1], z = planes[i + 2];
     // The corner furthest along the normal: when even that one is behind the plane, so is everything else.
@@ -129,9 +150,9 @@ export class SlicedMesh extends THREE.Mesh {
     let from = 0, to = 1;
     if (s) {
       to = s.start.length - 1;
-      while (from < to && !seen(s.box, from * 6, view)) from++;
+      while (from < to && !seen(s.box, from * 6, view, s.facing?.[from])) from++;
       if (from === to) return false;
-      while (!seen(s.box, (to - 1) * 6, view)) to--;
+      while (!seen(s.box, (to - 1) * 6, view, s.facing?.[to - 1])) to--;
     }
     [this.run, this.kept] = [this.kept, this.run];
     this.run.start = s ? s.start[from] : 0;
@@ -141,9 +162,9 @@ export class SlicedMesh extends THREE.Mesh {
     const min = 384 * 3;
     if (s && to - from > 2 && this.run.count > min) {
       for (let i = from + 1; i < to - 1;) {
-        if (seen(s.box, i * 6, view)) { i++; continue; }
+        if (seen(s.box, i * 6, view, s.facing?.[i])) { i++; continue; }
         const start = s.start[i++];
-        while (i < to - 1 && !seen(s.box, i * 6, view)) i++;
+        while (i < to - 1 && !seen(s.box, i * 6, view, s.facing?.[i])) i++;
         if (s.start[i] - start >= min) (this.run.gaps ??= []).push(start, s.start[i]);
       }
     }
@@ -215,10 +236,10 @@ export class SlicedMesh extends THREE.Mesh {
 }
 
 /** Prepares fresh geometry for a SlicedMesh. Call while its arrays are still there. */
-export function prepare(g: THREE.BufferGeometry): THREE.BufferGeometry {
+export function prepare(g: THREE.BufferGeometry, directional = false): THREE.BufferGeometry {
   const { min, max } = g.boundingBox!;
   g.userData.indexBytes = g.index!.array.BYTES_PER_ELEMENT;
   g.userData.bounds = [min.x - SLACK, min.y - SLACK, min.z - SLACK, max.x + SLACK, max.y + SLACK, max.z + SLACK];
-  g.userData.slices = slice(g.getAttribute('position').array as Float32Array, g.index!.array as Uint16Array | Uint32Array);
+  g.userData.slices = slice(g.getAttribute('position').array as Float32Array, g.index!.array as Uint16Array | Uint32Array, directional);
   return g;
 }

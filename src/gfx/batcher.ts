@@ -463,10 +463,10 @@ export class Batcher {
   }
 
   /** Creates the meshes, named `chunk|material`. The batcher can be discarded afterwards. */
-  build(o: { cast?: boolean | ((m: MatName) => boolean); receive?: boolean } = {}): THREE.Group {
+  build(o: { cast?: boolean | ((m: MatName) => boolean); receive?: boolean; directional?: boolean } = {}): THREE.Group {
     const group = new THREE.Group();
     const add = (chunk: string, name: MatName, parts: SoupPart[], cast: boolean) => {
-      const mesh = new SlicedMesh(prepare(packGeometry(parts, name !== 'flat')), mat(name));
+      const mesh = new SlicedMesh(prepare(packGeometry(parts, name !== 'flat'), o.directional && name === 'flat'), mat(name));
       mesh.name = `${chunk}|${name}`;
       mesh.castShadow = cast;
       mesh.receiveShadow = o.receive ?? true;

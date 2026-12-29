@@ -90,8 +90,8 @@ export function createBuildings(layout: Layout, quality: Quality, occluders?: Vi
     return g;
   };
   // The yard and the tile work both use the wet flat shader and receive but never cast shadows.
-  const base = k.base.build({ cast: (m) => m !== 'windowDark' && m !== 'tileWall' && m !== 'grass' && m !== 'dirt' });
-  const det = k.det.build({ cast: (m) => m === 'fabric' });
+  const base = k.base.build({ directional: true, cast: (m) => m !== 'windowDark' && m !== 'tileWall' && m !== 'grass' && m !== 'dirt' });
+  const det = k.det.build({ directional: true, cast: (m) => m === 'fabric' });
   const mural = atlas(k.mural);
   group.add(base, atlas(k.board), det, mural);
 
