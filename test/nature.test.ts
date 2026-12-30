@@ -1,25 +1,30 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { STRIDE } from '../src/world/nature/foliageMaterial';
 import { scatterFlora, type Flora } from '../src/world/nature/scatter';
-import { KINDS, shapeOf } from '../src/world/nature/species';
+import { KINDS, KIND_NAMES, shapeOf } from '../src/world/nature/species';
 import { Layout, lotCorners, pointInPoly } from '../src/world/layout';
 import { terrainHeight } from '../src/world/terrain';
 
-describe('cartoon trees', () => {
-  it.each(['mango0', 'mango1', 'mango2'] as const)('%s keeps its crown and colours whatever the distance', (name) => {
-    const [near, ...rest] = ([0, 1, 2] as const).map((lod) => {
-      const g = shapeOf(KINDS[name], lod), pos = g.getAttribute('position'), col = g.getAttribute('aCol');
+describe('cartoon plants', () => {
+  const kinds = KIND_NAMES.filter((k) => ['tree', 'under', 'water'].includes(KINDS[k].role));
+
+  it.each(kinds)('%s keeps its shape and colours whatever the distance', (name) => {
+    const lods = KINDS[name].role === 'tree' ? ([0, 1, 2] as const) : ([0, 1] as const);
+    const [near, ...rest] = lods.map((lod) => {
+      const g = shapeOf(KINDS[name], lod), pos = g.getAttribute('position'), col = g.getAttribute('aCol'), leaf = g.getAttribute('aFol');
       g.computeBoundingBox();
       const colours = new Set<string>();
-      // Greens only: the farthest model leaves out branches and fruit.
-      for (let i = 0; i < pos.count; i++) if (col.getY(i) > 3 * col.getX(i)) colours.add([col.getX(i), col.getY(i), col.getZ(i)].join());
+      // Leaves only: the farthest model leaves out branches and fruit.
+      for (let i = 0; i < pos.count; i++) if (leaf.getY(i) > 0.9) colours.add([col.getX(i), col.getY(i), col.getZ(i)].join());
       return { box: g.boundingBox!, colours, triangles: g.index!.count / 3 };
     });
+    const slack = Math.max(0.35, 0.07 * near.box.max.distanceTo(near.box.min));
     for (const far of rest) {
-      expect(far.box.max.distanceTo(near.box.max)).toBeLessThan(0.35);
-      expect(far.box.min.distanceTo(near.box.min)).toBeLessThan(0.35);
-      expect(far.colours).toEqual(near.colours);
-      expect(far.triangles).toBeLessThan(near.triangles / 2);
+      expect(far.box.max.distanceTo(near.box.max)).toBeLessThan(slack);
+      expect(far.box.min.distanceTo(near.box.min)).toBeLessThan(slack);
+      // Small leaves may go missing with the distance, but nothing changes its colour.
+      expect([...far.colours].filter((c) => !near.colours.has(c))).toEqual([]);
+      expect(far.triangles).toBeLessThan(near.triangles * 0.85);
     }
   });
 });

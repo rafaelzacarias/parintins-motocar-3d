@@ -29,7 +29,7 @@ export class PlantBatch {
     this.casts = o.cast ?? true;
     m.customDepthMaterial = mats.depth;
     const shadowCount: number = shape.userData.shadowCount ?? Infinity;
-    // Half of the leaf cards, and only plants near the camera, are enough for the shadow map.
+    // The clumps, and only of plants near the camera, are enough for the shadow map.
     m.onBeforeShadow = () => {
       g.drawRange.count = shadowCount;
       g.instanceCount = this.casters;
@@ -55,18 +55,11 @@ export class PlantBatch {
     this.casters = this.n;
   }
 
-  /** Copies one plant record, multiplying its scale (far silhouettes are unit sized). */
-  push(src: Float32Array, o: number, sx = 1, sy = 1) {
+  /** Copies one plant record. */
+  push(src: Float32Array, o: number) {
     if (this.n >= this.capacity) return;
-    const d = this.data, i = this.n++ * STRIDE;
-    d[i] = src[o];
-    d[i + 1] = src[o + 1];
-    d[i + 2] = src[o + 2];
-    d[i + 3] = src[o + 3] * sx;
-    d[i + 4] = src[o + 4];
-    d[i + 5] = src[o + 5] * sy;
-    d[i + 6] = src[o + 6];
-    d[i + 7] = src[o + 7];
+    const i = this.n++ * STRIDE;
+    for (let k = 0; k < STRIDE; k++) this.data[i + k] = src[o + k];
   }
 
   add(x: number, y: number, z: number, scale: number, heading: number, tint: number, phase: number, tall = scale) {
