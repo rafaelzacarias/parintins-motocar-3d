@@ -16,6 +16,16 @@ export interface Blip {
   major?: boolean;
 }
 
+/** Where the player wants to go, as marked on the big map. */
+export interface MapPin {
+  x: number;
+  z: number;
+  label: string;
+  /** The offer it stands on, which may be gone before the player gets there. */
+  job?: string;
+}
+export const PIN_COLOR = 0x9b5de5;
+
 export interface JobHud {
   kind: JobKind;
   icon: MarkerSpec['icon'];
@@ -70,7 +80,7 @@ export interface HudState {
   prompt: { key: string; text: string; /** 0..1 when held / loading */ progress?: number; act?: boolean } | null;
   combo: { points: number; mult: number; timeLeft: number; label: string } | null;
   goals: DayGoal[];
-  map: { x: number; z: number; heading: number; blips: Blip[]; route: { x: number; z: number }[] | null };
+  map: { x: number; z: number; heading: number; blips: Blip[]; route: { x: number; z: number }[] | null; pin?: MapPin | null };
   warning: 'fuel' | 'damage' | 'time' | 'wrongWay' | 'cargo' | null;
   /**
    * Somebody in the street, or in the bed (`aboard`), is talking. `x`, `y`: where their head is, as a share of the screen;
@@ -172,6 +182,8 @@ export interface UiCallbacks {
   onPhone(open: boolean): void;
   onAcceptJob(id: string): void;
   onAbandonJob(): void;
+  /** Marks a destination on the map, or clears it. The map of `HudState` has to be up to date when this returns. */
+  onPin(pin: MapPin | null): void;
   onRescue(): void;
   onBuy(id: UpgradeId): void;
   onPaint(id: PaintId): void;

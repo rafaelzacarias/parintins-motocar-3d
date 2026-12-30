@@ -136,4 +136,44 @@ describe('signs in the street', () => {
     await g.accept(job);
     expect(leadsTo(job)).toBe(true);
   });
+
+  it('leads to the pin before the story, but never away from a job in progress, and lets go on arrival', async () => {
+    const g = await shift(4), stop = g.w.layout.place('aeroporto').stop, pin = { x: stop.x, z: stop.z, label: 'Aeroporto' };
+    const end = () => g['route']!.at(-1)!, leadsTo = (to: { x: number; z: number }) => Math.hypot(end().x - to.x, end().z - to.z) < 6;
+    g.setPin(pin);
+    expect(leadsTo(pin)).toBe(true);
+    // The big map shows it right away, although no frame is drawn while the phone is open.
+    expect(g['hud'].map).toMatchObject({ pin, route: g['route'] });
+    const job = g['signs'].find((o) => !o.locked && !o.story && o.kind !== 'race' && Math.hypot(o.x - pin.x, o.z - pin.z) > 60)!;
+    await g.accept(job);
+    expect(leadsTo(job)).toBe(true);
+    g.abandonJob();
+    g.refreshRoute(true);
+    expect(leadsTo(pin)).toBe(true);
+    g.sim.teleport(pin.x, g.groundY(pin.x, pin.z), pin.z, stop.heading);
+    g['watchPin']();
+    g.refreshRoute(true);
+    expect(g['pin']).toBeNull();
+    expect(leadsTo(g.story!)).toBe(true);
+  });
+
+  it('a pin on a job lights up its sign, keeps it on the board and goes with it', async () => {
+    const g = await shift(4), placed = new Map<string, { x: number; z: number; beam?: boolean }>();
+    g.w.fx.setMarker = (id, m) => void (m ? placed.set(id, m) : placed.delete(id));
+    const [job, other] = g.board.offers.filter((o) => g['signs'].includes(o) && Math.hypot(o.x - g.sim.pos.x, o.z - g.sim.pos.z) > 30);
+    const mark = (o: typeof job) => g.setPin({ x: o.x, z: o.z, label: o.title, job: o.id });
+    mark(job);
+    expect(placed.has('pin')).toBe(false);
+    expect(placed.get(job.id)!.beam).toBe(true);
+    job.ttl = 0.1;
+    g['watchPin']();
+    g.board.update(0.5, g['jobContext']);
+    expect(g.board.offers).toContain(job);
+    g.board.take(job.id);
+    g['watchPin']();
+    expect(g['pin']).toBeNull();
+    mark(other);
+    await g.accept(other);
+    expect(g['pin']).toBeNull();
+  });
 });

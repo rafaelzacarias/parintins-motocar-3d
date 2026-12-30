@@ -5,6 +5,7 @@ import { lotCorners, type Layout, type P2 } from '../world/layout';
 import { DOCK, LAKE, terrainHeight } from '../world/terrain';
 import { hex } from './dom';
 import { drawIcon, PLACE_ICON } from './icons';
+import { PIN_COLOR, type MapPin } from './contracts';
 
 const X0 = -690, Z0 = -175, W = 1350, H = 1070, GRID = 5;
 
@@ -266,6 +267,7 @@ interface MapState {
   heading: number;
   blips: { x: number; z: number; icon: MarkerSpec['icon']; color: number; major?: boolean }[];
   route: { x: number; z: number }[] | null;
+  pin?: MapPin | null;
 }
 
 /** Landmarks always shown as small badges on the minimap. */
@@ -409,7 +411,14 @@ export interface Pin {
   color: string;
   label?: string;
   hot?: boolean;
+  /** Where a tap on it leads; null clears the player's own pin. */
+  to: MapPin | null;
 }
+
+/** Pixels a finger may slip and still tap. */
+const SLIP = 9;
+/** Metres within which the player's pin and a job's are one and the same. */
+const SAME = 11;
 
 export class BigMap {
   readonly canvas = document.createElement('canvas');
@@ -425,6 +434,13 @@ export class BigMap {
   private queued = false;
   private touches = new Map<number, { x: number; y: number }>();
   private pinch = 0;
+  /** How far the finger went since it came down; Infinity once it cannot be a tap any more. */
+  private slip = 0;
+  private from = { x: 0, y: 0 };
+  /** What there is to tap, in pixels, as last painted. */
+  private hits: { x: number; y: number; r: number; act: () => void }[] = [];
+  /** The player tapped a place, a job or a street, or (null) the pin that was there. */
+  onPick: (to: MapPin | null) => void = () => {};
   pins: Pin[] = [];
   /** Corner covered by the zoom buttons. */
   tools = { w: 0, h: 0 };
@@ -437,12 +453,15 @@ export class BigMap {
     c.addEventListener('pointerdown', (e) => {
       c.setPointerCapture(e.pointerId);
       this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      this.slip = this.touches.size > 1 || e.button ? Infinity : 0;
+      this.from = { x: e.clientX, y: e.clientY };
       this.pinch = 0;
     });
     c.addEventListener('pointermove', (e) => {
       const p = this.touches.get(e.pointerId);
       if (!p) return;
-      if (this.touches.size === 1) this.pan((p.x - e.clientX) / this.k, (p.y - e.clientY) / this.k);
+      this.slip = Math.max(this.slip, Math.hypot(e.clientX - this.from.x, e.clientY - this.from.y));
+      if (this.touches.size === 1 && this.slip > SLIP) this.pan((p.x - e.clientX) / this.k, (p.y - e.clientY) / this.k);
       p.x = e.clientX;
       p.y = e.clientY;
       if (this.touches.size === 2) {
@@ -457,12 +476,22 @@ export class BigMap {
       this.touches.delete(e.pointerId);
       this.pinch = 0;
     };
-    c.addEventListener('pointerup', up);
+    c.addEventListener('pointerup', (e) => {
+      const tap = this.touches.has(e.pointerId) && this.slip <= SLIP;
+      up(e);
+      if (!tap) return;
+      const r = c.getBoundingClientRect();
+      this.tap(e.clientX - r.left, e.clientY - r.top);
+    });
     c.addEventListener('pointercancel', up);
     c.addEventListener('wheel', (e) => {
       e.preventDefault();
       this.zoom(Math.exp(-e.deltaY * 0.0016), e.offsetX, e.offsetY);
     }, { passive: false });
+    c.addEventListener('keydown', (e) => {
+      if (e.key === '+' || e.key === '=') this.zoom(1.5);
+      else if (e.key === '-') this.zoom(1 / 1.5);
+    });
 
     const count = new Map<string, number>();
     for (const e of layout.edges) {
@@ -494,12 +523,27 @@ export class BigMap {
     this.pan(0, 0);
   }
 
-  pan(dx: number, dz: number) {
+  /** Picks what is drawn at this point, else the nearest street. The keyboard and the gamepad aim with the middle of the map. */
+  tap(px = this.w / 2, py = this.h / 2) {
+    let best: (() => void) | null = null, near = 1;
+    for (const h of this.hits) {
+      const d = Math.hypot(h.x - px, h.y - py) / h.r;
+      if (d <= near) { near = d; best = h.act; }
+    }
+    if (best) return best();
+    const q = this.layout.nearestEdge(this.cx + (px - this.w / 2) / this.k, this.cz + (py - this.h / 2) / this.k);
+    if (q.edge >= 0) this.onPick({ x: q.x, z: q.z, label: this.layout.edges[q.edge].name });
+  }
+
+  /** Returns false at the edge of the map. */
+  pan(dx: number, dz: number): boolean {
+    const { cx, cz } = this;
     const hw = this.w / 2 / this.k, hh = this.h / 2 / this.k;
     const lim = (v: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, v)));
     this.cx = lim(this.cx + dx, X0 + hw + 20, X0 + W - hw - 20);
     this.cz = lim(this.cz + dz, Z0 + hh + 20, Z0 + H - hh - 20);
     this.invalidate();
+    return Math.hypot(this.cx - cx, this.cz - cz) > 0.5;
   }
 
   zoom(f: number, px = this.w / 2, py = this.h / 2) {
@@ -535,6 +579,7 @@ export class BigMap {
   private paint() {
     const { g, k, w, h, dpr } = this;
     if (!w) return;
+    const hits: typeof this.hits = (this.hits = []);
     const X = (x: number) => (x - this.cx) * k + w / 2;
     const Y = (z: number) => (z - this.cz) * k + h / 2;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -600,6 +645,8 @@ export class BigMap {
       if (x < -40 || y < -40 || x > w + 40 || y > h + 40) continue;
       const col = p.team === 'caprichoso' ? '#1463d8' : p.team === 'garantido' ? '#e01f26' : PLACE_COLOR[p.kind];
       g.drawImage(badge(p.kind === 'curral' ? (p.team === 'caprichoso' ? 'boiC' : 'boiG') : PLACE_ICON[p.kind], col), x - r, y - r, r * 2, r * 2);
+      const { stop } = 'lot' in p ? p.lot : p;
+      hits.push({ x, y, r: r + 3, act: () => this.onPick({ x: stop.x, z: stop.z, label: p.name }) });
       // Shops are many and close together: their names wait for a closer look.
       if (k > (small ? 0.95 : 0.8) * ('lot' in p ? 1.6 : 1)) text(p.name, x, y + r + 8, Math.max(10.5, Math.min(14, 11 * k)), '#fff3dc');
     }
@@ -607,7 +654,10 @@ export class BigMap {
       const q = b.major ? r * 1.25 : r;
       g.drawImage(badge(b.icon, hexOf(b.color)), X(b.x) - q, Y(b.z) - q, q * 2, q * 2);
     }
-    for (const p of this.pins) {
+    const pin = this.me?.pin;
+    const own = pin && this.pins.find((p) => Math.hypot(p.x - pin.x, p.z - pin.z) < SAME);
+    const pins = pin ? [...this.pins.filter((p) => p !== own), { ...(own ?? { icon: 'drop', color: hexOf(PIN_COLOR) }), x: pin.x, z: pin.z, label: pin.label, hot: true, to: null }] : this.pins;
+    for (const p of pins) {
       const x = X(p.x), y = Y(p.z), q = p.hot ? 21 : 16;
       // Jobs beyond the frame, or so near its edge that the pin would be cut, wait at the edge and point the way.
       const ey = y < q * 1.55 ? Math.max(20, y + 20) : Math.min(h - 20, y);
@@ -624,6 +674,7 @@ export class BigMap {
         g.fill();
         g.restore();
         g.drawImage(badge(p.icon, p.color), ex - 12, ey - 12, 24, 24);
+        hits.push({ x: ex, y: ey, r: 20, act: () => this.focusOn(p.x, p.z, k) });
         continue;
       }
       g.fillStyle = '#0b1511';
@@ -632,7 +683,14 @@ export class BigMap {
       g.lineTo(x - q * 0.62, y - q * 1.1);
       g.lineTo(x + q * 0.62, y - q * 1.1);
       g.fill();
+      if (!p.to) {
+        g.fillStyle = hexOf(PIN_COLOR);
+        g.beginPath();
+        g.arc(x, y - q * 1.55, q + 4, 0, 7);
+        g.fill();
+      }
       g.drawImage(badge(p.icon, p.color), x - q, y - q * 2.55, q * 2, q * 2);
+      hits.push({ x, y: y - q * 1.3, r: q + 8, act: () => this.onPick(p.to) });
       if (p.hot && p.label) text(p.label, x, y - q * 2.55 - 9, 15, '#ffd23c', 'Bungee', 400);
     }
     if (this.me) {

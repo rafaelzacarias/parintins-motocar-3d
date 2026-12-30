@@ -94,6 +94,11 @@
 .mp-box canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
 .mp-box canvas:active { cursor: grabbing; }
 .mpui.kb .mp-box canvas:focus { outline: .22rem solid var(--gold); outline-offset: -.3rem; }
+/* What the OK button would pick. */
+.mp-aim { display: none; position: absolute; left: 50%; top: 50%; translate: -50% -50%; font-size: 2.6rem; line-height: 0; pointer-events: none; --ia: var(--gold); filter: drop-shadow(0 0 .12rem #0b1511) drop-shadow(0 0 .12rem #0b1511); }
+.mpui.kb .mp-box canvas:focus ~ .mp-aim { display: block; }
+.mp-tip { position: absolute; left: .8rem; bottom: .8rem; max-width: calc(100% - 1.6rem); padding: .4rem .85rem; font-size: 1rem; font-weight: 700; line-height: 1.15; color: var(--paper); background: #0b1511dc; border-radius: .4rem 1rem .4rem 1rem; pointer-events: none; }
+.mp-tip.set { box-shadow: inset .3rem 0 0 #9b5de5; padding-left: 1.05rem; }
 .mp-tools { position: absolute; right: .9rem; top: .9rem; display: grid; gap: .5rem; }
 .legend { display: flex; gap: .3rem; padding: .5rem .8rem; overflow-x: auto; scrollbar-width: none; background: #17382a; color: var(--paper); }
 .mpui .legend button { display: flex; align-items: center; gap: .3rem; font-size: .95rem; font-weight: 700; line-height: 1; padding: .16rem .7rem .16rem .2rem; border-radius: 2rem; white-space: nowrap; }

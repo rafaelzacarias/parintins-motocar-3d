@@ -102,6 +102,11 @@ export function createUi(root: HTMLElement, layout: Layout, cb: UiCallbacks, set
     syncTouch();
   };
   stage.onChange = syncHud;
+  hud.onMap = () => {
+    if (!driving()) return;
+    cb.onPhone(true);
+    phone.toMap();
+  };
 
   small.addEventListener('change', () => syncTouch());
   addEventListener('touchstart', () => {

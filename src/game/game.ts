@@ -7,7 +7,7 @@ import { angleDiff, clamp, damp, dist2, headingOf, smoothstep } from '../core/ma
 import { Rng } from '../core/rng';
 import type { Action } from '../core/input';
 import { GROUP, STEP } from '../physics/physics';
-import type { DaySummary, HudState, JobResult, ShopState } from '../ui/contracts';
+import { PIN_COLOR, type DaySummary, type HudState, type JobResult, type MapPin, type ShopState } from '../ui/contracts';
 import { CargoBay, type BayItem } from '../vehicle/cargobay';
 import { CARGO, type AccessoryId } from '../vehicle/contracts';
 import { defaultLook, type DriverLook } from '../vehicle/look';
@@ -29,7 +29,7 @@ import { DayGoals } from './goals';
 import { GOODS } from './goods';
 import { headline, historyForDay, radioNews, recordJob, recordLoss, rememberCustomer, storyOutro } from './history';
 import type { RequestKind } from './requests';
-import { clear, JobBoard, lockReason, makeJob, measure, stepAside, type Job, type JobContext } from './jobs';
+import { APART, clear, JobBoard, lockReason, makeJob, measure, stepAside, type Job, type JobContext } from './jobs';
 import { gatheringAt, StreetLife, type Gathering } from './streetLife';
 import type { Track, World } from './ports';
 import { newSave, Progress } from './progress';
@@ -48,6 +48,9 @@ const TX = {
   pick: T('Escolhe um frete', 'Pick a job'),
   pickD: T('Escolhe um no mapa ou abre o Zap', 'Pick one on the map or open Zap'),
   mission: T('Missão: {t}', 'Mission: {t}'),
+  pin: T('Teu destino no mapa', 'Your pin on the map'),
+  pinHere: T('Chegou: {p}', 'You have arrived: {p}'),
+  pinGone: T('Esse frete já foi. Tirei o pino do mapa', 'That job is gone, and so is your pin'),
   take: T('Pegar: {t} · R$ {p}', 'Take: {t} · R$ {p}'),
   garage: T('Entrar na oficina', 'Enter the workshop'),
   fuel: T('Segure para abastecer · R$ {p}/L', 'Hold to refuel · R$ {p}/L'),
@@ -143,6 +146,8 @@ export class Game {
   private markers = new Set<string>();
   private route: { x: number; z: number }[] | null = null;
   private routeLen = 0;
+  /** Where the player chose to go. A job in progress comes first; then this, then the story. */
+  private pin: MapPin | null = null;
   private routeGoal = { x: 1e9, z: 1e9 };
   private routeT = 0;
   private zone: { kind: 'offer' | 'garage' | 'fuel'; job?: Job; place?: Place } | null = null;
@@ -643,6 +648,7 @@ export class Game {
     s.history = historyForDay(s.history, s.day);
     this.goals.roll(s, this.rng);
     for (const f of this.feathers) f.taken = s.feathers.includes(f.id);
+    this.pin = null;
     this.board.clear();
     this.refreshStory();
     if (!this.pedaling) this.board.refill(this.jobContext());
@@ -753,6 +759,7 @@ export class Game {
     if (job.story) this.story = null;
     else if (job === this.streets.offer) this.streets.offer = null;
     else this.board.take(job.id);
+    if (this.pin && dist2(this.pin.x, this.pin.z, job.x, job.z) < APART) this.pin = null;
     if (job.epilogue === 'bingao') this.hour = Math.max(this.hour, 18.5);
     if (job.kind === 'boi') {
       const f = this.w.arena.finish;
@@ -1285,6 +1292,36 @@ export class Game {
     return this.story && !this.story.locked ? this.story : null;
   }
 
+  /** Called with the phone open, when no frame comes by to bring the map up to date. */
+  setPin(to: MapPin | null) {
+    this.pin = to && { ...to };
+    this.refreshRoute(true);
+    this.syncMarkers();
+    this.hud.map.pin = this.pin;
+    this.hud.map.route = this.route;
+  }
+
+  /** The pin stays with its job, and goes once the player is there. */
+  private watchPin() {
+    const { pin } = this;
+    if (!pin) return;
+    if (pin.job) {
+      const o = this.offersForPhone().find((j) => j.id === pin.job);
+      if (!o) {
+        this.pin = null;
+        this.w.ui.toast(tr(TX.pinGone), 'drop');
+        return;
+      }
+      pin.x = o.x;
+      pin.z = o.z;
+      // Nobody takes it while the player is on the way.
+      o.ttl = Math.max(o.ttl, 60);
+    }
+    if (this.runner || dist2(pin.x, pin.z, this.sim.pos.x, this.sim.pos.z) > 12) return;
+    this.pin = null;
+    this.w.ui.toast(tr(TX.pinHere, { p: pin.label }), 'drop');
+  }
+
   /** Whether there is a line on the map to follow. */
   get guided() {
     return !!this.route;
@@ -1293,7 +1330,7 @@ export class Game {
   /** The line on the maps, and how far there is to go. */
   refreshRoute(force = false) {
     if (this.mode !== 'drive' && this.mode !== 'cut') return;
-    const goal = this.runner ? this.runner.goal : this.lead;
+    const goal = this.runner ? this.runner.goal : this.pin ?? this.lead;
     if (!goal) {
       this.route = null;
       return;
@@ -1335,6 +1372,13 @@ export class Game {
         const g = this.w.layout.place('oficina');
         if (!this.pedaling) put('garage', g.stop.x, g.stop.z, 'garage', 0xffb52e);
         for (const o of this.signs) put(o.id, o.x, o.z, o.story ? 'star' : o.icon, this.signColor(o), o.story ? { beam: true, radius: 5 } : {});
+        const { pin } = this;
+        if (pin) {
+          // On a spot that has a sign already, that one lights up instead.
+          const sign = [...want.values()].find((m) => dist2(m.x, m.z, pin.x, pin.z) < APART);
+          if (sign) sign.beam = true;
+          else put('pin', pin.x, pin.z, 'drop', PIN_COLOR, { beam: true, radius: 5 });
+        }
       } else if (r.phase === 'race' || r.phase === 'countdown') {
         const gates = r.job.gates;
         for (let i = r.gate; i < Math.min(r.gate + 2, gates.length); i++) put(`gate${i}`, gates[i].x, gates[i].z, 'flag', i === r.gate ? 0xffd23c : 0xffffff, { radius: 6, beam: i === r.gate, heading: gates[i].heading });
@@ -1459,6 +1503,7 @@ export class Game {
         const wet = this.rain > 0.1 || (this.untilRain < 20 && this.untilRain > -this.storm.len * HOUR_S);
         this.updateStreets(gatheringAt(s.day, this.hour, wet));
       }
+      this.watchPin();
       this.refreshRoute();
       if (!this.pedaling && this.board.update(0.5, this.jobContext)) this.syncMarkers();
     }
@@ -1707,8 +1752,8 @@ export class Game {
         ? tr(TX.lastChance, { n: Math.ceil(this.progress.rules.grace - r.late) }) : o.detail;
       h.objective = { icon: r.target?.via ? 'flag' : r.phase === 'run' || r.phase === 'drop' ? (r.job.kind === 'boi' ? 'boi' : 'drop') : r.icon, color: r.color, title: o.title, detail, distance: this.routeLen, dare: o.dare };
     } else {
-      const j = this.lead;
-      h.objective = j
+      const j = this.lead, { pin } = this;
+      h.objective = pin ? { icon: 'drop', color: PIN_COLOR, title: pin.label, detail: tr(TX.pin), distance: this.routeLen } : j
         ? { icon: 'star', color: 0xffd23c, title: tr(TX.mission, { t: j.title }), detail: `${j.client} · R$ ${j.pay}`, distance: this.routeLen }
         : this.pedaling ? null : { icon: 'express', color: 0xffc21c, title: tr(TX.pick), detail: tr(TX.pickD), distance: null };
     }
@@ -1720,6 +1765,7 @@ export class Game {
     m.z = this.viewPos.z;
     m.heading = this.sim.heading;
     m.route = this.route;
+    m.pin = this.pin;
     this.fillBlips(m.blips);
     h.speech = this.banter.hud(this.w.camera);
   }
@@ -1742,6 +1788,12 @@ export class Game {
       if (!this.pedaling) out.push({ x: g.x, z: g.z, icon: 'garage', color: 0xffb52e, major: true });
       // The last one drawn lies on top.
       for (const o of this.signs.reverse()) out.push({ x: o.x, z: o.z, icon: o.story ? 'star' : o.icon, color: this.signColor(o), ...(o.story || o === this.streets.offer ? { major: true } : {}) });
+      const { pin } = this;
+      if (pin) {
+        const blip = out.find((b) => dist2(b.x, b.z, pin.x, pin.z) < APART);
+        if (blip) blip.major = true;
+        else out.push({ x: pin.x, z: pin.z, icon: 'drop', color: PIN_COLOR, major: true });
+      }
     }
   }
 
