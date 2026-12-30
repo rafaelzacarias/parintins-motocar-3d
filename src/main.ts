@@ -113,6 +113,7 @@ async function main() {
       if (open && game?.mode === 'drive') game.openPhone();
     },
     onAcceptJob: (id) => game?.acceptById(id),
+    onPin: (pin) => game?.setPin(pin),
     onAbandonJob: () => {
       ui.hidePhone();
       game?.abandonJob();

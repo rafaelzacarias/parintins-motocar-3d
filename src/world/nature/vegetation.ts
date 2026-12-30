@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import type { FrameCtx, Quality, WorldModule } from '../../core/contracts';
 import type { Layout } from '../layout';
 import { terrainHeight } from '../terrain';
-import { canopyPatch, farGeometries, type FarKind } from './farTrees';
+import { canopyPatch } from './farTrees';
 import { foliageMaterials, STRIDE, uEye } from './foliageMaterial';
 import { PlantBatch } from './instancing';
 import { PlantList, canopyTiles, scatterFlora } from './scatter';
@@ -43,9 +43,6 @@ interface Slot {
   n2: number;
   m2: number;
   f2: number;
-  /** Size of the unit silhouette for this species. */
-  farR: number;
-  farH: number;
   r: number;
   h: number;
   /** Ground cover thins out plant by plant. */
@@ -92,8 +89,8 @@ export function createVegetation(layout: Layout, quality: Quality): WorldModule 
 
   const count = new Map<KindName, number>();
   for (const k of plants.kind) count.set(k, (count.get(k) ?? 0) + 1);
-  const mats = foliageMaterials(quality);
-  const coverMats = foliageMaterials(quality, range.grass);
+  const mats = foliageMaterials();
+  const coverMats = foliageMaterials(range.grass);
   const batches: PlantBatch[] = [];
   const batch = (shape: THREE.BufferGeometry, capacity: number, name: string, cast: boolean, m = mats) => {
     const b = new PlantBatch(shape, Math.max(1, capacity), m, { cast, name });
@@ -102,31 +99,12 @@ export function createVegetation(layout: Layout, quality: Quality): WorldModule 
     return b;
   };
 
-  const farCount = new Map<FarKind, number>();
-  for (const [k, n] of count) {
-    const f = KINDS[k].far;
-    if (f) farCount.set(f, (farCount.get(f) ?? 0) + n);
-  }
-  const far = new Map<FarKind, PlantBatch>();
-  for (const [f, n] of farCount) far.set(f, batch(farGeometries[f](), Math.min(n, 7000), `far ${f}`, false));
-
-  const midBatches = new Map<string, PlantBatch>();
-  const midCount = new Map<string, number>();
-  for (const [k, n] of count) midCount.set(KINDS[k].midOf ?? k, (midCount.get(KINDS[k].midOf ?? k) ?? 0) + n);
-  const midBatch = (k: KindName) => {
-    const owner = KINDS[k].midOf ?? k;
-    let b = midBatches.get(owner);
-    if (!b) midBatches.set(owner, (b = batch(shapeOf(KINDS[owner as KindName], 1), Math.min(midCount.get(owner)!, 2600), `mid ${owner}`, KINDS[k].role === 'tree')));
-    return b;
-  };
-
   const slots: Slot[] = KIND_NAMES.map((name) => {
     const k = KINDS[name];
     const n = count.get(name) ?? 0;
-    const s: Slot = { near: null, mid: null, far: null, n2: 0, m2: 0, f2: 0, farR: k.r, farH: k.h, r: k.r, h: k.h, thin: 0, woods: /^(canopy|bush|acai|embauba|patch)/.test(name) };
+    const s: Slot = { near: null, mid: null, far: null, n2: 0, m2: 0, f2: 0, r: k.r, h: k.h, thin: 0, woods: /^(canopy|bush|acai|embauba|patch)/.test(name) };
     if (k.role === 'patch') {
       s.far = batch(canopyPatch(k.seed), 1600, name, false);
-      s.farR = s.farH = 1;
       s.f2 = 4000 ** 2;
       return s;
     }
@@ -138,13 +116,13 @@ export function createVegetation(layout: Layout, quality: Quality): WorldModule 
       return s;
     }
     s.near = batch(shapeOf(k, 0), Math.min(n, 900), name, k.cast ?? false);
-    s.mid = midBatch(name);
+    s.mid = batch(shapeOf(k, 1), Math.min(n, 2600), `mid ${name}`, k.role === 'tree');
     if (k.role === 'tree') {
       s.n2 = range.near ** 2;
-      s.m2 = (range.mid * (k.far === 'bush' ? 0.72 : 1)) ** 2;
-      s.far = far.get(k.far!)!;
-      s.f2 = (k.far === 'bush' ? range.tile * 1.3 : 1300) ** 2;
-      if (k.far === 'emergent') s.n2 *= 1.8;
+      s.m2 = (range.mid * (k.size === 'bush' ? 0.72 : 1)) ** 2;
+      s.far = batch(shapeOf(k, 2), Math.min(n, 7000), `far ${name}`, false);
+      s.f2 = (k.size === 'bush' ? range.tile * 1.3 : 1300) ** 2;
+      if (k.size === 'giant') s.n2 *= 1.8;
     } else {
       s.n2 = range.under[0] ** 2;
       s.m2 = (k.role === 'water' ? range.mid * 1.6 : range.under[1]) ** 2;
@@ -200,8 +178,7 @@ export function createVegetation(layout: Layout, quality: Quality): WorldModule 
       // Off-screen plants still drop shadows into the picture, hence the generous margin close by.
       const margin = s.thin ? 1 : d2 < 8100 ? s.h * tall * 1.1 : 3 + Math.sqrt(d2) * 0.035;
       if (outside(x, data[o + 1] + s.h * tall * 0.5, z, Math.max(s.r * k, s.h * tall * 0.5) + margin)) continue;
-      if (lod === s.far) lod.push(data, o, s.farR, s.farH);
-      else lod.push(data, o);
+      lod.push(data, o);
     }
   };
 

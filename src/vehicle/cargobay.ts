@@ -231,6 +231,8 @@ export class CargoBay {
           i.state = 'aboard';
           i.age = 0;
           this.bed.add(i.obj);
+          // It may fall off again before the next frame is drawn.
+          i.obj.position.copy(i.home);
           i.vel.set(0, -0.6, 0);
           i.off.set(0, 0.04, 0);
         }

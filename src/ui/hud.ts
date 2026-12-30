@@ -24,6 +24,7 @@ export class Hud {
   readonly balloon = new Balloon();
   readonly map: MiniMap;
   last: HudState | null = null;
+  onMap = () => {};
   /** See `Stage.compact`. */
   compact = false;
   private prev = 0;
@@ -87,11 +88,14 @@ export class Hud {
         <div class="floats"></div>
         <div class="goals"><b class="gh"></b><ul></ul></div>
       </div>
-      <div class="h-bl"><div class="mm"></div><div class="sign hide"><b></b><small></small></div></div>
+      <div class="h-bl"><div class="mm" role="button"></div><div class="sign hide"><b></b><small></small></div></div>
       <div class="h-bc"><button class="prompt hide" tabindex="-1" type="button"><span class="key"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="45"/></svg><b></b><span class="ki"></span></span><span class="pt"></span></button></div>
     </div>`));
     r.append(this.gauges.root, this.balloon.root);
     $(r, '.mm').append(this.map.canvas, el<SVGElement>(html`<svg class="rim" viewBox="0 0 200 200" aria-hidden="true">${rim()}</svg>`));
+
+    // Not a click: on a touchscreen the HUD swallows those, and a thumb on the gas would prevent them anyway.
+    $(r, '.mm').addEventListener('pointerup', () => this.onMap());
 
     const q = (s: string) => $(r, s);
     const w = (s: string, step = 0.005) => {
@@ -132,6 +136,7 @@ export class Hud {
     const r = this.root;
     $(r, '.jp small').textContent = t('payNow');
     $(r, '.gh').textContent = t('goals');
+    $(r, '.mm').setAttribute('aria-label', t('openMap'));
     $(r, '.sign small').textContent = t('street');
     $(r, '.bulletin span').textContent = tr(SPEAKERS.radio.name);
     for (const b of [this.n.dd, this.n.mv, this.n.jp, this.n.cp]) b.reset();

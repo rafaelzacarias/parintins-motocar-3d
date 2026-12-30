@@ -589,6 +589,11 @@ async function check(): Promise<string[]> {
   leaked = 0;
   key('Tab');
   ok('Tab reaches the game so it can toggle the phone', leaked === 1);
+  click('[data-t="map"]');
+  await new Promise((r) => setTimeout(r, 120));
+  document.querySelector<HTMLElement>('.mp-box canvas')!.focus();
+  key('Enter');
+  ok('OK on the map marks what is in the middle of it', log().some((l) => l.startsWith('onPin([{')));
   key('Escape');
   ok('Escape closes the phone', log().includes('onPhone([false])') && !ui().blocking);
 

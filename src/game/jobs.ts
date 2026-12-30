@@ -4,7 +4,7 @@ import { tr, type Txt } from '../core/lang';
 import type { Rng } from '../core/rng';
 import { CARGO, type CargoKind } from '../vehicle/contracts';
 import type { Tune } from '../vehicle/tune';
-import type { Layout, Lot, P2, Stop } from '../world/layout';
+import type { Layout, Lot, Place, P2, Stop } from '../world/layout';
 import { CLIENTS, STARS, TOURISTS, type Local } from './cast';
 import { DIFFICULTY, JOBS, SPEAKERS, UPGRADES, type StoryMission } from './data';
 import { GOODS, isBuilding, type Good } from './goods';
@@ -73,7 +73,14 @@ export interface JobContext {
   tiers: (id: UpgradeId) => number;
   x: number;
   z: number;
+  /** Spots with a sign of their own already: garage, pumps, story and special call. */
+  taken?: Spot[];
 }
+
+type Spot = Pick<Stop, 'x' | 'z'>;
+/** Metres between two signs. Any closer and their circles and icons run into each other. */
+export const APART = 11;
+export const clear = (s: Spot, taken: (Spot | null)[] = []) => taken.every((t) => !t || Math.hypot(t.x - s.x, t.z - s.z) >= APART);
 
 const T = (pt: string, en: string): Txt => ({ pt, en });
 const TAG = {
@@ -109,6 +116,13 @@ function jobStop(L: Layout, id: string) {
   return p.driveIn ?? p.stop;
 }
 
+/** Outside on the street, whether or not there is a way in. */
+function kerbStop(p: Place, items = 0): StopPlan {
+  const dx = p.x - p.stop.x, dz = p.z - p.stop.z;
+  const d = Math.hypot(dx, dz) || 1;
+  return { ...p.stop, label: p.name, place: p.id, px: p.stop.x + (dx / d) * 3.6, pz: p.stop.z + (dz / d) * 3.6, items };
+}
+
 export function placeStop(L: Layout, id: string, items = 0): StopPlan {
   const shop = L.shops.find((q) => q.id === id);
   if (shop) return { ...lotStop(L, shop.lot, items), place: id };
@@ -117,9 +131,27 @@ export function placeStop(L: Layout, id: string, items = 0): StopPlan {
     const { x, z, heading, px, pz } = p.driveIn;
     return { x, z, heading, px, pz, label: p.name, place: id, items };
   }
-  const dx = p.x - p.stop.x, dz = p.z - p.stop.z;
-  const d = Math.hypot(dx, dz) || 1;
-  return { ...p.stop, label: p.name, place: id, px: p.stop.x + (dx / d) * 3.6, pz: p.stop.z + (dz / d) * 3.6, items };
+  return kerbStop(p, items);
+}
+
+/** Moves the start of a job to the kerb outside, or a little further along it, when somebody else has the spot. */
+export function stepAside(L: Layout, j: Job, taken: Spot[]) {
+  if (clear(j, taken)) return;
+  const from = j.pickup, home = L.places.find((p) => p.id === from.place);
+  const kerb = home?.driveIn ? kerbStop(home, from.items) : from;
+  const street = L.nearestEdge(kerb.x, kerb.z);
+  for (const d of [0, 12, -12, 16, -16, 20, -20, 24, -24]) {
+    const dx = Math.sin(kerb.heading) * d, dz = Math.cos(kerb.heading) * d;
+    const to = { ...kerb, x: kerb.x + dx, z: kerb.z + dz, px: kerb.px + dx, pz: kerb.pz + dz };
+    if (!clear(to, taken)) continue;
+    // Same kerb, and clear of the crossings.
+    const at = L.nearestEdge(to.x, to.z);
+    if (d && (at.edge !== street.edge || Math.abs(at.d - street.d) > 0.6 || L.nodes.some((n) => Math.hypot(n.x - to.x, n.z - to.z) < 12))) continue;
+    Object.assign(from, to);
+    j.x = to.x;
+    j.z = to.z;
+    return;
+  }
 }
 
 /** A random building whose stop lies between min and max metres (straight line) from a point. */
@@ -510,6 +542,8 @@ function raceCourse(c: JobContext, course: Course): Gate[] {
         const x = pts[i - 1].x + (dx * s) / l, z = pts[i - 1].z + (dz * s) / l;
         // Gates belong on straights, away from junction centres.
         if (L.nodes.some((n) => Math.hypot(n.x - x, n.z - z) < 13)) continue;
+        // The start has a sign, and so has the garage.
+        if (!gates.length && !clear({ x, z }, [L.place('oficina').stop])) continue;
         gates.push({ x, z, heading: Math.atan2(dx, dz) });
         acc = 0;
       }
@@ -598,8 +632,9 @@ export class JobBoard {
     // Two of the same dish only when there is no other to offer.
     if (j.good && menu(j.kind, c.level).length > 1 && this.offers.some((o) => o.good === j.good)) return false;
     if (j.move && this.offers.some((o) => o.move === j.move)) return false;
-    // Gas and ice have a single supplier, so they put up with neighbours, but nobody shares a parking spot.
-    const room = j.kind === 'gas' || j.kind === 'ice' ? 6 : 14;
+    if (!clear(j, c.taken)) return false;
+    // Gas and ice have a single supplier, so they put up with closer neighbours.
+    const room = j.kind === 'gas' || j.kind === 'ice' ? APART : 14;
     return this.offers.every((o) => Math.hypot(o.x - j.x, o.z - j.z) >= room);
   }
 

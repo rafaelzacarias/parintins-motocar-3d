@@ -1,12 +1,10 @@
 /**
  * The single material shared by all vegetation. Instances are placed, swayed and tinted in the vertex shader. Normals
- * follow the crown instead of the leaf cards, so a tree reads as one lit and one shaded mass.
+ * follow the crown instead of the single leaves, so a tree reads as one lit and one shaded mass.
  */
 import * as THREE from 'three';
-import type { Quality } from '../../core/contracts';
 import { G } from '../../gfx/globals';
 import { inkShare } from '../../gfx/ink';
-import { leafAtlas } from './leafAtlas';
 
 /** Floats per plant instance: x, y, z, horizontal scale | heading, vertical scale, packed tint, random phase. */
 export const STRIDE = 8;
@@ -79,15 +77,13 @@ export interface FoliageMaterials {
   depth: THREE.MeshDepthMaterial;
 }
 
-const cache = new Map<string, FoliageMaterials>();
+const cache = new Map<number, FoliageMaterials>();
 
 /** `fade` in metres makes plants shrink away with distance (ground cover); 0 keeps them at any range. */
-export function foliageMaterials(quality: Quality, fade = 0): FoliageMaterials {
-  const key = `${leafAtlas(quality).image.width}|${fade}`;
-  const hit = cache.get(key);
+export function foliageMaterials(fade = 0): FoliageMaterials {
+  const hit = cache.get(fade);
   if (hit) return hit;
-  const map = leafAtlas(quality);
-  const color = new THREE.MeshStandardMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide });
+  const color = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide });
   color.name = 'foliage';
   if (fade) color.defines = { ...color.defines, FADE_OUT: fade.toFixed(1) };
   color.onBeforeCompile = (s) => {
@@ -95,7 +91,7 @@ export function foliageMaterials(quality: Quality, fade = 0): FoliageMaterials {
     s.vertexShader = placeVertex(s.vertexShader)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(cos(iB.x) * normal.x + sin(iB.x) * normal.z, normal.y, cos(iB.x) * normal.z - sin(iB.x) * normal.x);')
       .replace('#include <color_vertex>', '#include <color_vertex>\nvLeafTint = plantTint();')
-      // Shadow lookups start outside the crown, otherwise neighbouring leaf cards speckle each other.
+      // Shadow lookups start outside the crown, otherwise neighbouring leaves speckle each other.
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n#ifdef USE_SHADOWMAP\nworldPosition.xyz += objectNormal * aFol.y * 0.6;\n#endif');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAGMENT_PARS}`)
@@ -106,7 +102,7 @@ export function foliageMaterials(quality: Quality, fade = 0): FoliageMaterials {
   };
   color.customProgramCacheKey = () => `foliage${fade}`;
 
-  const depth = new THREE.MeshDepthMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide });
+  const depth = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
   if (fade) depth.defines = { ...depth.defines, FADE_OUT: fade.toFixed(1) };
   depth.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
@@ -115,7 +111,7 @@ export function foliageMaterials(quality: Quality, fade = 0): FoliageMaterials {
   depth.customProgramCacheKey = () => `foliage-depth${fade}`;
 
   const out = { color, depth };
-  cache.set(key, out);
+  cache.set(fade, out);
   return out;
 }
 

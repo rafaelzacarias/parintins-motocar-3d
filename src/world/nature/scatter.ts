@@ -110,7 +110,7 @@ function streetTrees(layout: Layout, plants: PlantList, colliders: ColliderSpec[
     if (t.kind === 'mango') {
       const s = t.scale * (street ? 0.8 : 1.02);
       const k = rng.range(0.86, 1.12);
-      plants.add(rng.pick(['mango0', 'mango1', 'mango2'] as const), t.x, y, t.z, s, heading, packTint(0.94 * k, k, 0.92 * k), phase, s * rng.range(0.94, 1.1));
+      plants.add(rng.pick(['mango0', 'mango1'] as const), t.x, y, t.z, s, heading, packTint(0.94 * k, k, 0.92 * k), phase, s * rng.range(0.94, 1.1));
       trunk(colliders, t.x, y, t.z, 0.34 * s);
     } else if (t.kind === 'palm') {
       const median = e.edge >= 0 && layout.edges[e.edge].median && e.d < 1;
@@ -119,10 +119,10 @@ function streetTrees(layout: Layout, plants: PlantList, colliders: ColliderSpec[
       plants.add(royal ? rng.pick(['imperial0', 'imperial1'] as const) : rng.pick(['coconut0', 'coconut1'] as const), t.x, y, t.z, s, heading, packTint(rng.range(0.92, 1.12), 1, rng.range(0.85, 1)), phase, s * rng.range(0.92, 1.1));
       trunk(colliders, t.x, y, t.z, 0.26 * s);
     } else if (t.kind === 'acai') {
-      plants.add(rng.pick(['acai0', 'acai1', 'acai2'] as const), t.x, y, t.z, t.scale * 0.92, heading, green(rng), phase);
+      plants.add(rng.pick(['acai0', 'acai1'] as const), t.x, y, t.z, t.scale * 0.92, heading, green(rng), phase);
       trunk(colliders, t.x, y, t.z, 0.3);
     } else if (t.kind === 'giant') {
-      plants.add('samauma2', t.x, y, t.z, t.scale * 0.72, heading, green(rng), phase);
+      plants.add('samauma0', t.x, y, t.z, t.scale * 0.72, heading, green(rng), phase);
       trunk(colliders, t.x, y, t.z, 1.4);
     } else {
       const c = rng.next();
@@ -182,7 +182,7 @@ function rainforest(site: SiteMap, plants: PlantList, colliders: ColliderSpec[],
     const s = rng.range(0.72, 1.12);
     const y = terrainHeight(x, z);
     if (y < DRY) return;
-    plants.add(rng.pick(['samauma0', 'samauma1', 'samauma2'] as const), x, y, z, s, rng.range(0, TAU), green(rng, 0.08), rng.next(), s * rng.range(0.9, 1.08));
+    plants.add(rng.pick(['samauma0', 'samauma1'] as const), x, y, z, s, rng.range(0, TAU), green(rng, 0.08), rng.next(), s * rng.range(0.9, 1.08));
     giants.push([x, z]);
     if (site.roadDist(x, z) < REACH) trunk(colliders, x, y, z, 1.7 * s, 3);
   }, open);
@@ -201,7 +201,7 @@ function rainforest(site: SiteMap, plants: PlantList, colliders: ColliderSpec[],
     const c = rng.next();
     let r = 0.36 * s;
     if (c < 0.05 + wet * 0.32 + (grove > 0.68 ? 0.3 : 0)) {
-      plants.add(rng.pick(['acai0', 'acai1', 'acai2'] as const), x, y, z, s * 1.12, head, green(rng), phase);
+      plants.add(rng.pick(['acai0', 'acai1'] as const), x, y, z, s * 1.12, head, green(rng), phase);
       r = 0.3;
     } else if (c > (edge ? 0.86 : 0.965)) {
       plants.add('embauba', x, y, z, s, head, packTint(1.08, 1.12, 1), phase, s * rng.range(0.9, 1.15));
@@ -225,7 +225,7 @@ function rainforest(site: SiteMap, plants: PlantList, colliders: ColliderSpec[],
     const s = rng.range(0.62, 1.24) * lerp(0.62, 1, f);
     const y = terrainHeight(x, z);
     if (y < DRY) return;
-    plants.add(rng.pick(['bush0', 'bush1', 'bush2'] as const), x, y - 0.1, z, s, rng.range(0, TAU), green(rng, 0.16), rng.next(), s * rng.range(0.85, 1.25));
+    plants.add(rng.pick(['bush0', 'bush1'] as const), x, y - 0.1, z, s, rng.range(0, TAU), green(rng, 0.16), rng.next(), s * rng.range(0.85, 1.25));
     if (road < 22 && s > 0.8) trunk(colliders, x, y, z, 0.22, 1.2);
   }, open);
 }
@@ -342,7 +342,7 @@ function outerForest(plants: PlantList) {
   // Bushes hang over the water along the far shore.
   for (let z = -40; z < 1000; z += 3.4) {
     const s = rng.range(1.1, 2.3);
-    plants.add(rng.pick(['bush0', 'bush1', 'bush2'] as const), 730 + rng.range(-4, 5) + 7 * Math.sin(z / 34), -0.5, z, s, rng.range(0, TAU), green(rng, 0.16), rng.next(), s * rng.range(0.8, 1.3));
+    plants.add(rng.pick(['bush0', 'bush1'] as const), 730 + rng.range(-4, 5) + 7 * Math.sin(z / 34), -0.5, z, s, rng.range(0, TAU), green(rng, 0.16), rng.next(), s * rng.range(0.8, 1.3));
   }
 }
 

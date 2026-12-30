@@ -4,7 +4,7 @@ import type { Team } from '../core/contracts';
 import { ENSAIO_END, rehearsalZone, type Layout } from '../world/layout';
 import { streetEvent } from '../world/streetEvent';
 import { oppositeTeam, TEAM_INFO } from './data';
-import { eventJob, measure, type Job, type JobContext } from './jobs';
+import { eventJob, measure, stepAside, type Job, type JobContext } from './jobs';
 import type { Runner } from './runner';
 
 type Event = NonNullable<Layout['streetEvent']>;
@@ -71,6 +71,7 @@ export class StreetLife {
       if (after.travel > before.travel) runner.allowDetour(Math.ceil(after.travel - before.travel) + 5);
     }
     this.offer = eventJob({ ...c, rng: new Rng(L.seed + day * 37 + Object.keys(notices).indexOf(kind)) }, event);
+    stepAside(L, this.offer, c.taken ?? []);
     return tr(notices[kind], { club: tr(TEAM_INFO[event.team ?? team].home), street: event.edge === undefined ? '' : L.edges[event.edge].name });
   }
 }

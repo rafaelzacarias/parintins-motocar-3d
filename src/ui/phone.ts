@@ -140,16 +140,21 @@ export class Phone {
     this.body();
   }
 
-  /** Arrow keys pan the map while the canvas is focused. */
+  /** Opens the map right away, once the phone is up. */
+  toMap() {
+    if (this.s) this.go('map');
+  }
+
+  /** Arrow keys pan the map while the canvas is focused; at its edge they move on to the buttons. */
   private nav(d: string): boolean {
     if (this.tab !== 'map' || document.activeElement !== this.map.canvas) return false;
     const step = 70;
-    if (d === 'left') this.map.pan(-step, 0);
-    else if (d === 'right') this.map.pan(step, 0);
-    else if (d === 'up') this.map.pan(0, -step);
-    else if (d === 'down') this.map.pan(0, step);
-    else if (d === 'ok') this.map.zoom(1.5);
-    else return false;
+    if (d === 'left') return this.map.pan(-step, 0);
+    if (d === 'right') return this.map.pan(step, 0);
+    if (d === 'up') return this.map.pan(0, -step);
+    if (d === 'down') return this.map.pan(0, step);
+    if (d !== 'ok') return false;
+    this.map.tap();
     return true;
   }
 
@@ -239,7 +244,7 @@ export class Phone {
     const m = this.map, h = this.hud();
     m.names = { river: t('river'), lagoon: t('lagoon'), lake: t('lake'), you: t('you') };
     m.me = h ? h.map : null;
-    m.pins = this.s!.offers.map((o) => ({ x: o.x, z: o.z, icon: o.icon, color: hexOf(JOBS[o.kind].color), label: o.title, hot: o.id === this.hot })).sort((p, q) => Number(p.hot) - Number(q.hot));
+    m.pins = this.s!.offers.map((o) => ({ x: o.x, z: o.z, icon: o.icon, color: hexOf(JOBS[o.kind].color), label: o.title, hot: o.id === this.hot, to: { x: o.x, z: o.z, label: o.title, job: o.story ? undefined : o.id } })).sort((p, q) => Number(p.hot) - Number(q.hot));
     m.canvas.tabIndex = 0;
     m.canvas.setAttribute('aria-label', t('tabMap'));
     const kinds = ['garage', 'fuel', 'gasDepot', 'arena', 'market', 'port', 'food', 'hospital', 'ice', 'airport', 'beach', 'village'];
@@ -265,7 +270,20 @@ export class Phone {
     });
     const tools = el(html`<div class="mp-tools"><button class="iconbtn" data-a="zin" aria-label="${t('zoomIn')}">${icon('plus')}</button><button class="iconbtn" data-a="zout" aria-label="${t('zoomOut')}">${icon('minus')}</button><button class="iconbtn" data-a="me" aria-label="${t('recenter')}">${icon('target')}</button></div>`);
     const box = el(html`<div class="mp-box"></div>`);
-    box.append(m.canvas, tools);
+    const tip = el(html`<p class="mp-tip" role="status"></p>`);
+    const tell = () => {
+      const pin = m.me?.pin;
+      tip.classList.toggle('set', !!pin);
+      tip.textContent = pin ? t(this.s?.active ? 'pinWait' : 'pinSet', { p: pin.label }) : t('pinHint');
+    };
+    tell();
+    m.onPick = (to) => {
+      this.stage.sfx(to ? 'uiSelect' : 'uiBack');
+      this.stage.cb.onPin(to);
+      tell();
+      m.invalidate();
+    };
+    box.append(m.canvas, el(html`<i class="mp-aim">${icon('target')}</i>`), tip, tools);
     b.replaceChildren(box, legend);
     this.ro = new ResizeObserver(() => {
       m.tools = { w: box.clientWidth - tools.offsetLeft, h: tools.offsetTop + tools.offsetHeight };
