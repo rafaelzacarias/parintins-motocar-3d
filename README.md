@@ -41,7 +41,7 @@ No iPhone o app tem garagem própria: os jogos salvos no Safari continuam no Saf
 
 ## Como funciona / The loop
 
-1. **Pega um frete**: siga a linha amarela do mapa até um marcador, ou abra o *Zap do Frete* no celular.
+1. **Pega um frete**: vá até um marcador do mapa ou abra o *Zap do Frete* no celular. A linha amarela mostra o caminho da missão da história e do frete que você já aceitou.
 2. **Carrega e dirige**: a carga é física. Corda velha + curva forte = botijão rolando rua abaixo. Garrafão também. Corre atrás: ele só para quando cansa.
 3. **Entrega e recebe**: rapidez, carga inteira, passageiro feliz e manobras aumentam o pagamento e as estrelas. O freguês sempre tem uma última palavra, boa ou não.
 4. **Melhora o motocar** na Oficina do Seu Zeca: 11 peças que mudam a direção e o visual, mais pinturas, buzinas e enfeites. Cada peça, pintura, buzina e enfeite fica refletido no visual da máquina.

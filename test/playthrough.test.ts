@@ -41,7 +41,8 @@ class Player {
         if (Math.hypot(o.x - g.sim.pos.x, o.z - g.sim.pos.z) < 4) { if (Math.abs(g.sim.speed) < 1) g.action('interact'); return idle; }
         return this.driveTo(o.x, o.z);
       }
-      const j = g.suggestion;
+      const cost = (o: { x: number; z: number; pay: number }) => Math.hypot(o.x - g.sim.pos.x, o.z - g.sim.pos.z) - o.pay * 0.8;
+      const j = g['lead'] ?? g['signs'].filter((o) => !o.locked).sort((a, b) => cost(a) - cost(b))[0];
       if (!j) return idle;
       if (Math.hypot(j.x - g.sim.pos.x, j.z - g.sim.pos.z) < 4.4) {
         this.hold += STEP;
@@ -484,7 +485,7 @@ describe('full campaign', () => {
     await flush();
     expect(g.mode).toBe('drive');
     expect(g.sim.locked).toBe(false);
-    expect(g.suggestion?.story).toBe(false);
+    expect(g['lead']).toBeNull();
     g.toTitle();
     g.continueGame();
     await flush();

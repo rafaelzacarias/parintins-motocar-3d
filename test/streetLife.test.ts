@@ -1,19 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Traffic } from '../src/actors/traffic';
 import { Rng } from '../src/core/rng';
-import { PROLOGUE } from '../src/game/data';
+import { PROLOGUE, STORY } from '../src/game/data';
 import { Game } from '../src/game/game';
-import { makeJob } from '../src/game/jobs';
+import { APART, makeJob } from '../src/game/jobs';
 import { newSave } from '../src/game/progress';
-import { gatheringAt } from '../src/game/streetLife';
+import { gatheringAt, type Gathering } from '../src/game/streetLife';
 import { streetEvent } from '../src/world/streetEvent';
 import { makeWorld } from './stubs';
 
-async function shift(day: number) {
+async function shift(day: number, over: Partial<ReturnType<typeof newSave>> = {}) {
   const w = await makeWorld(), s = newSave('garantido');
   w.traffic = new Traffic(w.layout, w.physics, 'low');
   const g = new Game(w);
-  Object.assign(s, { level: 4, storyDone: 2, pedalDone: PROLOGUE.length, day });
+  Object.assign(s, { level: 4, storyDone: 2, pedalDone: PROLOGUE.length, day }, over);
   s.loadout.canopy = 1;
   g.progress.start(s);
   await g.startDay();
@@ -94,5 +94,46 @@ describe('the city on the clock', () => {
     g.acceptById(job.id);
     expect(g.runner?.job).toBe(job);
     expect(g.streets.offer).toBeNull();
+  });
+});
+
+describe('signs in the street', () => {
+  const kinds: Gathering[] = ['boat', 'heat', 'football', 'friday', 'rehearsal', 'procession'];
+  const spots = (g: Game) => [...(g as unknown as { markers: Set<string> }).markers].filter((id) => !/^f\d+$/.test(id));
+
+  it.each(STORY.map((m, i) => [m.id, i] as const))('never puts two goals in one spot while %s waits, whoever calls', async (_id, storyDone) => {
+    const placed = new Map<string, { x: number; z: number }>();
+    const g = await shift(4, { storyDone, level: STORY[storyDone].level, finished: !!STORY[storyDone].epilogue });
+    g.w.fx.setMarker = (id, m) => void (m ? placed.set(id, m) : placed.delete(id));
+    for (const kind of kinds) for (let round = 0; round < 3; round++) {
+      g.board.clear();
+      g.updateStreets(null);
+      g.updateStreets(kind);
+      // Offers that were there first give way for as long as the call lasts.
+      g.board.refill({ ...g['jobContext'](), taken: round ? g['services'] : g['jobContext']().taken });
+      g['syncMarkers']();
+      const ids = spots(g), call = g.streets.offer!;
+      expect(ids).toContain(g.story!.id);
+      expect(ids, `${kind} call at ${call.from}`).toContain(call.id);
+      expect(g['offersForPhone']()).toHaveLength(g.board.offers.length + 2);
+      ids.forEach((a, i) => ids.slice(i + 1).forEach((b) => {
+        const p = placed.get(a)!, q = placed.get(b)!;
+        expect(Math.hypot(p.x - q.x, p.z - q.z), `${kind}: ${a} / ${b}`).toBeGreaterThanOrEqual(APART);
+      }));
+    }
+  });
+
+  it('draws the way to the story mission and to the job in progress, and to nothing else', async () => {
+    const g = await shift(4);
+    const leadsTo = (to: { x: number; z: number }) => { const end = g['route']!.at(-1)!; return Math.hypot(end.x - to.x, end.z - to.z) < 6; };
+    g.refreshRoute(true);
+    expect(leadsTo(g.story!)).toBe(true);
+    g.story = null;
+    g.refreshRoute(true);
+    expect(g['signs'].length).toBeGreaterThan(3);
+    expect(g['route']).toBeNull();
+    const job = g['signs'].find((o) => !o.locked && o.kind !== 'race')!;
+    await g.accept(job);
+    expect(leadsTo(job)).toBe(true);
   });
 });

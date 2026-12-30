@@ -29,7 +29,7 @@ import { DayGoals } from './goals';
 import { GOODS } from './goods';
 import { headline, historyForDay, radioNews, recordJob, recordLoss, rememberCustomer, storyOutro } from './history';
 import type { RequestKind } from './requests';
-import { JobBoard, lockReason, makeJob, measure, type Job, type JobContext } from './jobs';
+import { clear, JobBoard, lockReason, makeJob, measure, stepAside, type Job, type JobContext } from './jobs';
 import { gatheringAt, StreetLife, type Gathering } from './streetLife';
 import type { Track, World } from './ports';
 import { newSave, Progress } from './progress';
@@ -46,7 +46,7 @@ const looseId = (i: BayItem) => `loose${i.id}`;
 const TX = {
   day: T('Dia {n}', 'Day {n}'),
   pick: T('Escolhe um frete', 'Pick a job'),
-  pickD: T('Siga o mapa ou abra o Zap', 'Follow the map or open Zap'),
+  pickD: T('Escolhe um no mapa ou abre o Zap', 'Pick one on the map or open Zap'),
   mission: T('Missão: {t}', 'Mission: {t}'),
   take: T('Pegar: {t} · R$ {p}', 'Take: {t} · R$ {p}'),
   garage: T('Entrar na oficina', 'Enter the workshop'),
@@ -589,8 +589,13 @@ export class Game {
   private jobContext = (): JobContext => ({
     difficulty: this.progress.s.difficulty,
     layout: this.w.layout, rng: this.rng, level: this.progress.s.level, team: this.team, tune: this.progress.tune, tiers: (id: UpgradeId) => this.progress.tier(id),
-    x: this.sim.pos.x, z: this.sim.pos.z,
+    x: this.sim.pos.x, z: this.sim.pos.z, taken: [...this.services, this.story, this.streets.offer].filter((s) => !!s),
   });
+
+  /** Garage and pumps, which never move. */
+  private get services() {
+    return [this.w.layout.place('oficina').stop, ...this.fuelStops.map((p) => p.stop)];
+  }
 
   get mission(): StoryMission | null {
     const { pedalDone, storyDone } = this.progress.s;
@@ -606,6 +611,7 @@ export class Game {
   private refreshStory() {
     const m = this.mission;
     this.story = m ? makeJob(this.jobContext(), m.kind, m) : null;
+    if (this.story && this.streets.offer) stepAside(this.w.layout, this.streets.offer, [...this.services, this.story]);
   }
 
   private cityNews() {
@@ -638,8 +644,8 @@ export class Game {
     this.goals.roll(s, this.rng);
     for (const f of this.feathers) f.taken = s.feathers.includes(f.id);
     this.board.clear();
-    if (!this.pedaling) this.board.refill(this.jobContext());
     this.refreshStory();
+    if (!this.pedaling) this.board.refill(this.jobContext());
     this.w.props?.reset();
     this.parkAtGarage();
     this.rig.play(this.dayShot());
@@ -871,8 +877,8 @@ export class Game {
       if (job.story) this.refreshStory();
     }
     ui.jobResult(res);
-    if (!this.pedaling) this.board.refill(this.jobContext());
     this.refreshStory();
+    if (!this.pedaling) this.board.refill(this.jobContext());
     this.syncMarkers();
     this.refreshRoute(true);
     this.progress.save();
@@ -940,8 +946,8 @@ export class Game {
     ui.levelUp({ level, title: tr(this.progress.title), unlocks });
     audio.play('levelUp');
     this.w.fx.emit('stars', new THREE.Vector3(this.sim.pos.x, this.sim.pos.y + 1.6, this.sim.pos.z), { n: 40 });
-    if (!this.pedaling) this.board.refill(this.jobContext());
     this.refreshStory();
+    if (!this.pedaling) this.board.refill(this.jobContext());
     this.syncMarkers();
     this.refreshRoute(true);
   }
@@ -1234,6 +1240,17 @@ export class Game {
     return [...(this.story ? [this.story] : []), ...(this.streets.offer ? [this.streets.offer] : []), ...this.board.offers];
   }
 
+  /** Offers with a sign in the street, never two in one spot. The story comes first, then the special call; the rest wait in the phone. */
+  private get signs(): Job[] {
+    const out: Job[] = [];
+    for (const o of this.offersForPhone()) if (clear(o, out)) out.push(o);
+    return out;
+  }
+
+  private signColor(o: Job) {
+    return o.story ? 0xffd23c : o.locked ? 0x8a8f98 : o === this.streets.offer ? 0xffc21c : JOBS[o.kind].color;
+  }
+
   pause() {
     this.paused = true;
     this.w.audio.setPaused(true);
@@ -1263,24 +1280,20 @@ export class Game {
 
   // ------------------------------------------------------------ guidance
 
-  /** Offer the GPS leads to when nothing is active. */
-  get suggestion(): Job | null {
-    if (this.story && !this.story.locked) return this.story;
-    const call = this.streets.offer;
-    let best = call && !call.locked ? call : null;
-    let cost = best ? dist2(best.x, best.z, this.sim.pos.x, this.sim.pos.z) - best.pay * 0.8 : Infinity;
-    for (const o of this.board.offers) {
-      if (o.locked) continue;
-      const c = dist2(o.x, o.z, this.sim.pos.x, this.sim.pos.z) - o.pay * 0.8;
-      if (c < cost) { cost = c; best = o; }
-    }
-    return best;
+  /** The mission the GPS leads to while no job is on. Everything else is for the player to pick, so it gets no line. */
+  private get lead(): Job | null {
+    return this.story && !this.story.locked ? this.story : null;
+  }
+
+  /** Whether there is a line on the map to follow. */
+  get guided() {
+    return !!this.route;
   }
 
   /** The line on the maps, and how far there is to go. */
   refreshRoute(force = false) {
     if (this.mode !== 'drive' && this.mode !== 'cut') return;
-    const goal = this.runner ? this.runner.goal : this.suggestion;
+    const goal = this.runner ? this.runner.goal : this.lead;
     if (!goal) {
       this.route = null;
       return;
@@ -1321,10 +1334,7 @@ export class Game {
       if (!r) {
         const g = this.w.layout.place('oficina');
         if (!this.pedaling) put('garage', g.stop.x, g.stop.z, 'garage', 0xffb52e);
-        for (const o of this.board.offers) put(o.id, o.x, o.z, o.icon, o.locked ? 0x8a8f98 : JOBS[o.kind].color);
-        const call = this.streets.offer;
-        if (call) put(call.id, call.x, call.z, call.icon, call.locked ? 0x8a8f98 : 0xffc21c);
-        if (this.story) put(this.story.id, this.story.x, this.story.z, 'star', 0xffd23c, { beam: true, radius: 5 });
+        for (const o of this.signs) put(o.id, o.x, o.z, o.story ? 'star' : o.icon, this.signColor(o), o.story ? { beam: true, radius: 5 } : {});
       } else if (r.phase === 'race' || r.phase === 'countdown') {
         const gates = r.job.gates;
         for (let i = r.gate; i < Math.min(r.gate + 2, gates.length); i++) put(`gate${i}`, gates[i].x, gates[i].z, 'flag', i === r.gate ? 0xffd23c : 0xffffff, { radius: 6, beam: i === r.gate, heading: gates[i].heading });
@@ -1486,8 +1496,7 @@ export class Game {
     const near = (x: number, z: number, r = 5.4) => dist2(p.x, p.z, x, z) < r;
     if (!this.pedaling) for (const f of this.fuelStops) if (near(f.stop.x, f.stop.z, 6) && this.progress.s.fuel < 0.985) { this.zone = { kind: 'fuel', place: f }; return; }
     if (this.runner) return;
-    const list = this.offersForPhone();
-    for (const o of list) if (near(o.x, o.z)) { this.zone = { kind: 'offer', job: o }; return; }
+    for (const o of this.signs) if (near(o.x, o.z)) { this.zone = { kind: 'offer', job: o }; return; }
     const g = this.w.layout.place('oficina').stop;
     if (!this.pedaling && near(g.x, g.z)) this.zone = { kind: 'garage' };
   }
@@ -1698,10 +1707,10 @@ export class Game {
         ? tr(TX.lastChance, { n: Math.ceil(this.progress.rules.grace - r.late) }) : o.detail;
       h.objective = { icon: r.target?.via ? 'flag' : r.phase === 'run' || r.phase === 'drop' ? (r.job.kind === 'boi' ? 'boi' : 'drop') : r.icon, color: r.color, title: o.title, detail, distance: this.routeLen, dare: o.dare };
     } else {
-      const j = this.suggestion;
+      const j = this.lead;
       h.objective = j
-        ? { icon: j.story ? 'star' : j.icon, color: j.story ? 0xffd23c : JOBS[j.kind].color, title: j.story ? tr(TX.mission, { t: j.title }) : tr(TX.pick), detail: j.story ? `${j.client} · R$ ${j.pay}` : tr(TX.pickD), distance: this.routeLen }
-        : null;
+        ? { icon: 'star', color: 0xffd23c, title: tr(TX.mission, { t: j.title }), detail: `${j.client} · R$ ${j.pay}`, distance: this.routeLen }
+        : this.pedaling ? null : { icon: 'express', color: 0xffc21c, title: tr(TX.pick), detail: tr(TX.pickD), distance: null };
     }
     h.prompt = this.prompt();
     h.phoneHint = this.tutorial.phoneHint;
@@ -1718,7 +1727,9 @@ export class Game {
   private fillBlips(out: HudState['map']['blips']) {
     out.length = 0;
     const event = this.w.layout.streetEvent;
-    if (event) out.push({ x: event.x, z: event.z, icon: event.edge !== undefined ? 'flag' : 'star', color: event.edge !== undefined ? 0xff5a3c : 0xffc21c });
+    const calling = !this.runner && this.streets.offer;
+    // The special call already marks the party it comes from, unless the party closes a street.
+    if (event && (event.edge !== undefined || !calling)) out.push({ x: event.x, z: event.z, icon: event.edge !== undefined ? 'flag' : 'star', color: event.edge !== undefined ? 0xff5a3c : 0xffc21c });
     if (!this.pedaling) for (const p of this.fuelStops) out.push({ x: p.stop.x, z: p.stop.z, icon: 'fuel', color: 0x5fe08a });
     const r = this.runner;
     if (r) {
@@ -1729,10 +1740,8 @@ export class Game {
     } else {
       const g = this.w.layout.place('oficina').stop;
       if (!this.pedaling) out.push({ x: g.x, z: g.z, icon: 'garage', color: 0xffb52e, major: true });
-      for (const o of this.board.offers) out.push({ x: o.x, z: o.z, icon: o.icon, color: o.locked ? 0x8a8f98 : JOBS[o.kind].color });
-      const call = this.streets.offer;
-      if (call) out.push({ x: call.x, z: call.z, icon: call.icon, color: call.locked ? 0x8a8f98 : 0xffc21c, major: true });
-      if (this.story) out.push({ x: this.story.x, z: this.story.z, icon: 'star', color: 0xffd23c, major: true });
+      // The last one drawn lies on top.
+      for (const o of this.signs.reverse()) out.push({ x: o.x, z: o.z, icon: o.story ? 'star' : o.icon, color: this.signColor(o), ...(o.story || o === this.streets.offer ? { major: true } : {}) });
     }
   }
 
