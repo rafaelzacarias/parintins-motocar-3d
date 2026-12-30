@@ -105,7 +105,7 @@ export function createVegetation(layout: Layout, quality: Quality): WorldModule 
   const farCount = new Map<FarKind, number>();
   for (const [k, n] of count) {
     const f = KINDS[k].far;
-    if (f) farCount.set(f, (farCount.get(f) ?? 0) + n);
+    if (f && f !== 'own') farCount.set(f, (farCount.get(f) ?? 0) + n);
   }
   const far = new Map<FarKind, PlantBatch>();
   for (const [f, n] of farCount) far.set(f, batch(farGeometries[f](), Math.min(n, 7000), `far ${f}`, false));
@@ -142,7 +142,10 @@ export function createVegetation(layout: Layout, quality: Quality): WorldModule 
     if (k.role === 'tree') {
       s.n2 = range.near ** 2;
       s.m2 = (range.mid * (k.far === 'bush' ? 0.72 : 1)) ** 2;
-      s.far = far.get(k.far!)!;
+      if (k.far === 'own') {
+        s.far = batch(shapeOf(k, 2), n, `far ${name}`, false);
+        s.farR = s.farH = 1;
+      } else s.far = far.get(k.far!)!;
       s.f2 = (k.far === 'bush' ? range.tile * 1.3 : 1300) ** 2;
       if (k.far === 'emergent') s.n2 *= 1.8;
     } else {

@@ -211,6 +211,11 @@ export function paintClusters(cell: CellPainter) {
       leaf(g, rng.range(-8, S + 8), rng.range(-8, S + 8), rng.range(0, TAU), len, len * 0.22, 0, blend([26, 46, 22], col, 0.5 + d * 0.5), 0, 0.22);
     }
   });
+  // On top of `mass`.
+  cell('flat', (g, w, h) => {
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, w, h);
+  });
 }
 
 // ------------------------------------------------------------ fronds

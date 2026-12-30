@@ -1,10 +1,10 @@
-/** Tree species. Every builder produces the full plant (lod 0) and a reduced one (lod 1) from the same skeleton. */
+/** Tree species. Every builder produces the full plant (lod 0) and a reduced one (lod 1) from the same skeleton; cartoon trees also their own silhouette (lod 2). */
 import { TAU, clamp, lerp } from '../../core/math';
 import { Rng } from '../../core/rng';
 import { cellUV, type CellName } from './leafAtlas';
-import { PlantBuilder, add, crown, mix3, scale, skyAt, type Puff, type Surf, type V3 } from './plantBuilder';
+import { PlantBuilder, add, crown, inPuff, mix3, paint, scale, skyAt, toonCrown, type Puff, type Surf, type V3 } from './plantBuilder';
 
-export type Lod = 0 | 1;
+export type Lod = 0 | 1 | 2;
 export type TreeBuilder = (seed: number, lod: Lod) => PlantBuilder;
 
 const MOSS: V3 = [0.72, 0.98, 0.55];
@@ -35,6 +35,11 @@ function limb(b: PlantBuilder, a: V3, c: V3, r0: number, r1: number, sides: numb
 
 // ------------------------------------------------------------ mango: the shade tree of every street
 
+const MANGO = {
+  wash: paint(0xf2ede0), wood: paint(0x7a4f33), low: paint(0x2a7228), high: paint(0x4a972b),
+  fruit: [paint(0xffa21f), paint(0xe8491d), paint(0x9fc52e)],
+};
+
 export const mangoTree: TreeBuilder = (seed, lod) => {
   const rng = new Rng(seed);
   const b = new PlantBuilder();
@@ -54,7 +59,7 @@ export const mangoTree: TreeBuilder = (seed, lod) => {
     const k = R * rng.range(1.02, 1.24);
     puffs.push({ c: [Math.cos(a) * k, rng.range(3.5, 3.95), lz + Math.sin(a) * k], r: rng.range(1.2, 1.45), q: 0.84 });
   }
-  const sides = lod ? 6 : 10;
+  const sides = [10, 6, 4][lod];
   const wob = rng.range(-0.08, 0.08);
   const wash = rng.range(1.05, 1.3);
   const rad = (y: number) => 0.31 + 0.3 * Math.exp(-Math.max(0, y + 0.2) / 0.28) + (y > fork - 0.4 ? 0.05 : 0);
@@ -62,25 +67,25 @@ export const mangoTree: TreeBuilder = (seed, lod) => {
   const low = [-0.35, 0, 0.22, 0.6, wash];
   const high = [wash, lerp(wash, fork, 0.55), fork, fork + 0.35];
   const lobe = (list: number[]) => (i: number) => 0.09 * Math.exp(-Math.max(0, list[i]) / 0.7);
-  b.tube(low.map(at), low.map(rad), sides, 'limewash', (p) => ({ ao: lerp(0.6, 0.86, clamp(p[1] / 0.8)), tint: mix3([0.86, 0.62, 0.45], [1, 1, 1], clamp(p[1] / 0.3)) }), { lobes: 5, lobe: lobe(low), metres: 2.2 });
-  b.tube(high.map(at), high.map(rad).map((r, i) => (i === 3 ? r * 0.55 : r)), sides, 'bark', bark(0.1, 6), { lobes: 5, lobe: lobe(high) });
-  const limbs = lod ? 3 : puffs.length;
-  for (let i = 0; i < limbs; i++) {
-    const f = puffs[i];
-    limb(b, at(fork), add(f.c, [0, -f.r * 0.2, 0]), i ? 0.17 : 0.24, 0.05, lod ? 4 : 6, 'bark', (p) => ({ ao: 0.46 + 0.5 * skyAt(p, puffs), sway: 0.1 }), i ? 0.16 : 0);
-  }
+  // The crown shades its trunk, but not beyond the reach of the shadow map.
+  const dim = lod < 2 ? 1 : 0.5;
+  const wood = (): Surf => ({ sway: 0.1, tint: scale(MANGO.wood, dim) });
+  b.tube(low.map(at), low.map(rad), sides, 'flat', () => ({ tint: scale(MANGO.wash, dim) }), { lobes: 5, lobe: lobe(low) });
+  b.tube(high.map(at), high.map(rad).map((r, i) => (i === 3 ? r * 0.55 : r)), sides, 'flat', wood, { lobes: 5, lobe: lobe(high) });
+  if (lod < 2) puffs.slice(0, ring + 1).forEach((f, i) => limb(b, at(fork), add(f.c, [0, -f.r * 0.2, 0]), i ? 0.17 : 0.24, 0.05, lod ? 3 : 6, 'flat', wood, i ? 0.16 : 0));
+
   const cards = new Rng(seed + 1);
-  crown(b, cards, puffs, lod
-    ? { cells: ['mangoA', 'mangoB'], size: 2.5, n: 8, bulge: 0, core: 0.72, coreSeg: 4, sway: 0.16, dye: 1 }
-    : { cells: ['mangoA', 'mangoA', 'mangoB'], size: 1.7, n: 27, bulge: 0.26, core: 0.62, coreSeg: 6, sway: 0.16, dye: 1 });
-  if (!lod) {
-    for (let i = 0; i < 13; i++) {
+  toonCrown(b, cards, puffs, { low: MANGO.low, high: MANGO.high, sprigs: 6, leaf: 0.9, sway: 0.16 }, lod);
+  if (lod < 2) {
+    // Mangoes hang on stalks under the rim of the crown, where they show.
+    for (let i = 0, tries = 0; i < 13 && tries < 200; tries++) {
       const f = cards.pick(puffs.slice(1));
       const a = cards.range(0, TAU);
-      const p: V3 = [f.c[0] + Math.cos(a) * f.r * 0.86, f.c[1] - f.r * cards.range(0.35, 0.72), f.c[2] + Math.sin(a) * f.r * 0.86];
-      const ripe = cards.next();
-      const tint: V3 = ripe < 0.45 ? [0.95, 0.42, 0.05] : ripe < 0.75 ? [0.72, 0.12, 0.05] : [0.34, 0.5, 0.08];
-      b.blob(p, [0.085, 0.13, 0.085], 5, 3, 'limewash', (_q, n) => ({ n, s: { ao: 0.8, sway: 0.16, flutter: 0.3, tint } }));
+      const p: V3 = [f.c[0] + Math.cos(a) * f.r * 0.86, f.c[1] - f.r * cards.range(0.5, 0.7), f.c[2] + Math.sin(a) * f.r * 0.86];
+      if (puffs.some((g) => inPuff(p, g, 1.03))) continue;
+      i++;
+      const tint = cards.pick(MANGO.fruit);
+      b.blob(p, [0.13, 0.19, 0.13], lod ? 4 : 7, lod ? 2 : 4, 'flat', (_q, n) => ({ n, s: { sway: 0.16, flutter: 0.3, tint } }));
     }
   }
   return b;

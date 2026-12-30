@@ -31,6 +31,9 @@ export const norm = (a: V3): V3 => {
 };
 export const mix3 = (a: V3, b: V3, t: number): V3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 
+/** Colour of a surface mapped to the `flat` cell. */
+export const paint = (hex: number) => new THREE.Color(hex).toArray() as V3;
+
 export class PlantBuilder {
   private pos: number[] = [];
   private nor: number[] = [];
@@ -81,6 +84,13 @@ export class PlantBuilder {
       this.tri(ids[0], ids[1], ids[2], list);
       this.tri(ids[0], ids[2], ids[3], list);
     }
+  }
+
+  /** A single flat leaf: base, one edge, tip, other edge. Too small to be worth a shadow. */
+  blade(corners: [V3, V3, V3, V3], n: V3, s: Surf) {
+    const [a, l, t, r] = corners.map((p, i) => this.vert(p, n, cellUV('flat', 0.5, 0.5), { ...s, flutter: [0.12, 0.5, 1, 0.5][i] }));
+    this.tri(a, l, t, this.extra);
+    this.tri(a, t, r, this.extra);
   }
 
   /** Bark tube along a polyline. `lobe` ripples the cross-section (root flare, fluted trunks). */
@@ -165,8 +175,11 @@ export class PlantBuilder {
   }
 
   /** Coarse ellipsoid used for opaque crown cores and fruit. */
-  blob(c: V3, r: V3, seg: number, rings: number, cell: CellName, shadeAt: (p: V3, n: V3) => { n: V3; s: Surf }, o: { rough?: number; rng?: Rng; bottom?: number } = {}) {
+  blob(c: V3, r: V3, seg: number, rings: number, cell: CellName, shadeAt: (p: V3, n: V3) => { n: V3; s: Surf }, o: { rough?: number; rng?: Rng; bottom?: number; skip?: (tri: V3[]) => boolean } = {}) {
     const max = Math.PI * (o.bottom ?? 1);
+    const face = (...ids: [number, number, number]) => {
+      if (!o.skip?.(ids.map((i) => this.pos.slice(i * 3, i * 3 + 3) as V3))) this.tri(...ids);
+    };
     const at = (a: number, w: number, k: number): number => {
       const n: V3 = [Math.sin(a) * Math.cos(w), Math.cos(a), Math.sin(a) * Math.sin(w)];
       const p: V3 = [c[0] + n[0] * r[0] * k, c[1] + n[1] * r[1] * k, c[2] + n[2] * r[2] * k];
@@ -183,19 +196,19 @@ export class PlantBuilder {
       const cur: number[] = [];
       if (closed) {
         const m = at(Math.PI, 0, 1);
-        for (let j = 0; j < seg; j++) this.tri(prev[j], prev[(j + 1) % seg], m);
+        for (let j = 0; j < seg; j++) face(prev[j], prev[(j + 1) % seg], m);
         break;
       }
       for (let j = 0; j < seg; j++) cur.push(at(a, ((j + (i % 2) * 0.5) / seg) * TAU, jitter()));
       for (let j = 0; j < seg; j++) {
         const k = (j + 1) % seg;
-        if (i === 1) this.tri(top, cur[k], cur[j]);
+        if (i === 1) face(top, cur[k], cur[j]);
         else if (i % 2 === 0) {
-          this.tri(prev[j], prev[k], cur[j]);
-          this.tri(prev[k], cur[k], cur[j]);
+          face(prev[j], prev[k], cur[j]);
+          face(prev[k], cur[k], cur[j]);
         } else {
-          this.tri(prev[j], cur[k], cur[j]);
-          this.tri(prev[j], prev[k], cur[k]);
+          face(prev[j], cur[k], cur[j]);
+          face(prev[j], prev[k], cur[k]);
         }
       }
       prev = cur;
@@ -326,6 +339,78 @@ export function crown(b: PlantBuilder, rng: Rng, puffs: Puff[], o: CrownStyle) {
         n: normalAt(v),
         s: { ao: Math.min(1, sky * (1 + (0.28 * (v[1] - p[1])) / size)), glow, sway: o.sway, tint, dye: o.dye ?? 1 },
       }), o.bulge ?? 0.24);
+    }
+  }
+}
+
+// ------------------------------------------------------------ cartoon crowns
+
+export interface ToonCrown {
+  /** Linear colours from the lowest clump to the highest. */
+  low: V3;
+  high: V3;
+  /** Sprigs of pointed leaves per clump. */
+  sprigs: number;
+  /** Leaf length in metres. */
+  leaf: number;
+  sway: number;
+}
+
+/** Whether a point lies in a clump grown by `k`. */
+export const inPuff = (p: V3, f: Puff, k = 1) => {
+  const d = sub(p, f.c);
+  return d[0] ** 2 + (d[1] / (f.q ?? 0.8)) ** 2 + d[2] ** 2 < (f.r * k) ** 2;
+};
+
+/** Sides and rings of a clump for each level of detail. */
+const CLUMP = [[12, 6], [8, 4], [6, 3]] as const;
+
+/**
+ * Crown of solid, flatly coloured clumps. Clumps, colours and leaves come out the same for every `lod`, which only decides how
+ * round the clumps are: nothing moves when a tree changes its model.
+ */
+export function toonCrown(b: PlantBuilder, rng: Rng, puffs: Puff[], o: ToonCrown, lod: number) {
+  const [seg, rings] = CLUMP[lod];
+  // A coarse ball lies inside the round one. Growing it by half the gap keeps the outline in place.
+  const swell = 1 + (1 - Math.cos(Math.PI / seg)) / 2;
+  const ys = puffs.map((f) => f.c[1]);
+  const y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const mid: V3 = [puffs[0].c[0], lerp(y0, y1, 0.3), puffs[0].c[2]];
+  for (const f of puffs) {
+    const q = f.q ?? 0.8;
+    const tone = rng.range(0.92, 1.08);
+    const tint = scale(mix3(o.low, o.high, (f.c[1] - y0) / (y1 - y0 || 1)), tone);
+    const normalAt = (p: V3): V3 => {
+      const d = sub(p, f.c);
+      return norm(add(add(norm([d[0], d[1] / q, d[2]]), norm(sub(p, mid)), 0.45), [0, 0.12, 0]));
+    };
+    b.blob(f.c, [f.r * swell, f.r * q * swell, f.r * swell], seg, rings, 'flat', (p) => ({
+      n: normalAt(p), s: { glow: 1, flutter: 0.12, sway: o.sway, tint, dye: 1 },
+    // Most of a clump is buried in its neighbours, where nobody will ever see it.
+    }), { skip: (t) => puffs.some((g) => g !== f && t.every((p) => inPuff(p, g, 0.94))) });
+
+    const turn = rng.range(0, TAU);
+    for (let i = 0; i < o.sprigs; i++) {
+      const y = lerp(0.75, -0.5, (i + 0.5) / o.sprigs);
+      const a = turn + i * 2.39996 + rng.range(-0.35, 0.35);
+      const s = Math.sqrt(1 - y * y);
+      const d: V3 = [Math.cos(a) * s, y, Math.sin(a) * s];
+      const shade = rng.pick([0.72, 1.22, 1.35]), size = o.leaf * rng.range(0.85, 1.2), spin = rng.range(-0.4, 0.4);
+      const p: V3 = [f.c[0] + d[0] * f.r * 0.98, f.c[1] + d[1] * f.r * q * 0.98, f.c[2] + d[2] * f.r * 0.98];
+      if (puffs.some((g) => g !== f && inPuff(p, g, 1.02))) continue;
+      const n = normalAt(p);
+      const side = norm(cross([0, 1, 0], d));
+      // Leaves hang from the tip of a twig and spread like the fingers of a hand.
+      const down = norm(add(cross(side, d), d, 0.75));
+      // Past the last swap a sprig is a few pixels wide: one leaf stands for all three.
+      for (const k of lod < 2 ? [-1, 0, 1] : [0]) {
+        const w = spin + k * 0.75;
+        const along = norm(add(scale(down, Math.cos(w)), side, Math.sin(w)));
+        const wide = scale(norm(cross(along, d)), size * 0.17);
+        const heart = add(add(p, along, size * 0.45), d, size * 0.06);
+        const surf: Surf = { glow: 1, sway: o.sway, tint: scale(tint, shade), dye: 1 };
+        b.blade([add(add(p, d, -0.14), along, size * -0.12), add(heart, wide), add(p, along, size * (k ? 0.85 : 1)), add(heart, wide, -1)], n, surf);
+      }
     }
   }
 }

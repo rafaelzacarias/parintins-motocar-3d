@@ -19,6 +19,8 @@ export const CELLS = {
   heliLeaf: [4, 4, 1, 2], fern: [5, 4, 1, 2], vine: [6, 4, 1, 2], bark: [7, 4, 1, 2],
   heliFlower: [4, 6, 1, 1], philo: [5, 6, 1, 1], lily: [6, 6, 1, 1], lilyFlower: [7, 6, 1, 1],
   barkPalm: [4, 7, 1, 1], barkPale: [5, 7, 1, 1], limewash: [6, 7, 1, 1], mass: [7, 7, 1, 1],
+  /** Plain white, in a corner of `mass` that nothing maps to: the colour comes from the vertex tint alone. */
+  flat: [7, 7.95, 0.05, 0.05],
 } as const satisfies Record<string, readonly [number, number, number, number]>;
 
 export type CellName = keyof typeof CELLS;
@@ -28,6 +30,8 @@ const INSET = 3 / 256;
 /** Texture coordinates of a point in a cell: s runs left to right, t from base (0) to tip (1). */
 export function cellUV(name: CellName, s: number, t: number): [number, number] {
   const [c, r, w, h] = CELLS[name];
+  // Always the same texel: with no gradient, the smaller mip levels never bleed into it.
+  if (name === 'flat') s = t = 0.5;
   return [(c + clamp(s, INSET / w, 1 - INSET / w) * w) / GRID, (r + clamp(1 - t, INSET / h, 1 - INSET / h) * h) / GRID];
 }
 

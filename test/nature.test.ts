@@ -1,9 +1,28 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { STRIDE } from '../src/world/nature/foliageMaterial';
 import { scatterFlora, type Flora } from '../src/world/nature/scatter';
-import { KINDS } from '../src/world/nature/species';
+import { KINDS, shapeOf } from '../src/world/nature/species';
 import { Layout, lotCorners, pointInPoly } from '../src/world/layout';
 import { terrainHeight } from '../src/world/terrain';
+
+describe('cartoon trees', () => {
+  it.each(['mango0', 'mango1', 'mango2'] as const)('%s keeps its crown and colours whatever the distance', (name) => {
+    const [near, ...rest] = ([0, 1, 2] as const).map((lod) => {
+      const g = shapeOf(KINDS[name], lod), pos = g.getAttribute('position'), col = g.getAttribute('aCol');
+      g.computeBoundingBox();
+      const colours = new Set<string>();
+      // Greens only: the farthest model leaves out branches and fruit.
+      for (let i = 0; i < pos.count; i++) if (col.getY(i) > 3 * col.getX(i)) colours.add([col.getX(i), col.getY(i), col.getZ(i)].join());
+      return { box: g.boundingBox!, colours, triangles: g.index!.count / 3 };
+    });
+    for (const far of rest) {
+      expect(far.box.max.distanceTo(near.box.max)).toBeLessThan(0.35);
+      expect(far.box.min.distanceTo(near.box.min)).toBeLessThan(0.35);
+      expect(far.colours).toEqual(near.colours);
+      expect(far.triangles).toBeLessThan(near.triangles / 2);
+    }
+  });
+});
 
 describe('plant scattering', () => {
   const layout = new Layout();

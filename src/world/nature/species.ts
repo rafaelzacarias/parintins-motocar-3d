@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { FarKind } from './farTrees';
 import { acaiPalm, coconutPalm, imperialPalm } from './palms';
-import { bushTrees, canopyTrees, embauba, flamboyant, igapoTree, ipe, mangoTree, samaumas, type TreeBuilder } from './trees';
+import { bushTrees, canopyTrees, embauba, flamboyant, igapoTree, ipe, mangoTree, samaumas, type Lod, type TreeBuilder } from './trees';
 import { banana, bigLeaf, fern, grassTuft, heliconia, lilyRaft, meadowTuft, reedTuft, shrub } from './understory';
 
 export type Role = 'tree' | 'under' | 'grass' | 'water' | 'patch';
@@ -14,19 +14,20 @@ export interface Kind {
   /** Radius and height at scale 1, for culling. */
   r: number;
   h: number;
-  far?: FarKind;
+  /** Shared silhouette for the distance; `own` stands for the tree's own shape. */
+  far?: FarKind | 'own';
   /** Kinds sharing a reduced shape point to the one that owns it. */
   midOf?: string;
   cast?: boolean;
 }
 
-const tree = (build: TreeBuilder, seed: number, r: number, h: number, far: FarKind, midOf?: string): Kind => ({ build, seed, role: 'tree', r, h, far, midOf, cast: true });
+const tree = (build: TreeBuilder, seed: number, r: number, h: number, far: FarKind | 'own', midOf?: string): Kind => ({ build, seed, role: 'tree', r, h, far, midOf, cast: true });
 const under = (build: TreeBuilder, seed: number, r: number, h: number, cast = true): Kind => ({ build, seed, role: 'under', r, h, cast });
 
 const table = {
-  mango0: tree(mangoTree, 101, 4.4, 7.8, 'round'),
-  mango1: tree(mangoTree, 118, 4.4, 7.8, 'round'),
-  mango2: tree(mangoTree, 135, 4.4, 7.8, 'round', 'mango0'),
+  mango0: tree(mangoTree, 101, 5, 7.8, 'own'),
+  mango1: tree(mangoTree, 118, 5, 7.8, 'own'),
+  mango2: tree(mangoTree, 135, 5, 7.8, 'own'),
   imperial0: tree(imperialPalm, 201, 3.4, 11.4, 'palm'),
   imperial1: tree(imperialPalm, 218, 3.4, 11.4, 'palm', 'imperial0'),
   coconut0: tree(coconutPalm, 301, 4, 8, 'palm'),
@@ -73,4 +74,4 @@ export type KindName = keyof typeof table;
 export const KINDS: Record<KindName, Kind> = table;
 export const KIND_NAMES = Object.keys(table) as KindName[];
 
-export const shapeOf = (k: Kind, lod: 0 | 1): THREE.BufferGeometry => k.build!(k.seed, lod).build();
+export const shapeOf = (k: Kind, lod: Lod): THREE.BufferGeometry => k.build!(k.seed, lod).build();
