@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Pedestrians } from '../actors/pedestrians';
 import { createPeople } from '../actors/people';
 import { createParked, Traffic } from '../actors/traffic';
-import type { AudioSystem, CrowdHandle, CrowdPoint, FrameCtx, WorldModule } from '../core/contracts';
+import type { AudioSystem, CrowdHandle, CrowdPoint, FrameCtx, Team, WorldModule } from '../core/contracts';
 import { TIERS, type Engine } from '../core/engine';
 import type { Input } from '../core/input';
 import { clamp, damp } from '../core/math';
@@ -23,6 +23,7 @@ import { Atmosphere, createWater, Rain } from '../world/atmosphere';
 import { createBuildings } from '../world/buildings';
 import { createCityLandmarks } from '../world/landmarks/city';
 import { createRiverLandmarks } from '../world/landmarks/river';
+import { dancingOx, type DancingOx } from '../world/dancingOx';
 import type { Layout } from '../world/layout';
 import { createFauna, createTerrain, createVegetation } from '../world/nature';
 import { PropSystem } from '../world/props';
@@ -182,6 +183,15 @@ export async function buildWorld(engine: Engine, layout: Layout, ui: GameUi, inp
   model.root.add(beam, beam.target);
 
   const cargoCache: THREE.Object3D[] = [];
+  const oxen = new Map<Team, DancingOx>();
+  const makeOx: World['makeOx'] = (team) => {
+    let boi = oxen.get(team);
+    if (!boi) {
+      oxen.set(team, (boi = dancingOx(team)));
+      boi.ox.traverse((m) => (m.castShadow = true));
+    }
+    return boi;
+  };
   const makeCargo: World['makeCargo'] = (k, seed) => {
     const o = createCargo(k, seed);
     cargoCache.push(o);
@@ -190,7 +200,7 @@ export async function buildWorld(engine: Engine, layout: Layout, ui: GameUi, inp
   };
 
   const world: World = {
-    layout, physics, dynamic, camera, people, fx, audio, ui, input, model, makeMotocar: createMotocar, makeCargo, traffic, peds, props, river,
+    layout, physics, dynamic, camera, people, fx, audio, ui, input, model, makeMotocar: createMotocar, makeCargo, makeOx, traffic, peds, props, river,
     arena: { finish: arena.finish, stage: arena.stage, setShow: (l) => arena.setShow(l) }, garage: city.garage,
     store: storage(),
   };

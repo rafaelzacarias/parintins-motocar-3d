@@ -1,6 +1,8 @@
 import { Matrix4, PerspectiveCamera, Vector3, type InstancedMesh } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { FrameCtx, PersonHandle } from '../src/core/contracts';
+import { Game } from '../src/game/game';
+import { dancingOx, type DancingOx } from '../src/world/dancingOx';
 import { createRehearsals } from '../src/world/rehearsal';
 import { streetEvent } from '../src/world/streetEvent';
 import { alongPoly, ENSAIO_END } from '../src/world/layout';
@@ -8,6 +10,23 @@ import { insideHall, PALCO_Z } from '../src/world/arena/currais';
 import { GROUP, groups, RAPIER } from '../src/physics/physics';
 import { MOTOCAR } from '../src/vehicle/spec';
 import { makeWorld } from './stubs';
+
+it.each(['garantido', 'caprichoso'] as const)('%s dances the same steps in the arena as at the curral', async (team) => {
+  const w = await makeWorld(), g = new Game(w), boi = dancingOx(team), twin = dancingOx(team);
+  Object.assign(g, { dancer: boi, finaleT: 0.001 });
+  const parts = ({ ox }: DancingOx) => { const out: number[] = []; ox.updateMatrixWorld(true); ox.children.forEach((c) => c.traverse((o) => out.push(...o.matrix.elements))); return out; };
+  const poses = new Set<string>();
+  for (const beat of [0, 0.5, 1.5, 3, 8.4, 13]) {
+    Object.assign(w.audio, { musicBeat: beat });
+    g['stepShow'](0);
+    const at = twin.dance(beat);
+    expect(parts(boi)).toEqual(parts(twin));
+    expect(boi.ox.rotation.y).toBe(twin.ox.rotation.y);
+    expect(boi.ox.position.toArray()).toEqual([at.x, 0, at.z]);
+    poses.add(parts(boi).map((v) => v.toFixed(3)).join());
+  }
+  expect(poses.size).toBe(6);
+});
 
 describe.each(['garantido', 'caprichoso'] as const)('%s street ensaio', (team) => {
   it('keeps the outside world in side, wide and elevated views of the hall', async () => {

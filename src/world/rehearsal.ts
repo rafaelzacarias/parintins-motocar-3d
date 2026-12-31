@@ -1,13 +1,13 @@
 /** Batucada and Marujada de Guerra, on the palco and out in the street. */
 import * as THREE from 'three';
-import { danceStep, drumLift, percussionGrip } from '../actors/people/clips';
+import { drumLift, percussionGrip } from '../actors/people/clips';
 import type { FrameCtx, PeopleSystem, Percussion, PersonHandle, Team, WorldModule } from '../core/contracts';
-import { smoothstep, TAU } from '../core/math';
+import { TAU } from '../core/math';
 import { Batcher } from '../gfx/batcher';
-import { boiCostume, boiGeometry, boiHead, HEAD_ON_BODY, tripaLeg } from '../gfx/boi';
 import { mat, matClone } from '../gfx/materials';
 import type { Visibility } from '../gfx/visibility';
 import { MIKES, MIKES_Z, PALCO_Z, STAGE_H } from './arena/currais';
+import { dancingOx } from './dancingOx';
 import { alongPoly, CURB_H, type Layout } from './layout';
 import { groundY } from './streets/ground';
 import { heartShape, starShape } from './streets/painter';
@@ -160,45 +160,6 @@ function band(team: Team, count: number, street: boolean) {
   };
 }
 
-function dancingOx(team: Team) {
-  const ox = new THREE.Group(), cloth = new THREE.Group();
-  ox.name = `boi-${team}`;
-  const fabric = mat('matte');
-  const body = new THREE.Mesh(boiGeometry(boiCostume(team, 0.06)), fabric);
-  const head = new THREE.Mesh(boiGeometry(boiHead(team, 0.05)), fabric);
-  const left = new THREE.Mesh(boiGeometry(tripaLeg(team, 1)), fabric);
-  const right = new THREE.Mesh(boiGeometry(tripaLeg(team, -1)), fabric);
-  const hip = 0.86;
-  body.position.y = -hip;
-  head.name = 'head';
-  head.position.set(...HEAD_ON_BODY.at);
-  head.position.y -= hip;
-  head.scale.setScalar(HEAD_ON_BODY.scale);
-  cloth.add(body, head);
-  ox.add(cloth, left, right);
-  ox.scale.setScalar(1.24);
-  return {
-    ox,
-    dance(beat: number) {
-      const cycle = THREE.MathUtils.euclideanModulo(beat, 16);
-      const step = danceStep((cycle % 4) / 4);
-      const swing = Math.sin(beat * Math.PI / 2), strike = Math.cos(beat * TAU);
-      // Alternate two side steps, a bow to the crowd and a full pirouette.
-      const bow = smoothstep(7, 8.4, cycle) * (1 - smoothstep(8.4, 10, cycle));
-      const spin = smoothstep(12, 14, cycle) * TAU;
-      ox.rotation.y = swing * 0.68 + (team === 'garantido' ? spin : -spin);
-      cloth.position.set(step.x * 0.32, hip - 0.04 * strike - 0.17 * bow, 0);
-      cloth.rotation.set(0.07 * strike + 0.5 * bow, 0, 0.13 * Math.sin(beat * Math.PI));
-      head.rotation.set(HEAD_ON_BODY.tilt + 0.13 * strike + 0.23 * bow, 0.3 * swing, -0.16 * swing);
-      left.position.set(step.L - step.x - 0.19, step.left * 0.18, -0.12 + step.left * 0.15);
-      right.position.set(step.R - step.x + 0.19, step.right * 0.18, 0.12 + step.right * 0.15);
-      left.scale.y = 1 - step.left * 0.2;
-      right.scale.y = 1 - step.right * 0.2;
-      return step.x;
-    },
-  };
-}
-
 function ensemble(team: Team, people: PeopleSystem, street: boolean, visibility?: Visibility) {
   const group = new THREE.Group(), count = street ? 16 : 18, drums = band(team, count, street);
   const boi = street ? dancingOx(team) : null;
@@ -245,8 +206,7 @@ function ensemble(team: Team, people: PeopleSystem, street: boolean, visibility?
       const beat = ctx.musicBeat ?? ctx.time * 2;
       const a = group.rotation.y, cos = Math.cos(a), sin = Math.sin(a);
       if (boi) {
-        const x = boi.dance(beat) * 2.8 + 0.82 * Math.sin(beat * TAU / 8);
-        const z = 5 + Math.sin(beat * TAU / 8) * 0.85;
+        const step = boi.dance(beat), x = step.x, z = 5 + step.z;
         boi.ox.position.set(x, groundY(group.position.x + x * cos + z * sin, group.position.z - x * sin + z * cos), z);
       }
       const { x, y, z } = group.position;

@@ -13,6 +13,7 @@ import { CARGO, type AccessoryId } from '../vehicle/contracts';
 import { defaultLook, type DriverLook } from '../vehicle/look';
 import { MotocarSim } from '../vehicle/sim';
 import { PEDAL_TUNE, STOCK } from '../vehicle/tune';
+import type { DancingOx } from '../world/dancingOx';
 import type { Place } from '../world/layout';
 import { BOUNDS, ENSAIO_END } from '../world/layout';
 import { WATER_Y } from '../world/terrain';
@@ -986,11 +987,14 @@ export class Game {
     audio.play('crowdCheer');
     const f = arena.finish;
     const c = new THREE.Vector3(f.x, f.y, f.z);
-    const boi = this.w.makeCargo(this.team === 'garantido' ? 'boiGarantido' : 'boiCaprichoso', 1);
-    boi.position.set(f.x, f.y, f.z + 7);
-    boi.scale.setScalar(1.35);
-    this.w.dynamic.add(boi);
+    const boi = this.w.makeOx(this.team), spot = new THREE.Group();
+    spot.position.set(f.x, f.y, f.z + 7);
+    // Facing whoever brought him.
+    spot.rotation.y = Math.PI;
+    spot.add(boi.ox);
+    this.w.dynamic.add(spot);
     this.dancer = boi;
+    this.stepShow(0);
     this.rig.play({ from: new THREE.Vector3(c.x + 16, c.y + 3, c.z - 16), to: new THREE.Vector3(c.x + 4.5, c.y + 1.9, c.z - 3), lookFrom: new THREE.Vector3(c.x, c.y + 5, c.z + 20), lookTo: new THREE.Vector3(c.x, c.y + 1.7, c.z + 7), seconds: 6.5, fov: 48 });
     await ui.chapter(tr(TX.finaleKick), tr(TX.finaleT, { boi: tr(this.boiName) }), tr(TX.finaleS));
     this.rig.orbitAround(new THREE.Vector3(c.x, c.y, c.z + 7), 11.5, 2.6, 0.13, 2.7, 1.5);
@@ -1004,14 +1008,14 @@ export class Game {
     await ui.fade(1, 0.8);
     this.finaleT = 0;
     this.dancer = null;
-    boi.removeFromParent();
+    spot.removeFromParent();
     ui.cinema(false);
     this.busy = false;
     this.mode = 'drive';
     void ui.fade(0, 0.8);
     await this.endDay();
   }
-  private dancer: THREE.Object3D | null = null;
+  private dancer: DancingOx | null = null;
 
   // ------------------------------------------------------------ shop and days
 
@@ -1692,11 +1696,8 @@ export class Game {
     const f = this.w.arena.finish;
     const d = this.dancer;
     if (d) {
-      const t = this.finaleT;
-      d.position.y = f.y + Math.abs(Math.sin(t * 4.1)) * 0.28;
-      d.rotation.y = Math.PI + Math.sin(t * 1.05) * 0.8;
-      d.rotation.z = Math.sin(t * 4.1) * 0.07;
-      d.position.x = f.x + Math.sin(t * 0.7) * 1.6;
+      const { x, z } = d.dance(this.w.audio.musicBeat ?? this.finaleT * 2);
+      d.ox.position.set(x, 0, z);
     }
     this.fireT -= dt;
     if (this.fireT < 0) {
