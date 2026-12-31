@@ -28,7 +28,7 @@ const freshNews = () => ({ great: 0, ok: 0, bad: 0 });
 export function newSave(team: Team, look: DriverLook = defaultLook(team), difficulty: Difficulty = 'normal'): SaveData {
   return {
     v: 1, team, look, difficulty, day: 1, money: 40, fame: 0, level: 1, storyDone: 0, pedalDone: 0, loadout: { ...STOCK, team }, ownedPaints: ['ferrugem'], ownedHorns: ['bibi'], ownedAccessories: [],
-    fuel: 0.85, health: 1, feathers: [], stats: freshStats(), newsRead: freshNews(), history: historyForDay(undefined, 1), finished: false, hints: [],
+    fuel: 0.85, health: 1, feathers: [], stats: freshStats(), newsRead: freshNews(), history: historyForDay(undefined, 1), finished: false, hints: [], hintsMissed: [],
   };
 }
 
@@ -41,11 +41,16 @@ const revive = (d: SaveData): SaveData => ({
   pedalDone: d.pedalDone ?? PROLOGUE.length,
 });
 
+/** How many times longer customers wait with relaxed timers. */
+const PATIENCE = 3;
+
 export class Progress {
   s: SaveData;
   tune: Tune;
   /** Where `save` writes. Null until a game is under way: looking at the menu never leaves a save behind. */
   slot: number | null = null;
+  /** The setting of the same name: it belongs to the player, not to the saved game. */
+  relaxed = false;
 
   constructor(private store: Store | null, team: Team = 'garantido') {
     this.s = newSave(team);
@@ -112,7 +117,8 @@ export class Progress {
   }
 
   get rules() {
-    return DIFFICULTY[this.s.difficulty];
+    const rules = DIFFICULTY[this.s.difficulty];
+    return this.relaxed ? { ...rules, grace: rules.grace * PATIENCE } : rules;
   }
 
   get title() {

@@ -2,6 +2,7 @@
 import { version } from '../../package.json';
 import { getLang, tr } from '../core/lang';
 import { RESCUE } from '../game/data';
+import { tips } from '../game/tutorial';
 import type { LifeStats, Settings } from '../game/types';
 import { motocarSvg } from './art';
 import type { Offline } from './contracts';
@@ -28,10 +29,12 @@ export function lifeRows(s: LifeStats): [icon: string, label: string, value: str
 
 export class Pause {
   private stats: LifeStats | null = null;
+  private card: 'stats' | 'tips' = 'stats';
   constructor(private stage: Stage, private openSettings: () => void, private openControls: () => void, private fuel: () => number, private tools: HTMLElement) {}
 
   show(stats: LifeStats) {
     this.stats = stats;
+    this.card = 'stats';
     this.render();
   }
 
@@ -64,10 +67,24 @@ export class Pause {
     const item = (a: string, ic: string, k: StrKey, note = '') => html`<button class="mbtn" data-a="${a}"><span class="mb-ic">${icon(ic)}</span><span class="mb-t"><b>${t(k)}</b>${note ? html`<small>${note}</small>` : ''}</span></button>`;
     const n = el(html`<section class="scr pause"><div class="ps-col"><header><h2 class="ps-h">${t('paused')}</h2></header><nav class="menu">
         ${item('resume', 'play', 'resume')}${item('settings', 'gear', 'settings')}${item('controls', 'pad', 'controls')}${item('rescue', 'tow', 'rescue', this.fuel() > RESCUE.below ? t('rescueRoad') : t('rescueFuel', { p: RESCUE.price }))}${item('quit', 'home', 'quit')}</nav></div>
-      <aside class="ps-card paper"><div class="ps-top"><h3>${t('statsTitle')}</h3>${motocarSvg('mc')}</div><dl class="scroll">${lifeRows(this.stats!).map(([ic, l, v]) => html`<div><dt>${icon(ic)}${l}</dt><dd>${v}</dd></div>`)}</dl></aside></section>`);
+      <aside class="ps-card paper"><div class="ps-top"><h3></h3>${motocarSvg('mc')}</div><div class="seg" role="tablist">${(['stats', 'tips'] as const).map((c) => html`<button role="tab" data-a="card" data-c="${c}">${t(c === 'stats' ? 'tabStats' : 'tabTips')}</button>`)}</div><div class="ps-body scroll"></div></aside></section>`);
     $(n, '.ps-col header').append(this.tools);
+    const fill = () => {
+      const stats = this.card === 'stats', touch = this.stage.root.classList.contains('touching');
+      $(n, '.ps-top h3').textContent = t(stats ? 'statsTitle' : 'tipsTitle');
+      n.querySelectorAll<HTMLElement>('[data-a="card"]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.c === this.card)));
+      $(n, '.ps-body').replaceChildren(el(stats
+        ? html`<dl>${lifeRows(this.stats!).map(([ic, l, v]) => html`<div><dt>${icon(ic)}${l}</dt><dd>${v}</dd></div>`)}</dl>`
+        : html`<ul class="tips">${tips(touch ? 'touch' : 'keys').map(({ key, text }) => html`<li><kbd class="keycap">${key === SPACE_KEY.pt ? SPACE_KEY[getLang()] : key}</kbd><span>${text}</span></li>`)}</ul>`));
+    };
+    fill();
     actions(n, {
       resume: this.resume,
+      card: (b) => {
+        this.stage.sfx('uiMove');
+        this.card = b.dataset.c as typeof this.card;
+        fill();
+      },
       settings: this.openSettings,
       controls: this.openControls,
       radio: () => this.stage.cb.onRadio(),
@@ -139,7 +156,7 @@ export class SettingsScreen {
       const v = k === 'fov' ? s.fov : Math.round(s[k] * 100);
       return html`<div class="rng"><input type="range" min="${lo}" max="${hi}" step="${step}" value="${v}" data-k="${k}" data-jump="5" aria-label="${label}" style="--p:${((v - lo) / (hi - lo)) * 100}%"><output>${v}${k === 'fov' ? '°' : ''}</output></div>`;
     };
-    const row = (ic: string, k: StrKey, c: Raw) => html`<div class="st-row"><span>${icon(ic)}${t(k)}</span>${c}</div>`;
+    const row = (ic: string, k: StrKey, c: Raw, note?: StrKey) => html`<div class="st-row"><span>${icon(ic)}${note ? html`<b>${t(k)}<small>${t(note)}</small></b>` : t(k)}</span>${c}</div>`;
     const yn: Seg[] = [{ v: 'true', l: t('on') }, { v: 'false', l: t('off') }];
     const n = el(html`<section class="scr sheet settings"><div class="sh-card paper"><header><h2>${t('settings')}</h2><button class="xbtn" data-a="x" aria-label="${t('close')}">${icon('close')}</button></header><div class="st-list scroll">
       ${row('flag', 'setLang', seg('lang', [{ v: 'pt', l: 'Português' }, { v: 'en', l: 'English' }]))}
@@ -153,6 +170,8 @@ export class SettingsScreen {
       ${row('tourist', 'setInvert', seg('invertY', yn))}
       ${row('phone', 'setTouch', seg('touch', [{ v: 'auto', l: t('tAuto') }, { v: 'on', l: t('on') }, { v: 'off', l: t('off') }]))}
       ${row('pad', 'setLayout', html`<button class="btn wood sm" data-a="layout">${icon('target')}${t('editLayout')}</button>`)}
+      ${row('clock', 'setRelaxed', seg('relaxed', yn), 'setRelaxedNote')}
+      ${row('race', 'setRival', seg('rival', [{ v: 'classic', l: t('rvClassic') }, { v: 'pure', l: t('rvPure') }]), 'setRivalNote')}
       ${row('star', 'setAnalytics', seg('analytics', yn))}
       <div class="st-version"><b>${t('gameVersion')} ${version}${build ? ` · ${build}` : ''}</b>
         <button class="btn wood sm" data-a="check">${icon('download')}${t('checkUpdate')}</button>

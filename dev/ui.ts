@@ -222,7 +222,7 @@ function scene(search: string) {
     { ...newSave('caprichoso', { ...defaultLook('caprichoso'), sex: 'f', hair: 'cacheado', hat: 'nada', dye: 'boi', top: 'regata', cloth: 'branco' } as DriverLook, 'hard'), day: 23, level: 8, money: 12480, finished: true, stats: { ...stats, playSeconds: 41200 } },
     { ...newSave('garantido', { ...defaultLook('garantido'), skin: 'p7', hair: 'black', hat: 'faixa', top: 'camiseta', cloth: 'amarelo' } as DriverLook), day: 2, level: 1, money: 12, stats: { ...stats, playSeconds: 840 } },
   ];
-  const settings: Settings = { lang, quality: 'auto', master: 0.8, music: 0.6, sfx: 0.9, cameraShake: true, invertY: false, analytics: true, units: 'kmh', fov: 64, touch: screen === 'touch' || q.get('touch') === '1' ? 'on' : 'auto', saver: 'auto' };
+  const settings: Settings = { lang, quality: 'auto', master: 0.8, music: 0.6, sfx: 0.9, cameraShake: true, invertY: false, analytics: true, units: 'kmh', fov: 64, touch: screen === 'touch' || q.get('touch') === '1' ? 'on' : 'auto', rival: 'classic', relaxed: false, saver: 'auto' };
 
   const job: JobHud = {
     kind: 'gas', icon: 'gas', keep: 'fresh', title: STORY[0].title[lang], client: 'Depósito Boto Gás', timeLeft: 84, timeTotal: 150, pay: 86,
@@ -257,7 +257,7 @@ function scene(search: string) {
     speed: 55, rpm: 0.62, fuel: q.get('warn') === 'fuel' ? 0.1 : 0.64, health: q.get('warn') === 'damage' ? 0.15 : 0.86, boost: Number(q.get('boost') ?? 0.55), boosting: false, cruise: q.get('cruise') === '1',
     street: 'Rua Sá Peixoto', objective: objectives[kind], job: kind === 'none' ? null : jobs[kind],
     prompt: ({ 1: { key: 'E', text: pt ? 'Segure para abastecer · R$ 6/L' : 'Hold to refuel · R$ 6/L', progress: 0.6 }, 2: { key: '', text: pt ? 'Carregando' : 'Loading', progress: 0.4 }, 3: { key: pt ? 'ESPAÇO' : 'SPACE', text: pt ? 'Segura na curva pra fazer drift e encher o guaraná' : 'Hold in a corner to drift and fill the guaraná' } } as Record<string, HudState['prompt']>)[q.get('prompt') ?? ''] ?? null,
-    combo: q.get('combo') ? { points: 2450, mult: Number(q.get('combo')), timeLeft: 2.1, label: pt ? 'Derrapada' : 'Drift' } : null,
+    combo: q.get('combo') ? { points: 2450, mult: Number(q.get('combo')), timeLeft: 0.6, saved: q.get('saved') === '1', label: q.get('saved') === '1' ? (pt ? 'Na conta!' : 'Banked!') : pt ? 'Derrapada' : 'Drift' } : null,
     goals: [{ text: pt ? 'Entrega 6 botijões' : 'Deliver 6 canisters', value: 4, target: 6, done: false, reward: 40 }, { text: pt ? 'Faz um combo de 3.000' : 'Land a 3,000 combo', value: 3000, target: 3000, done: true, reward: 30 }, { text: pt ? 'Ganha R$ 300 no dia' : 'Earn R$ 300 today', value: 186, target: 300, done: false, reward: 50 }],
     map: { x: start.x, z: start.z, heading: start.heading, blips, route }, warning: q.get('warn') as HudState['warning'], speech: null,
   };

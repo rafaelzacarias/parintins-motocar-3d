@@ -122,6 +122,10 @@ export interface Settings {
   fov: number;
   touch: 'auto' | 'on' | 'off';
   touchLayouts?: { portrait?: TouchLayout; landscape?: TouchLayout };
+  /** How the rival races: `classic` waits and catches up a little, `pure` drives his own race. */
+  rival: 'classic' | 'pure';
+  /** Customers put up with much longer delays. */
+  relaxed: boolean;
   /** How hard to save battery, see core/pace.ts. */
   saver: Saver;
 }
@@ -161,6 +165,8 @@ export interface SaveData {
   finished: boolean;
   /** Tutorial hints already learned. */
   hints: string[];
+  /** Shown in vain: they come back once, after the mistake they warn about. */
+  hintsMissed: string[];
 }
 
 export interface LifeStats {

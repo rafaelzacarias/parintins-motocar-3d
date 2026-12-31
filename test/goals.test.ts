@@ -49,7 +49,7 @@ function check(g: Game, ...keys: GoalKey[]) {
 
 async function drive(g: Game, kind: JobKind, seed: number) {
   const job = makeJob({ ...g['jobContext'](), rng: new Rng(seed) }, kind);
-  const driveTo = routeDriver(g, kind === 'gas' ? 11 : 19);
+  const driveTo = routeDriver(g, kind === 'gas' ? 11 : kind === 'race' ? 21 : 19);
   const before = g.progress.s.stats.jobs;
   let outcome = 'unfinished', fare = 0;
   g.w.ui.jobResult = r => { outcome = r.comment; fare = r.total; };

@@ -78,6 +78,8 @@ async function main() {
     if (game) {
       game.rig.baseFov = s.fov;
       game.rig.shakeEnabled = s.cameraShake;
+      game.pureRival = s.rival === 'pure';
+      game.progress.relaxed = s.relaxed;
       input.invertY = s.invertY;
     }
   };

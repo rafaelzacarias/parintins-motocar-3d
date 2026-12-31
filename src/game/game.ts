@@ -74,6 +74,7 @@ const TX = {
   dropped: T('Caiu carga! Volta pra pegar', 'Cargo fell off! Go back for it'),
   lost: T('Essa já era...', "That one's gone..."),
   combo: T('Show de rua! +{p}', 'Street show! +{p}'),
+  banked: T('Na conta!', 'Banked!'),
   comboLost: T('Perdeu o combo!', 'Combo lost!'),
   headline1: T('VOVÔ ENTREGA O PRIMEIRO TRICICLO', 'GRANDPA HANDS OVER THE TRICYCLE'),
   pedal: T('Triciclo · {n}/{m}', 'Tricycle · {n}/{m}'),
@@ -121,6 +122,8 @@ export class Game {
   pedaling = false;
   goals = new DayGoals();
   raceLosses = 0;
+  /** No rubber band between the player and Tonho. */
+  pureRival = false;
   nearMisses = 0;
   private bulletin = 0;
   private nextReport = 0;
@@ -272,6 +275,7 @@ export class Game {
       this.cabin.crash(s, this.progress.rules.discomfort);
       this.stunts.crash(s);
       if (s > 2.6) {
+        this.tutorial.mistake(e.tag === 'traffic' ? 'traffic' : 'crash');
         this.stats.crashes++;
         if (this.runner) this.runner.crashes++;
         else if (this.mode === 'drive') this.history.today.crashes++;
@@ -306,6 +310,7 @@ export class Game {
     });
     this.bay.events.on('drop', (e) => {
       if (this.runner) recordLoss(this.history, e.item.kind);
+      this.tutorial.mistake('drop');
       const { burst, mass, spills } = CARGO[e.item.kind];
       if (e.item.kind === 'botijao') audio.play('cargoDrop', { pos: e.pos });
       else if (e.item.kind === 'engradado') audio.play('glass', { pos: e.pos, gain: 0.7 });
@@ -343,6 +348,11 @@ export class Game {
       }
     });
 
+    this.stunts.events.on('charge', ({ level }) => {
+      audio.play('starPing', { rate: level > 1 ? 1.5 : 1, gain: level > 1 ? 1 : 0.7 });
+      this.w.input.rumble(0.15 * level, 0.3, 60 * level);
+      for (const wheel of this.sim.wheels.slice(1)) if (wheel.contact) fx.emit('sparks', wheel.point, { vel: this.sim.vel, n: 7 * level, color: level > 1 ? 0xff5ad0 : 0xffd23c });
+    });
     this.stunts.events.on('trick', (e) => {
       ui.pop(`${e.label} +${e.points}`, e.tier);
       audio.play('combo', { rate: 1 + Math.min(9, this.stunts.mult) * 0.07 });
@@ -1744,7 +1754,8 @@ export class Game {
     if (!this.w.ui.blocking) h.nowPlaying = this.w.audio.nowPlaying;
     h.street = this.w.layout.streetName(this.sim.pos.x, this.sim.pos.z);
     h.goals = this.goals.list();
-    h.combo = this.stunts.active ? { points: this.stunts.points, mult: this.stunts.mult, timeLeft: clamp(this.stunts.timer / 3.4), label: this.stunts.label } : null;
+    h.combo = this.stunts.active ? { points: this.stunts.points, mult: this.stunts.mult, timeLeft: this.stunts.left, label: this.stunts.label }
+      : this.stunts.saved.t > 0 ? { points: this.stunts.saved.total, mult: this.stunts.saved.mult, timeLeft: 1, label: tr(TX.banked), saved: true } : null;
     h.job = r ? r.hud() : null;
     if (r) {
       const o = r.objective();

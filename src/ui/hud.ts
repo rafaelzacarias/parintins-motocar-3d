@@ -77,7 +77,7 @@ export class Hud {
       </div>
       <div class="h-tc">
         <div class="warn hide" role="status"><span class="wi"></span><b></b></div>
-        <div class="combo hide"><b class="cx"></b><div class="ci"><span class="cl"></span><b class="cp"></b><span class="cb"><i></i></span></div></div>
+        <div class="combo hide"><span class="cr"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="45" class="r0"/><circle cx="50" cy="50" r="45" class="r1"/></svg><b class="cx"></b></span><div class="ci"><span class="cl"></span><b class="cp"></b></div></div>
       </div>
       <div class="h-tr">
         <div class="purse plate">
@@ -103,6 +103,7 @@ export class Hud {
       return bindNum(step, (v) => (e.style.transform = `scaleX(${v.toFixed(3)})`));
     };
     const ring = $<SVGElement>(r, '.med .r1');
+    const left = $<SVGElement>(r, '.cr .r1');
     const pr = $<SVGElement>(r, '.key circle');
     const orb = q('.orb'), sk1 = $<SVGElement>(r, '.sk1');
     this.n = {
@@ -122,7 +123,7 @@ export class Hud {
         orb.style.transform = `translate(-50%,-50%) translate(${(Math.cos(a) * 2.62).toFixed(2)}rem,${(-Math.sin(a) * 2.62).toFixed(2)}rem)`;
         sk1.style.strokeDasharray = `${(v * 100).toFixed(1)} 200`;
       }),
-      combo: bindClass(q('.combo'), 'hide'), cl: bindText<string>(q('.cl')), cp: bindText<number>(q('.cp'), num), cb: w('.cb i', 0.01), cx: bindText<string>(q('.cx')),
+      combo: bindClass(q('.combo'), 'hide'), cl: bindText<string>(q('.cl')), cp: bindText<number>(q('.cp'), num), cr: bindNum(0.004, (v) => (left.style.strokeDashoffset = (RING * (1 - v)).toFixed(1))), saved: bindClass(q('.combo'), 'saved'), cx: bindText<string>(q('.cx')),
       prompt: bindClass(q('.prompt'), 'hide'), tip: bindClass(q('.h-bc'), 'tip'), pt: bindText<string>(q('.pt')), pk: bindText<string>(q('.key b')),
       pr: bindNum(0.01, (v) => (pr.style.strokeDashoffset = (RING * (1 - v)).toFixed(1))), prOn: bindClass(q('.key'), 'load'), prWord: bindClass(q('.key'), 'word'), prBare: bindClass(q('.key'), 'bare'),
       sign: bindClass(q('.sign'), 'hide'),
@@ -403,7 +404,8 @@ export class Hud {
     }
     n.cl(c.label);
     n.cp(Math.round(c.points));
-    n.cb(Math.max(0, Math.min(1, c.timeLeft / this.comboSpan(c))));
+    n.cr(Math.max(0, Math.min(1, c.timeLeft)));
+    n.saved(!!c.saved);
     if (c.mult !== this.mult) {
       const up = c.mult > this.mult && this.mult > 0;
       this.mult = c.mult;
@@ -412,13 +414,6 @@ export class Hud {
       if (up) anim($(this.root, '.cx'), [{ transform: 'scale(1.700) rotate(-10deg)' }, { transform: 'none' }], 420, 'cubic-bezier(.2,1.7,.4,1)');
     } else if (c.points > this.comboPts + 40) anim($(this.root, '.cp'), [{ transform: 'scale(1.250)' }, { transform: 'none' }], 220);
     this.comboPts = c.points;
-  }
-
-  /** The combo window is not part of the contract, so the bar scales to the longest time seen in this combo. */
-  private span = 0;
-  private comboSpan(c: NonNullable<HudState['combo']>) {
-    if (this.mult === 0) this.span = 0;
-    return (this.span = Math.max(this.span, c.timeLeft, 0.5));
   }
 
   private prompt(p: HudState['prompt']) {

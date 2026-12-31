@@ -44,6 +44,10 @@
 .det-go span { display: block; font-size: .92rem; line-height: 1.08; }
 .det-ar { align-self: center; font-size: 1.2rem; --ia: #1c8f52; }
 .det-max { flex: 1; display: flex; align-items: center; gap: .7rem; font-size: 1.02rem; font-weight: 700; line-height: 1.12; background: linear-gradient(180deg, #ffe89a, #ffcf45); border-radius: .35rem 1rem .35rem 1rem; padding: .5rem .8rem; } .det-max .ic { font-size: 2.2rem; } .det-max span { flex: 1; }
+.specs { list-style: none; margin: 0 0 .6rem; }
+.specs li { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .2rem 0; border-bottom: .1rem dashed #2b1d1040; font-size: .98rem; font-weight: 700; line-height: 1.1; }
+.specs b { display: flex; align-items: center; gap: .3rem; font: 400 .92rem/1 var(--disp); white-space: nowrap; } .specs .ic { font-size: .8rem; --ia: currentColor; }
+.specs .up b { color: #0f7a40; } .specs .dn b { color: #c0221c; }
 .stats { display: grid; grid-template-columns: 1fr 1fr; gap: .36rem 1rem; margin: auto 0; }
 .stat { display: grid; grid-template-columns: 1fr auto; align-items: baseline; font-size: .94rem; font-weight: 700; line-height: 1.05; }
 .stat b { font: 400 .85rem/1 var(--disp); } .stat em { color: #0f7a40; margin-left: .25rem; } .stat.dn em { color: #c0221c; }

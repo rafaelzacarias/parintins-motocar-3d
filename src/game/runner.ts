@@ -583,7 +583,7 @@ export class Runner {
     g.w.traffic?.clearAround(s.x, s.z, 60);
     g.sim.teleport(s.x - Math.cos(s.heading) * 1.9, g.groundY(s.x, s.z), s.z + Math.sin(s.heading) * 1.9, s.heading);
     g.rig.snap(g.sim);
-    this.rival = new Rival(g.w.physics, g.w.layout, this.job.gates, g.w.makeMotocar, g.team, g.progress.s.level, g.raceLosses, g.w.dynamic, g.progress.rules.rival);
+    this.rival = new Rival(g.w.physics, g.w.layout, this.job.gates, g.w.makeMotocar, g.team, g.progress.s.level, g.raceLosses, g.w.dynamic, g.progress.rules.rival, g.pureRival);
     g.tuneRadio(1);
     g.refreshRoute(true);
     this.taunt(RIVAL_LINES.start);

@@ -55,13 +55,13 @@
   .touching .lb { width: 1rem; height: 1rem; font-size: .7rem; }
 }
 
-/* combo: one line, the clock runs along its foot */
+/* combo: one line, the clock runs around the multiplier */
 .compact .h-tc { left: auto; right: var(--sr); top: calc(var(--st) + 3.5rem); transform: none; }
-.compact .combo { position: relative; gap: .5rem; padding: .2rem .8rem .36rem .5rem; background: #0b1511d0; border-radius: .3rem .9rem .3rem .9rem; overflow: hidden; }
-.compact .combo .cx { font-size: 1.3rem; -webkit-text-stroke: 0; text-shadow: none; }
+.compact .combo { position: relative; gap: .5rem; padding: .14rem .8rem .14rem .3rem; background: #0b1511d0; border-radius: .3rem .9rem .3rem .9rem; overflow: hidden; }
+.compact .combo .cr { width: 2.15rem; height: 2.15rem; } .compact .combo .cr circle { stroke-width: 12; } .compact .combo .cr .r1 { stroke-width: 12; }
+.compact .combo .cx { font-size: .8rem; -webkit-text-stroke: 0; text-shadow: none; }
 .compact .combo .ci { display: contents; }
 .compact .combo .cl { font-size: .8rem; white-space: nowrap; } .compact .combo .cp { font-size: .98rem; }
-.compact .combo .cb { position: absolute; left: 0; right: 0; bottom: 0; height: .2rem; margin: 0; border-radius: 0; }
 
 /* advice at the top, buttons within reach */
 .compact .tip { bottom: auto; top: calc(var(--st) + 4.3rem); }

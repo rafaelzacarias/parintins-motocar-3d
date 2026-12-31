@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { Rival } from '../src/game/rival';
+import { Rival, rubberBand } from '../src/game/rival';
 import { GROUP, groups, RAPIER, STEP } from '../src/physics/physics';
 import { MotocarSim } from '../src/vehicle/sim';
 import { STOCK, tuneFor } from '../src/vehicle/tune';
 import { makeWorld } from './stubs';
 
-async function grid() {
+async function grid(pure = false) {
   const { physics, layout, makeMotocar, dynamic } = await makeWorld();
   const gates = [-420, -330, -240].map((x) => ({ x, z: 690, heading: Math.PI / 2 }));
   const player = new MotocarSim(physics, tuneFor({ ...STOCK, team: 'garantido' }));
   player.teleport(-440, 6.6, 690, Math.PI / 2);
   player.locked = true;
-  const rival = new Rival(physics, layout, gates, makeMotocar, 'garantido', 4, 0, dynamic);
+  const rival = new Rival(physics, layout, gates, makeMotocar, 'garantido', 4, 0, dynamic, 1, pure);
   const horns: number[] = [], impacts: string[] = [];
   rival.sim.events.on('impact', (e) => impacts.push(e.tag));
   let t = 0;
@@ -35,6 +35,27 @@ async function grid() {
 }
 
 describe('Tonho Trovão', () => {
+  it('waits for the player far more than he catches up, and does neither in a pure race', () => {
+    expect([-500, 0, 500].map((lead) => rubberBand(lead))).toEqual([1.05, 1, 0.8]);
+    expect([-500, 0, 500].map((lead) => rubberBand(lead, true))).toEqual([1, 1, 1]);
+  });
+
+  it.each([[false, 1.05], [true, 1]])('left far behind (pure: %s) he never beats his own pace by more than %f', async (pure, limit) => {
+    const { player, rival, drive } = await grid(pure);
+    player.teleport(-250, 6.6, 690, Math.PI / 2);
+    rival.started = true;
+    let top = 0, nitro = false;
+    for (let i = 0; i < 700 && !rival.finished; i++) {
+      drive();
+      top = Math.max(top, rival.speed);
+      nitro ||= rival.sim.boosting;
+    }
+    const pace = player.tune.topSpeed * (0.77 + 4 * 0.008);
+    expect(top).toBeGreaterThan(pace * 0.9);
+    expect(top).toBeLessThan(pace * limit + 0.35);
+    if (pure) expect(nitro).toBe(false);
+  });
+
   it('honks and steers around a slower vehicle, then returns to his lane', async () => {
     const { rival, drive, car, horns, impacts } = await grid();
     const slow = car(-383);

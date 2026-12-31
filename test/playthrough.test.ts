@@ -17,6 +17,8 @@ class Player {
   private driveTo: ReturnType<typeof routeDriver>;
   private hold = 0;
   private refuel = false;
+  /** Where it last got anywhere, and for how long it has not since. */
+  private stood = { x: 0, z: 0, t: 0 };
   constructor(private g: Game) {
     this.driveTo = routeDriver(g);
   }
@@ -26,6 +28,15 @@ class Player {
     const idle = { steer: 0, throttle: 0, brake: this.g.sim.speed > 0.6 ? 1 : 0, handbrake: false, boost: false };
     g.w.input.interactHeld = false;
     if (g.mode !== 'drive') return idle;
+    const { x, z } = g.sim.pos;
+    this.stood.t += STEP;
+    if (Math.hypot(x - this.stood.x, z - this.stood.z) > 25) this.stood = { x, z, t: 0 };
+    // Boxed in behind some fence: back to the road, as anybody would.
+    if (this.stood.t > 60) {
+      this.stood.t = 0;
+      g.action('reset');
+      return idle;
+    }
     const s = g.progress.s;
     if (!g.runner) {
       if (s.fuel < 0.25) this.refuel = true;
@@ -68,6 +79,22 @@ class Player {
 const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
 
 const idle = { steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false };
+
+it.each([[false, 1], [true, 3]])('calls off a late delivery after the grace period (relaxed timers: %s)', async (relaxed, times) => {
+  const g = new Game(await makeWorld());
+  g.progress.start({ ...newSave('garantido'), pedalDone: PROLOGUE.length, storyDone: 2, level: 2, day: 2 }, 0);
+  await g.startDay();
+  g.progress.relaxed = relaxed;
+  await g.accept(makeJob(g['jobContext'](), 'gas'));
+  const r = g.runner!, { pickup } = r.job;
+  g.sim.teleport(pickup.x, g.groundY(pickup.x, pickup.z), pickup.z, pickup.heading);
+  for (let i = 0; i < 20 / STEP && r.phase !== 'run'; i++) g.fixed(idle);
+  expect(r.phase).toBe('run');
+  r.timeLeft = 0;
+  let late = 0;
+  while (g.runner && late < 200) { g.fixed(idle); late += STEP; }
+  expect(late).toBeCloseTo(35 * times, 0);
+});
 
 describe('Grandpa’s tricycle', () => {
   it('keeps the keys through a failed job, saves each errand, and unlocks the motor only after three', async () => {

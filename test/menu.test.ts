@@ -44,6 +44,43 @@ it('highlights Zap briefly for a new driver and remembers opening it across relo
   expect(again.g.tutorial.phoneHint).toBe(false);
 });
 
+describe('tutorial hints', () => {
+  /** A driver under way with a load on old rope, so that the advice about it is due. */
+  const loaded = async (touch: boolean) => {
+    const { g, saved } = await resume(JSON.stringify({ ...newSave('garantido'), pedalDone: 3, storyDone: 2, day: 2, hints: ['go', 'steer', 'load', 'phone'] }));
+    Object.assign(g.w.ui.touch, { active: touch });
+    Object.assign(g, { runner: { phase: 'run' }, nearTarget: () => false });
+    Object.defineProperty(g.bay, 'aboard', { get: () => [{}] });
+    g.tutorial.hush(0);
+    const shown = () => g.tutorial.prompt?.key === '!';
+    /** Seconds it stays on screen. */
+    const watch = (seconds: number) => { let on = 0; for (let t = 0; t < seconds; t += 0.1) { g.tutorial.step(0.1); if (shown()) on += 0.1; } return on; };
+    return { g, saved, watch, shown };
+  };
+
+  it.each([false, true])('stay long enough to be read (touch: %s), and an ignored one comes back once, after the mistake', async (touch) => {
+    const { g, watch, shown } = await loaded(touch), { hints, hintsMissed } = g.progress.s;
+    expect(watch(12)).toBeCloseTo(6.5, 0);
+    expect(hintsMissed).toContain('fragile');
+    expect(hints).not.toContain('fragile');
+    expect(watch(30)).toBe(0);
+    g.tutorial.mistake('drop');
+    expect(shown()).toBe(true);
+    expect(watch(12)).toBeCloseTo(6.5, 0);
+    expect(hints).toContain('fragile');
+    g.tutorial.mistake('drop');
+    expect(shown()).toBe(false);
+  });
+
+  it('do not bring up old rope once it has been replaced', async () => {
+    const { g, watch, shown } = await loaded(true);
+    watch(12);
+    g.progress.s.loadout.straps = 1;
+    g.tutorial.mistake('drop');
+    expect(shown()).toBe(false);
+  });
+});
+
 describe('an old save meets the new menu', () => {
   it('keeps every bit of progress', () => {
     const old = JSON.parse(OLD_SAVE) as SaveData, { stats, ...rest } = old;
