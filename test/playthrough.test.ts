@@ -69,6 +69,22 @@ const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve()
 
 const idle = { steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false };
 
+it.each([[false, 1], [true, 3]])('calls off a late delivery after the grace period (relaxed timers: %s)', async (relaxed, times) => {
+  const g = new Game(await makeWorld());
+  g.progress.start({ ...newSave('garantido'), pedalDone: PROLOGUE.length, storyDone: 2, level: 2, day: 2 }, 0);
+  await g.startDay();
+  g.progress.relaxed = relaxed;
+  await g.accept(makeJob(g['jobContext'](), 'gas'));
+  const r = g.runner!, { pickup } = r.job;
+  g.sim.teleport(pickup.x, g.groundY(pickup.x, pickup.z), pickup.z, pickup.heading);
+  for (let i = 0; i < 20 / STEP && r.phase !== 'run'; i++) g.fixed(idle);
+  expect(r.phase).toBe('run');
+  r.timeLeft = 0;
+  let late = 0;
+  while (g.runner && late < 200) { g.fixed(idle); late += STEP; }
+  expect(late).toBeCloseTo(35 * times, 0);
+});
+
 describe('Grandpa’s tricycle', () => {
   it('keeps the keys through a failed job, saves each errand, and unlocks the motor only after three', async () => {
     const log: string[] = [], w = await makeWorld(log), g = new Game(w);

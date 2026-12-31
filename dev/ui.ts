@@ -222,7 +222,7 @@ function scene(search: string) {
     { ...newSave('caprichoso', { ...defaultLook('caprichoso'), sex: 'f', hair: 'cacheado', hat: 'nada', dye: 'boi', top: 'regata', cloth: 'branco' } as DriverLook, 'hard'), day: 23, level: 8, money: 12480, finished: true, stats: { ...stats, playSeconds: 41200 } },
     { ...newSave('garantido', { ...defaultLook('garantido'), skin: 'p7', hair: 'black', hat: 'faixa', top: 'camiseta', cloth: 'amarelo' } as DriverLook), day: 2, level: 1, money: 12, stats: { ...stats, playSeconds: 840 } },
   ];
-  const settings: Settings = { lang, quality: 'auto', master: 0.8, music: 0.6, sfx: 0.9, cameraShake: true, invertY: false, analytics: true, units: 'kmh', fov: 64, touch: screen === 'touch' || q.get('touch') === '1' ? 'on' : 'auto', saver: 'auto' };
+  const settings: Settings = { lang, quality: 'auto', master: 0.8, music: 0.6, sfx: 0.9, cameraShake: true, invertY: false, analytics: true, units: 'kmh', fov: 64, touch: screen === 'touch' || q.get('touch') === '1' ? 'on' : 'auto', rival: 'classic', relaxed: false, saver: 'auto' };
 
   const job: JobHud = {
     kind: 'gas', icon: 'gas', keep: 'fresh', title: STORY[0].title[lang], client: 'Depósito Boto Gás', timeLeft: 84, timeTotal: 150, pay: 86,

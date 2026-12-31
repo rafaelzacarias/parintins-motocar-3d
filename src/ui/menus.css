@@ -178,7 +178,8 @@
 .st-list, .ct-list { padding: .4rem 1.8rem; min-height: 0; }
 .st-row { display: grid; grid-template-columns: 17rem 1fr; align-items: center; gap: 1rem; padding: .44rem 0; border-bottom: .1rem dashed #2b1d1033; }
 .st-row > span { display: flex; align-items: center; gap: .7rem; font-size: 1.1rem; font-weight: 700; line-height: 1.1; }
-.st-row > span .ic { font-size: 1.4rem; }
+.st-row > span .ic { font-size: 1.4rem; flex: none; }
+.st-row small { display: block; margin-top: .15rem; font-size: .88rem; font-weight: 600; color: #6a4c2e; }
 .st-version { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .6rem; padding: .9rem 0 .6rem; font-weight: 700; }
 .st-version b { font-variant-numeric: tabular-nums; }
 .st-version [role='status'] { width: 100%; color: var(--forest); }

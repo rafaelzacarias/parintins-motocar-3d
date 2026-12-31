@@ -109,13 +109,15 @@ Na aba **Enfeites** da oficina dá para usar quantos quiser ao mesmo tempo; toca
 
 **Dificuldade:** depois de escolher ou pular o visual, escolhe **Normal** ou **Difícil**. A escolha vale até o fim daquele jogo. Jogos antigos continuam no Normal. No Difícil, os prazos são cerca de 18% menores, as batidas causam 60% mais dano ao motocar e pesam mais na carga e no humor dos passageiros. A comida perde o frescor mais rápido e o Tonho acelera mais. Passou do prazo? Ainda tem 20 segundos antes de perder o frete, inclusive nas missões da história. Dá pra tentar de novo.
 
+Dois ajustes valem pra qualquer jogo e mudam quando tu quiser. **Ajustes → Prazo folgado** triplica a espera depois do prazo: de 35 pra 105 segundos no Normal e de 20 pra 60 no Difícil. Em **Racha com o Tonho**, no *Clássico* ele desacelera quando está na frente e acelera no máximo 5% quando fica pra trás; no *Puro* cada um corre a sua corrida.
+
 A ilha repara: é curumim ou cunhantã, motocarreiro ou motocarreira, Rei ou Rainha da Rampa, na boca do povo, no jornal, na camisa e na carroceria. Passageiro comenta o chapéu, a camisa e até a cor do cabelo. E ninguém aqui tem roupa na cor do contrário.
 
 **Jogos salvos:** cabem três no mesmo aparelho, cada um com seu boi, seu motocar e seu motorista. **Continuar** abre o último que foi jogado. **Novo jogo** ocupa a primeira vaga livre e nunca apaga nada: para abrir espaço, só em **Jogos salvos → Apagar**. Quem já jogava encontra o progresso na vaga 1.
 
 *Pick your driver's sex, skin, hair and clothes, roll the dice or skip; change it any time at the workshop's mirror. The story, the crowd and the lettering follow. Three save slots; existing progress is in slot 1.*
 
-*Choose Normal or Hard after customizing or skipping the driver. Difficulty is permanent for that save. Older saves stay on Normal. Hard cuts deadlines by about 18%, increases vehicle damage by 60%, and makes cargo and passengers more sensitive to impacts. Food spoils faster and Tonho races faster. A 20-second grace period applies even to story jobs, which you can retry.*
+*Choose Normal or Hard after customizing or skipping the driver. Difficulty is permanent for that save. Older saves stay on Normal. Hard cuts deadlines by about 18%, increases vehicle damage by 60%, and makes cargo and passengers more sensitive to impacts. Food spoils faster and Tonho races faster. A 20-second grace period applies even to story jobs, which you can retry. In Settings, **Relaxed timers** triples the grace period on either difficulty. **Racing Tonho** offers Classic, where he slows down when ahead and gains at most 5% when behind, or Pure, with no adjustment.*
 
 ## Controles / Controls
 

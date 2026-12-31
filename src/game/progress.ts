@@ -41,11 +41,16 @@ const revive = (d: SaveData): SaveData => ({
   pedalDone: d.pedalDone ?? PROLOGUE.length,
 });
 
+/** How many times longer customers wait with relaxed timers. */
+const PATIENCE = 3;
+
 export class Progress {
   s: SaveData;
   tune: Tune;
   /** Where `save` writes. Null until a game is under way: looking at the menu never leaves a save behind. */
   slot: number | null = null;
+  /** The setting of the same name: it belongs to the player, not to the saved game. */
+  relaxed = false;
 
   constructor(private store: Store | null, team: Team = 'garantido') {
     this.s = newSave(team);
@@ -112,7 +117,8 @@ export class Progress {
   }
 
   get rules() {
-    return DIFFICULTY[this.s.difficulty];
+    const rules = DIFFICULTY[this.s.difficulty];
+    return this.relaxed ? { ...rules, grace: rules.grace * PATIENCE } : rules;
   }
 
   get title() {

@@ -121,6 +121,8 @@ export class Game {
   pedaling = false;
   goals = new DayGoals();
   raceLosses = 0;
+  /** No rubber band between the player and Tonho. */
+  pureRival = false;
   nearMisses = 0;
   private bulletin = 0;
   private nextReport = 0;

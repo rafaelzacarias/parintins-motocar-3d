@@ -139,7 +139,7 @@ export class SettingsScreen {
       const v = k === 'fov' ? s.fov : Math.round(s[k] * 100);
       return html`<div class="rng"><input type="range" min="${lo}" max="${hi}" step="${step}" value="${v}" data-k="${k}" data-jump="5" aria-label="${label}" style="--p:${((v - lo) / (hi - lo)) * 100}%"><output>${v}${k === 'fov' ? '°' : ''}</output></div>`;
     };
-    const row = (ic: string, k: StrKey, c: Raw) => html`<div class="st-row"><span>${icon(ic)}${t(k)}</span>${c}</div>`;
+    const row = (ic: string, k: StrKey, c: Raw, note?: StrKey) => html`<div class="st-row"><span>${icon(ic)}${note ? html`<b>${t(k)}<small>${t(note)}</small></b>` : t(k)}</span>${c}</div>`;
     const yn: Seg[] = [{ v: 'true', l: t('on') }, { v: 'false', l: t('off') }];
     const n = el(html`<section class="scr sheet settings"><div class="sh-card paper"><header><h2>${t('settings')}</h2><button class="xbtn" data-a="x" aria-label="${t('close')}">${icon('close')}</button></header><div class="st-list scroll">
       ${row('flag', 'setLang', seg('lang', [{ v: 'pt', l: 'Português' }, { v: 'en', l: 'English' }]))}
@@ -153,6 +153,8 @@ export class SettingsScreen {
       ${row('tourist', 'setInvert', seg('invertY', yn))}
       ${row('phone', 'setTouch', seg('touch', [{ v: 'auto', l: t('tAuto') }, { v: 'on', l: t('on') }, { v: 'off', l: t('off') }]))}
       ${row('pad', 'setLayout', html`<button class="btn wood sm" data-a="layout">${icon('target')}${t('editLayout')}</button>`)}
+      ${row('clock', 'setRelaxed', seg('relaxed', yn), 'setRelaxedNote')}
+      ${row('race', 'setRival', seg('rival', [{ v: 'classic', l: t('rvClassic') }, { v: 'pure', l: t('rvPure') }]), 'setRivalNote')}
       ${row('star', 'setAnalytics', seg('analytics', yn))}
       <div class="st-version"><b>${t('gameVersion')} ${version}${build ? ` · ${build}` : ''}</b>
         <button class="btn wood sm" data-a="check">${icon('download')}${t('checkUpdate')}</button>

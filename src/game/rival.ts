@@ -16,6 +16,11 @@ import { Passing } from './passing';
 /** Always himself, whatever the player wears. No helmet: it would flatten the quiff. */
 const TONHO: DriverLook = { sex: 'm', skin: 'p3', hair: 'curto', dye: 'preto', hat: 'nada', top: 'boi', cloth: 'boi', bottom: 'jeans' };
 
+/** The most he speeds up to catch the player, and slows down to be caught. A clean run has to stay ahead. */
+const CATCH_UP = 1.05, WAIT = 0.8;
+/** Factor on his pace, by how many metres he leads. */
+export const rubberBand = (lead: number, pure = false) => (pure ? 1 : clamp(1 - lead * 0.0042, WAIT, CATCH_UP));
+
 interface Segment {
   x: number; z: number; s: number; length: number;
   dx: number; dz: number; heading: number;
@@ -42,7 +47,7 @@ export class Rival {
   private passing: Passing;
   private pace: number;
 
-  constructor(physics: Physics, layout: Layout, private gates: Gate[], make: World['makeMotocar'], team: Team, level: number, losses: number, private parent: THREE.Object3D, pace = 1) {
+  constructor(physics: Physics, layout: Layout, private gates: Gate[], make: World['makeMotocar'], team: Team, level: number, losses: number, private parent: THREE.Object3D, pace = 1, private pure = false) {
     this.pace = (0.77 + Math.min(level, 8) * 0.008) * Math.max(0.72, pace - losses * 0.07);
     this.team = oppositeTeam(team);
     this.mapColor = parseInt(TEAM_INFO[this.team].color.slice(1), 16);
@@ -117,7 +122,7 @@ export class Rival {
     sim.locked = !this.started || this.finished;
     if (sim.locked) return sim.step({ steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false });
     const mine = this.progressOf(player.pos.x, player.pos.z, gate);
-    const band = clamp(1 - (this.s - mine) * 0.0042, 0.8, 1.13);
+    const band = rubberBand(this.s - mine, this.pure);
     let speed = player.tune.topSpeed * this.pace * band;
     this.stun = Math.max(0, this.stun - STEP);
     if (this.stun > 0) speed *= 0.35;
@@ -159,7 +164,7 @@ export class Rival {
       steer: clamp(err * (backing ? -2 : 2.2), -1, 1),
       throttle: backing ? 0 : clamp(dv * 0.8),
       brake: backing ? 0.85 : sim.speed > 0.8 ? clamp(-dv * 0.36) : 0,
-      handbrake: false, boost: !backing && band > 1.05 && dv > 2 && sim.speed > 8 && Math.abs(err) < 0.15,
+      handbrake: false, boost: !backing && band >= CATCH_UP && dv > 2 && sim.speed > 8 && Math.abs(err) < 0.15,
     });
   }
 
