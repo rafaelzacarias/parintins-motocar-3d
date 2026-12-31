@@ -28,7 +28,7 @@ const freshNews = () => ({ great: 0, ok: 0, bad: 0 });
 export function newSave(team: Team, look: DriverLook = defaultLook(team), difficulty: Difficulty = 'normal'): SaveData {
   return {
     v: 1, team, look, difficulty, day: 1, money: 40, fame: 0, level: 1, storyDone: 0, pedalDone: 0, loadout: { ...STOCK, team }, ownedPaints: ['ferrugem'], ownedHorns: ['bibi'], ownedAccessories: [],
-    fuel: 0.85, health: 1, feathers: [], stats: freshStats(), newsRead: freshNews(), history: historyForDay(undefined, 1), finished: false, hints: [],
+    fuel: 0.85, health: 1, feathers: [], stats: freshStats(), newsRead: freshNews(), history: historyForDay(undefined, 1), finished: false, hints: [], hintsMissed: [],
   };
 }
 

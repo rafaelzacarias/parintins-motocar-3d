@@ -165,6 +165,8 @@ export interface SaveData {
   finished: boolean;
   /** Tutorial hints already learned. */
   hints: string[];
+  /** Shown in vain: they come back once, after the mistake they warn about. */
+  hintsMissed: string[];
 }
 
 export interface LifeStats {

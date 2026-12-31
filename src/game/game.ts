@@ -275,6 +275,7 @@ export class Game {
       this.cabin.crash(s, this.progress.rules.discomfort);
       this.stunts.crash(s);
       if (s > 2.6) {
+        this.tutorial.mistake(e.tag === 'traffic' ? 'traffic' : 'crash');
         this.stats.crashes++;
         if (this.runner) this.runner.crashes++;
         else if (this.mode === 'drive') this.history.today.crashes++;
@@ -309,6 +310,7 @@ export class Game {
     });
     this.bay.events.on('drop', (e) => {
       if (this.runner) recordLoss(this.history, e.item.kind);
+      this.tutorial.mistake('drop');
       const { burst, mass, spills } = CARGO[e.item.kind];
       if (e.item.kind === 'botijao') audio.play('cargoDrop', { pos: e.pos });
       else if (e.item.kind === 'engradado') audio.play('glass', { pos: e.pos, gain: 0.7 });
