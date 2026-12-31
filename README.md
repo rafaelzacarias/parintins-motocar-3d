@@ -14,23 +14,45 @@ Tudo gravado no próprio jogo. *All recorded in the game itself.*
 
 ### ❤️ Garantido
 
+<table>
+<tr>
+<td width="50%" valign="top">
+
 **Um resumo em 26 segundos:** do triciclo ao Bumbódromo. *The short version: from the tricycle to the arena.*
 
-https://github.com/user-attachments/assets/40fe6599-c29e-4ae6-a677-c10814519559
+https://github.com/user-attachments/assets/19ab78f5-d125-436d-a4d8-e8e269528cc7
+
+</td>
+<td width="50%" valign="top">
 
 **Uma entrega inteira, sem cortes:** três tacacás da Tia Nazaré até a Cidade Garantido. *One full delivery, no cuts: three bowls of tacacá for Cidade Garantido.*
 
-https://github.com/user-attachments/assets/77f68848-90a8-48c8-852c-98b5509f04d2
+https://github.com/user-attachments/assets/e0fd01d1-0c40-4d98-89fb-877f007f3f6b
+
+</td>
+</tr>
+</table>
 
 ### 💙 Caprichoso
 
+<table>
+<tr>
+<td width="50%" valign="top">
+
 **Um resumo em 26 segundos:** da Francesa ao Bumbódromo. *The short version: from the Francesa waterfront to the arena.*
 
-https://github.com/user-attachments/assets/839c7c95-a422-481a-bee4-3f6b61bcb583
+https://github.com/user-attachments/assets/76c9f220-068d-4ccf-bdc3-5c21c565c685
+
+</td>
+<td width="50%" valign="top">
 
 **Uma entrega inteira, sem cortes:** seis paneiros de açaí do Porto da Francesa até a Dona Neuza. *One full delivery, no cuts: six baskets of açaí for Dona Neuza.*
 
-https://github.com/user-attachments/assets/3042c907-ea56-4af1-bec6-208c80ac83d8
+https://github.com/user-attachments/assets/6f6efaa8-5993-43ee-9116-38ae16f97cc6
+
+</td>
+</tr>
+</table>
 
 ## Jogar / Play
 
