@@ -1,6 +1,6 @@
 /** Maps the bolted-on parts to handling numbers. All driving balance lives here. */
 import type { Surface } from '../core/contracts';
-import type { VehicleStats } from '../game/types';
+import type { UpgradeId, VehicleStats } from '../game/types';
 import type { Loadout } from './contracts';
 
 export interface Tune {
@@ -95,6 +95,45 @@ export function statsFor(l: Loadout): VehicleStats {
     protection: r(t.hold / (0.4 + t.shock * 0.6), 0.3, 3.7),
     comfort: r(t.comfort, 0.25, 1.56),
   };
+}
+
+/** What a part really changes, in units a driver can picture. `less`: the lower the better. */
+export type SpecId = 'topSpeed' | 'pull' | 'road' | 'loose' | 'brake' | 'shock' | 'roll' | 'comfort' | 'litres' | 'slots' | 'pay' | 'hold' | 'tight' | 'seats' | 'tips' | 'boost' | 'kick' | 'fame';
+export interface Spec { id: SpecId; value: number; unit: string; digits: number; less?: boolean }
+
+const SPECS: Record<SpecId, [value: (t: Tune) => number, unit: string, digits: number, less?: boolean]> = {
+  topSpeed: [(t) => t.topSpeed * 3.6, ' km/h', 0],
+  pull: [(t) => t.accel, ' m/s²', 1],
+  road: [(t) => t.grip, '', 2],
+  // Dirt; grass and sand keep the same share less.
+  loose: [(t) => t.grip * t.looseGrip, '', 2],
+  brake: [(t) => t.brake, ' m/s²', 1],
+  shock: [(t) => t.shock * 100, '%', 0, true],
+  roll: [(t) => t.antiRoll * 100, '%', 0],
+  comfort: [(t) => t.comfort, '×', 2],
+  litres: [(t) => t.fuelLitres, ' L', 0],
+  slots: [(t) => t.slots, '', 0],
+  pay: [(t) => (t.payBonus - 1) * 100, '%', 0],
+  hold: [(t) => t.hold, '×', 2],
+  tight: [(t) => t.tight, '×', 2],
+  seats: [(t) => t.passengers, '', 0],
+  tips: [(t) => (t.tips - 1) * 100, '%', 0],
+  boost: [(t) => t.boostSeconds, ' s', 1],
+  kick: [(t) => t.boostAccel, ' m/s²', 1],
+  fame: [(t) => (t.fame - 1) * 100, '%', 0],
+};
+
+const PART_SPECS: Record<UpgradeId, SpecId[]> = {
+  engine: ['topSpeed', 'pull'], tires: ['road', 'loose'], brakes: ['brake'], suspension: ['shock', 'roll', 'comfort'], tank: ['litres'], bed: ['slots', 'pay'],
+  straps: ['hold', 'tight'], canopy: ['seats', 'comfort', 'tips'], guarana: ['boost', 'kick'], sound: ['tips'], lights: ['fame'],
+};
+
+export function specsOf(part: UpgradeId, l: Loadout): Spec[] {
+  const t = tuneFor(l);
+  return PART_SPECS[part].map((id) => {
+    const [value, unit, digits, less] = SPECS[id];
+    return { id, value: Number(value(t).toFixed(digits)), unit, digits, less };
+  });
 }
 
 export const STOCK: Omit<Loadout, 'team'> = {

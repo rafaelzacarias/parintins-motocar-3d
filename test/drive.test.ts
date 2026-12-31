@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { RouteBot } from '../src/game/bot';
 import { Physics, STEP } from '../src/physics/physics';
 import { MotocarSim, type DriveInput } from '../src/vehicle/sim';
-import { STOCK, tuneFor } from '../src/vehicle/tune';
+import { specsOf, STOCK, tuneFor } from '../src/vehicle/tune';
 import { Layout } from '../src/world/layout';
 import { terrainHeight } from '../src/world/terrain';
 
@@ -34,6 +34,14 @@ const spawn = (tier = 0) => {
 const side = new Vector3();
 const roll = (s: MotocarSim) => Math.abs(Math.asin(side.set(1, 0, 0).applyQuaternion(s.quat).y));
 const kill = (s: MotocarSim) => phys.removeBody(s.body);
+
+it('the workshop owns up to what a part makes worse', () => {
+  const at = (part: 'tires' | 'straps' | 'suspension', tier: number) => specsOf(part, { ...STOCK, team: 'garantido', [part]: tier }).map((s) => s.value);
+  // Racing tires beat mud claws on tarmac and lose to them on dirt.
+  expect([at('tires', 2), at('tires', 3)]).toEqual([[1.57, 1.48], [1.74, 1.43]]);
+  expect([0, 1, 2, 3].map((tier) => at('straps', tier)[0])).toEqual([0.8, 1.08, 1.4, 2.3]);
+  expect(specsOf('suspension', { ...STOCK, team: 'garantido' })[0]).toMatchObject({ value: 100, less: true });
+});
 
 describe('motocar dynamics', () => {
   it('rests level at ride height', () => {

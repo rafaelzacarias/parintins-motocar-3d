@@ -4,8 +4,9 @@ import { tr } from '../core/lang';
 import { ACCESSORIES, HORNS, PAINTS, UPGRADES } from '../game/data';
 import type { UpgradeDef, UpgradeId, VehicleStats } from '../game/types';
 import type { AccessoryId, PaintId } from '../vehicle/contracts';
+import { specsOf, type SpecId } from '../vehicle/tune';
 import type { ShopState } from './contracts';
-import { $, anim, el, html, money, roll, type Raw } from './dom';
+import { $, anim, dec, el, html, money, roll, type Raw } from './dom';
 import { t, type StrKey } from './i18n';
 import { icon, UPGRADE_ICON } from './icons';
 import { Mirror } from './mirror';
@@ -15,6 +16,11 @@ type Tab = 'up' | 'paint' | 'horn' | 'extras' | 'look';
 const STATS: [keyof VehicleStats, StrKey][] = [
   ['speed', 'statSpeed'], ['accel', 'statAccel'], ['grip', 'statGrip'], ['braking', 'statBraking'], ['stability', 'statStability'], ['capacity', 'statCapacity'], ['protection', 'statProtection'], ['comfort', 'statComfort'],
 ];
+
+const SPEC_KEYS: Record<SpecId, StrKey> = {
+  topSpeed: 'spTopSpeed', pull: 'spPull', road: 'spRoad', loose: 'spLoose', brake: 'spBrake', shock: 'spShock', roll: 'spRoll', comfort: 'spComfort', litres: 'spLitres', slots: 'spSlots',
+  pay: 'spPay', hold: 'spHold', tight: 'spTight', seats: 'spSeats', tips: 'spTips', boost: 'spBoost', kick: 'spKick', fame: 'spFame',
+};
 
 export class Shop {
   private s: ShopState | null = null;
@@ -178,8 +184,15 @@ export class Shop {
       const a = Math.round(s.stats[k]), b = Math.round(after[k]), d = b - a;
       return html`<div class="stat ${d > 0 ? 'up' : d < 0 ? 'dn' : ''}"><span>${t(label)}</span><b>${b}${d ? html`<em>${d > 0 ? '+' : '−'}${Math.abs(d)}</em>` : ''}</b><span class="sbar"><i style="width:${Math.max(a, b)}%"></i><u style="width:${Math.min(a, b)}%"></u></span></div>`;
     };
+    // The bars mix several things into one; this is what the part itself does.
+    const now = specsOf(u.id, s.loadout), then = next ? specsOf(u.id, { ...s.loadout, [u.id]: cur + 1 }) : now;
+    const spec = (a: (typeof now)[number], i: number): Raw => {
+      const b = then[i], d = (b.value - a.value) * (a.less ? -1 : 1), show = (x: typeof a) => `${dec(x.value, x.digits)}${x.unit}`;
+      return html`<li class="${d > 0 ? 'up' : d < 0 ? 'dn' : ''}"><span>${t(SPEC_KEYS[a.id])}</span><b>${d ? html`${show(a)} ${icon('arrow')} ${show(b)}` : show(a)}</b></li>`;
+    };
     return el(html`<div class="det paper"><div class="det-h"><span class="det-ic">${icon(UPGRADE_ICON[u.id])}</span><div><h3>${tr(u.name)}</h3><p>${tr(u.desc)}</p></div></div>
       <div class="det-go"><div class="det-now"><small>${t('now')}</small><b>${tr(u.tiers[cur].name)}</b><span>${tr(u.tiers[cur].effect)}</span></div>${next ? html`<span class="det-ar">${icon('arrow')}</span><div class="det-next"><small>${t('next')}</small><b>${tr(next.name)}</b><span>${tr(next.effect)}</span></div>` : html`<div class="det-max">${icon('trophy')}<span>${t('maxed')}</span></div>`}</div>
+      <ul class="specs">${now.map(spec)}</ul>
       <div class="stats">${STATS.map(stat)}</div>
       ${next ? html`<button class="btn ${short > 0 ? '' : 'green'} det-buy" data-a="buy" ${short > 0 ? html`aria-disabled="true"` : ''}><span>${short > 0 ? t('missing', { m: money(short) }) : t('buy')}</span><b>${money(next.cost)}</b></button>` : html`<button class="btn wood det-buy" data-a="buy" aria-disabled="true">${icon('check')}${t('maxTag')}</button>`}</div>`);
   }
