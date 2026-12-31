@@ -31,6 +31,23 @@ describe('thumbs on the glass', () => {
     thumbs = new Thumbs(pad, () => AT, (x, y) => Math.hypot(x - MOTOCAR.x, y - MOTOCAR.y) < MOTOCAR.r);
   });
 
+  it.each([true, false])('leave the camera alone when they come in from the side of the screen (driving: %s)', (driving) => {
+    pad.active = driving;
+    thumbs = new Thumbs(pad, () => AT, () => true, () => 844);
+    const drag = (x: number) => {
+      hand.set(1, { x, y: 200, on: 'look' });
+      sync();
+      hand.set(1, { x: x + 60, y: 200, on: 'look' });
+      sync();
+      const { lookX } = pad;
+      lift(1);
+      pad.lookX = 0;
+      return lookX;
+    };
+    expect([5, 23, 821, 840].map(drag)).toEqual([0, 0, 0, 0]);
+    expect([25, 400, 819].map(drag)).toEqual([60, 60, 60]);
+  });
+
   it('press the pedal a quick swipe ends on, not the one it left', () => {
     put(1, 'brake');
     put(1, 'throttle', 38);

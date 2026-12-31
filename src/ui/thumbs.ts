@@ -39,6 +39,8 @@ interface Hold {
 const LATCH = 0.6;
 /** Pixels a finger has to travel before the view turns: one that only rests on the motocar must not swing the camera. */
 const SLOP = 8;
+/** Pixels along either side of the screen that belong to the phone: a finger coming in from there is on its way back, not looking around. */
+const EDGE = 24;
 
 export class Thumbs {
   /** 0..1, how far the gas is being pushed up. */
@@ -51,7 +53,7 @@ export class Thumbs {
   private spots!: Spots;
 
   /** `grabs`: has a finger that came down here taken hold of the motocar? */
-  constructor(private pad: TouchPad, private measure: () => Spots, private grabs: (x: number, y: number) => boolean) {}
+  constructor(private pad: TouchPad, private measure: () => Spots, private grabs: (x: number, y: number) => boolean, private width: () => number = () => Infinity) {}
 
   /** Letting go now would lock the gas. */
   get armed() {
@@ -84,7 +86,7 @@ export class Thumbs {
   private press(f: Finger) {
     // On the road only the motocar turns the camera: a thumb that missed the handlebar must not take the eyes off it. With
     // nothing to drive (photo mode, the workshop) there is nothing to miss either.
-    if (f.on === 'look') return this.take(f, this.pad.active && !this.grabs(f.x, f.y) ? null : 'look');
+    if (f.on === 'look') return this.take(f, f.x < EDGE || f.x > this.width() - EDGE || (this.pad.active && !this.grabs(f.x, f.y)) ? null : 'look');
     if (!f.on || !this.pad.active) return this.take(f, null);
     this.spots = this.measure();
     const { throttle: gas, travel } = this.spots;

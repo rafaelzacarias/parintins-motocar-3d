@@ -21,7 +21,7 @@ export class Touch {
   readonly tools: HTMLElement;
   private minis: HTMLElement;
   private radioOn = true;
-  private thumbs = new Thumbs(this.pad, () => this.measure(), (x, y) => !this.missed(x, y) && this.cb.grabs(x, y, TIP));
+  private thumbs = new Thumbs(this.pad, () => this.measure(), (x, y) => !this.missed(x, y) && this.cb.grabs(x, y, TIP), () => innerWidth);
   private fingers: Finger[] = [];
   private mouse: Finger | null = null;
   private slot: HTMLElement;

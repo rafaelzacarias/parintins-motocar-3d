@@ -450,6 +450,8 @@ export class BigMap {
 
   constructor(private base: CityBase, private layout: Layout) {
     const c = this.canvas;
+    // A drag that starts near the side of the screen is not a swipe back to the previous page.
+    c.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
     c.addEventListener('pointerdown', (e) => {
       c.setPointerCapture(e.pointerId);
       this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
