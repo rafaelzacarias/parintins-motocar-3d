@@ -257,7 +257,7 @@ function scene(search: string) {
     speed: 55, rpm: 0.62, fuel: q.get('warn') === 'fuel' ? 0.1 : 0.64, health: q.get('warn') === 'damage' ? 0.15 : 0.86, boost: Number(q.get('boost') ?? 0.55), boosting: false, cruise: q.get('cruise') === '1',
     street: 'Rua Sá Peixoto', objective: objectives[kind], job: kind === 'none' ? null : jobs[kind],
     prompt: ({ 1: { key: 'E', text: pt ? 'Segure para abastecer · R$ 6/L' : 'Hold to refuel · R$ 6/L', progress: 0.6 }, 2: { key: '', text: pt ? 'Carregando' : 'Loading', progress: 0.4 }, 3: { key: pt ? 'ESPAÇO' : 'SPACE', text: pt ? 'Segura na curva pra fazer drift e encher o guaraná' : 'Hold in a corner to drift and fill the guaraná' } } as Record<string, HudState['prompt']>)[q.get('prompt') ?? ''] ?? null,
-    combo: q.get('combo') ? { points: 2450, mult: Number(q.get('combo')), timeLeft: 2.1, label: pt ? 'Derrapada' : 'Drift' } : null,
+    combo: q.get('combo') ? { points: 2450, mult: Number(q.get('combo')), timeLeft: 0.6, saved: q.get('saved') === '1', label: q.get('saved') === '1' ? (pt ? 'Na conta!' : 'Banked!') : pt ? 'Derrapada' : 'Drift' } : null,
     goals: [{ text: pt ? 'Entrega 6 botijões' : 'Deliver 6 canisters', value: 4, target: 6, done: false, reward: 40 }, { text: pt ? 'Faz um combo de 3.000' : 'Land a 3,000 combo', value: 3000, target: 3000, done: true, reward: 30 }, { text: pt ? 'Ganha R$ 300 no dia' : 'Earn R$ 300 today', value: 186, target: 300, done: false, reward: 50 }],
     map: { x: start.x, z: start.z, heading: start.heading, blips, route }, warning: q.get('warn') as HudState['warning'], speech: null,
   };

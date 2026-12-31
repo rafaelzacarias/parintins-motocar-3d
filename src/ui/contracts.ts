@@ -78,7 +78,8 @@ export interface HudState {
   job: JobHud | null;
   /** Contextual button hint; `act` when there is something to press right now, not just advice. */
   prompt: { key: string; text: string; /** 0..1 when held / loading */ progress?: number; act?: boolean } | null;
-  combo: { points: number; mult: number; timeLeft: number; label: string } | null;
+  /** `timeLeft`: 0..1, until the points are banked. `saved`: they just were, and `points` is the total. */
+  combo: { points: number; mult: number; timeLeft: number; label: string; saved?: boolean } | null;
   goals: DayGoal[];
   map: { x: number; z: number; heading: number; blips: Blip[]; route: { x: number; z: number }[] | null; pin?: MapPin | null };
   warning: 'fuel' | 'damage' | 'time' | 'wrongWay' | 'cargo' | null;
