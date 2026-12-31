@@ -17,6 +17,8 @@ class Player {
   private driveTo: ReturnType<typeof routeDriver>;
   private hold = 0;
   private refuel = false;
+  /** Where it last got anywhere, and for how long it has not since. */
+  private stood = { x: 0, z: 0, t: 0 };
   constructor(private g: Game) {
     this.driveTo = routeDriver(g);
   }
@@ -26,6 +28,15 @@ class Player {
     const idle = { steer: 0, throttle: 0, brake: this.g.sim.speed > 0.6 ? 1 : 0, handbrake: false, boost: false };
     g.w.input.interactHeld = false;
     if (g.mode !== 'drive') return idle;
+    const { x, z } = g.sim.pos;
+    this.stood.t += STEP;
+    if (Math.hypot(x - this.stood.x, z - this.stood.z) > 25) this.stood = { x, z, t: 0 };
+    // Boxed in behind some fence: back to the road, as anybody would.
+    if (this.stood.t > 60) {
+      this.stood.t = 0;
+      g.action('reset');
+      return idle;
+    }
     const s = g.progress.s;
     if (!g.runner) {
       if (s.fuel < 0.25) this.refuel = true;
