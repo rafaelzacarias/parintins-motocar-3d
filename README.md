@@ -8,6 +8,30 @@ Um jogo de direção 3D arcade na ilha que se divide em duas todo mês de junho.
 
 ![Desfile do Festival à noite, passageiros a caminho do Bumbódromo, drift na pista do aeroporto, tela inicial, arquibancada vermelha e trapiche da Francesa](docs/telas.jpg)
 
+## Vídeos / Videos
+
+Tudo gravado no próprio jogo. *All recorded in the game itself.*
+
+### ❤️ Garantido
+
+**Um resumo em 26 segundos:** do triciclo ao Bumbódromo. *The short version: from the tricycle to the arena.*
+
+https://github.com/user-attachments/assets/40fe6599-c29e-4ae6-a677-c10814519559
+
+**Uma entrega inteira, sem cortes:** três tacacás da Tia Nazaré até a Cidade Garantido. *One full delivery, no cuts: three bowls of tacacá for Cidade Garantido.*
+
+https://github.com/user-attachments/assets/77f68848-90a8-48c8-852c-98b5509f04d2
+
+### 💙 Caprichoso
+
+**Um resumo em 26 segundos:** da Francesa ao Bumbódromo. *The short version: from the Francesa waterfront to the arena.*
+
+https://github.com/user-attachments/assets/839c7c95-a422-481a-bee4-3f6b61bcb583
+
+**Uma entrega inteira, sem cortes:** seis paneiros de açaí do Porto da Francesa até a Dona Neuza. *One full delivery, no cuts: six baskets of açaí for Dona Neuza.*
+
+https://github.com/user-attachments/assets/3042c907-ea56-4af1-bec6-208c80ac83d8
+
 ## Jogar / Play
 
 ### Rodar localmente / Run locally
