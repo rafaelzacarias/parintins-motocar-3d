@@ -10,6 +10,7 @@ import { Physics, STEP } from '../src/physics/physics';
 import type { GameUi } from '../src/ui/contracts';
 import type { MotocarModel } from '../src/vehicle/contracts';
 import { MOTOCAR } from '../src/vehicle/spec';
+import { dancingOx } from '../src/world/dancingOx';
 import { Layout } from '../src/world/layout';
 import { createRiverLandmarks } from '../src/world/landmarks/river';
 import { installFakeDom } from './fakeDom';
@@ -92,7 +93,7 @@ export async function makeWorld(log: string[] = []): Promise<World> {
       request: async () => false,
       dialogue: async (lines, vars) => { for (const l of lines) log.push(`SAYS ${tr((typeof l.who === 'string' ? SPEAKERS[l.who] : l.who).name)}: ${tr(l.text, vars)}`); } } as Partial<GameUi>, ['chapter', 'summary', 'ending', 'fade']),
     input: { drive: { steer: 0, throttle: 0, brake: 0, handbrake: false, boost: false }, horn: false, lookBack: false, interactHeld: false, lookX: 0, lookY: 0, looking: false, usingPad: false, cruise: false, rumble() {} },
-    model: stubMotocar(), makeMotocar: stubMotocar, makeCargo: () => new THREE.Object3D(), traffic: null, peds: null, props: null,
+    model: stubMotocar(), makeMotocar: stubMotocar, makeCargo: () => new THREE.Object3D(), makeOx: dancingOx, traffic: null, peds: null, props: null,
     river: { bell: new THREE.Vector3(), boats: [] },
     arena: { finish: { x: 0, y: b.y, z: b.z - 6, heading: 0 }, stage: new THREE.Vector3(0, b.y, b.z + 40), setShow() {} },
     garage: { spot: { x: o.x, y: o.y, z: o.z, heading: o.heading }, camera: { pos: [o.stop.x, o.y + 2, o.stop.z], look: [o.x, o.y + 1, o.z] } },

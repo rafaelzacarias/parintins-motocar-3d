@@ -9,6 +9,7 @@ import type { Physics } from '../physics/physics';
 import type { GameUi } from '../ui/contracts';
 import type { CargoKind, Loadout, MotocarModel } from '../vehicle/contracts';
 import type { DriverLook } from '../vehicle/look';
+import type { DancingOx } from '../world/dancingOx';
 import type { Layout } from '../world/layout';
 import type { PropSystem } from '../world/props';
 import type { Store } from './progress';
@@ -74,6 +75,8 @@ export interface World {
   /** `name` is what the driver's jersey says. */
   makeMotocar(l: Loadout, driver?: DriverLook, name?: string): MotocarModel;
   makeCargo(k: CargoKind, seed: number): THREE.Object3D;
+  /** The boi that dances in the arena, one per side. */
+  makeOx(team: Team): DancingOx;
   traffic: TrafficPort | null;
   peds: PedsPort | null;
   props: PropsPort | null;
